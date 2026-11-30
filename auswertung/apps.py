@@ -55,7 +55,7 @@ class AuswertungConfig(AppConfig):
         # Zwischen "Erfassung" und "Eingangsrechnungen" (erfassung/apps.py,
         # rang 10 und 30), weil die Liste der nicht abgerechneten Leistung
         # die tägliche Arbeitsliste ist.
-        erweiterungen.menue('Leistung', collapsible=False, eintraege=[
+        erweiterungen.menue('Leistung', collapsible=True, eintraege=[
             {
                 'title': 'Nicht abgerechnet',
                 'icon': 'savings',

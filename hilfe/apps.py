@@ -24,7 +24,7 @@ class HilfeConfig(AppConfig):
 
         from . import views
 
-        erweiterungen.menue('Hilfe', collapsible=False, rang=60, eintraege=[
+        erweiterungen.menue('Hilfe', collapsible=True, rang=60, eintraege=[
             {
                 'title': 'Bedienungsanleitung',
                 'icon': 'help',

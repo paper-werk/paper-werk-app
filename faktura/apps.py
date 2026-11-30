@@ -46,7 +46,7 @@ class FakturaConfig(AppConfig):
 
         # Abschnitt Vorhaben in der Reihenfolge des Ablaufs: Projekt,
         # Angebot, Auftrag, Lieferschein.
-        erweiterungen.menue('Projekte', collapsible=False, rang=10, eintraege=[
+        erweiterungen.menue('Projekte', collapsible=True, rang=10, eintraege=[
             {
                 'title': 'Projekte',
                 'icon': 'construction',
@@ -88,7 +88,7 @@ class FakturaConfig(AppConfig):
         # Abschnitt Rechnungen in der Reihenfolge des Ablaufs: Abschlag,
         # Schluss, Rechnung, Mahnung, Zahlung. Storno, Korrektur und
         # Teilschluss stehen im eingeklappten Abschnitt darunter.
-        erweiterungen.menue('Rechnungen', collapsible=False, rang=20, eintraege=[
+        erweiterungen.menue('Rechnungen', collapsible=True, rang=20, eintraege=[
             {
                 'title': 'Rechnungen',
                 'icon': 'receipt_long',
