@@ -60,7 +60,7 @@ class ZeitenConfig(AppConfig):
         # Eingangsrechnungen stehen neben der eigenen Leistung, weil beide
         # den Aufwand eines Vorhabens zeigen. Dazwischen steht "Nicht
         # abgerechnet" (rang 20) aus auswertung (auswertung/apps.py).
-        erweiterungen.menue('Leistung', collapsible=False, rang=30, eintraege=[
+        erweiterungen.menue('Leistung', collapsible=True, rang=30, eintraege=[
             {
                 'title': 'Erfassung',
                 'icon': 'schedule',

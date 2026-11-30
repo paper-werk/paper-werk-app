@@ -25,7 +25,7 @@ ERWARTET = [
         ('Lieferscheine', 'local_shipping',
          'admin:faktura_lieferschein_changelist'),
     ]),
-    ('Rechnungen', True, False, [
+    ('Rechnungen', True, True, [
         ('Rechnungen', 'receipt_long', 'admin:faktura_rechnung_changelist'),
         ('Abschlagsrechnungen', 'hourglass_top',
          'admin:faktura_abschlagsrechnung_changelist'),
@@ -35,7 +35,6 @@ ERWARTET = [
          'admin:faktura_mahnung_changelist'),
         ('Zahlungseingänge', 'payments', 'admin:faktura_zahlung_changelist'),
     ]),
-    # Eingeklappt.
     ('Weitere Rechnungsarten', True, True, [
         ('Teilschlussrechnungen', 'rule',
          'admin:faktura_teilschlussrechnung_changelist'),
@@ -44,7 +43,7 @@ ERWARTET = [
         ('Rechnungskorrekturen', 'edit_document',
          'admin:faktura_rechnungskorrektur_changelist'),
     ]),
-    ('Leistung', True, False, [
+    ('Leistung', True, True, [
         ('Erfassung', 'schedule',
          'admin:erfassung_erfassungszeile_changelist'),
         ('Nicht abgerechnet', 'savings', 'liegengeblieben'),
@@ -72,7 +71,7 @@ ERWARTET = [
         ('Ereignisse', 'campaign', 'admin:core_ereignisregel_changelist'),
     ]),
     # Aus hilfe/apps.py.
-    ('Hilfe', True, False, [
+    ('Hilfe', True, True, [
         ('Bedienungsanleitung', 'help', 'hilfe'),
     ]),
 ]

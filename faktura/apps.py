@@ -88,7 +88,7 @@ class FakturaConfig(AppConfig):
         # Abschnitt Rechnungen in der Reihenfolge des Ablaufs: Abschlag,
         # Schluss, Rechnung, Mahnung, Zahlung. Storno, Korrektur und
         # Teilschluss stehen im eingeklappten Abschnitt darunter.
-        erweiterungen.menue('Rechnungen', collapsible=False, rang=20, eintraege=[
+        erweiterungen.menue('Rechnungen', collapsible=True, rang=20, eintraege=[
             {
                 'title': 'Rechnungen',
                 'icon': 'receipt_long',
