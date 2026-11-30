@@ -13,11 +13,11 @@ User = get_user_model()
 
 #: (Abschnittstitel, separator, collapsible, [(Titel, Icon, URL-Name), ...])
 ERWARTET = [
-    ('Übersicht', False, True, [
+    ('Übersicht', False, False, [
         ('Startseite', 'dashboard', 'admin:index'),
         ('Controlling', 'monitoring', 'controlling'),
     ]),
-    ('Projekte', True, True, [
+    ('Projekte', True, False, [
         ('Projekte', 'construction', 'admin:faktura_projekt_changelist'),
         ('Angebote', 'request_quote', 'admin:faktura_angebot_changelist'),
         ('Aufträge', 'handshake', 'admin:faktura_auftrag_changelist'),
@@ -110,23 +110,6 @@ def test_die_seitenleiste_ist_unveraendert(client, verwalterin):
     ]
 
     assert ergebnis == erwartet
-
-
-@pytest.mark.django_db
-def test_uebersicht_und_projekte_sind_anfangs_aufgeklappt(client, verwalterin):
-    """Auf einer Seite außerhalb beider Abschnitte (Kontakte) sind Übersicht
-    und Projekte aufgeklappt, dazu Stammdaten mit der aktiven Seite."""
-    import re
-
-    client.force_login(verwalterin)
-    seite = client.get(
-        reverse('admin:faktura_kontakt_changelist')).content.decode()
-
-    aufgeklappt = re.findall(
-        r'x-data="\{navigationOpen: true\}".*?<h2[^>]*>\s*([^<\n]+?)\s*<',
-        seite, re.S)
-
-    assert aufgeklappt == ['Übersicht', 'Projekte', 'Stammdaten']
 
 
 @pytest.mark.django_db

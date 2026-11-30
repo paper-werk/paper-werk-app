@@ -72,25 +72,19 @@ _EREIGNISEMPFAENGER: list[Callable] = []
 
 
 def menue(titel: str, eintraege: list[dict], *, separator: bool = True,
-          collapsible: bool = True, aufgeklappt: bool = False,
-          rang: int = 0) -> None:
+          collapsible: bool = True, rang: int = 0) -> None:
     """Registriert Einträge für einen Abschnitt der Seitenleiste.
 
     ``eintraege`` sind Unfold-Einträge (``title``, ``icon``, ``link``,
     optional ``permission``) mit optionalem ``rang`` für die Sortierung im
     Abschnitt. Existiert der Abschnitt schon, werden nur Einträge ergänzt;
-    ``separator``, ``collapsible``, ``aufgeklappt`` und ``rang`` des
-    Abschnitts bleiben wie bei der ersten Registrierung.
-
-    ``aufgeklappt`` zeigt einen einklappbaren Abschnitt beim Laden der Seite
-    aufgeklappt, auch wenn die aktive Seite nicht in ihm liegt
-    (``templates/unfold/helpers/app_list.html``).
+    ``separator``, ``collapsible`` und ``rang`` des Abschnitts bleiben wie
+    bei der ersten Registrierung.
     """
     abschnitt = _ABSCHNITTE.setdefault(titel, {
         'title': titel,
         'separator': separator,
         'collapsible': collapsible,
-        'aufgeklappt': aufgeklappt,
         'rang': rang,
         'items': [],
     })
