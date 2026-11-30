@@ -26,7 +26,8 @@ class CoreConfig(AppConfig):
         erweiterungen.ereignisempfaenger(webhooks.versenden)
 
         erweiterungen.menue(
-            'Übersicht', separator=False, collapsible=True, eintraege=[
+            'Übersicht', separator=False, collapsible=True, aufgeklappt=True,
+            eintraege=[
                 {
                     'title': 'Startseite',
                     'icon': 'dashboard',

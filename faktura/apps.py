@@ -46,7 +46,8 @@ class FakturaConfig(AppConfig):
 
         # Abschnitt Vorhaben in der Reihenfolge des Ablaufs: Projekt,
         # Angebot, Auftrag, Lieferschein.
-        erweiterungen.menue('Projekte', collapsible=True, rang=10, eintraege=[
+        erweiterungen.menue('Projekte', collapsible=True, aufgeklappt=True,
+                            rang=10, eintraege=[
             {
                 'title': 'Projekte',
                 'icon': 'construction',

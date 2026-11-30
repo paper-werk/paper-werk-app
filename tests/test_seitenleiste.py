@@ -113,6 +113,23 @@ def test_die_seitenleiste_ist_unveraendert(client, verwalterin):
 
 
 @pytest.mark.django_db
+def test_uebersicht_und_projekte_sind_anfangs_aufgeklappt(client, verwalterin):
+    """Auf einer Seite außerhalb beider Abschnitte (Kontakte) sind Übersicht
+    und Projekte aufgeklappt, dazu Stammdaten mit der aktiven Seite."""
+    import re
+
+    client.force_login(verwalterin)
+    seite = client.get(
+        reverse('admin:faktura_kontakt_changelist')).content.decode()
+
+    aufgeklappt = re.findall(
+        r'x-data="\{navigationOpen: true\}".*?<h2[^>]*>\s*([^<\n]+?)\s*<',
+        seite, re.S)
+
+    assert aufgeklappt == ['Übersicht', 'Projekte', 'Stammdaten']
+
+
+@pytest.mark.django_db
 def test_der_zaehler_nennt_die_entwuerfe(client, verwalterin):
     """Zähler an "Rechnungen", in der gerenderten Seitenleiste geprüft. Ohne
     Entwurf kein Zähler, mit einem 1."""
