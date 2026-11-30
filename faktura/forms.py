@@ -14,10 +14,12 @@ Unfold sie nur in einem ModelAdmin austauscht.
 """
 
 import json
+import re
 from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.urls import reverse
 from unfold.widgets import (
     UnfoldAdminDecimalFieldWidget,
@@ -259,6 +261,36 @@ class NeuausstellungForm(forms.Form):
     )
 
 
+class MehrereEmailsField(forms.CharField):
+    """E-Mail-Adressen in einem Textfeld, getrennt durch Komma, Semikolon
+    oder Leerraum. ``clean()`` liefert die Liste ohne Dubletten in der
+    eingegebenen Reihenfolge.
+
+    Verworfen: je Adresse eine Eingabezeile mit Knopf „weitere“, weil das
+    JavaScript und Formsets braucht, ohne mehr zu leisten.
+    """
+
+    def to_python(self, value) -> list[str]:
+        teile = re.split(r'[,;\s]+', super().to_python(value))
+        return list(dict.fromkeys(teil for teil in teile if teil))
+
+    def validate(self, value):
+        super().validate(value)
+        ungueltig = []
+        for adresse in value:
+            try:
+                validate_email(adresse)
+            except ValidationError:
+                ungueltig.append(adresse)
+        if ungueltig:
+            raise ValidationError(
+                f'Keine gültige E-Mail-Adresse: {", ".join(ungueltig)}')
+
+    def run_validators(self, value):
+        # ``CharField``-Validatoren (Länge) gelten dem Text, nicht der Liste.
+        pass
+
+
 class VersandForm(forms.Form):
     """Zwischenseite „Versenden". Pflicht ist nur die Adresse; das
     Anschreiben darf leer sein."""
@@ -266,6 +298,13 @@ class VersandForm(forms.Form):
     an = forms.EmailField(
         label='Empfänger',
         widget=UnfoldAdminEmailInputWidget,
+    )
+    #: Nicht vorbelegt; jeder Versand nennt seine Kopieempfänger selbst.
+    cc = MehrereEmailsField(
+        label='Kopie an (CC)',
+        required=False,
+        widget=UnfoldAdminTextInputWidget(
+            attrs={'placeholder': 'Mehrere Adressen mit Komma trennen'}),
     )
     betreff = forms.CharField(
         label='Betreff',
@@ -307,6 +346,15 @@ class VersandForm(forms.Form):
             self.fields[f'anlage_{art}'] = forms.BooleanField(
                 label=f'{titel} anhängen', required=False,
                 widget=UnfoldBooleanWidget)
+
+    def clean(self):
+        """Entfernt den Empfänger aus ``cc``, damit niemand die Mail
+        doppelt erhält."""
+        daten = super().clean()
+        an = (daten.get('an') or '').lower()
+        daten['cc'] = [adresse for adresse in daten.get('cc') or []
+                       if adresse.lower() != an]
+        return daten
 
     def anzuhaengende_anlagen(self) -> list[str]:
         """Arten der ausgewählten Anlagen."""

@@ -178,6 +178,25 @@ class TestDiePost:
         assert mail.outbox[0].to == ['andere@muster.example']
         assert versendet.versendet_an == 'andere@muster.example'
 
+    def test_kopieempfaenger_stehen_im_cc(self, entwurf, settings):
+        """CC ergänzt die Blindkopie an die Firma, ersetzt sie nicht;
+        ``versendet_an`` bleibt der Hauptempfänger."""
+        settings.FAKTURA_VERSAND_KOPIE = True
+
+        versendet = services.beleg_versenden(
+            beleg_id=entwurf.pk,
+            cc=['bauherr@muster.example', 'planer@muster.example'])
+
+        assert mail.outbox[0].cc == ['bauherr@muster.example',
+                                     'planer@muster.example']
+        assert mail.outbox[0].bcc
+        assert versendet.versendet_an == 'buchhaltung@muster.example'
+
+    def test_ohne_cc_kein_cc(self, entwurf):
+        services.beleg_versenden(beleg_id=entwurf.pk)
+
+        assert mail.outbox[0].cc == []
+
 
 LOCMEM = {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}
 DUMMY = {'BACKEND': 'django.core.mail.backends.dummy.EmailBackend'}
@@ -407,6 +426,42 @@ class TestDieMaske:
 
         entwurf.refresh_from_db()
         assert antwort.status_code == 200
+        assert entwurf.status == BelegStatus.ENTWURF
+        assert not mail.outbox
+
+    def test_cc_ist_nicht_vorbelegt(self, buero, entwurf):
+        inhalt = buero.get(self._versenden(entwurf)).content.decode()
+
+        stelle = inhalt.index('name="cc"')
+        feld = inhalt[inhalt.rindex('<input', 0, stelle):
+                      inhalt.index('>', stelle) + 1]
+        assert 'value=' not in feld
+        assert 'required' not in feld
+
+    def test_mehrere_cc_adressen_gehen_mit(self, buero, entwurf):
+        """Komma, Semikolon und Leerraum trennen; Dubletten und der
+        Empfänger selbst entfallen."""
+        from django.contrib.admin.models import LogEntry
+
+        buero.post(self._versenden(entwurf), self._felder(
+            senden='1',
+            cc='bauherr@muster.example; planer@muster.example,'
+               ' bauherr@muster.example buchhaltung@muster.example'))
+
+        assert mail.outbox[0].to == ['buchhaltung@muster.example']
+        assert mail.outbox[0].cc == ['bauherr@muster.example',
+                                     'planer@muster.example']
+        verlauf = ' '.join(e.change_message for e in LogEntry.objects.all())
+        assert 'planer@muster.example' in verlauf
+
+    def test_eine_ungueltige_cc_adresse_haelt_alles_an(self, buero, entwurf):
+        """Wie bei der Empfängeradresse: kein Versand, kein Festschreiben."""
+        antwort = buero.post(self._versenden(entwurf), self._felder(
+            senden='1', cc='bauherr@muster.example, planer-muster'))
+
+        entwurf.refresh_from_db()
+        assert antwort.status_code == 200
+        assert 'planer-muster' in antwort.content.decode()
         assert entwurf.status == BelegStatus.ENTWURF
         assert not mail.outbox
 

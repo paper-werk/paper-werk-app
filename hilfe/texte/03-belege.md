@@ -245,6 +245,8 @@ das PDF wird eingefroren.
 Darunter die Nachricht:
 
 - **Empfänger**: vorbelegt mit der E-Mail-Adresse aus dem Belegkopf.
+- **Kopie an (CC)**: leer; weitere Empfänger, mehrere durch Komma getrennt.
+  Sie stehen nach dem Versand im Verlauf des Belegs.
 - **Betreff**: etwa „Rechnung RE-2026-0042“.
 - **Nachricht**: das Anschreiben aus dem Textbaustein für E-Mails dieser
   Belegart; mit „Textvorlagen“ wählen Sie einen anderen.
