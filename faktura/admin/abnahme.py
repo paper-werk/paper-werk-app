@@ -14,7 +14,12 @@ from unfold import admin as unfold_admin
 from unfold.decorators import action as unfold_action
 from unfold.enums import ActionVariant
 
-from core.adminhilfen import GeschichteZumLesen, Kopfleiste, weitere
+from core.adminhilfen import (
+    GeschichteZumLesen,
+    Kopfleiste,
+    Suchauswahl,
+    weitere,
+)
 from core.optimistic_locking import VersionAdminMixin
 
 from .. import formate, services
@@ -67,9 +72,10 @@ class AbnahmeForm(forms.ModelForm):
 
 
 @admin.register(Abnahme)
-class AbnahmeAdmin(Kopfleiste, VersionAdminMixin, GeschichteZumLesen,
-                   unfold_admin.ModelAdmin):
+class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
+                   GeschichteZumLesen, unfold_admin.ModelAdmin):
     form = AbnahmeForm
+    SUCHFELDER = frozenset({'auftrag'})
     list_display = ['auftrag', 'art', 'bezeichnung', 'abgenommen_am',
                     'steuerliches_leistungsdatum', 'stand_anzeige']
     list_filter = ['art']

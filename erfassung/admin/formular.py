@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils.html import format_html
 from unfold.widgets import INPUT_CLASSES
 
+from core.adminhilfen import mit_suche
 from faktura.models import (
     Belegposition,
     BelegStatus,
@@ -195,8 +196,7 @@ class FormularMixin:
                              'can_delete_related', 'can_view_related'):
                 setattr(feld.widget, schalter, schalter in erlaubt)
         if feld is not None and db_field.name in self.MIT_SUCHE:
-            auswahl = getattr(feld.widget, 'widget', feld.widget)
-            auswahl.attrs['data-suche'] = ''
+            mit_suche(feld)
         return feld
 
     def _zeile_aus_adresse(self, request):

@@ -10,6 +10,11 @@
    (siehe uebernehmen.html); zurück führt "Abbrechen".
 {% endcomment %}
 
+{% block extrahead %}
+  {{ block.super }}
+  {{ formular.media }}
+{% endblock %}
+
 {% block content %}
 <div class="max-w-3xl">
   <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">

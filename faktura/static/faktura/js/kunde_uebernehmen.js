@@ -17,8 +17,10 @@
  * bearbeiten".
  *
  * 1. Gefüllt wird nur bei einer Auswahl durch den Benutzer. Bei
- *    Autocomplete-Feldern daher select2:select, weil change auch beim
- *    Laden ausgelöst wird, wenn Select2 den gespeicherten Kunden setzt. Bei
+ *    Autocomplete-Feldern und Feldern mit Suche (data-suche,
+ *    core/js/suchauswahl.js) daher select2:select, weil change auch beim
+ *    Laden ausgelöst wird: von Select2 beim Setzen des gespeicherten Werts,
+ *    von suchauswahl.js als natives Nachreichen jedes jQuery-change. Bei
  *    einem gewöhnlichen <select> change, aber nur als Browserereignis:
  *    Djangos RelatedObjectLookups.js löst beim Laden per jQuery change an
  *    jedem Auswahlfeld mit Bearbeiten-Link aus, um die Links zu
@@ -124,9 +126,10 @@ django.jQuery(function ($) {
 
     zuordnungsfelder.each(function () {
         /* Autocomplete-Felder haben die Klasse von Djangos Widget. Bei ihnen
-         * wird change auch beim Laden ausgelöst (Regel 1 oben), bei einem
-         * gewöhnlichen <select> nicht. */
-        const ereignis = $(this).hasClass('admin-autocomplete')
+         * und bei Feldern mit Suche wird change auch beim Laden ausgelöst
+         * (Regel 1 oben), bei einem gewöhnlichen <select> nicht. */
+        const ereignis = ($(this).hasClass('admin-autocomplete')
+                          || this.hasAttribute('data-suche'))
             ? 'select2:select'
             : 'change';
         $(this).on(ereignis, function (ereignisdaten) {

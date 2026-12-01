@@ -140,7 +140,7 @@ class ErfassungszeileAdmin(
                 'admin/js/jquery.init.js',
                 skript_mit_stand('erfassung/js/erfassungsart.js'),
                 skript_mit_stand('erfassung/js/erfassungsauswahl.js'),
-                skript_mit_stand('erfassung/js/suchauswahl.js'),
+                skript_mit_stand('core/js/suchauswahl.js'),
             ],
         )
         return jquery_entdoppeln(zusammen, extra)

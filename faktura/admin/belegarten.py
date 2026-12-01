@@ -157,6 +157,7 @@ class AuftragspositionInline(BelegpositionInline):
 class AuftragAdmin(BelegAdmin):
     typ = BelegTyp.AUFTRAG
     inlines = [AuftragspositionInline]
+    SUCHFELDER = frozenset({'projekt', 'nachtrag_zu'})
     actions = ['action_festschreiben', 'action_in_lieferschein', 'action_in_rechnung']
 
     #: Akte als erste Spalte, weil meist der Stand eines Auftrags gesucht

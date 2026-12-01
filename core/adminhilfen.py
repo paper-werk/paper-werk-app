@@ -8,6 +8,7 @@ einer Stelle zu prüfen ist, welche noch nötig sind.
 import os
 
 from django import forms
+from django.conf import settings
 from django.contrib.admin.utils import quote
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
@@ -80,6 +81,68 @@ def jquery_entdoppeln(media, extra: str):
     bereinigt._js_lists = [behalten]
     bereinigt._css_lists = media._css_lists
     return bereinigt
+
+
+def mit_suche(feld):
+    """Markiert ein Auswahlfeld mit ``data-suche`` für ``suchauswahl.js``.
+
+    Gibt ``feld`` zurück. Bei einem ``RelatedFieldWidgetWrapper`` bekommt
+    das innere Select das Attribut.
+    """
+    auswahl = getattr(feld.widget, 'widget', feld.widget)
+    auswahl.attrs['data-suche'] = ''
+    return feld
+
+
+def suchauswahl_media() -> forms.Media:
+    """Select2 und ``suchauswahl.js`` für Seiten mit ``select[data-suche]``.
+
+    jQuery mit Djangos Pfaden vorab, weil Select2 sich am zuvor geladenen
+    jQuery registriert, vor ``jquery.init.js``. Beim Zusammenfügen mit
+    ``ModelAdmin.media`` danach ``jquery_entdoppeln`` aufrufen.
+    """
+    extra = '' if settings.DEBUG else '.min'
+    return forms.Media(
+        css={'all': [
+            f'admin/css/vendor/select2/select2{extra}.css',
+            'admin/css/autocomplete.css',
+            mit_stand('core/css/suchauswahl.css'),
+        ]},
+        js=[  # type: ignore[list-item]  (Media nimmt auch __html__-Objekte)
+            f'admin/js/vendor/jquery/jquery{extra}.js',
+            f'admin/js/vendor/select2/select2.full{extra}.js',
+            'admin/js/vendor/select2/i18n/de.js',
+            'admin/js/jquery.init.js',
+            skript_mit_stand('core/js/suchauswahl.js'),
+        ],
+    )
+
+
+class Suchauswahl:
+    """``ModelAdmin``- und Inline-Mixin: Suche in Auswahlfeldern mit langer
+    Liste (Projekte, Aufträge, Rechnungen).
+
+    Die Felder aus ``SUCHFELDER`` erhalten ``data-suche``; ``suchauswahl.js``
+    macht daraus ein Select2, das in den gerenderten Optionen sucht. Die
+    Querysets aus ``formfield_for_foreignkey`` gelten unverändert, weil kein
+    Autocomplete-Endpunkt beteiligt ist. Feste, kurze Listen (Steuersatz,
+    Status, Einheit) bleiben einfache Selects.
+    """
+
+    SUCHFELDER: frozenset[str] = frozenset()
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        feld = super().formfield_for_dbfield(  # type: ignore[misc]
+            db_field, request, **kwargs)
+        if feld is not None and db_field.name in self.SUCHFELDER:
+            mit_suche(feld)
+        return feld
+
+    @property
+    def media(self):
+        extra = '' if settings.DEBUG else '.min'
+        return jquery_entdoppeln(
+            super().media + suchauswahl_media(), extra)  # type: ignore[misc]
 
 
 #: Titel des Dropdowns für selten gebrauchte Detailaktionen.

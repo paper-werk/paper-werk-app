@@ -16,7 +16,12 @@ from faktura.models import (
     Textbaustein,
     TextbausteinVerwendung,
 )
-from tests.browserhilfen import _anmelden, _katalog_waehlen, _kunde_waehlen
+from tests.browserhilfen import (
+    _anmelden,
+    _katalog_waehlen,
+    _kunde_waehlen,
+    _suchen_und_waehlen,
+)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -41,13 +46,13 @@ class TestStammdatenImFormular:
                                          kunde):
         """Die Wahl eines Projekts leert den Kunden, wie die Validierung des
         Servers verlangt."""
-        projekt = Projekt.objects.create(
+        Projekt.objects.create(
             nummer='2026-001', bezeichnung='Ludwigsplatz 9', kunde=kunde)
         _anmelden(page, live_server.url)
         page.goto(f'{live_server.url}/admin/faktura/angebot/add/')
         _kunde_waehlen(page, 'Wohnbau')
 
-        page.select_option('#id_projekt', value=str(projekt.pk))
+        _suchen_und_waehlen(page, 'projekt', 'Ludwigsplatz')
 
         expect(page.locator('#id_kunde')).to_have_value('')
 
@@ -263,3 +268,50 @@ class TestPositionenImFormular:
         assert [(p.position, p.bezeichnung, p.einzelpreis)
                 for p in beleg.positionen.all()] \
             == [('10', 'Unterverteilung setzen', Decimal('340.00'))]
+
+
+@pytest.mark.django_db(transaction=True)
+class TestSucheInAuswahlfeldern:
+    """Auswahlfelder mit langer Liste haben eine Suche (``Suchauswahl``,
+    core/js/suchauswahl.js)."""
+
+    @pytest.mark.parametrize('pfad, feld', [
+        ('/admin/faktura/rechnung/add/', 'projekt'),
+        ('/admin/faktura/auftrag/add/', 'nachtrag_zu'),
+        ('/admin/faktura/abnahme/add/', 'auftrag'),
+        ('/admin/faktura/zahlung/add/', 'zuordnungen-0-beleg'),
+        ('/admin/erfassung/eingangsrechnung/erechnung-einlesen/', 'projekt'),
+    ])
+    def test_das_feld_hat_eine_suche(self, live_server, page, chefin, pfad,
+                                     feld):
+        _anmelden(page, live_server.url)
+        fehler = []
+        page.on('pageerror', lambda e: fehler.append(str(e)))
+
+        page.goto(f'{live_server.url}{pfad}')
+        page.wait_for_load_state('networkidle')
+
+        page.locator(f'#id_{feld} + .select2 .select2-selection').click()
+        expect(page.locator('.select2-search__field')).to_be_visible()
+        assert not fehler, fehler[:3]
+
+    def test_gefundenes_projekt_fuellt_den_empfaenger(
+            self, live_server, page, chefin, kunde):
+        """Abgeschlossene Projekte stehen nicht zur Wahl; die Auswahl über
+        die Suche löst die Stammdatenübernahme aus."""
+        Projekt.objects.create(nummer='2026-001', bezeichnung='Ludwigsplatz 9',
+                               kunde=kunde)
+        Projekt.objects.create(nummer='2026-002', bezeichnung='Ludwigstraße 4',
+                               kunde=kunde, abgeschlossen=True)
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/faktura/rechnung/add/')
+
+        page.locator('#id_projekt + .select2 .select2-selection').click()
+        page.locator('.select2-search__field').fill('Ludwig')
+
+        treffer = page.locator('.select2-results__option')
+        expect(treffer).to_have_count(1)
+        expect(treffer).to_contain_text('Ludwigsplatz')
+        treffer.click()
+        expect(page.locator('#id_empfaenger')).to_have_value(
+            re.compile('Wohnbau Isartal'))
