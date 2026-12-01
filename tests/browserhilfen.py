@@ -104,15 +104,21 @@ def _menue(page, titel):
     page.locator('a', has_text=titel).first.click()
 
 
-def _kunde_waehlen(page, suchtext):
-    """Wählt im Select2-Feld "Kunde" über die Oberfläche.
+def _suchen_und_waehlen(page, feld, suchtext):
+    """Wählt in einem Select2-Feld (Autocomplete oder ``data-suche``) über
+    die Oberfläche.
 
-    Das Skript reagiert auf ``select2:select``, nicht auf ``change``; ein
+    Die Skripte reagieren auf ``select2:select``, nicht auf ``change``; ein
     ``select_option`` auf dem versteckten ``<select>`` löste es nicht aus.
     """
-    page.locator('#id_kunde + .select2 .select2-selection').click()
+    page.locator(f'#id_{feld} + .select2 .select2-selection').click()
     page.locator('.select2-search__field').fill(suchtext)
     page.locator('.select2-results__option', has_text=suchtext).first.click()
+
+
+def _kunde_waehlen(page, suchtext):
+    """Wählt im Select2-Feld "Kunde" über die Oberfläche."""
+    _suchen_und_waehlen(page, 'kunde', suchtext)
 
 
 def _katalog_waehlen(page, zeile, suchtext, treffer):

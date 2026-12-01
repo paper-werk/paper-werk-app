@@ -30,6 +30,8 @@ from core.adminhilfen import (
     AUSWAHL_KLASSEN,
     GeschichteZumLesen,
     Kopfleiste,
+    mit_suche,
+    suchauswahl_media,
 )
 from core.exceptions import FachlicherFehler
 from core.optimistic_locking import VersionAdminMixin
@@ -82,9 +84,9 @@ class AuftragspositionFeld:
 
     # Select2 lädt das Autocomplete-Feld des Projekts mit.
     class Media:
-        css = {'all': ['erfassung/css/suchauswahl.css']}
+        css = {'all': ['core/css/suchauswahl.css']}
         js = ['erfassung/js/fremdleistungsauswahl.js',
-              'erfassung/js/suchauswahl.js']
+              'core/js/suchauswahl.js']
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'auftragsposition':
@@ -128,8 +130,7 @@ class AuftragspositionFeld:
                 setattr(feld.widget, schalter, False)
             # Suchauswahl, weil die Liste des Browsers so breit wird wie der
             # längste Positionstext und aus dem Fenster läuft.
-            auswahl = getattr(feld.widget, 'widget', feld.widget)
-            auswahl.attrs['data-suche'] = ''
+            mit_suche(feld)
         return feld
 
 
@@ -216,6 +217,13 @@ class ERechnungForm(forms.Form):
         self.fields['datei'].widget.attrs['accept'] = (
             '.pdf,.xml,application/pdf,text/xml')
         self.fields['projekt'].widget.attrs['class'] = AUSWAHL_KLASSEN
+        mit_suche(self.fields['projekt'])
+
+    @property
+    def media(self):
+        """Select2 für das Projekt; das Template bindet ``formular.media``
+        ein, weil die Seite kein ModelAdmin-Media hat."""
+        return super().media + suchauswahl_media()
 
     def clean_datei(self):
         """Lehnt zu große Dateien vor dem Parsen ab, damit pypdf und lxml

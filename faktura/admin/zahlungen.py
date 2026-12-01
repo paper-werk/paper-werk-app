@@ -11,7 +11,7 @@ from django.utils.html import format_html
 from unfold import admin as unfold_admin
 from unfold.contrib.filters.admin import AutocompleteSelectFilter
 
-from core.adminhilfen import Kopfleiste
+from core.adminhilfen import Kopfleiste, Suchauswahl
 from core.optimistic_locking import VersionAdminMixin
 
 from .. import formate
@@ -23,8 +23,9 @@ from ..models import (
 )
 
 
-class ZahlungszuordnungInline(unfold_admin.TabularInline):
-    """Verteilung der Zahlung auf Rechnungen."""
+class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
+    """Verteilung der Zahlung auf Rechnungen. Rechnung mit Suche, weil
+    alle offenen Rechnungen zur Wahl stehen."""
 
     model = Zahlungszuordnung
     extra = 1
@@ -32,6 +33,7 @@ class ZahlungszuordnungInline(unfold_admin.TabularInline):
               'notiz']
     verbose_name = 'Zuordnung'
     verbose_name_plural = 'Zuordnung Rechnungen'
+    SUCHFELDER = frozenset({'beleg'})
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         """Zur Wahl stehen Rechnungen mit offenem Betrag und die bereits

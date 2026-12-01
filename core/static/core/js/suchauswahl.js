@@ -1,7 +1,8 @@
-/* Auswahlfelder der Erfassung mit Suche (Select2).
+/* Auswahlfelder mit Suche (Select2), für lange Listen wie Projekte,
+ * Aufträge und Auftragspositionen.
  *
- * Betrifft jedes <select data-suche>, markiert von
- * FormularMixin.MIT_SUCHE. Gesucht wird in den Optionen im HTML, ohne
+ * Betrifft jedes <select data-suche>, markiert über
+ * core.adminhilfen.mit_suche. Gesucht wird in den Optionen im HTML, ohne
  * Autocomplete-Endpunkt, damit Querysets und data-art/data-projekt an
  * einer Stelle bleiben.
  *
@@ -45,13 +46,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 || auswahl.name.includes('__prefix__')) {
             return;
         }
+        /* Platzhalter aus der leeren Option, damit ein empty_label wie
+         * "Noch nicht zuordnen" sichtbar bleibt. */
+        const leer = auswahl.querySelector('option[value=""]');
         $(auswahl).select2({
             allowClear: !auswahl.required,
             /* Breiter als die schmale Spalte; siehe suchauswahl.css. */
             dropdownCssClass: 'pw-suchauswahl',
             language: 'de',
             matcher: passend,
-            placeholder: {id: '', text: '---------'},
+            placeholder: {id: '', text: leer ? leer.textContent : '---------'},
             theme: 'admin-autocomplete',
             width: '100%',
         });

@@ -22,6 +22,7 @@ from unfold.contrib.filters.admin import (
 
 from core.adminhilfen import (
     Kopfleiste,
+    Suchauswahl,
     jquery_entdoppeln,
     mit_stand,
     skript_mit_stand,
@@ -50,7 +51,7 @@ from .versand import VersandMixin
 
 
 class BelegAdmin(
-    Kopfleiste, VersionAdminMixin,
+    Kopfleiste, Suchauswahl, VersionAdminMixin,
     VersandMixin, DokumentMixin, BelegketteMixin, FormularMixin, UebernahmeMixin, SpaltenMixin,
     AktionNachDemSichern,
     unfold_admin.ModelAdmin,
@@ -65,6 +66,8 @@ class BelegAdmin(
 
 
     form = BelegForm
+    #: Projekt mit Suche, weil die Auswahl alle laufenden Projekte enthält.
+    SUCHFELDER = frozenset({'projekt'})
     inlines = [BelegpositionInline]
 
     #: Buttons über dem geöffneten Beleg. Die Listenaktionen gelten für
