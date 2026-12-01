@@ -122,7 +122,7 @@ def versandformat(beleg: Beleg) -> Versandanhang:
 def beleg_versenden(
     *, beleg_id: int, an: str = '', betreff: str = '', nachricht: str = '',
     benutzer=None, mengen_bestaetigt: bool = False,
-    anlagen: Iterable[str] = (),
+    anlagen: Iterable[str] = (), cc: Iterable[str] = (),
 ) -> Beleg:
     """Schreibt fest und versendet, in dieser Reihenfolge, damit beim Kunden
     keine Rechnung liegt, die im System fehlt.
@@ -136,7 +136,8 @@ def beleg_versenden(
     ``mengen_bestaetigt`` wird an das Festschreiben übergeben. Den Anhang
     bestimmt ``versandformat`` nach dem Festschreiben, also nach dem
     gespeicherten Profil. ``anlagen`` enthält die Arten der zusätzlichen
-    PDF-Anlagen (``anlagenquellen``).
+    PDF-Anlagen (``anlagenquellen``). ``cc`` sind die Kopieempfänger der
+    Mail; sie stehen nicht am Beleg, nur im Verlauf.
     """
     beleg = Beleg.objects.get(pk=beleg_id)
 
@@ -154,7 +155,7 @@ def beleg_versenden(
         beleg = beleg_festschreiben(beleg_id=beleg_id, benutzer=benutzer,
                                     mengen_bestaetigt=mengen_bestaetigt)
 
-    _post_hinaus(beleg, empfaenger, betreff, nachricht, anlagen)
+    _post_hinaus(beleg, empfaenger, betreff, nachricht, anlagen, cc)
 
     zeitpunkt = timezone.now()
 
@@ -170,7 +171,7 @@ def beleg_versenden(
 
 
 def _post_hinaus(beleg: Beleg, an: str, betreff: str, nachricht: str,
-                 anlagen: Iterable[str] = ()) -> None:
+                 anlagen: Iterable[str] = (), cc: Iterable[str] = ()) -> None:
     """Sendet die Mail mit der gespeicherten Datei als Anhang, PDF oder
     XRechnung, nie beides.
 
@@ -190,6 +191,7 @@ def _post_hinaus(beleg: Beleg, an: str, betreff: str, nachricht: str,
         body=nachricht,
         from_email=absender or None,
         to=[an],
+        cc=list(cc),
         bcc=[kopie] if kopie else [],
     )
     if anhang == Versandanhang.PDF:

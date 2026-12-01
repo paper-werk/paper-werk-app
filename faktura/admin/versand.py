@@ -114,6 +114,7 @@ class VersandMixin:
                     benutzer=request.user,
                     mengen_bestaetigt=self._mengen_bestaetigt(request),
                     anlagen=formular.anzuhaengende_anlagen(),
+                    cc=formular.cleaned_data['cc'],
                 )
             except services.MengeUeberschritten as fehler:
                 return self._nicht_bestaetigt(request, beleg, formular,
@@ -135,17 +136,20 @@ class VersandMixin:
                            if art in quellen]
             if mitgesendet:
                 zusatz += f', dazu {", ".join(mitgesendet)}'
+            kopie = ''
+            if formular.cleaned_data['cc']:
+                kopie = f', Kopie an {", ".join(formular.cleaned_data["cc"])}'
             self._vermerken(
                 request, versendet,
                 f'Per E-Mail versendet an {formular.cleaned_data["an"]}'
-                f'{zusatz}.')
+                f'{kopie}{zusatz}.')
 
             # Ohne konfiguriertes SMTP weist die Meldung darauf hin.
             if services.versand_geht_hinaus(versendet):
                 self.message_user(
                     request,
                     f'{versendet} festgeschrieben und an '
-                    f'{versendet.versendet_an} versendet.',
+                    f'{versendet.versendet_an} versendet{kopie}.',
                     messages.SUCCESS)
             else:
                 self.message_user(
