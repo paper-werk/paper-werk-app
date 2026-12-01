@@ -3,9 +3,9 @@ from django.urls import reverse_lazy
 
 
 class CoreConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'core'
-    verbose_name = 'Benutzerverwaltung'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "core"
+    verbose_name = "Benutzerverwaltung"
 
     def ready(self):
         """Registriert die Systemprüfungen, den Versand von Ereignissen und die
@@ -26,48 +26,56 @@ class CoreConfig(AppConfig):
         erweiterungen.ereignisempfaenger(webhooks.versenden)
 
         erweiterungen.menue(
-            'Übersicht', separator=False, collapsible=False, eintraege=[
+            "Übersicht",
+            separator=False,
+            collapsible=True,
+            eintraege=[
                 {
-                    'title': 'Startseite',
-                    'icon': 'dashboard',
-                    'link': reverse_lazy('admin:index'),
+                    "title": "Startseite",
+                    "icon": "dashboard",
+                    "link": reverse_lazy("admin:index"),
                 },
-            ])
+            ],
+        )
         # Benutzer und Rechte, unabhängig von den Fachapps. ``rang`` stellt
         # die Gruppe ans Ende; ohne ihn stünde sie direkt hinter
         # "Übersicht", die in derselben ready() registriert wird.
-        erweiterungen.menue('Verwaltung', collapsible=True, rang=50, eintraege=[
-            {
-                'title': 'Benutzer',
-                'icon': 'person',
-                'link': reverse_lazy('admin:core_user_changelist'),
-                'permission': lambda r: r.user.has_perm('core.view_user'),
-            },
-            {
-                'title': 'Gruppen',
-                'icon': 'shield_person',
-                'link': reverse_lazy('admin:auth_group_changelist'),
-                'permission': lambda r: r.user.has_perm('auth.view_group'),
-            },
-            {
-                'title': 'API-Schlüssel',
-                'icon': 'key',
-                'link': reverse_lazy('admin:authtoken_tokenproxy_changelist'),
-                'permission': lambda r: r.user.has_perm(
-                    'authtoken.view_tokenproxy'),
-            },
-            {
-                'title': 'Anmeldesperren',
-                'icon': 'lock_person',
-                'link': reverse_lazy('admin:axes_accessattempt_changelist'),
-                'permission': lambda r: r.user.has_perm(
-                    'axes.view_accessattempt'),
-            },
-            {
-                'title': 'Ereignisse',
-                'icon': 'campaign',
-                'link': reverse_lazy('admin:core_ereignisregel_changelist'),
-                'permission': lambda r: r.user.has_perm(
-                    'core.view_ereignisregel'),
-            },
-        ])
+        erweiterungen.menue(
+            "Verwaltung",
+            collapsible=True,
+            rang=50,
+            eintraege=[
+                {
+                    "title": "Benutzer",
+                    "icon": "person",
+                    "link": reverse_lazy("admin:core_user_changelist"),
+                    "permission": lambda r: r.user.has_perm("core.view_user"),
+                },
+                {
+                    "title": "Gruppen",
+                    "icon": "shield_person",
+                    "link": reverse_lazy("admin:auth_group_changelist"),
+                    "permission": lambda r: r.user.has_perm("auth.view_group"),
+                },
+                {
+                    "title": "API-Schlüssel",
+                    "icon": "key",
+                    "link": reverse_lazy("admin:authtoken_tokenproxy_changelist"),
+                    "permission": lambda r: r.user.has_perm(
+                        "authtoken.view_tokenproxy"
+                    ),
+                },
+                {
+                    "title": "Anmeldesperren",
+                    "icon": "lock_person",
+                    "link": reverse_lazy("admin:axes_accessattempt_changelist"),
+                    "permission": lambda r: r.user.has_perm("axes.view_accessattempt"),
+                },
+                {
+                    "title": "Ereignisse",
+                    "icon": "campaign",
+                    "link": reverse_lazy("admin:core_ereignisregel_changelist"),
+                    "permission": lambda r: r.user.has_perm("core.view_ereignisregel"),
+                },
+            ],
+        )
