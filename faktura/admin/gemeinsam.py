@@ -73,8 +73,14 @@ class AktionNachDemSichern:
         return super().response_change(request, obj)  # type: ignore[misc]
 
     def _adresse_der_aktion(self, request, obj, pfad: str):
-        """URL der Detailaktion mit diesem Pfadsegment oder None."""
+        """URL der Detailaktion mit diesem Pfadsegment oder None.
+
+        None auch für Aktionen mit Dialog: Unfold rendert ihn nur als
+        htmx-Fragment, ein Redirect zeigte ihn als Seite ohne Layout.
+        """
         for aktion in self.get_actions_detail(request, obj.pk):  # type: ignore[attr-defined]
+            if aktion.dialog:
+                continue
             if aktion.path.strip('/') == pfad:
                 # ``action_name`` ist bereits der volle URL-Name
                 # ('faktura_angebot_detail_pdf').
