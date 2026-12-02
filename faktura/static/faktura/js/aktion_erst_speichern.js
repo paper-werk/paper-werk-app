@@ -17,6 +17,9 @@
  * Speichern fehl (Validierung), schließt er sich, und das Formular wird
  * normal gesendet, um die Fehler anzuzeigen.
  *
+ * Ausgenommen sind Aktionen mit Dialog (Link mit hx-get), weil Unfold ihren
+ * Dialog per htmx ins Modal lädt; siehe Klick-Handler.
+ *
  * Ohne Rückfrage, weil eine Aktion am Beleg immer den angezeigten Stand
  * meint. Verworfen: eine Rückfrage mit Erkennung von Änderungen.
  *
@@ -84,6 +87,14 @@
             ? ereignis.target.closest('a[href]')
             : null;
         if (!verweis) {
+            return;
+        }
+
+        /* Aktionen mit Dialog lädt Unfold per htmx ins Modal. Ein Redirect
+         * auf ihre URL lieferte nur das Dialogfragment als Seite ohne
+         * Layout (#171). Ungespeicherte Eingaben meldet danach Unfolds
+         * Warnung beim Verlassen der Seite (warn-unsaved-form). */
+        if (verweis.hasAttribute('hx-get')) {
             return;
         }
 

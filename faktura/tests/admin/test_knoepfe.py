@@ -14,6 +14,7 @@ from faktura import services
 from faktura.models import (
     Angebot,
     Auftrag,
+    Beleg,
     BelegStatus,
     BelegTyp,
     Rechnung,
@@ -439,9 +440,9 @@ class TestErstSichernDannDieAktion:
     Jede Detailaktion ist ein Link; ohne vorheriges Speichern arbeitet sie
     mit dem gespeicherten Stand und verwirft die Eingaben. Beim Versenden
     erhielte der Kunde ein PDF ohne die Korrektur, und der Beleg wäre
-    festgeschrieben. Aktionen mit Dialog laden ihn per htmx, ohne Warnung
-    des Browsers. Regression: Änderungen gingen beim Festschreiben eines
-    Angebots verloren.
+    festgeschrieben. Ausgenommen sind Aktionen mit Dialog, weil Unfold ihn
+    nur als htmx-Fragment rendert. Regression: Änderungen gingen beim
+    Festschreiben eines Angebots verloren.
 
     Geprüft wird der Server: ``_danach`` führt zur richtigen URL und öffnet
     nur Aktionen, die der Benutzer ausführen darf. Das Abfangen des Klicks
@@ -478,20 +479,30 @@ class TestErstSichernDannDieAktion:
         """
         assert self._adresse(angebot, 'ausgedacht', chefin, rf) is None
 
+    def test_keine_aktion_mit_dialog(self, angebot, chefin, rf):
+        """Eine Aktion mit Dialog ist kein Ziel nach dem Speichern.
+
+        Regression #171: Der Redirect auf „Duplizieren“ zeigte den Dialog als
+        Seite ohne Layout.
+        """
+        assert self._adresse(angebot, 'duplizieren', chefin, rf) is None
+
     def test_keine_aktion_die_gerade_nicht_erlaubt_ist(self, angebot, chefin,
                                                        rf):
         """``_danach`` öffnet keine aktuell unzulässige Aktion.
 
-        „Wieder öffnen" gibt es nur am festgeschriebenen Beleg. Geprüft wird
+        „Erneut versenden" gibt es nur am versendeten Beleg. Geprüft wird
         gegen ``get_actions_detail``, dieselbe Liste, die die Buttons samt
         Rechten und Zustand bestimmt, damit keine zweite Liste nötig ist.
         """
-        assert self._adresse(angebot, 'wieder-oeffnen', chefin, rf) is None
+        assert self._adresse(angebot, 'erneut-versenden', chefin, rf) is None
 
         services.beleg_festschreiben(beleg_id=angebot.pk)
+        Beleg.objects.filter(pk=angebot.pk).update(versendet_am=timezone.now())
         angebot.refresh_from_db()
 
-        assert self._adresse(angebot, 'wieder-oeffnen', chefin, rf) is not None
+        assert self._adresse(
+            angebot, 'erneut-versenden', chefin, rf) is not None
 
     def test_gesichert_wird_und_dann_geht_es_weiter(self, buero, angebot):
         """Das Formular wird gespeichert, danach folgt der Redirect zur
