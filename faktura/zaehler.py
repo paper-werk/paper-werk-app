@@ -34,3 +34,10 @@ def schlussentwuerfe(request) -> str:
 def teilschlussentwuerfe(request) -> str:
     """Zähler im eingeklappten Abschnitt, sichtbar, wenn er geöffnet ist."""
     return _entwuerfe(Rechnungsart.TEILSCHLUSS)
+
+
+def mahnungsentwuerfe(request) -> str:
+    """Zahl der Mahnungsentwürfe, leer bei 0."""
+    anzahl = Beleg.objects.filter(
+        typ=BelegTyp.MAHNUNG, status=BelegStatus.ENTWURF).count()
+    return str(anzahl) if anzahl else ''
