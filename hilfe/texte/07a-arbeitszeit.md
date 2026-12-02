@@ -55,6 +55,50 @@ Jede Änderung wird festgehalten: „Weitere … › Verlauf“ zeigt, wer wann
 welchen Wert geändert hat. Löschen darf nur, wer die Arbeitszeit aller
 verwaltet.
 
+## Monatsliste {#monatsliste}
+
+„Zeiterfassung › Monatsliste“ zeigt die Arbeitszeit eines Monats. Mit ‹ und ›
+blättern Sie zwischen den Monaten.
+
+Ohne besonderes Recht sehen Sie Ihre eigene Liste. Wer die Arbeitszeit
+aller verwaltet, sieht zuerst die Übersicht aller Personen mit Tagen,
+Arbeitszeit, Stunden als Dezimalzahl und Zahl der Befunde; ein Klick auf
+den Namen oder die Auswahl oben öffnet die Liste einer Person.
+
+Die Liste einer Person enthält jeden Kalendertag des Monats mit Beginn,
+Ende, Pause und Dauer, Wochenenden grau, darunter die Monatssumme. Ein Klick
+auf das Datum öffnet den Arbeitstag.
+
+### Befunde
+
+| Befund | Bedeutung |
+|---|---|
+| nach Frist erfasst | Der Tag wurde später als sieben Kalendertage nach dem Arbeitstag angelegt. Im Baugewerbe und für Minijobs ist die Arbeitszeit spätestens am siebten Kalendertag aufzuzeichnen (§ 17 MiLoG). |
+| ohne Ende | Ein vergangener Tag hat kein Ende. Er zählt mit 0 Stunden. |
+
+Befunde verhindern keine Eingabe und keine Übergabe.
+
+### Übergabe an DATEV LODAS {#lodas}
+
+In der Übersicht steht unter „Übergabe an DATEV LODAS“ der Download der
+Importdatei für den angezeigten Monat. Die Datei enthält je Person die
+Stunden des Monats als Dezimalzahl unter der Lohnart für Arbeitsstunden.
+Die Kanzlei liest sie in LODAS ein.
+
+Voraussetzungen unter „Stammdaten › Firma“, Abschnitt „Übergabe an DATEV
+LODAS“: Beraternummer, Mandantennummer und Lohnart, alle von der Kanzlei.
+Fehlt eine Angabe, steht statt des Downloads ein Verweis dorthin.
+
+In der Datei fehlen Personen ohne Personalnummer und Personen, deren
+Personalnummer mehr als fünf Ziffern hat; die Seite nennt sie unter „Nicht
+in der Datei“.
+
+LODAS fügt die Stunden zu den vorhandenen Buchungen des Monats hinzu. Wird
+derselbe Monat zweimal übergeben, stehen die Stunden doppelt in der
+Abrechnung. Übergeben Sie jeden Monat einmal, nachdem alle Tage
+vollständig sind. Vor der ersten Übergabe mit der Kanzlei einen Testimport
+vereinbaren.
+
 ## Terminal {#terminal}
 
 Das Terminal ist ein Tablet oder PC in Halle oder Werkstatt, an dem jede

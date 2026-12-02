@@ -1,0 +1,88 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Übersicht aller Personen eines Monats und Übergabe an LODAS
+   (arbeitszeit/views.py, arbeitszeit/lodas.py). {% endcomment %}
+
+{% block content %}
+{% include "admin/_eigene_stile.html" %}
+{% include "arbeitszeit/_monatskopf.html" %}
+
+<div class="grid grid-cols-1 gap-4 mb-8 md:grid-cols-3">
+  {% component "admin/_kennzahl.html" with titel="Arbeitszeit gesamt" icon="schedule" %}
+    <div class="pw-kennzahl-wert">{{ gesamt }} Std.</div>
+    <div class="pw-kennzahl-text">Alle Personen, {{ monat.name }}.</div>
+  {% endcomponent %}
+  {% component "admin/_kennzahl.html" with titel="Personen" icon="group" %}
+    <div class="pw-kennzahl-wert">{{ zeilen|length }}</div>
+    <div class="pw-kennzahl-text">mit Arbeitszeit im Monat.</div>
+  {% endcomponent %}
+  {% component "admin/_kennzahl.html" with titel="Befunde" icon="report" warnung=befunde %}
+    <div class="pw-kennzahl-wert{% if befunde %} pw-rot{% endif %}">{{ befunde }}</div>
+    <div class="pw-kennzahl-text">Tage nach Frist erfasst oder ohne Ende.</div>
+  {% endcomponent %}
+</div>
+
+<div class="mb-8">
+{% component "unfold/components/card.html" with title="Personen" %}
+  {% if zeilen %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+        <thead>
+          <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+            <th class="font-medium pb-2 pr-4 text-left">Person</th>
+            <th class="font-medium pb-2 pr-4 text-left">Personalnummer</th>
+            <th class="font-medium pb-2 pr-4 text-right">Tage</th>
+            <th class="font-medium pb-2 pr-4 text-right">Arbeitszeit</th>
+            <th class="font-medium pb-2 pr-4 text-right">Stunden</th>
+            <th class="font-medium pb-2 text-right">Befunde</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for z in zeilen %}
+            <tr class="border-b border-base-200 dark:border-base-800">
+              <td class="py-3 pr-4">
+                <a href="?monat={{ monat.text }}&person={{ z.summe.person.pk }}"
+                   class="font-medium text-primary-600 hover:underline dark:text-primary-500">{{ z.name }}</a>
+              </td>
+              <td class="py-3 pr-4">{{ z.summe.person.personalnummer|default:"–" }}</td>
+              <td class="py-3 pr-4 text-right">{{ z.summe.arbeitstage }}</td>
+              <td class="py-3 pr-4 text-right font-semibold text-font-important-light dark:text-font-important-dark">{{ z.dauer }}</td>
+              <td class="py-3 pr-4 text-right">{{ z.stunden }}</td>
+              <td class="py-3 text-right {% if z.summe.befunde %}font-medium text-red-600 dark:text-red-500{% endif %}">{{ z.summe.befunde|default:"" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">Keine Arbeitszeit in {{ monat.name }}.</p>
+  {% endif %}
+{% endcomponent %}
+</div>
+
+{% component "unfold/components/card.html" with title="Übergabe an DATEV LODAS" %}
+  {% if fehlende_angaben %}
+    <p class="font-medium text-red-600 dark:text-red-500">Es fehlen: {{ fehlende_angaben|join:", " }}.</p>
+    <a href="{{ firma_url }}" class="text-primary-600 text-sm hover:underline dark:text-primary-500">In den Firmendaten eintragen &rarr;</a>
+  {% else %}
+    <div class="flex flex-wrap items-center gap-4">
+      <a href="{% url 'arbeitszeit_lodas' %}?monat={{ monat.text }}"
+         class="bg-primary-600 font-medium px-4 py-2 rounded-default text-white hover:bg-primary-700">
+        LODAS-Datei {{ monat.name }} herunterladen
+      </a>
+      <span class="text-font-subtle-light text-sm dark:text-font-subtle-dark">
+        Stunden je Person als Monatssumme. Je Monat nur einmal übergeben.
+      </span>
+    </div>
+    {% if ausgelassen %}
+      <div class="mt-4 text-sm">
+        <div class="font-medium text-red-600 dark:text-red-500">Nicht in der Datei:</div>
+        <ul class="list-disc ml-5">
+          {% for a in ausgelassen %}<li>{{ a.name }}: {{ a.grund }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endcomponent %}
+{% endblock %}

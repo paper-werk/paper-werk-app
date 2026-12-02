@@ -34,6 +34,14 @@ class ArbeitszeitConfig(AppConfig):
                 'rang': 10,
             },
             {
+                'title': 'Monatsliste',
+                'icon': 'calendar_month',
+                'link': reverse_lazy('arbeitszeit_monatsliste'),
+                'permission': lambda r: r.user.has_perm(
+                    'arbeitszeit.view_arbeitstag'),
+                'rang': 15,
+            },
+            {
                 'title': 'Terminal',
                 'icon': 'tablet',
                 'link': reverse_lazy('arbeitszeit_terminal'),
@@ -52,4 +60,10 @@ class ArbeitszeitConfig(AppConfig):
             path('zeiterfassung/terminal/<int:pk>/',
                  admin.site.admin_view(views.person),
                  name='arbeitszeit_terminal_person'),
+            path('admin/zeiterfassung/monatsliste/',
+                 admin.site.admin_view(views.monatsliste),
+                 name='arbeitszeit_monatsliste'),
+            path('admin/zeiterfassung/monatsliste/lodas/',
+                 admin.site.admin_view(views.lodas_datei),
+                 name='arbeitszeit_lodas'),
         ])

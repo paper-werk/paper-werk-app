@@ -78,6 +78,8 @@ Rechte auswählbar.
 | Eigene Arbeitszeit korrigieren | zusätzlich Arbeitstag: ändern |
 | Arbeitszeit aller sehen und erfassen | Arbeitstag: ansehen, anlegen, ändern; „Kann die Arbeitszeit aller Personen verwalten“ |
 | Arbeitstage löschen | zusätzlich Arbeitstag: löschen |
+| Eigene Monatsliste | Arbeitstag: ansehen |
+| Monatsliste aller, LODAS-Datei | Arbeitstag: ansehen; „Kann die Arbeitszeit aller Personen verwalten“ |
 | Terminal betreiben | „Kann am Terminal Kommen und Gehen für alle erfassen“ |
 
 ### Rechnung

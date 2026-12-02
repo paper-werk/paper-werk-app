@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Monatsliste einer Person: jeder Kalendertag mit Beginn, Ende,
+   Pause, Dauer und Befunden (arbeitszeit/monat.py). {% endcomment %}
+
+{% block content %}
+{% include "admin/_eigene_stile.html" %}
+{% include "arbeitszeit/_monatskopf.html" %}
+
+<div class="grid grid-cols-1 gap-4 mb-8 md:grid-cols-3">
+  {% component "admin/_kennzahl.html" with titel="Arbeitszeit" icon="schedule" %}
+    <div class="pw-kennzahl-wert">{{ summe }} Std.</div>
+    <div class="pw-kennzahl-text">{{ stunden }} Stunden als Dezimalzahl.</div>
+  {% endcomponent %}
+  {% component "admin/_kennzahl.html" with titel="Arbeitstage" icon="event_available" %}
+    <div class="pw-kennzahl-wert">{{ liste.arbeitstage }}</div>
+    <div class="pw-kennzahl-text">Tage mit Eintrag in {{ monat.name }}.</div>
+  {% endcomponent %}
+  {% component "admin/_kennzahl.html" with titel="Befunde" icon="report" warnung=liste.anzahl_befunde %}
+    <div class="pw-kennzahl-wert{% if liste.anzahl_befunde %} pw-rot{% endif %}">{{ liste.anzahl_befunde }}</div>
+    <div class="pw-kennzahl-text">Tage nach Frist erfasst oder ohne Ende.</div>
+  {% endcomponent %}
+</div>
+
+{% component "unfold/components/card.html" with title=monat.name %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+      <thead>
+        <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+          <th class="font-medium pb-2 pr-4 text-left">Tag</th>
+          <th class="font-medium pb-2 pr-4 text-right">Beginn</th>
+          <th class="font-medium pb-2 pr-4 text-right">Ende</th>
+          <th class="font-medium pb-2 pr-4 text-right">Pause</th>
+          <th class="font-medium pb-2 pr-4 text-right">Dauer</th>
+          <th class="font-medium pb-2 text-left">Befund</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for z in liste.zeilen %}
+          <tr class="border-b border-base-100 dark:border-base-800 {% if z.wochenende %}bg-base-50 dark:bg-base-900{% endif %}">
+            <td class="py-2 pr-4 whitespace-nowrap {% if z.wochenende %}text-font-subtle-light dark:text-font-subtle-dark{% endif %}">
+              {% if z.tag %}
+                <a href="{% url 'admin:arbeitszeit_arbeitstag_change' z.tag.pk %}" class="text-primary-600 hover:underline dark:text-primary-500">{{ z.wochentag }} {{ z.datum|date:"d.m." }}</a>
+              {% else %}{{ z.wochentag }} {{ z.datum|date:"d.m." }}{% endif %}
+            </td>
+            {% if z.tag %}
+              <td class="py-2 pr-4 text-right">{{ z.tag.beginn|time:"G:i" }}</td>
+              <td class="py-2 pr-4 text-right">{{ z.tag.ende|time:"G:i"|default:"–" }}</td>
+              <td class="py-2 pr-4 text-right">{{ z.tag.pause }}</td>
+              <td class="py-2 pr-4 text-right font-medium">{% if z.tag.ende %}{{ z.tag.dauer }}{% endif %}</td>
+              <td class="py-2 text-red-600 dark:text-red-500">{{ z.befunde|join:", " }}</td>
+            {% else %}
+              <td colspan="5"></td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td class="pt-3 pr-4 font-semibold" colspan="4">Summe {{ monat.name }}</td>
+          <td class="pt-3 pr-4 text-right font-semibold text-font-important-light dark:text-font-important-dark">{{ summe }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+{% endcomponent %}
+{% endblock %}
