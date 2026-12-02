@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 162 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 165 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -393,12 +393,15 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 
 ## M. Arbeitszeit
 
-`arbeitszeit/models.py`, `arbeitszeit/admin.py`
+`arbeitszeit/models.py`, `arbeitszeit/admin.py`, `arbeitszeit/monat.py`, `arbeitszeit/lodas.py`
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
 | R-193 | Dauer eines Arbeitstags | Ende minus Beginn minus Pause in ganzen Minuten, Sekunden zählen nicht. **Ohne Ende 0**, weil die Person noch anwesend ist. Gespeichert in `save()` | `models.dauer_in_minuten`, `Arbeitstag.save` | `+` |
 | R-194 | Arbeitszeit einer Auswahl | Summe von R-193 über alle gefilterten Tage, über alle Seiten der Liste, ungerundet | `ArbeitstagAdmin.changelist_view` | `+` |
+| R-195 | Monatssumme einer Person | Summe von R-193 über die Tage vom 1. bis zum letzten des Monats; Tage ohne Ende zählen 0 | `Monatsliste.summe_minuten`, `monat.monatssummen` | `+` |
+| R-196 | Befunde eines Arbeitstags | „nach Frist erfasst“: angelegt (Ortszeit) **später als sieben Kalendertage** nach dem Datum; „ohne Ende“: vergangener Tag ohne Ende. Hinweis, keine Sperre | `monat.befunde` | `+` |
+| R-197 | Stunden für LODAS | R-195 in Minuten durch 60, **einmal** kaufmännisch auf zwei Nachkommastellen, mit Dezimalkomma | `lodas.stunden` | `+` |
 
 ## Regeln für Änderungen
 

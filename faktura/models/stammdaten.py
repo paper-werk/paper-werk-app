@@ -9,7 +9,11 @@ nur der Navigation.
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import EmailValidator, MinValueValidator
+from django.core.validators import (
+    EmailValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models, transaction
 from django.utils import timezone
 from sequences import get_next_value
@@ -116,6 +120,22 @@ class Firma(models.Model):
     pause_vorgabe_minuten = models.PositiveSmallIntegerField(
         'Übliche Pause (Minuten)', default=30,
         help_text='Vorbelegung der Pause beim Erfassen der Arbeitszeit.',
+    )
+    # Übergabe der Arbeitszeit an DATEV LODAS als ASCII-Datei
+    # (``arbeitszeit/lodas.py``). Die Nummern vergibt die Kanzlei.
+    datev_beraternummer = models.CharField(
+        'Beraternummer', max_length=7, blank=True, default='',
+        validators=[RegexValidator(r'^\d{4,7}$', '4 bis 7 Ziffern.')],
+    )
+    datev_mandantennummer = models.CharField(
+        'Mandantennummer', max_length=5, blank=True, default='',
+        validators=[RegexValidator(r'^\d{1,5}$', '1 bis 5 Ziffern.')],
+    )
+    lohnart_arbeitszeit = models.CharField(
+        'Lohnart für Arbeitsstunden', max_length=4, blank=True, default='',
+        validators=[RegexValidator(r'^\d{1,4}$', '1 bis 4 Ziffern.')],
+        help_text='Nummer der Lohnart in LODAS, unter der die Stunden des '
+                  'Monats übergeben werden. Legt die Kanzlei fest.',
     )
     terminal_pin = models.BooleanField(
         'PIN am Terminal abfragen', default=False,

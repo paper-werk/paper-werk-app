@@ -1,0 +1,36 @@
+{% comment %} Kopf der Monatsliste: Titel, Monat mit Blättern, bei Bedarf die
+   Personenauswahl. Erwartet monat, titel_person (optional), personen,
+   person. {% endcomment %}
+<div class="flex flex-wrap items-center gap-4 justify-between mb-6">
+  <div>
+    <div class="font-semibold text-2xl text-font-important-light dark:text-font-important-dark">
+      Monatsliste{% if name %} · {{ name }}{% endif %}
+    </div>
+    <p class="mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+      {% if name %}Arbeitszeit je Tag{% if person.personalnummer %}, Personalnummer {{ person.personalnummer }}{% endif %}.
+      {% else %}Arbeitszeit aller Personen und Übergabe an das Lohnprogramm.{% endif %}
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3">
+    {% if personen %}
+      <form method="get" class="flex items-center gap-2">
+        <input type="hidden" name="monat" value="{{ monat.text }}">
+        <select name="person" onchange="this.form.submit()"
+                class="border border-base-200 rounded-default px-3 py-2 text-sm bg-white dark:bg-base-900 dark:border-base-700">
+          <option value="">Alle Personen</option>
+          {% for p in personen %}
+            <option value="{{ p.pk }}" {% if p.pk == person.pk %}selected{% endif %}>{{ p.get_full_name|default:p.username }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    {% endif %}
+    <div class="flex items-center border border-base-200 rounded-default dark:border-base-700">
+      <a href="?monat={{ monat.vorher.text }}{% if person and darf_alle %}&person={{ person.pk }}{% endif %}"
+         class="px-3 py-2 text-primary-600 dark:text-primary-500" aria-label="Vormonat">‹</a>
+      <span class="font-medium px-3 py-2 whitespace-nowrap">{{ monat.name }}</span>
+      <a href="?monat={{ monat.nachher.text }}{% if person and darf_alle %}&person={{ person.pk }}{% endif %}"
+         class="px-3 py-2 text-primary-600 dark:text-primary-500" aria-label="Folgemonat">›</a>
+    </div>
+  </div>
+</div>

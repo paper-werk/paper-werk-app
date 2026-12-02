@@ -96,6 +96,12 @@ class FirmaAdmin(Kopfleiste, unfold_admin.ModelAdmin):
             'description': 'Je Mahnstufe, in EUR, ohne Umsatzsteuer.',
         }),
         ('Arbeitszeit', {'fields': ['pause_vorgabe_minuten', 'terminal_pin']}),
+        ('Übergabe an DATEV LODAS', {
+            'fields': [('datev_beraternummer', 'datev_mandantennummer'),
+                       'lohnart_arbeitszeit'],
+            'description': 'Für die Importdatei der Arbeitszeit. Die Angaben '
+                           'gibt die Kanzlei vor.',
+        }),
         ('Texte', {'fields': ['standard_fusstext'], 'classes': ['collapse']}),
     ]
 

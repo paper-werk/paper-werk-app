@@ -157,3 +157,8 @@ class Arbeitstag(MitVersion):
     def dauer(self) -> str:
         """Die Dauer als ``h:mm``."""
         return dauer_zeigen(self.dauer_minuten)
+
+    @property
+    def pause(self) -> str:
+        """Die Pause als ``h:mm``."""
+        return dauer_zeigen(self.pause_minuten)

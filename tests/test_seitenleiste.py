@@ -101,6 +101,7 @@ ERWARTET = [
         True,
         [
             ("Arbeitstage", "badge", "admin:arbeitszeit_arbeitstag_changelist"),
+            ("Monatsliste", "calendar_month", "arbeitszeit_monatsliste"),
             ("Terminal", "tablet", "arbeitszeit_terminal"),
         ],
     ),
