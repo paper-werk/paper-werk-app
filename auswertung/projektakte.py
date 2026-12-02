@@ -14,6 +14,7 @@ wie auf Startseite und Rechnung.
 """
 
 import json
+from decimal import Decimal
 
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
@@ -116,6 +117,9 @@ def akte(request, pk):
 
     if darf_zahlen_sehen:
         zusammenhang.update(_zahlen(projekt))
+        zusammenhang['kostensatz_url'] = (
+            reverse('admin:erfassung_kostensatz_changelist')
+            if request.user.has_perm('erfassung.view_kostensatz') else '')
 
     # Die Projektliste verlinkt auf das Formular, die Spalte "Akte" auf
     # diese Seite.
@@ -188,18 +192,25 @@ def _belegzeilen(projekt, darf_zahlen_sehen: bool) -> list[dict]:
 def _zahlen(projekt) -> dict:
     """Kennzahlen des Vorhabens mit Hinweis auf unbewertete Stunden.
 
-    Über ``projektergebnis``, damit die Zahlen nach derselben Regel
-    entstehen wie auf der Startseite.
+    Über ``projektergebnisse`` mit nur diesem Projekt, damit die Zahlen
+    nach derselben Regel entstehen wie auf der Startseite und die
+    unbewerteten Minuten nur dieses Projekt betreffen.
     """
-    ergebnis = ergebnisse.projektergebnis(projekt)
+    uebersicht = ergebnisse.projektergebnisse(
+        nur_laufende=False, projekte=[projekt.pk])
+    ergebnis = uebersicht.je_projekt().get(projekt.pk)
     if ergebnis is None:
         return {'ergebnis': None, 'kennzahlen': []}
 
     ertrag = controlling.projektertrag(ergebnis)
     staffel = controlling.projektdeckungsbeitrag(ergebnis)
+    ohne_kostensatz = (
+        f'{formate.menge(Decimal(uebersicht.minuten_ohne_satz) / 60)} Std '
+        f'ohne Kostensatz' if uebersicht.minuten_ohne_satz else '')
 
     return {
         'ergebnis': ergebnis,
+        'ohne_kostensatz': ohne_kostensatz,
         'ertrag': ertrag,
         'staffel': staffel,
         'kostenstruktur': _kostenstruktur(ergebnis),
@@ -239,8 +250,10 @@ def _zahlen(projekt) -> dict:
             {
                 'titel': 'Kosten',
                 'wert': euro(ergebnis.kosten),
-                'hinweis': f'Eigene Arbeit {geld(ergebnis.personalkosten)} €, '
-                           f'zugekauft {geld(ergebnis.fremdkosten)} €.',
+                'hinweis': (f'Eigene Arbeit {geld(ergebnis.personalkosten)} €, '
+                            f'zugekauft {geld(ergebnis.fremdkosten)} €.'
+                            + (f' {ohne_kostensatz}.' if ohne_kostensatz
+                               else '')),
                 'icon': 'payments',
             },
             {

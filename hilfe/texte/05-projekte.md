@@ -109,8 +109,10 @@ Darunter die Abschnitte:
 - **Auftrag und Nachträge**: erst ab dem ersten Nachtrag; woraus sich die
   Auftragssumme zusammensetzt, mit Verweis auf jede Auftragsakte.
 - **Erfasste Stunden je Monat**.
-- **Wohin der Leistungswert fließt** und **Vom Leistungswert zum
-  Ergebnis**: die Rechnung hinter dem Ergebnis.
+- **Aufteilung Leistungswert** und **Ergebnis**: die Rechnung hinter dem
+  Ergebnis. Fehlt einer Person für erfasste Stunden der Kostensatz, steht
+  dort „8 Std ohne Kostensatz“; diese Stunden zählen mit 0 € als eigene
+  Arbeit.
 - **Belege**: alle Belege des Projekts mit Datum, Art, Nummer, Betreff,
   Status und Betrag; ein Klick öffnet den Beleg.
 - **Erfasste Leistung**: je Person und je Leistung, mit „Alle Zeilen
