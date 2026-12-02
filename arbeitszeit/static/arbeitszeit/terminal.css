@@ -234,7 +234,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
 }
 .aktion span { margin-left: 0.4rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .aktion--kommen { background: var(--blau-600); }
-.aktion--gehen { background: var(--blau-900); }
+.aktion--gehen { background: var(--blau-700); }
 .aktion:disabled { opacity: 0.4; }
 
 .erledigt {
@@ -246,3 +246,17 @@ main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
 }
 .erledigt .leise { display: block; }
 .erledigt .summe { grid-column: 1 / -1; font-weight: 700; }
+
+/* Korrektur des letzten Schritts, deutlich kleiner als Kommen und Gehen. */
+.korrektur-schalter, .korrektur-knopf {
+  align-self: center;
+  padding: 0.7rem 1.4rem;
+  border: 1px solid var(--blau-200);
+  border-radius: 0.6rem;
+  background: var(--karte);
+  color: var(--blau-700);
+  font-weight: 600;
+}
+.korrektur-knopf:disabled { opacity: 0.4; }
+.korrektur { display: flex; flex-direction: column; gap: 1rem; }
+.korrektur[hidden], [hidden] { display: none; }

@@ -45,7 +45,6 @@
 
   var formular = document.querySelector('[data-buchen]');
   if (!formular) { return; }
-  var knopf = formular.querySelector('button[type=submit]');
 
   // Pause in Viertelstunden.
   var wert = formular.querySelector('[data-pause-wert]');
@@ -58,14 +57,29 @@
     });
   });
 
-  // PIN über Tasten; der Knopf wird ab vier Ziffern frei.
+  // „Korrektur“ zeigt Zifferntasten und Knopf, wenn die PIN sonst nicht
+  // abgefragt wird.
+  var schalter = formular.querySelector('[data-korrektur-schalter]');
+  if (schalter) {
+    schalter.addEventListener('click', function () {
+      formular.querySelectorAll('[data-korrektur]').forEach(function (el) {
+        el.hidden = false;
+      });
+      schalter.hidden = true;
+    });
+  }
+
+  // PIN über Tasten; Knöpfe, die eine PIN brauchen, werden ab vier Ziffern
+  // frei. Es gibt höchstens eine sichtbare Tastatur.
   var pin = formular.querySelector('[data-pin-wert]');
   if (pin) {
     var punkte = formular.querySelector('[data-pin-anzeige]');
     var zeigen = function () {
       punkte.textContent = pin.value ? '•'.repeat(pin.value.length) : 'PIN eingeben';
       punkte.classList.toggle('voll', !!pin.value);
-      knopf.disabled = pin.value.length < 4;
+      formular.querySelectorAll('[data-braucht-pin]').forEach(function (k) {
+        k.disabled = pin.value.length < 4;
+      });
     };
     formular.querySelectorAll('[data-ziffer]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -80,8 +94,13 @@
     zeigen();
   }
 
-  // Doppeltes Tippen sendet nur einmal.
+  // Doppeltes Tippen sendet nur einmal. Das Abschalten folgt nach dem
+  // Absenden, damit der Wert des gedrückten Knopfs mitgeht.
   formular.addEventListener('submit', function () {
-    setTimeout(function () { knopf.disabled = true; }, 0);
+    setTimeout(function () {
+      formular.querySelectorAll('button[type=submit]').forEach(function (k) {
+        k.disabled = true;
+      });
+    }, 0);
   });
 })();

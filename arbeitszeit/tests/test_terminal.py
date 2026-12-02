@@ -226,3 +226,55 @@ def test_pin_wird_als_hash_gespeichert(verwaltung, hans):
     verwaltung.post(adresse, daten)
     hans.refresh_from_db()
     assert hans.pin == ''
+
+
+# ── Korrektur ─────────────────────────────────────────────────────────────
+
+def test_korrektur_entfernt_zuerst_das_ende(hans):
+    terminal.kommen(hans, um(7))
+    terminal.gehen(hans, 30, um(16))
+    terminal.korrigieren(hans, TAG)
+    tag = Arbeitstag.objects.get()
+    assert (tag.beginn, tag.ende, tag.pause_minuten, tag.dauer_minuten) == (
+        time(7), None, 0, 0)
+
+
+def test_korrektur_nach_kommen_entfernt_den_tag(hans):
+    terminal.kommen(hans, um(7))
+    terminal.korrigieren(hans, TAG)
+    assert not Arbeitstag.objects.exists()
+    assert Arbeitstag.history.filter(history_type='-').count() == 1
+
+
+def test_korrektur_ohne_eintrag_wird_abgelehnt(hans):
+    with pytest.raises(terminal.TerminalFehler):
+        terminal.korrigieren(hans, TAG)
+
+
+def test_korrektur_nur_fuer_heute(hans):
+    terminal.kommen(hans, um(7))
+    with pytest.raises(terminal.TerminalFehler):
+        terminal.korrigieren(hans, date(2026, 12, 3))
+    assert Arbeitstag.objects.exists()
+
+
+def test_korrektur_verlangt_immer_die_pin(geraet, hans):
+    """Auch ohne PIN-Abfrage beim Buchen."""
+    hans.pin = make_password('4711')
+    hans.save()
+    geraet.post(seite(hans), {'aktion': 'kommen'})
+    assert geraet.post(seite(hans), {'aktion': 'korrektur'}).status_code == 400
+    assert geraet.post(seite(hans), {'aktion': 'korrektur',
+                                     'pin': '1234'}).status_code == 400
+    assert Arbeitstag.objects.exists()
+
+    antwort = geraet.post(seite(hans), {'aktion': 'korrektur', 'pin': '4711'})
+    assert antwort.status_code == 302
+    assert not Arbeitstag.objects.exists()
+
+
+def test_korrektur_ohne_hinterlegte_pin_nicht_moeglich(geraet, hans):
+    geraet.post(seite(hans), {'aktion': 'kommen'})
+    assert geraet.post(seite(hans), {'aktion': 'korrektur',
+                                     'pin': '4711'}).status_code == 400
+    assert Arbeitstag.objects.exists()
