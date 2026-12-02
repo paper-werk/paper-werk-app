@@ -1,6 +1,6 @@
 # Arbeitszeit
 
-Unter „Arbeitszeit“ steht, wann jede Person gearbeitet hat: Beginn, Ende
+Unter „Zeiterfassung“ steht, wann jede Person gearbeitet hat: Beginn, Ende
 und Pause je Tag. Die Arbeitszeit ist Grundlage für den Lohn. Sie ist
 getrennt von der Projektzeit in der [Erfassung](#erfassungszeile), die
 Stunden einem Projekt und einer Auftragsposition zuordnet und Grundlage für

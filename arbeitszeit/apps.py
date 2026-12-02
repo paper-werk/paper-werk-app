@@ -15,8 +15,10 @@ class ArbeitszeitConfig(AppConfig):
         erweiterungen.fachliche_app('arbeitszeit')
 
         # Eigener Abschnitt nach "Leistung" (rang 30): Arbeitszeit ist
-        # Grundlage für den Lohn und keine Leistung am Projekt.
-        erweiterungen.menue('Arbeitszeit', collapsible=True, rang=35, eintraege=[
+        # Grundlage für den Lohn und keine Leistung am Projekt. Der Titel
+        # "Zeiterfassung" ist das Wort, unter dem Betriebe die Funktion
+        # suchen.
+        erweiterungen.menue('Zeiterfassung', collapsible=True, rang=35, eintraege=[
             {
                 'title': 'Arbeitstage',
                 'icon': 'badge',

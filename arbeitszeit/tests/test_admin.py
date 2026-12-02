@@ -160,3 +160,26 @@ def test_neu_hinzufuegen_belegt_person_und_folgetag_vor(leitung, kollege):
     vorbelegt = folgemaske.context['adminform'].form.initial
     assert str(vorbelegt['benutzer']) == str(kollege.pk)
     assert vorbelegt['datum'] == '03.12.2026'
+
+
+def test_personenfilter_zeigt_namen(leitung, kollege, django_user_model):
+    """Voller Name statt Benutzername; nur Personen mit Einträgen."""
+    anna = django_user_model.objects.create_user(
+        username='anna@example.invalid', first_name='Anna', last_name='Adler')
+    django_user_model.objects.create_user(username='ohne-eintrag')
+    for person in (kollege, anna):
+        Arbeitstag.objects.create(benutzer=person, datum=TAG,
+                                  beginn=time(7, 0))
+    antwort = leitung.get(LISTE)
+    filter_ = next(f for f in antwort.context['cl'].filter_specs
+                   if getattr(f, 'field_path', '') == 'benutzer')
+    assert filter_.lookup_choices == [(anna.pk, 'Anna Adler'),
+                                      (kollege.pk, 'Karl Kollege')]
+
+
+def test_ohne_recht_kein_personenfilter(halle):
+    Arbeitstag.objects.create(benutzer=halle.person, datum=TAG,
+                              beginn=time(7, 0))
+    antwort = halle.get(LISTE)
+    assert not any(getattr(f, 'field_path', '') == 'benutzer'
+                   for f in antwort.context['cl'].filter_specs)

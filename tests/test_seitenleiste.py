@@ -96,7 +96,7 @@ ERWARTET = [
         ],
     ),
     (
-        "Arbeitszeit",
+        "Zeiterfassung",
         True,
         True,
         [

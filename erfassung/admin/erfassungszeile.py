@@ -34,6 +34,7 @@ from .abrechnen import AbrechnenMixin
 from .formular import FormularMixin
 from .gemeinsam import (
     LeistungsartFilter,
+    PersonenFilter,
     SortierFilter,
     ZeitraumFilter,
     ZustandFilter,
@@ -73,7 +74,7 @@ class ErfassungszeileAdmin(
     list_filter = [SortierFilter, ZeitraumFilter, ZustandFilter,
                    ('projekt__kunde', AutocompleteSelectFilter),
                    ('projekt', AutocompleteSelectFilter), LeistungsartFilter,
-                   'leistung', 'benutzer']
+                   'leistung', ('benutzer', PersonenFilter)]
     # Autocomplete-Filter senden nicht selbst ab.
     list_filter_submit = True
     date_hierarchy = 'datum'

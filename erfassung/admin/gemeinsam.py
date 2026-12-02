@@ -117,6 +117,25 @@ class ZeitraumFilter(admin.SimpleListFilter):
         return queryset
 
 
+class PersonenFilter(admin.RelatedOnlyFieldListFilter):
+    """Filter nach Person mit vollem Namen ("Anna Weber") an Stelle von
+    ``str(benutzer)``, also des Benutzernamens, der bei Anmeldung über das
+    Verzeichnis die E-Mail-Adresse ist.
+
+    Nur Personen mit Einträgen im sichtbaren Bestand, sortiert nach
+    Nachname.
+    """
+
+    def field_choices(self, field, request, model_admin):
+        vorhanden = (model_admin.get_queryset(request)
+                     .values_list(f'{self.field_path}__pk', flat=True)
+                     .distinct())
+        personen = (field.remote_field.model.objects
+                    .filter(pk__in=vorhanden)
+                    .order_by('last_name', 'first_name', 'username'))
+        return [(person.pk, personenname(person)) for person in personen]
+
+
 class LeistungsartFilter(admin.SimpleListFilter):
     """Filter nach Zeit, Menge oder Pauschale, der Erfassungsart der Einheit
     von Auftrags- oder Katalogposition."""

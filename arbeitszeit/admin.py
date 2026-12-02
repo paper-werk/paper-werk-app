@@ -15,7 +15,11 @@ from unfold import admin as unfold_admin
 from core.adminhilfen import GeschichteZumLesen, Kopfleiste, Suchauswahl
 from core.optimistic_locking import VersionAdminMixin
 from erfassung.admin.formular import UhrzeitWidget
-from erfassung.admin.gemeinsam import PersonenAuswahl, ZeitraumFilter
+from erfassung.admin.gemeinsam import (
+    PersonenAuswahl,
+    PersonenFilter,
+    ZeitraumFilter,
+)
 from erfassung.formate import dauer_zeigen, personenname
 from faktura.models import Firma
 
@@ -38,7 +42,7 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
                       GeschichteZumLesen, unfold_admin.ModelAdmin):
     list_display = ['tag', 'person', 'beginn', 'ende', 'pause', 'dauer']
     list_display_links = ['tag']
-    list_filter = [ZeitraumFilter, 'benutzer']
+    list_filter = [ZeitraumFilter, ('benutzer', PersonenFilter)]
     date_hierarchy = 'datum'
     list_select_related = ['benutzer']
     search_fields = ['benutzer__first_name', 'benutzer__last_name',
@@ -68,7 +72,8 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
     def get_list_filter(self, request):
         if self._darf_alle(request):
             return self.list_filter
-        return [f for f in self.list_filter if f != 'benutzer']
+        return [f for f in self.list_filter
+                if not (isinstance(f, tuple) and f[0] == 'benutzer')]
 
     def get_search_fields(self, request):
         """Suche nach Personen nur, wo es mehrere gibt."""
