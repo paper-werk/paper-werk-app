@@ -34,7 +34,12 @@ from unfold.forms import (
     UserChangeForm,
     UserCreationForm,
 )
-from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget, UnfoldAdminSelectWidget
+from unfold.widgets import (
+    UnfoldAdminCheckboxSelectMultipleWidget,
+    UnfoldAdminPasswordWidget,
+    UnfoldAdminSelectWidget,
+    UnfoldBooleanSwitchWidget,
+)
 
 from . import erweiterungen, webhooks
 from .adminhilfen import Kopfleiste, weitere
@@ -96,12 +101,13 @@ class BenutzerAendernForm(UserChangeForm):
 
     neue_pin = forms.RegexField(
         label='Neue PIN', required=False, regex=r'^\d{4,6}$',
-        widget=forms.PasswordInput(render_value=False,
-                                   attrs={'autocomplete': 'new-password',
-                                          'inputmode': 'numeric'}),
+        # Wie die übrigen Felder gestaltet, Eingabe als Punkte.
+        widget=UnfoldAdminPasswordWidget(attrs={'autocomplete': 'new-password',
+                                                'inputmode': 'numeric'}),
         error_messages={'invalid': '4 bis 6 Ziffern.'},
     )
-    pin_entfernen = forms.BooleanField(label='PIN entfernen', required=False)
+    pin_entfernen = forms.BooleanField(label='PIN entfernen', required=False,
+                                       widget=UnfoldBooleanSwitchWidget)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
