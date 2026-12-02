@@ -79,4 +79,5 @@ class SichtMixin:
         """
         if self._darf_fremde(request):
             return self.list_filter
-        return [f for f in self.list_filter if f != 'benutzer']
+        return [f for f in self.list_filter
+                if not (isinstance(f, tuple) and f[0] == 'benutzer')]

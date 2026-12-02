@@ -110,6 +110,14 @@ class Firma(models.Model):
         default=Decimal('2.50'), validators=[MinValueValidator(Decimal('0'))],
     )
 
+    #: Vorbelegung der Pause in der Arbeitszeit (``arbeitszeit``). Hier,
+    #: weil es genau eine eigene Firma gibt und sie die Einstellungen des
+    #: Betriebs trägt.
+    pause_vorgabe_minuten = models.PositiveSmallIntegerField(
+        'Übliche Pause (Minuten)', default=30,
+        help_text='Vorbelegung der Pause beim Erfassen der Arbeitszeit.',
+    )
+
     class Meta:
         verbose_name = 'Firma'
         verbose_name_plural = 'Firma'

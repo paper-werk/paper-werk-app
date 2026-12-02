@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+{% comment %} Summe der Arbeitszeit der gefilterten Tage über der Liste,
+   berechnet in ArbeitstagAdmin.changelist_view über cl.queryset. {% endcomment %}
+{% block result_list %}
+  {% if zeitsumme %}
+    <p class="mb-4 text-font-default-light text-sm dark:text-font-default-dark">
+      Arbeitszeit im angezeigten Zeitraum:
+      <strong class="font-semibold text-font-important-light dark:text-font-important-dark">
+        {{ zeitsumme }}
+      </strong>
+      Stunden
+    </p>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

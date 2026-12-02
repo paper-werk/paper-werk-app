@@ -3,6 +3,8 @@
 ::
 
     core  <--  faktura  <--  erfassung  <--  auswertung
+                                    ^
+                                    +----  arbeitszeit
 
 Eine App importiert nur Apps links von ihr. ``paperwerk`` (Settings,
 URLs) ist ausgenommen, weil das Projektpaket alle Apps einbindet.
@@ -24,6 +26,7 @@ ERLAUBT_FUER = {
     'core': set(),
     'faktura': {'core'},
     'erfassung': {'core', 'faktura'},
+    'arbeitszeit': {'core', 'faktura', 'erfassung'},
     'auswertung': {'core', 'faktura', 'erfassung'},
 }
 

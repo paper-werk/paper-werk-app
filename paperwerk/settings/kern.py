@@ -13,7 +13,7 @@ Aufruf (wie im zweiten Job von ``.github/workflows/pruefen.yml``)::
     DJANGO_SETTINGS_MODULE=paperwerk.settings.kern uv run python manage.py check
     DJANGO_SETTINGS_MODULE=paperwerk.settings.kern uv run python manage.py \
         makemigrations --check --dry-run
-    DJANGO_SETTINGS_MODULE=paperwerk.settings.kern uv run pytest core faktura erfassung
+    DJANGO_SETTINGS_MODULE=paperwerk.settings.kern uv run pytest core faktura erfassung arbeitszeit
 """
 
 import os

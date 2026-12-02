@@ -101,4 +101,4 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
 
       - name: Tests (nur Kern)
-        run: uv run pytest -q core faktura erfassung
+        run: uv run pytest -q core faktura erfassung arbeitszeit

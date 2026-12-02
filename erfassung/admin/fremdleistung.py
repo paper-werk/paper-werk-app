@@ -61,6 +61,7 @@ from .gemeinsam import (
     AuftragspositionsAuswahl,
     AuftragspositionsWidget,
     FremdleistungsPositionsAuswahl,
+    PersonenFilter,
     _rechnungsadresse,
     entwuerfe_fuer,
     entwurfsname_von,
@@ -796,7 +797,7 @@ class KostensatzAdmin(Kopfleiste, unfold_admin.ModelAdmin):
 
     list_display = ['person', 'gueltig_ab', 'satz_anzeige', 'notiz']
     list_display_links = ['person', 'gueltig_ab']
-    list_filter = ['benutzer']
+    list_filter = [('benutzer', PersonenFilter)]
     ordering = ['benutzer', '-gueltig_ab']
     date_hierarchy = 'gueltig_ab'
 

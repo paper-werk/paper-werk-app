@@ -69,6 +69,7 @@ def rollenrechte(db):
     """Setzt die Gruppenrechte wie bei einer Installation."""
     call_command('faktura_rechte', stdout=StringIO())
     call_command('erfassung_rechte', stdout=StringIO())
+    call_command('arbeitszeit_rechte', stdout=StringIO())
 
 
 @pytest.fixture

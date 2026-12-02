@@ -95,6 +95,9 @@ INSTALLED_APPS = [
     # faktura.Projekt; für eine eigenständige Auslieferung müssten Projekt
     # und Kunde in eine gemeinsame App.
     'erfassung',
+    # Arbeitszeit je Person und Tag (Beginn, Ende, Pause) für den Lohn,
+    # getrennt von der Projektzeit in erfassung.
+    'arbeitszeit',
     # Startseite, Controlling, Akten über faktura und erfassung.
     'auswertung',
     # Bedienungsanleitung unter /hilfe/ und als PDF. Nicht optional, weil
@@ -118,8 +121,8 @@ INSTALLED_APPS += env.list('PAPERWERK_ZUSATZAPPS', default=[])
 # --- Weglassbare Apps -------------------------------------------------------
 #
 # Kern heißen die Apps, die sich nicht abschalten lassen: ``core``,
-# ``faktura``, ``erfassung`` und ``hilfe``. Sie tragen die GoBD-Pflichten
-# (docs/entscheidungen.md, Grundsätze). Optional ist nur ``auswertung``.
+# ``faktura``, ``erfassung``, ``arbeitszeit`` und ``hilfe``. Sie tragen die
+# GoBD-Pflichten (docs/entscheidungen.md, Grundsätze). Optional ist nur ``auswertung``.
 # PAPERWERK_OHNE_APPS wird gegen eine Allowlist geprüft; ein Eintrag wie
 # "PAPERWERK_OHNE_APPS=faktura" verhindert den Start mit
 # ImproperlyConfigured.
