@@ -186,7 +186,7 @@
 
       {% if kostenstruktur %}
         <div class="lg:w-2/5">
-          {% component "unfold/components/card.html" with title="Wohin der Leistungswert fließt" %}
+          {% component "unfold/components/card.html" with title="Aufteilung Leistungswert" %}
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
               {% comment %} Canvas direkt im Template, weil Unfold nur bar, line und
                  cohort als Komponenten liefert. Aufbau wie dort: app.js
@@ -238,7 +238,7 @@
 
       {# ---- Die Staffel ---- #}
       <div class="grow min-w-0">
-        {% component "unfold/components/card.html" with title="Vom Leistungswert zum Ergebnis" %}
+        {% component "unfold/components/card.html" with title="Ergebnis" %}
           <div class="pw-staffel">
             {% for stufe in wasserfall %}
               <div class="pw-stufe">
@@ -265,6 +265,12 @@
             {% if staffel.db2_quote is not None %}({{ staffel.db2_quote }} %){% endif %}.
             Ohne Gemeinkosten (Miete, Geräte, Versicherung, Verwaltung).
           </p>
+          {% if ohne_kostensatz %}
+            <p class="mt-2 text-red-600 text-xs dark:text-red-500">
+              {{ ohne_kostensatz }}{% if kostensatz_url %} &middot;
+                <a href="{{ kostensatz_url }}" class="font-medium underline">Kostensätze pflegen</a>{% endif %}
+            </p>
+          {% endif %}
         {% endcomponent %}
       </div>
     </div>

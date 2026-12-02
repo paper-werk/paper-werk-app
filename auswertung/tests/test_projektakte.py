@@ -515,7 +515,6 @@ class TestDerRingUndDieStaffel:
         inhalt = als_buchhalterin.get(_akte(akte_gefuellt)).content.decode()
 
         assert 'data-type="doughnut"' in inhalt
-        assert 'Wohin der Leistungswert' in inhalt
 
     def test_die_legende_nennt_jeden_anteil_im_klartext(
             self, als_buchhalterin, akte_gefuellt):
@@ -532,7 +531,6 @@ class TestDerRingUndDieStaffel:
 
         assert 'Deckungsbeitrag I' in inhalt
         assert 'Deckungsbeitrag II' in inhalt
-        assert 'Vom Leistungswert zum Ergebnis' in inhalt
 
     def test_der_wasserfall_setzt_jede_stufe_an_ihren_platz(
             self, als_buchhalterin, akte_gefuellt):
@@ -578,6 +576,41 @@ class TestDerRingUndDieStaffel:
         inhalt = als_buchhalterin.get(_akte(projekt)).content.decode()
 
         assert 'data-type="doughnut"' not in inhalt
+
+
+class TestFehlenderKostensatz:
+    """Stunden ohne Kostensatz zählen mit 0 € als eigene Arbeit; die Akte
+    nennt sie, weil das Ergebnis sonst ohne Befund zu hoch ist (#173)."""
+
+    def test_stunden_ohne_satz_werden_genannt(
+            self, als_buchhalterin, akte_gefuellt, ingenieurin):
+        Kostensatz.objects.filter(benutzer=ingenieurin).delete()
+
+        antwort = als_buchhalterin.get(_akte(akte_gefuellt))
+
+        assert antwort.context['ergebnis'].personalkosten == 0
+        assert antwort.context['ohne_kostensatz']
+
+    def test_mit_satz_kein_befund(self, als_buchhalterin, akte_gefuellt):
+        antwort = als_buchhalterin.get(_akte(akte_gefuellt))
+
+        assert antwort.context['ohne_kostensatz'] == ''
+
+    def test_stunden_anderer_projekte_zaehlen_nicht(
+            self, als_buchhalterin, akte_gefuellt, stunde, kunde):
+        """Unbewertete Stunden eines anderen Projekts betreffen diese Akte
+        nicht."""
+        ohne = User.objects.create_user(username='ohne', password='x')
+        anderes = Projekt.objects.create(
+            nummer='2026-999', bezeichnung='Anderes', kunde=kunde)
+        erfassung_services.zeile_erfassen(
+            projekt=anderes, leistung=stunde, benutzer=ohne,
+            beschreibung='Fremd', datum=date(2026, 8, 10),
+            von=time(8, 0), bis=time(10, 0))
+
+        antwort = als_buchhalterin.get(_akte(akte_gefuellt))
+
+        assert antwort.context['ohne_kostensatz'] == ''
 
 
 class TestDerEffektiveStundensatz:
