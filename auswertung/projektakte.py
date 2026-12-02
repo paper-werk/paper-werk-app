@@ -307,9 +307,9 @@ def _kostenstruktur(ergebnis) -> str | None:
 def _kostenlegende(ergebnis) -> list[dict]:
     """Legende neben dem Ring mit Beträgen.
 
-    Der Grünton des dritten Segments liegt auf weißem Grund knapp unter dem
-    für Farbe allein nötigen Kontrast. Zulässig ist er, weil die Legende
-    jeden Anteil als Zahl nennt.
+    Helles Petrol und Bernstein liegen auf weißem Grund unter dem für Farbe
+    allein nötigen Kontrast. Zulässig, weil die Legende jeden Anteil als
+    Zahl nennt.
     """
     gesamt = ergebnis.leistungswert
     zeilen = [

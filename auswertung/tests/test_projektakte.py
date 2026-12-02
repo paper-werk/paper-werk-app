@@ -519,8 +519,8 @@ class TestDerRingUndDieStaffel:
 
     def test_die_legende_nennt_jeden_anteil_im_klartext(
             self, als_buchhalterin, akte_gefuellt):
-        """Die Legende nennt jeden Anteil als Betrag, weil der Grünton allein
-        nicht genug Kontrast hat."""
+        """Die Legende nennt jeden Anteil als Betrag, weil helles Petrol
+        und Bernstein allein nicht genug Kontrast haben."""
         inhalt = als_buchhalterin.get(_akte(akte_gefuellt)).content.decode()
 
         for titel in ('Eigene Arbeit', 'Zugekauft', 'Ergebnis'):
