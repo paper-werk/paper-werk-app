@@ -71,8 +71,9 @@ def uebersicht(request):
 
 
 def person(request, pk):
-    """Kommen oder Gehen einer Person, mit PIN, wenn die Firma sie
-    verlangt. Nach dem Buchen zurück zu den Kacheln mit Bestätigung."""
+    """Kommen, Gehen oder Korrektur des letzten Schritts einer Person. Die
+    PIN gilt beim Buchen, wenn die Firma sie verlangt, bei der Korrektur
+    immer. Danach zurück zu den Kacheln mit Bestätigung."""
     _zugang(request)
     mensch = get_object_or_404(terminal.personen(), pk=pk)
     mit_pin = terminal.pin_abfragen()
@@ -80,10 +81,12 @@ def person(request, pk):
 
     if request.method == 'POST':
         try:
-            if mit_pin:
-                terminal.pin_pruefen(mensch, request.POST.get('pin', ''))
             aktion = request.POST.get('aktion')
-            if aktion == 'kommen':
+            if mit_pin or aktion == 'korrektur':
+                terminal.pin_pruefen(mensch, request.POST.get('pin', ''))
+            if aktion == 'korrektur':
+                text = f'{personenname(mensch)}: {terminal.korrigieren(mensch)}'
+            elif aktion == 'kommen':
                 tag = terminal.kommen(mensch)
                 text = f'{personenname(mensch)}: Kommen {tag.beginn:%H:%M}'
             elif aktion == 'gehen':
@@ -116,8 +119,9 @@ def person(request, pk):
         'pause': pause,
         'pause_anzeige': dauer_zeigen(pause),
         'mit_pin': mit_pin,
+        'hat_pin': bool(mensch.pin),
         'ohne_pin': mit_pin and not mensch.pin,
-        'gesperrt': mit_pin and terminal.gesperrt(mensch),
+        'gesperrt': terminal.gesperrt(mensch),
         'fehler': fehler,
     }, status=400 if fehler else 200)
 

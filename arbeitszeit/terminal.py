@@ -8,8 +8,10 @@ Minute abgeschnitten, damit die Uhr des Geräts keine Rolle spielt.
 Am Terminal stehen alle aktiven Benutzer mit Personalnummer. Erfasst wird
 nur der heutige Tag; Korrekturen erfolgen in der Liste „Arbeitstage“.
 
-Mit ``Firma.terminal_pin`` weist sich jede Person mit ihrer PIN aus
-(``User.pin``, Hash wie ein Passwort). Nach ``FEHLVERSUCHE`` falschen
+Mit ``Firma.terminal_pin`` weist sich jede Person beim Buchen mit ihrer PIN
+aus (``User.pin``, Hash wie ein Passwort). Die Korrektur des letzten
+Schritts (``korrigieren``) verlangt die PIN immer, damit nur die Person
+selbst eine fremde Fehlbuchung zurücknimmt. Nach ``FEHLVERSUCHE`` falschen
 Eingaben ist die Person ``SPERRE`` Sekunden am Terminal gesperrt; der Zähler
 liegt im Cache ``drosselung``, den alle Worker teilen.
 """
@@ -168,3 +170,28 @@ def gehen(person, pause_minuten: int,
     tag.full_clean()
     tag.save()
     return tag
+
+
+@transaction.atomic
+def korrigieren(person, datum=None) -> str:
+    """Nimmt den letzten Schritt des heutigen Tages zurück: ein erfasstes
+    Ende wird entfernt (die Person ist wieder anwesend), sonst der ganze
+    Tag (die Person ist abwesend). Gibt den Text der Bestätigung zurück.
+
+    Nur am selben Tag; ältere Tage korrigiert die Person in der Liste oder
+    das Büro. Die Änderungsgeschichte hält den Schritt fest.
+    """
+    datum = datum or timezone.localdate()
+    tag = (Arbeitstag.objects.select_for_update()
+           .filter(benutzer=person, datum=datum).first())
+    if tag is None:
+        raise TerminalFehler('Für heute ist nichts erfasst.')
+    if tag.ende is not None:
+        text = f'Gehen {tag.ende:%H:%M} entfernt'
+        tag.ende = None
+        tag.pause_minuten = 0
+        tag.save()
+    else:
+        text = f'Kommen {tag.beginn:%H:%M} entfernt'
+        tag.delete()
+    return text

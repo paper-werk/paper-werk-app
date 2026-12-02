@@ -25,16 +25,20 @@
         <div><span class="leise">Pause</span> {{ stand.tag.pause_minuten }} Min.</div>
         <div class="summe"><span class="leise">Arbeitszeit</span> {{ stand.tag.dauer }} Std.</div>
       </div>
-      <p class="leise mitte">Korrekturen im Büro.</p>
+    {% endif %}
+
+    {% if gesperrt %}
+      <div class="fehler">Zu viele falsche PINs. In 15 Minuten wieder versuchen oder im Büro melden.</div>
     {% elif ohne_pin %}
       <div class="fehler">Keine PIN hinterlegt. Im Büro eine PIN festlegen lassen.</div>
-    {% elif gesperrt %}
-      <div class="fehler">Zu viele falsche PINs. In 15 Minuten wieder versuchen oder im Büro melden.</div>
     {% else %}
+      {% comment %} Ein Formular für Buchen und Korrektur; welcher Knopf
+         gedrückt wurde, steht in ``aktion``. Mit PIN-Abfrage stehen die
+         Zifferntasten immer da, sonst erst nach „Korrektur“, weil nur die
+         Korrektur die PIN verlangt. {% endcomment %}
       <form method="post" class="buchen" data-buchen>
         {% csrf_token %}
         {% if stand.zustand == 'anwesend' %}
-          <input type="hidden" name="aktion" value="gehen">
           <div class="pause">
             <span class="leise">Pause</span>
             <button type="button" class="rund" data-pause="-15" aria-label="15 Minuten weniger">−</button>
@@ -42,25 +46,30 @@
             <button type="button" class="rund" data-pause="15" aria-label="15 Minuten mehr">+</button>
             <input type="hidden" name="pause" value="{{ pause }}" data-pause-wert>
           </div>
-        {% else %}
-          <input type="hidden" name="aktion" value="kommen">
         {% endif %}
 
-        {% if mit_pin %}
-          <input type="hidden" name="pin" value="" data-pin-wert>
-          <div class="pin-anzeige" data-pin-anzeige aria-label="PIN">PIN eingeben</div>
-          <div class="ziffern">
-            {% for z in "123456789" %}<button type="button" data-ziffer="{{ z }}">{{ z }}</button>{% endfor %}
-            <button type="button" data-ziffer="loeschen" aria-label="Löschen">⌫</button>
-            <button type="button" data-ziffer="0">0</button>
-            <span></span>
-          </div>
-        {% endif %}
+        {% if mit_pin %}{% include "arbeitszeit/terminal/_ziffern.html" %}{% endif %}
 
         {% if stand.zustand == 'anwesend' %}
-          <button class="aktion aktion--gehen" type="submit" {% if mit_pin %}disabled{% endif %}>Gehen <span data-uhr>{{ uhrzeit }}</span></button>
-        {% else %}
-          <button class="aktion aktion--kommen" type="submit" {% if mit_pin %}disabled{% endif %}>Kommen <span data-uhr>{{ uhrzeit }}</span></button>
+          <button class="aktion aktion--gehen" type="submit" name="aktion" value="gehen" {% if mit_pin %}disabled data-braucht-pin{% endif %}>Gehen <span data-uhr>{{ uhrzeit }}</span></button>
+        {% elif stand.zustand == 'offen' %}
+          <button class="aktion aktion--kommen" type="submit" name="aktion" value="kommen" {% if mit_pin %}disabled data-braucht-pin{% endif %}>Kommen <span data-uhr>{{ uhrzeit }}</span></button>
+        {% endif %}
+
+        {% if stand.tag %}
+          {% if hat_pin %}
+            {% if not mit_pin %}
+              <button type="button" class="korrektur-schalter" data-korrektur-schalter>Korrektur</button>
+              <div class="korrektur" data-korrektur hidden>
+                {% include "arbeitszeit/terminal/_ziffern.html" %}
+              </div>
+            {% endif %}
+            <button class="korrektur-knopf" type="submit" name="aktion" value="korrektur" disabled data-braucht-pin {% if not mit_pin %}hidden data-korrektur{% endif %}>
+              {% if stand.zustand == 'gegangen' %}Gehen {{ stand.tag.ende|time:"G:i" }} entfernen{% else %}Kommen {{ stand.tag.beginn|time:"G:i" }} entfernen{% endif %}
+            </button>
+          {% else %}
+            <p class="leise mitte">Korrektur nur mit PIN. Ohne PIN im Büro.</p>
+          {% endif %}
         {% endif %}
       </form>
     {% endif %}
