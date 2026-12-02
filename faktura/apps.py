@@ -136,6 +136,8 @@ class FakturaConfig(AppConfig):
                     "icon": "notification_important",
                     "link": reverse_lazy("admin:faktura_mahnung_changelist"),
                     "permission": lambda r: r.user.has_perm("faktura.view_mahnung"),
+                    "badge": "faktura.zaehler.mahnungsentwuerfe",
+                    "badge_variant": "primary",
                 },
                 {
                     "title": "Zahlungseingänge",

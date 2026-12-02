@@ -214,12 +214,13 @@ def test_der_zaehler_nennt_die_entwuerfe(client, verwalterin):
 @pytest.mark.django_db
 def test_jede_rechnungsart_zaehlt_ihre_eigenen_entwuerfe(client, verwalterin):
     """Zähler je Rechnungsart, auch an Abschlags-, Schluss- und
-    Teilschlussrechnungen.
+    Teilschlussrechnungen und an Mahnungen.
 
     Getrennt je Art: Zwei Abschlagsentwürfe zählen bei
     "Abschlagsrechnungen". Gelesen in der Reihenfolge der Seitenleiste
-    (Rechnungen, Abschlag, Schluss, eingeklappter Teilschluss). Die
-    Teilschlussrechnung wird direkt angelegt, ohne Abnahme.
+    (Rechnungen, Abschlag, Schluss, Mahnung, eingeklappter Teilschluss).
+    Teilschlussrechnung und Mahnung werden direkt angelegt, ohne Abnahme
+    und ohne gemahnte Rechnung.
     """
     import re
 
@@ -244,5 +245,9 @@ def test_jede_rechnungsart_zaehlt_ihre_eigenen_entwuerfe(client, verwalterin):
         rechnungsart=Rechnungsart.TEILSCHLUSS,
         kunde=kunde,
     )
+    for _ in range(4):
+        Beleg.objects.create(
+            typ=BelegTyp.MAHNUNG, status=BelegStatus.ENTWURF, kunde=kunde
+        )
 
-    assert zaehler() == ["2", "3", "1"]
+    assert zaehler() == ["2", "3", "4", "1"]
