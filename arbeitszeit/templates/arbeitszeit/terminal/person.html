@@ -68,7 +68,7 @@
               {% if stand.zustand == 'gegangen' %}Gehen {{ stand.tag.ende|time:"G:i" }} entfernen{% else %}Kommen {{ stand.tag.beginn|time:"G:i" }} entfernen{% endif %}
             </button>
           {% else %}
-            <p class="leise mitte">Korrektur nur mit PIN. Ohne PIN im Büro.</p>
+            <p class="leise mitte">Keine PIN hinterlegt. Für Korrekturen im Büro eine PIN festlegen lassen.</p>
           {% endif %}
         {% endif %}
       </form>
