@@ -117,6 +117,11 @@ class Firma(models.Model):
         'Übliche Pause (Minuten)', default=30,
         help_text='Vorbelegung der Pause beim Erfassen der Arbeitszeit.',
     )
+    terminal_pin = models.BooleanField(
+        'PIN am Terminal abfragen', default=False,
+        help_text='Am Terminal der Zeiterfassung gibt jede Person nach dem '
+                  'Namen ihre PIN ein. Die PIN wird beim Benutzer festgelegt.',
+    )
 
     class Meta:
         verbose_name = 'Firma'

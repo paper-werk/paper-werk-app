@@ -1,13 +1,14 @@
 """Benutzermodell des Projekts und Ereignisregeln.
 
-``User`` verhält sich wie Djangos ``User`` und hat als einziges eigenes Feld
-die Personalnummer. Es existiert, weil sich ``AUTH_USER_MODEL`` nachträglich
+``User`` verhält sich wie Djangos ``User`` und hat als eigene Felder
+Personalnummer und PIN. Es existiert, weil sich ``AUTH_USER_MODEL`` nachträglich
 kaum ändern lässt; so bleibt etwa die Anmeldung per E-Mail möglich.
 
-Die Personalnummer steht am Benutzer, weil die Person in Erfassung und
-Arbeitszeit das Benutzerkonto ist und die Nummer die Arbeitszeit dem Lohn
-zuordnet. Weitere fachliche Daten (Telefon, Kürzel) gehören in ein Profil
-mit ``OneToOneField``, das sich wieder entfernen lässt.
+Personalnummer und PIN stehen am Benutzer, weil die Person in Erfassung und
+Arbeitszeit das Benutzerkonto ist, die Nummer die Arbeitszeit dem Lohn
+zuordnet und die PIN die Person am Terminal ausweist. Weitere fachliche
+Daten (Telefon, Kürzel) gehören in ein Profil mit ``OneToOneField``, das sich
+wieder entfernen lässt.
 """
 
 import secrets
@@ -24,6 +25,11 @@ class User(AbstractUser):
         'Personalnummer', max_length=20, blank=True, default='',
         help_text='Wie im Lohnprogramm, für die Übergabe der Arbeitszeit.',
     )
+    #: Hash einer PIN aus Ziffern, wie ein Passwort (``make_password``). Für
+    #: die Anmeldung am Terminal der Zeiterfassung; dieselbe PIN ist für
+    #: weitere Geräte ohne eigenes Konto vorgesehen.
+    pin = models.CharField('PIN', max_length=128, blank=True, default='',
+                           editable=False)
 
     class Meta(AbstractUser.Meta):
         constraints = [

@@ -78,6 +78,7 @@ Rechte auswählbar.
 | Eigene Arbeitszeit korrigieren | zusätzlich Arbeitstag: ändern |
 | Arbeitszeit aller sehen und erfassen | Arbeitstag: ansehen, anlegen, ändern; „Kann die Arbeitszeit aller Personen verwalten“ |
 | Arbeitstage löschen | zusätzlich Arbeitstag: löschen |
+| Terminal betreiben | „Kann am Terminal Kommen und Gehen für alle erfassen“ |
 
 ### Rechnung
 
@@ -137,6 +138,7 @@ Rechte auswählbar.
 | paper-werk-buero | Belege, Stammdaten, Controlling, eigene Zeiten und eigene Arbeitszeit | Rolle oder von Hand |
 | paper-werk-projektleitung | Wie Büro, dazu Einkauf, Kostensätze, Zeiten und Arbeitszeit aller | Rolle oder von Hand |
 | paper-werk-arbeitszeit | Nur die eigene Arbeitszeit | Rolle oder von Hand |
+| paper-werk-terminal | Konto des Terminals: Kommen und Gehen für alle | Von Hand, nicht an Personen |
 | paper-werk-superuser | Kennzeichnet die Administratorrolle; ohne eigene Rechte | Rolle |
 | Faktura Dienst | Technischer Zugang, liest Belege und Stammdaten | Nicht an Personen vergeben |
 | Belegübernahme | Technischer Zugang für Eingangsrechnungen aus dem Archiv | Nicht an Personen vergeben |

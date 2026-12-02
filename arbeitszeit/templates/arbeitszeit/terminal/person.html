@@ -1,0 +1,68 @@
+{% extends "arbeitszeit/terminal/basis.html" %}
+{% block body_attrs %}data-rueckkehr="30"{% endblock %}
+{% block inhalt %}
+  <a class="zurueck" href="{% url 'arbeitszeit_terminal' %}">‹ Zurück</a>
+
+  <section class="person">
+    <div class="kopfzeile">
+      <span class="initialen gross">{{ initialen }}</span>
+      <div>
+        <h1>{{ name }}</h1>
+        <div class="leise">
+          {% if stand.zustand == 'anwesend' %}da seit {{ stand.tag.beginn|time:"G:i" }}
+          {% elif stand.zustand == 'gegangen' %}heute erfasst
+          {% else %}noch nicht da{% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+
+    {% if stand.zustand == 'gegangen' %}
+      <div class="erledigt">
+        <div><span class="leise">Beginn</span> {{ stand.tag.beginn|time:"G:i" }}</div>
+        <div><span class="leise">Ende</span> {{ stand.tag.ende|time:"G:i" }}</div>
+        <div><span class="leise">Pause</span> {{ stand.tag.pause_minuten }} Min.</div>
+        <div class="summe"><span class="leise">Arbeitszeit</span> {{ stand.tag.dauer }} Std.</div>
+      </div>
+      <p class="leise mitte">Korrekturen im Büro.</p>
+    {% elif ohne_pin %}
+      <div class="fehler">Keine PIN hinterlegt. Im Büro eine PIN festlegen lassen.</div>
+    {% elif gesperrt %}
+      <div class="fehler">Zu viele falsche PINs. In 15 Minuten wieder versuchen oder im Büro melden.</div>
+    {% else %}
+      <form method="post" class="buchen" data-buchen>
+        {% csrf_token %}
+        {% if stand.zustand == 'anwesend' %}
+          <input type="hidden" name="aktion" value="gehen">
+          <div class="pause">
+            <span class="leise">Pause</span>
+            <button type="button" class="rund" data-pause="-15" aria-label="15 Minuten weniger">−</button>
+            <output data-pause-anzeige>{{ pause }} Min.</output>
+            <button type="button" class="rund" data-pause="15" aria-label="15 Minuten mehr">+</button>
+            <input type="hidden" name="pause" value="{{ pause }}" data-pause-wert>
+          </div>
+        {% else %}
+          <input type="hidden" name="aktion" value="kommen">
+        {% endif %}
+
+        {% if mit_pin %}
+          <input type="hidden" name="pin" value="" data-pin-wert>
+          <div class="pin-anzeige" data-pin-anzeige aria-label="PIN">PIN eingeben</div>
+          <div class="ziffern">
+            {% for z in "123456789" %}<button type="button" data-ziffer="{{ z }}">{{ z }}</button>{% endfor %}
+            <button type="button" data-ziffer="loeschen" aria-label="Löschen">⌫</button>
+            <button type="button" data-ziffer="0">0</button>
+            <span></span>
+          </div>
+        {% endif %}
+
+        {% if stand.zustand == 'anwesend' %}
+          <button class="aktion aktion--gehen" type="submit" {% if mit_pin %}disabled{% endif %}>Gehen <span data-uhr>{{ uhrzeit }}</span></button>
+        {% else %}
+          <button class="aktion aktion--kommen" type="submit" {% if mit_pin %}disabled{% endif %}>Kommen <span data-uhr>{{ uhrzeit }}</span></button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

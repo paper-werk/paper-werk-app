@@ -17,7 +17,7 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX, make_password
 from django.contrib.auth.models import Group
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -88,7 +88,20 @@ class BenutzerAendernForm(UserChangeForm):
     schon kein Verwalter sind, bleiben bearbeitbar. Die Prüfung liegt in
     ``clean()``, damit die Meldung im Formular erscheint; der Ausgangszustand
     wird aus der Datenbank gelesen.
+
+    ``neue_pin`` setzt die PIN fürs Terminal der Zeiterfassung (``User.pin``,
+    gespeichert als Hash). Leer lassen ändert nichts; angezeigt wird nur, ob
+    eine PIN hinterlegt ist.
     """
+
+    neue_pin = forms.RegexField(
+        label='Neue PIN', required=False, regex=r'^\d{4,6}$',
+        widget=forms.PasswordInput(render_value=False,
+                                   attrs={'autocomplete': 'new-password',
+                                          'inputmode': 'numeric'}),
+        error_messages={'invalid': '4 bis 6 Ziffern.'},
+    )
+    pin_entfernen = forms.BooleanField(label='PIN entfernen', required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -97,6 +110,19 @@ class BenutzerAendernForm(UserChangeForm):
             # Djangos Hilfetext ist in 6.1 nicht übersetzt und wiederholt die
             # Beschriftung des Links.
             self.fields['password'].help_text = ''
+        if 'neue_pin' in self.fields:
+            self.fields['neue_pin'].help_text = (
+                'PIN ist hinterlegt. Leer lassen, um sie zu behalten.'
+                if self.instance.pin else
+                'Keine PIN hinterlegt. 4 bis 6 Ziffern für das Terminal der '
+                'Zeiterfassung.')
+
+    def save(self, commit=True):
+        if self.cleaned_data.get('pin_entfernen'):
+            self.instance.pin = ''
+        elif self.cleaned_data.get('neue_pin'):
+            self.instance.pin = make_password(self.cleaned_data['neue_pin'])
+        return super().save(commit)
 
     def clean(self):
         daten = super().clean()
@@ -129,11 +155,12 @@ class UserAdmin(Kopfleiste, BaseUserAdmin, ModelAdmin):
     # verhindert.
     list_display = BaseUserAdmin.list_display + ('is_active',)
 
-    #: Djangos Abschnitte; die Personalnummer zu den persönlichen Angaben.
-    fieldsets = tuple(
-        (titel, {**optionen, 'fields': (*optionen['fields'], 'personalnummer')})
-        if 'first_name' in optionen['fields'] else (titel, optionen)
-        for titel, optionen in BaseUserAdmin.fieldsets
+    #: Djangos Abschnitte, nach den persönlichen Angaben die Zeiterfassung.
+    fieldsets = (
+        *BaseUserAdmin.fieldsets[:2],
+        ('Zeiterfassung', {'fields': ('personalnummer', 'neue_pin',
+                                      'pin_entfernen')}),
+        *BaseUserAdmin.fieldsets[2:],
     )
 
     def get_deleted_objects(self, objs, request):

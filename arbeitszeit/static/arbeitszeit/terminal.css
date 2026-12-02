@@ -1,0 +1,228 @@
+/* Terminal der Zeiterfassung: Tablet in Halle oder Werkstatt, quer oder
+   hoch. Große Flächen zum Tippen, Farben wie die Handyseite. */
+:root {
+  color-scheme: light;
+  --grund: #f3f4f6;
+  --karte: #fff;
+  --text: #111827;
+  --leise: #6b7280;
+  --rand: #d1d5db;
+  --akzent: #1d4ed8;
+  --ok: #047857;
+  --ok-hell: #d1fae5;
+  --fehler: #b91c1c;
+  --fehler-hell: #fee2e2;
+}
+
+* { box-sizing: border-box; }
+
+button { font: inherit; cursor: pointer; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--grund);
+  color: var(--text);
+  font: 20px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.leise { color: var(--leise); font-size: 0.85em; }
+.mitte { text-align: center; }
+
+.kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1.25rem 2rem 1rem;
+  background: var(--karte);
+  border-bottom: 1px solid var(--rand);
+}
+.titel { font-size: 1.4rem; font-weight: 700; }
+.uhr { text-align: right; }
+.uhrzeit {
+  font-size: 2.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+.frage { font-size: 1.2rem; font-weight: 600; color: var(--leise); margin: 0.5rem 0 1rem; }
+
+/* Kacheln */
+.kacheln {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+.kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 10rem;
+  padding: 1.4rem 1rem 1.2rem;
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--rand);
+  border-radius: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+.kachel:active { transform: scale(0.98); background: #f9fafb; }
+.kachel--anwesend { border-left-color: var(--ok); }
+.kachel--gegangen { opacity: 0.7; }
+.name { font-weight: 600; font-size: 1.15rem; text-align: center; }
+.zustand { font-size: 0.85rem; color: var(--leise); }
+.kachel--anwesend .zustand { color: var(--ok); font-weight: 600; }
+.punkt {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.initialen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: var(--akzent);
+  font-weight: 700;
+}
+.initialen.gross { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
+
+.leer, .fuss { text-align: center; margin-top: 2rem; }
+
+.bestaetigung {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--ok-hell);
+  color: var(--ok);
+  border: 1px solid var(--ok);
+  border-radius: 0.75rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  transition: opacity 0.6s;
+}
+.bestaetigung.weg { opacity: 0; }
+.haken {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+}
+
+/* Seite einer Person */
+.zurueck {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  margin: -0.5rem 0 0.75rem -1rem;
+  color: var(--akzent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.person {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 1rem;
+}
+.kopfzeile { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.kopfzeile h1 { margin: 0; font-size: 1.6rem; }
+
+.fehler {
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--fehler-hell);
+  color: var(--fehler);
+  border: 1px solid var(--fehler);
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
+
+.buchen { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.pause {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.pause output { min-width: 6rem; text-align: center; font-size: 1.4rem; font-weight: 600; }
+.rund {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--rand);
+  border-radius: 50%;
+  background: var(--grund);
+  color: var(--text);
+  font-size: 1.6rem;
+}
+
+.pin-anzeige {
+  min-height: 2.4rem;
+  text-align: center;
+  font-size: 1.3rem;
+  color: var(--leise);
+}
+.pin-anzeige.voll { color: var(--text); font-size: 1.6rem; letter-spacing: 0.6rem; }
+.ziffern {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+.ziffern button {
+  height: 4rem;
+  border: 1px solid var(--rand);
+  border-radius: 0.6rem;
+  background: var(--grund);
+  color: var(--text);
+  font-size: 1.6rem;
+}
+.ziffern button:active, .rund:active { background: var(--rand); }
+
+.aktion {
+  width: 100%;
+  padding: 1.4rem;
+  border: 0;
+  border-radius: 0.9rem;
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.aktion span { margin-left: 0.4rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.aktion--kommen { background: var(--ok); }
+.aktion--gehen { background: var(--akzent); }
+.aktion:disabled { opacity: 0.4; }
+
+.erledigt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.5rem;
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.erledigt .leise { display: block; }
+.erledigt .summe { grid-column: 1 / -1; font-weight: 700; }
