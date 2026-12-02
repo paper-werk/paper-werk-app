@@ -13,12 +13,12 @@
       {% for k in kacheln %}
         <li>
           <a class="kachel kachel--{{ k.zustand }}" href="{% url 'arbeitszeit_terminal_person' k.person.pk %}">
-            <span class="initialen">{{ k.initialen }}</span>
+            <span class="initialen">{{ k.initialen }}{% if k.zustand == 'gegangen' %}<span class="erfasst" aria-hidden="true">✓</span>{% endif %}</span>
             <span class="name">{{ k.name }}</span>
             <span class="zustand">
-              {% if k.zustand == 'anwesend' %}<span class="punkt"></span>da seit {{ k.tag.beginn|time:"G:i" }}
+              {% if k.zustand == 'anwesend' %}anwesend seit {{ k.tag.beginn|time:"G:i" }}
               {% elif k.zustand == 'gegangen' %}{{ k.tag.beginn|time:"G:i" }} bis {{ k.tag.ende|time:"G:i" }}
-              {% else %}noch nicht da{% endif %}
+              {% else %}abwesend{% endif %}
             </span>
           </a>
         </li>
