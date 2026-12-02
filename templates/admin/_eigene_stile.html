@@ -5,34 +5,35 @@
 
    ── Farben der Auswertungsdiagramme ──
 
-   Eigene Farben, weil Diagramme mit mehreren Reihen (eigene Arbeit, Zukauf,
-   Ergebnis) auch bei Farbsehschwäche unterscheidbar sein müssen.
+   Paper-Werk-Farben: Petrol aus der Primärfarbe (primary-600, -700, -400
+   und -300 in settings/unfold.py) und Bernstein (#E8A33D) wie auf
+   paper-werk.de. Das Ergebnis trägt den kräftigsten Ton, die Kosten die
+   helleren.
 
-   Die drei Töne halten im hellen und dunklen Theme den Mindestabstand unter
-   Deuteranopie und Tritanopie (Delta E >= 8 in OKLab, über alle Paare) und
-   liegen in einem Helligkeitsband, das auf hellem und dunklem Hintergrund
-   lesbar ist. Bei Änderung neu messen; die Reihenfolge gehört zur Messung.
+   Eigene Arbeit und Ergebnis unterscheiden sich in der Helligkeit, der
+   Zukauf im Farbton, damit die Reihen auch bei Farbsehschwäche
+   unterscheidbar bleiben.
 
-   Der Grünton hat auf Weiß knapp unter 3:1 Kontrast. Zulässig, weil jedes
-   Diagramm eine Legende mit Betrag hat und die Farbe nie allein die
-   Information trägt.
+   Helles Petrol und Bernstein haben auf Weiß, dunkles Petrol auf dunklem
+   Grund unter 3:1 Kontrast. Zulässig, weil jedes Diagramm eine Legende mit
+   Betrag hat und die Farbe nie allein die Information trägt.
 
    Als CSS-Variablen, weil Unfolds app.js ``var(--...)`` beim Zeichnen
    auflöst, auch in Listen; die Diagramme folgen so dem Theme.
 {% endcomment %}
 <style>
   :root {
-    --pw-reihe-1: #2a78d6;   /* Blau:   die eigene Arbeit */
-    --pw-reihe-2: #eb6834;   /* Orange: der Zukauf */
-    --pw-reihe-3: #1baf7a;   /* Grün:  was übrig bleibt */
+    --pw-reihe-1: #93bccd;   /* Helles Petrol: die eigene Arbeit */
+    --pw-reihe-2: #e8a33d;   /* Bernstein:     der Zukauf */
+    --pw-reihe-3: #3d6680;   /* Petrol:        was übrig bleibt */
     --pw-warnung: #d03b3b;   /* Rot:    nur wo etwas nicht trägt */
     --pw-gedaempft: #9ca3af; /* Grau:   Kontext, nie eine Aussage */
   }
 
   html.dark {
-    --pw-reihe-1: #3987e5;
-    --pw-reihe-2: #d95926;
-    --pw-reihe-3: #199e70;
+    --pw-reihe-1: #355469;
+    --pw-reihe-2: #d4922f;
+    --pw-reihe-3: #5f97b1;
     --pw-warnung: #e66767;
     --pw-gedaempft: #6b7280;
   }
