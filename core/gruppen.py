@@ -26,11 +26,16 @@ PROJEKTLEITUNG = 'paper-werk-projektleitung'
 #: weder Belege noch Projekte sehen.
 ARBEITSZEIT = 'paper-werk-arbeitszeit'
 
+#: Konto für das Terminal der Zeiterfassung (Tablet in Halle oder
+#: Werkstatt): Kommen und Gehen für alle, sonst nichts. Ein lokales Konto,
+#: keine Rolle im Verzeichnis.
+TERMINAL = 'paper-werk-terminal'
+
 #: Die Anmeldung setzt ``is_superuser``. Die Gruppe selbst hat keine Rechte;
 #: sie macht die Rolle im Admin sichtbar.
 SUPERUSER = 'paper-werk-superuser'
 
-ALLE = [BUERO, PROJEKTLEITUNG, ARBEITSZEIT, SUPERUSER]
+ALLE = [BUERO, PROJEKTLEITUNG, ARBEITSZEIT, TERMINAL, SUPERUSER]
 
 # Gruppen der Dienstzugänge (n8n), ohne Präfix. Ihre Rechte setzen
 # faktura_rechte und erfassung_rechte, jeweils für die eigene App.

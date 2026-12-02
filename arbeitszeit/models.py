@@ -19,6 +19,9 @@ from erfassung.formate import MINUTEN_JE_TAG, dauer_zeigen
 #: Recht, die Arbeitstage aller Personen zu sehen, anzulegen und zu ändern.
 RECHT_ALLE = 'arbeitszeit.alle_verwalten'
 
+#: Recht, am Terminal Kommen und Gehen für alle zu erfassen.
+RECHT_TERMINAL = 'arbeitszeit.terminal'
+
 
 def _minuten(uhrzeit) -> int:
     return uhrzeit.hour * 60 + uhrzeit.minute
@@ -92,6 +95,9 @@ class Arbeitstag(MitVersion):
             # Eigenes Recht, weil "Arbeitstage ändern" sonst Einblick in die
             # Arbeitszeit aller gäbe.
             ('alle_verwalten', 'Kann die Arbeitszeit aller Personen verwalten'),
+            # Für das Konto am Terminal: Kommen und Gehen für alle, nur
+            # heute, ohne Liste und Formular (arbeitszeit/terminal.py).
+            ('terminal', 'Kann am Terminal Kommen und Gehen für alle erfassen'),
         ]
         constraints = [
             models.UniqueConstraint(

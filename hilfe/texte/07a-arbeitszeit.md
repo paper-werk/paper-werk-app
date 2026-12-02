@@ -55,8 +55,67 @@ Jede Änderung wird festgehalten: „Weitere … › Verlauf“ zeigt, wer wann
 welchen Wert geändert hat. Löschen darf nur, wer die Arbeitszeit aller
 verwaltet.
 
+## Terminal {#terminal}
+
+Das Terminal ist ein Tablet oder PC in Halle oder Werkstatt, an dem jede
+Person Kommen und Gehen in wenigen Sekunden erfasst. Es öffnet sich unter
+„Zeiterfassung › Terminal“ oder direkt unter `/zeiterfassung/terminal/`.
+
+### Einrichten
+
+1. Unter „Verwaltung › Benutzer“ ein Konto für das Gerät anlegen, mit
+   Mitarbeiter-Status und der Gruppe „paper-werk-terminal“. Das Konto sieht
+   nur das Terminal.
+2. Bei jeder Person, die am Terminal erscheinen soll, im Abschnitt
+   Zeiterfassung die **Personalnummer** eintragen. Am Terminal stehen alle
+   aktiven Benutzer mit Personalnummer.
+3. Am Gerät mit dem Konto anmelden und die Seite als Lesezeichen auf den
+   Startbildschirm legen. Die Anmeldung bleibt bestehen, solange das Gerät
+   das Terminal mindestens alle 180 Tage öffnet.
+
+### Kommen und Gehen
+
+Auf der Startseite steht für jede Person eine Kachel mit dem Stand von
+heute: „abwesend“, „anwesend seit 6:58“ (blau hinterlegt) oder, nach dem
+Gehen, die Uhrzeiten des Tages mit einem Haken am Namenskreis. Ein
+Tipp auf den Namen öffnet die Seite der Person mit **Kommen** oder
+**Gehen**. Beim Gehen ist die übliche Pause vorbelegt und lässt sich in
+Viertelstunden ändern; ist die Person nicht länger als die übliche Pause
+anwesend, steht sie auf 0.
+
+Erfasst wird die Uhrzeit des Servers auf die Minute, nicht die des Geräts.
+Nach dem Buchen erscheint die Bestätigung über den Kacheln. Ohne Eingabe
+kehrt die Seite einer Person nach 30 Sekunden zu den Kacheln zurück.
+
+Am Terminal wird nur der heutige Tag erfasst. Frühere Tage ändert die
+Person selbst unter „Arbeitstage“ oder das Büro. In der Änderungsgeschichte
+steht bei Buchungen vom Terminal das Konto des Geräts.
+
+### Korrektur
+
+Hat jemand versehentlich für eine andere Person gebucht, nimmt diese Person
+den letzten Schritt des Tages selbst zurück: Name antippen, **Korrektur**,
+PIN eingeben, dann „Gehen 16:00 entfernen“ oder „Kommen 7:00 entfernen“.
+Nach dem Entfernen des Gehens ist die Person wieder anwesend, nach dem
+Entfernen des Kommens abwesend. Jeder Tipp nimmt nur einen Schritt zurück.
+
+Die Korrektur verlangt immer die PIN der Person, auch wenn die PIN beim
+Buchen nicht abgefragt wird. Ohne hinterlegte PIN korrigiert das Büro.
+
+### PIN
+
+Mit „PIN am Terminal abfragen“ unter „Stammdaten › Firma“ (Abschnitt
+Arbeitszeit) gibt jede Person nach dem Namen ihre PIN ein. Die PIN (4 bis 6
+Ziffern) legt das Büro beim Benutzer im Abschnitt Zeiterfassung fest;
+gespeichert wird sie wie ein Passwort und ist danach nicht mehr lesbar. Wer
+keine PIN hat, kann am Terminal nicht buchen. Nach fünf falschen Eingaben
+ist die Person 15 Minuten gesperrt.
+
+Ohne PIN-Abfrage kann jede Person am Terminal für jede andere buchen;
+zurücknehmen kann eine Buchung nur die Person selbst mit ihrer PIN.
+
 ### Personalnummer
 
-Die Personalnummer steht am Benutzer unter „Verwaltung › Benutzer“ bei den
-persönlichen Angaben. Tragen Sie sie so ein wie im Lohnprogramm. Jede
+Die Personalnummer steht am Benutzer unter „Verwaltung › Benutzer“ im
+Abschnitt Zeiterfassung. Tragen Sie sie so ein wie im Lohnprogramm. Jede
 Nummer kommt nur einmal vor.

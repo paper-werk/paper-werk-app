@@ -1,0 +1,262 @@
+/* Terminal der Zeiterfassung: Tablet in Halle oder Werkstatt, quer oder
+   hoch. Große Flächen zum Tippen, Farben wie die Handyseite. */
+:root {
+  color-scheme: light;
+  /* Primärfarbe von Paper-Werk (paperwerk/settings/unfold.py). */
+  --blau-50: oklch(97.3% .006 223.456);
+  --blau-100: oklch(93.1% .016 221.084);
+  --blau-200: oklch(86.7% .030 223.810);
+  --blau-500: oklch(54.0% .070 231.303);
+  --blau-600: oklch(48.7% .063 237.181);
+  --blau-700: oklch(43.1% .051 239.139);
+  --blau-900: oklch(35.5% .033 243.719);
+  --grund: #f4f4f5;
+  --karte: #fff;
+  --text: #18181b;
+  --leise: #71717a;
+  --rand: #d4d4d8;
+  --fehler: #b91c1c;
+  --fehler-hell: #fee2e2;
+}
+
+* { box-sizing: border-box; }
+
+button { font: inherit; cursor: pointer; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--grund);
+  color: var(--text);
+  font: 20px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.leise { color: var(--leise); font-size: 0.85em; }
+.mitte { text-align: center; }
+
+.kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1.25rem 2rem 1rem;
+  background: var(--karte);
+  border-bottom: 1px solid var(--rand);
+}
+.titel { font-size: 1.4rem; font-weight: 700; }
+.uhr { text-align: right; }
+.uhrzeit {
+  font-size: 2.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+.frage { font-size: 1.2rem; font-weight: 600; color: var(--leise); margin: 0.5rem 0 1rem; }
+
+/* Kacheln */
+.kacheln {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+.kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 10rem;
+  padding: 1.4rem 1rem 1.2rem;
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--rand);
+  border-radius: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+.kachel:active { transform: scale(0.98); }
+/* Drei Zustände: abwesend neutral, anwesend blau hinterlegt, erfasst mit
+   Haken am Kreis und den Uhrzeiten des Tages. */
+.kachel--anwesend {
+  background: var(--blau-50);
+  border-color: var(--blau-200);
+  border-left-color: var(--blau-600);
+}
+.name { font-weight: 600; font-size: 1.15rem; text-align: center; }
+.zustand { font-size: 0.85rem; color: var(--leise); }
+.kachel--anwesend .zustand { color: var(--blau-700); font-weight: 600; }
+.kachel--anwesend .initialen { background: var(--blau-600); color: #fff; }
+.kachel--gegangen .zustand { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.initialen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  position: relative;
+  background: var(--blau-100);
+  color: var(--blau-700);
+  font-weight: 700;
+}
+.erfasst {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--karte);
+  border-radius: 50%;
+  background: var(--blau-500);
+  color: #fff;
+  font-size: 0.75rem;
+}
+.initialen.gross { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
+
+.leer, .fuss { text-align: center; margin-top: 2rem; }
+
+.bestaetigung {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--blau-50);
+  color: var(--blau-700);
+  border: 1px solid var(--blau-200);
+  border-radius: 0.75rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  transition: opacity 0.6s;
+}
+.bestaetigung.weg { opacity: 0; }
+.haken {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--blau-600);
+  color: #fff;
+}
+
+/* Seite einer Person */
+.zurueck {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  margin: -0.5rem 0 0.75rem -1rem;
+  color: var(--blau-600);
+  text-decoration: none;
+  font-weight: 600;
+}
+.person {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 1rem;
+}
+.kopfzeile { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.kopfzeile h1 { margin: 0; font-size: 1.6rem; }
+
+.fehler {
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--fehler-hell);
+  color: var(--fehler);
+  border: 1px solid var(--fehler);
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
+
+.buchen { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.pause {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.pause output { min-width: 6rem; text-align: center; font-size: 1.4rem; font-weight: 600; }
+.rund {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--rand);
+  border-radius: 50%;
+  background: var(--grund);
+  color: var(--text);
+  font-size: 1.6rem;
+}
+
+.pin-anzeige {
+  min-height: 2.4rem;
+  text-align: center;
+  font-size: 1.3rem;
+  color: var(--leise);
+}
+.pin-anzeige.voll { color: var(--text); font-size: 1.6rem; letter-spacing: 0.6rem; }
+.ziffern {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+.ziffern button {
+  height: 4rem;
+  border: 1px solid var(--rand);
+  border-radius: 0.6rem;
+  background: var(--grund);
+  color: var(--text);
+  font-size: 1.6rem;
+}
+.ziffern button:active, .rund:active { background: var(--rand); }
+
+.aktion {
+  width: 100%;
+  padding: 1.4rem;
+  border: 0;
+  border-radius: 0.9rem;
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.aktion span { margin-left: 0.4rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.aktion--kommen { background: var(--blau-600); }
+.aktion--gehen { background: var(--blau-700); }
+.aktion:disabled { opacity: 0.4; }
+
+.erledigt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.5rem;
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.erledigt .leise { display: block; }
+.erledigt .summe { grid-column: 1 / -1; font-weight: 700; }
+
+/* Korrektur des letzten Schritts, deutlich kleiner als Kommen und Gehen. */
+.korrektur-schalter, .korrektur-knopf {
+  align-self: center;
+  padding: 0.7rem 1.4rem;
+  border: 1px solid var(--blau-200);
+  border-radius: 0.6rem;
+  background: var(--karte);
+  color: var(--blau-700);
+  font-weight: 600;
+}
+.korrektur-knopf:disabled { opacity: 0.4; }
+.korrektur { display: flex; flex-direction: column; gap: 1rem; }
+.korrektur[hidden], [hidden] { display: none; }

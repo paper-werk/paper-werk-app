@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.urls import reverse_lazy
+from django.urls import path, reverse_lazy
 
 
 class ArbeitszeitConfig(AppConfig):
@@ -9,9 +9,13 @@ class ArbeitszeitConfig(AppConfig):
     verbose_name = 'Zeiterfassung'
 
     def ready(self):
-        """Registriert den Abschnitt der Seitenleiste und die App als
-        fachlich (``core/erweiterungen.py``)."""
+        """Registriert Abschnitt der Seitenleiste, die Seiten des Terminals
+        und die App als fachlich (``core/erweiterungen.py``)."""
+        from django.contrib import admin
+
         from core import erweiterungen
+
+        from . import views
 
         erweiterungen.fachliche_app('arbeitszeit')
 
@@ -29,4 +33,23 @@ class ArbeitszeitConfig(AppConfig):
                     'arbeitszeit.view_arbeitstag'),
                 'rang': 10,
             },
+            {
+                'title': 'Terminal',
+                'icon': 'tablet',
+                'link': reverse_lazy('arbeitszeit_terminal'),
+                'permission': lambda r: r.user.has_perm(
+                    'arbeitszeit.terminal'),
+                'rang': 20,
+            },
+        ])
+
+        # admin_view: Anmeldung über die Seite des Admin, die Rechte prüft
+        # die View.
+        erweiterungen.urls([
+            path('zeiterfassung/terminal/',
+                 admin.site.admin_view(views.uebersicht),
+                 name='arbeitszeit_terminal'),
+            path('zeiterfassung/terminal/<int:pk>/',
+                 admin.site.admin_view(views.person),
+                 name='arbeitszeit_terminal_person'),
         ])
