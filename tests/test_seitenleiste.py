@@ -96,6 +96,14 @@ ERWARTET = [
         ],
     ),
     (
+        "Arbeitszeit",
+        True,
+        True,
+        [
+            ("Arbeitstage", "badge", "admin:arbeitszeit_arbeitstag_changelist"),
+        ],
+    ),
+    (
         "Stammdaten",
         True,
         True,

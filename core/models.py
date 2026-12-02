@@ -1,11 +1,13 @@
 """Benutzermodell des Projekts und Ereignisregeln.
 
-``User`` hat keine eigenen Felder und verhält sich wie Djangos ``User``. Es
-existiert, weil sich ``AUTH_USER_MODEL`` nachträglich kaum ändern lässt; so
-bleibt etwa die Anmeldung per E-Mail möglich.
+``User`` verhält sich wie Djangos ``User`` und hat als einziges eigenes Feld
+die Personalnummer. Es existiert, weil sich ``AUTH_USER_MODEL`` nachträglich
+kaum ändern lässt; so bleibt etwa die Anmeldung per E-Mail möglich.
 
-Fachliche Daten (Telefon, Kürzel) gehören in ein Profil mit
-``OneToOneField``, das sich wieder entfernen lässt.
+Die Personalnummer steht am Benutzer, weil die Person in Erfassung und
+Arbeitszeit das Benutzerkonto ist und die Nummer die Arbeitszeit dem Lohn
+zuordnet. Weitere fachliche Daten (Telefon, Kürzel) gehören in ein Profil
+mit ``OneToOneField``, das sich wieder entfernen lässt.
 """
 
 import secrets
@@ -18,7 +20,21 @@ from django.db import models
 
 
 class User(AbstractUser):
-    pass
+    personalnummer = models.CharField(
+        'Personalnummer', max_length=20, blank=True, default='',
+        help_text='Wie im Lohnprogramm, für die Übergabe der Arbeitszeit.',
+    )
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # Leer ist erlaubt und mehrfach möglich: Nicht jedes Konto gehört
+            # einer angestellten Person (Terminal, Dienstzugänge).
+            models.UniqueConstraint(
+                fields=['personalnummer'],
+                condition=~models.Q(personalnummer=''),
+                name='user_personalnummer_eindeutig',
+            ),
+        ]
 
 
 def ziel_pruefen(url: str) -> None:

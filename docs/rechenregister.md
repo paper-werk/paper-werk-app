@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 160 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 162 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -390,6 +390,15 @@ Geprüft in `faktura/tests/test_umlage_einbehalt.py` (beide Grundlagen,
 Grenze mit Rest und Nachtrag, kumuliert, Entwurf als Vorgänger, Storno,
 offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 
+
+## M. Arbeitszeit
+
+`arbeitszeit/models.py`, `arbeitszeit/admin.py`
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-193 | Dauer eines Arbeitstags | Ende minus Beginn minus Pause in ganzen Minuten, Sekunden zählen nicht. **Ohne Ende 0**, weil die Person noch anwesend ist. Gespeichert in `save()` | `models.dauer_in_minuten`, `Arbeitstag.save` | `+` |
+| R-194 | Arbeitszeit einer Auswahl | Summe von R-193 über alle gefilterten Tage, über alle Seiten der Liste, ungerundet | `ArbeitstagAdmin.changelist_view` | `+` |
 
 ## Regeln für Änderungen
 

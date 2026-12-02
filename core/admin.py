@@ -129,6 +129,13 @@ class UserAdmin(Kopfleiste, BaseUserAdmin, ModelAdmin):
     # verhindert.
     list_display = BaseUserAdmin.list_display + ('is_active',)
 
+    #: Djangos Abschnitte; die Personalnummer zu den persönlichen Angaben.
+    fieldsets = tuple(
+        (titel, {**optionen, 'fields': (*optionen['fields'], 'personalnummer')})
+        if 'first_name' in optionen['fields'] else (titel, optionen)
+        for titel, optionen in BaseUserAdmin.fieldsets
+    )
+
     def get_deleted_objects(self, objs, request):
         """Verhindert das Löschen des letzten Verwalters.
 

@@ -95,6 +95,7 @@ class FirmaAdmin(Kopfleiste, unfold_admin.ModelAdmin):
                         'mahngebuehr_letzte')],
             'description': 'Je Mahnstufe, in EUR, ohne Umsatzsteuer.',
         }),
+        ('Arbeitszeit', {'fields': ['pause_vorgabe_minuten']}),
         ('Texte', {'fields': ['standard_fusstext'], 'classes': ['collapse']}),
     ]
 

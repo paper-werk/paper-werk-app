@@ -70,6 +70,15 @@ Ohne „Kann für andere Personen erfassen“ zeigt die Liste nur eigene Zeilen.
 Projekte und Auftragspositionen sind in der Erfassungsmaske ohne weitere
 Rechte auswählbar.
 
+### Arbeitszeit
+
+| Aufgabe | Mindestrechte |
+|---|---|
+| Eigene Arbeitszeit erfassen | Arbeitstag: ansehen, anlegen |
+| Eigene Arbeitszeit korrigieren | zusätzlich Arbeitstag: ändern |
+| Arbeitszeit aller sehen und erfassen | Arbeitstag: ansehen, anlegen, ändern; „Kann die Arbeitszeit aller Personen verwalten“ |
+| Arbeitstage löschen | zusätzlich Arbeitstag: löschen |
+
 ### Rechnung
 
 | Aufgabe | Mindestrechte |
@@ -125,8 +134,9 @@ Rechte auswählbar.
 
 | Gruppe | Zweck | Vergabe |
 |---|---|---|
-| paper-werk-buero | Belege, Stammdaten, Controlling, eigene Zeiten | Rolle oder von Hand |
-| paper-werk-projektleitung | Wie Büro, dazu Einkauf, Kostensätze, Zeiten aller | Rolle oder von Hand |
+| paper-werk-buero | Belege, Stammdaten, Controlling, eigene Zeiten und eigene Arbeitszeit | Rolle oder von Hand |
+| paper-werk-projektleitung | Wie Büro, dazu Einkauf, Kostensätze, Zeiten und Arbeitszeit aller | Rolle oder von Hand |
+| paper-werk-arbeitszeit | Nur die eigene Arbeitszeit | Rolle oder von Hand |
 | paper-werk-superuser | Kennzeichnet die Administratorrolle; ohne eigene Rechte | Rolle |
 | Faktura Dienst | Technischer Zugang, liest Belege und Stammdaten | Nicht an Personen vergeben |
 | Belegübernahme | Technischer Zugang für Eingangsrechnungen aus dem Archiv | Nicht an Personen vergeben |
@@ -140,8 +150,9 @@ Rechte erweitern. Vergeben Sie es nur an Administratoren.
 ### Hinweise zur Pflege
 
 - Die Einrichtung setzt die Rechte von „Büro“, „Projektleitung“, „Faktura
-  Dienst“ und „Belegübernahme“ an Belegen, Stammdaten und Erfassung auf den
-  Standard zurück. Pflegen Sie Abweichungen in einer eigenen Gruppe.
+  Dienst“, „Belegübernahme“ und „Arbeitszeit“ an Belegen, Stammdaten,
+  Erfassung und Arbeitszeit auf den Standard zurück. Pflegen Sie
+  Abweichungen in einer eigenen Gruppe.
 - „Kann Angebote festschreiben“ hat nach der Einrichtung keine Gruppe. Sie
   vergeben es am Benutzer unter „Benutzerberechtigungen“ oder über eine
   eigene Gruppe. Die Einrichtung ändert es nicht, auch nicht in „Büro“ oder

@@ -107,7 +107,7 @@ DJANGO_SETTINGS_MODULE = "paperwerk.settings.dev"
 python_files = ["test_*.py", "tests.py"]
 # Alle Tests liegen in Paketen, keine Testdatei im Wurzelverzeichnis, deren
 # Mischung mit Paketpfaden conftest.py-Dateien verschluckte.
-testpaths = ["core", "faktura", "erfassung", "auswertung", "hilfe", "tests"]
+testpaths = ["core", "faktura", "erfassung", "arbeitszeit", "auswertung", "hilfe", "tests"]
 # Genau EINE Warnung ausgeblendet, eng gefasst auf Meldung und Herkunft.
 #
 # django-unfold überschreibt get_action_choices() noch mit der Signatur von

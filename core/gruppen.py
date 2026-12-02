@@ -6,8 +6,8 @@ gibt es nicht: Die Rolle ``paper-werk-buero`` im Portal ergibt in beiden
 Anwendungen die Gruppe ``paper-werk-buero``.
 
 Eine neue Rolle braucht eine Gruppe mit dem Präfix ``paper-werk-`` (hier und
-in der Migration) und ihre Rechte in ``faktura_rechte`` und
-``erfassung_rechte``. Die Anmeldung erkennt sie am Präfix.
+in der Migration) und ihre Rechte in ``faktura_rechte``,
+``erfassung_rechte`` und ``arbeitszeit_rechte``. Die Anmeldung erkennt sie am Präfix.
 
 Die Gruppen der Dienstzugänge für n8n (``api_schluessel``) haben kein
 Präfix, damit die Anmeldung sie weder vergibt noch entzieht.
@@ -22,11 +22,15 @@ BUERO = 'paper-werk-buero'
 #: Wie ``BUERO``, dazu die Stunden aller, Einkaufspreise, Eingangsrechnungen.
 PROJEKTLEITUNG = 'paper-werk-projektleitung'
 
+#: Nur die eigene Arbeitszeit, etwa für Personen in Halle und Werkstatt, die
+#: weder Belege noch Projekte sehen.
+ARBEITSZEIT = 'paper-werk-arbeitszeit'
+
 #: Die Anmeldung setzt ``is_superuser``. Die Gruppe selbst hat keine Rechte;
 #: sie macht die Rolle im Admin sichtbar.
 SUPERUSER = 'paper-werk-superuser'
 
-ALLE = [BUERO, PROJEKTLEITUNG, SUPERUSER]
+ALLE = [BUERO, PROJEKTLEITUNG, ARBEITSZEIT, SUPERUSER]
 
 # Gruppen der Dienstzugänge (n8n), ohne Präfix. Ihre Rechte setzen
 # faktura_rechte und erfassung_rechte, jeweils für die eigene App.
