@@ -5,7 +5,8 @@ from django.urls import reverse_lazy
 class ArbeitszeitConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'arbeitszeit'
-    verbose_name = 'Arbeitszeit'
+    #: Titel in der Brotkrumenleiste, wie der Abschnitt der Seitenleiste.
+    verbose_name = 'Zeiterfassung'
 
     def ready(self):
         """Registriert den Abschnitt der Seitenleiste und die App als
