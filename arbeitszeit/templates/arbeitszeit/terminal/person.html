@@ -9,9 +9,9 @@
       <div>
         <h1>{{ name }}</h1>
         <div class="leise">
-          {% if stand.zustand == 'anwesend' %}da seit {{ stand.tag.beginn|time:"G:i" }}
-          {% elif stand.zustand == 'gegangen' %}heute erfasst
-          {% else %}noch nicht da{% endif %}
+          {% if stand.zustand == 'anwesend' %}anwesend seit {{ stand.tag.beginn|time:"G:i" }}
+          {% elif stand.zustand == 'gegangen' %}{{ stand.tag.beginn|time:"G:i" }} bis {{ stand.tag.ende|time:"G:i" }}
+          {% else %}abwesend{% endif %}
         </div>
       </div>
     </div>
