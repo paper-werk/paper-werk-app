@@ -69,6 +69,21 @@ Die Liste einer Person enthält jeden Kalendertag des Monats mit Beginn,
 Ende, Pause und Dauer, Wochenenden grau, darunter die Monatssumme. Ein Klick
 auf das Datum öffnet den Arbeitstag.
 
+### PDF {#monatsliste-pdf}
+
+**PDF** über der Liste einer Person lädt die Monatsliste als PDF herunter,
+in der Übersicht das Symbol am Ende jeder Zeile. Das PDF enthält Firma,
+Person, Personalnummer und Monat, jeden Kalendertag mit Beginn, Ende, Pause,
+Dauer und Befund und die Monatssumme in Stunden und Minuten und als
+Dezimalzahl. Es zeigt den Stand beim Herunterladen; in der Fußzeile steht,
+ob und wann der Monat abgeschlossen wurde.
+
+Beim Abschließen eines Monats entsteht für jede Person mit Arbeitstagen im
+Monat ein PDF, das im Archiv als „Arbeitszeitnachweis“ abgelegt wird.
+Neben dem Knopf **PDF** steht dann „Beim Abschluss abgelegt“ mit Datum und
+Uhrzeit; ein Klick öffnet das Dokument im Archiv. Wird der Monat geöffnet
+und erneut abgeschlossen, kommt ein weiteres PDF hinzu; das frühere bleibt.
+
 ### Befunde
 
 | Befund | Bedeutung |
@@ -84,6 +99,9 @@ Wer die Arbeitszeit aller verwaltet, schließt in der Übersicht unter
 „Monatsabschluss“ einen Monat für den ganzen Betrieb ab. Das geht ab dem
 Ersten des Folgemonats. Vor dem Abschluss nennt die Rückfrage die Zahl der
 Tage mit Befund.
+
+Beim Abschluss wird je Person die Monatsliste als PDF abgelegt (siehe
+[PDF](#monatsliste-pdf)).
 
 In einem abgeschlossenen Monat lassen sich keine Arbeitstage anlegen,
 ändern oder löschen, weder unter „Arbeitstage“ noch am Terminal. Ein Tag
