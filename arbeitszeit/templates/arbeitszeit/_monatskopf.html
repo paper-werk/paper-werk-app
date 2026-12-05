@@ -1,6 +1,6 @@
 {% comment %} Kopf der Monatsliste: Titel, Monat mit Blättern, bei Bedarf die
    Personenauswahl. Erwartet monat, titel_person (optional), personen,
-   person. {% endcomment %}
+   person, abschluss. {% endcomment %}
 <div class="flex flex-wrap items-center gap-4 justify-between mb-6">
   <div>
     <div class="font-semibold text-2xl text-font-important-light dark:text-font-important-dark">
@@ -9,6 +9,7 @@
     <p class="mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">
       {% if name %}Arbeitszeit je Tag{% if person.personalnummer %}, Personalnummer {{ person.personalnummer }}{% endif %}.
       {% else %}Arbeitszeit aller Personen und Übergabe an das Lohnprogramm.{% endif %}
+      {% if abschluss.abgeschlossen %}<span class="font-medium text-font-important-light dark:text-font-important-dark">Abgeschlossen.</span>{% endif %}
     </p>
   </div>
 

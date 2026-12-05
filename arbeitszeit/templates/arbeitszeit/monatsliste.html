@@ -61,8 +61,12 @@
 {% endcomponent %}
 </div>
 
+{% include "arbeitszeit/_abschluss.html" %}
+
 {% component "unfold/components/card.html" with title="Übergabe an DATEV LODAS" %}
-  {% if fehlende_angaben %}
+  {% if not abschluss.abgeschlossen %}
+    <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">Download nach dem Monatsabschluss.</p>
+  {% elif fehlende_angaben %}
     <p class="font-medium text-red-600 dark:text-red-500">Es fehlen: {{ fehlende_angaben|join:", " }}.</p>
     <a href="{{ firma_url }}" class="text-primary-600 text-sm hover:underline dark:text-primary-500">In den Firmendaten eintragen &rarr;</a>
   {% else %}
