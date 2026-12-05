@@ -1,0 +1,110 @@
+/* Monatsliste der Arbeitszeit als PDF (arbeitszeit/pdf.py).
+ *
+ * A4 hoch, 31 Tageszeilen zu 6,2 mm passen mit Kopf und Summe auf eine
+ * Seite. Schrift wie beleg.css. */
+
+@page {
+    size: A4;
+    margin: 18mm 18mm 20mm 22mm;
+
+    @bottom-right {
+        content: "Seite " counter(page) " von " counter(pages);
+        font-family: "Carlito", "Calibri", "DejaVu Sans", sans-serif;
+        font-size: 8pt;
+        color: #666;
+    }
+}
+
+body {
+    font-family: "Carlito", "Calibri", "DejaVu Sans", sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+    color: #111;
+}
+
+.firma {
+    font-size: 9pt;
+    color: #444;
+}
+
+h1 {
+    font-size: 15pt;
+    margin: 1mm 0 4mm;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+.kopf th {
+    font-weight: normal;
+    color: #555;
+    text-align: left;
+    padding: 0 6mm 0.5mm 0;
+}
+
+.kopf td {
+    font-weight: bold;
+    padding: 0 0 0.5mm;
+}
+
+.tage {
+    width: 100%;
+    margin-top: 6mm;
+    font-variant-numeric: tabular-nums;
+}
+
+.tage th {
+    font-weight: normal;
+    color: #555;
+    border-bottom: 0.4pt solid #111;
+    padding: 0 0 1mm;
+}
+
+.tage td {
+    height: 6.2mm;
+    padding: 0;
+    border-bottom: 0.3pt solid #ccc;
+}
+
+.tage .tag {
+    text-align: left;
+    width: 24mm;
+}
+
+.tage .zeit {
+    text-align: right;
+    width: 18mm;
+    padding-right: 3mm;
+}
+
+.tage .befund {
+    text-align: left;
+    padding-left: 4mm;
+}
+
+.tage td.befund {
+    color: #b91c1c;
+}
+
+.tage tr.wochenende td {
+    background: #f2f2f2;
+    color: #666;
+}
+
+.tage tfoot td {
+    font-weight: bold;
+    border-top: 0.6pt solid #111;
+    border-bottom: none;
+    padding-top: 1.5mm;
+}
+
+.tage tfoot td.befund {
+    color: #111;
+}
+
+footer {
+    margin-top: 8mm;
+    font-size: 8pt;
+    color: #555;
+}

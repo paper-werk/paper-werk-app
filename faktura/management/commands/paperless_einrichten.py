@@ -5,7 +5,7 @@
 Beide Richtungen setzen Objekte im Archiv voraus: Beim Festschreiben
 schreibt die App Custom Fields an das Dokument (``faktura/archiv.py``), der
 Eingangsweg liest sie. Eine neue Installation braucht sechs Felder, drei
-Tags und einen Dokumenttyp; der Befehl ersetzt die manuelle Einrichtung in
+Tags und zwei Dokumenttypen; der Befehl ersetzt die manuelle Einrichtung in
 der Oberfläche von Paperless.
 
 Idempotent: Angelegt wird nur, was fehlt; Vorhandenes wird weder geändert
@@ -39,7 +39,9 @@ FELDER = [
 SCHLAGWOERTER = [archiv.TAG_SENDEN, archiv.TAG_GESENDET,
                  archiv.TAG_ERECHNUNG]
 
-DOKUMENTTYPEN = ['Eingangsrechnung']
+#: "Arbeitszeitnachweis" für die Monatslisten der Arbeitszeit
+#: (``arbeitszeit/archiv.py``).
+DOKUMENTTYPEN = ['Eingangsrechnung', 'Arbeitszeitnachweis']
 
 
 class Command(BaseCommand):

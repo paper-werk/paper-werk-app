@@ -35,7 +35,8 @@
             <th class="font-medium pb-2 pr-4 text-right">Tage</th>
             <th class="font-medium pb-2 pr-4 text-right">Arbeitszeit</th>
             <th class="font-medium pb-2 pr-4 text-right">Stunden</th>
-            <th class="font-medium pb-2 text-right">Befunde</th>
+            <th class="font-medium pb-2 pr-4 text-right">Befunde</th>
+            <th class="font-medium pb-2 text-right">PDF</th>
           </tr>
         </thead>
         <tbody>
@@ -49,7 +50,11 @@
               <td class="py-3 pr-4 text-right">{{ z.summe.arbeitstage }}</td>
               <td class="py-3 pr-4 text-right font-semibold text-font-important-light dark:text-font-important-dark">{{ z.dauer }}</td>
               <td class="py-3 pr-4 text-right">{{ z.stunden }}</td>
-              <td class="py-3 text-right {% if z.summe.befunde %}font-medium text-red-600 dark:text-red-500{% endif %}">{{ z.summe.befunde|default:"" }}</td>
+              <td class="py-3 pr-4 text-right {% if z.summe.befunde %}font-medium text-red-600 dark:text-red-500{% endif %}">{{ z.summe.befunde|default:"" }}</td>
+              <td class="py-3 text-right">
+                <a href="{% url 'arbeitszeit_pdf' %}?monat={{ monat.text }}&person={{ z.summe.person.pk }}"
+                   class="text-primary-600 dark:text-primary-500" aria-label="PDF {{ z.name }}"><span class="material-symbols-outlined">picture_as_pdf</span></a>
+              </td>
             </tr>
           {% endfor %}
         </tbody>

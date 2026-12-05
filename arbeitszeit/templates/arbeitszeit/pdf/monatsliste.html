@@ -1,0 +1,66 @@
+{% load static %}<!doctype html>
+{% comment %} Monatsliste einer Person als PDF (arbeitszeit/pdf.py).
+   Inhalt wie die Seite: jeder Kalendertag mit Beginn, Ende, Pause, Dauer
+   und Befunden, darunter die Monatssumme. {% endcomment %}
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Arbeitszeit {{ liste.monat.name }} {{ name }}</title>
+  <link rel="stylesheet" href="{% static 'arbeitszeit/pdf/monatsliste.css' %}">
+</head>
+<body>
+
+<header>
+  <div class="firma">{{ firma.name|default:"" }}</div>
+  <h1>Arbeitszeit {{ liste.monat.name }}</h1>
+  <table class="kopf">
+    <tr><th>Person</th><td>{{ name }}</td></tr>
+    <tr><th>Personalnummer</th><td>{{ liste.person.personalnummer|default:"–" }}</td></tr>
+    <tr><th>Monat</th><td>{{ liste.monat.name }}</td></tr>
+  </table>
+</header>
+
+<table class="tage">
+  <thead>
+    <tr>
+      <th class="tag">Tag</th>
+      <th class="zeit">Beginn</th>
+      <th class="zeit">Ende</th>
+      <th class="zeit">Pause</th>
+      <th class="zeit">Dauer</th>
+      <th class="befund">Befund</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for z in liste.zeilen %}
+      <tr{% if z.wochenende %} class="wochenende"{% endif %}>
+        <td class="tag">{{ z.wochentag }} {{ z.datum|date:"d.m." }}</td>
+        {% if z.tag %}
+          <td class="zeit">{{ z.tag.beginn|time:"G:i" }}</td>
+          <td class="zeit">{{ z.tag.ende|time:"G:i"|default:"–" }}</td>
+          <td class="zeit">{{ z.tag.pause }}</td>
+          <td class="zeit">{% if z.tag.ende %}{{ z.tag.dauer }}{% endif %}</td>
+          <td class="befund">{{ z.befunde|join:", " }}</td>
+        {% else %}
+          <td colspan="5"></td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="4">Summe {{ liste.monat.name }}, {{ liste.arbeitstage }} Arbeitstag{{ liste.arbeitstage|pluralize:"e" }}</td>
+      <td class="zeit">{{ summe }}</td>
+      <td class="befund">{{ stunden }} Stunden</td>
+    </tr>
+  </tfoot>
+</table>
+
+<footer>
+  {% if abschluss %}Monat abgeschlossen am {{ abschluss.abgeschlossen_am|date:"d.m.Y" }} um {{ abschluss.abgeschlossen_am|time:"H:i" }}{% if abschluss.abgeschlossen_von %} von {{ abschluss.abgeschlossen_von.get_full_name|default:abschluss.abgeschlossen_von.username }}{% endif %}.
+  {% else %}Monat nicht abgeschlossen, Stand {{ erzeugt_am|date:"d.m.Y" }} um {{ erzeugt_am|time:"H:i" }}.{% endif %}
+  Erstellt am {{ erzeugt_am|date:"d.m.Y" }} um {{ erzeugt_am|time:"H:i" }}{% if erzeugt_von %} von {{ erzeugt_von.get_full_name|default:erzeugt_von.username }}{% endif %} &middot; Vorlage {{ vorlagenversion }}
+</footer>
+
+</body>
+</html>
