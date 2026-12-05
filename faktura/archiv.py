@@ -279,34 +279,45 @@ def _zusatzfelder(beleg: Beleg) -> dict[int, str]:
 
 def _absenden(beleg: Beleg, felder: dict[str, str]) -> str:
     """Sendet Datei und alle Eigenschaften in einem POST."""
-
     try:
         beleg.pdf.open('rb')
         try:
-            antwort = requests.post(
-                f'{settings.PAPERLESS_URL}/api/documents/post_document/',
-                headers=_kopf(),
-                data=felder,
-                files={'document': (beleg.pdf.name.rsplit('/', 1)[-1],
-                                    beleg.pdf.read(), 'application/pdf')},
-                timeout=settings.PAPERLESS_TIMEOUT,
-            )
+            inhalt = beleg.pdf.read()
         finally:
             beleg.pdf.close()
-        antwort.raise_for_status()
     except FileNotFoundError as fehler:
         raise ArchivFehler(
             f'{beleg}: Das Dokument ist vermerkt, die Datei fehlt aber im '
             f'Ablageverzeichnis.'
         ) from fehler
+    return ablegen(beleg.pdf.name.rsplit('/', 1)[-1], inhalt, felder,
+                   bezeichnung=str(beleg))
+
+
+def ablegen(dateiname: str, inhalt: bytes, felder: dict[str, str], *,
+            bezeichnung: str) -> str:
+    """Lädt ein PDF mit Eigenschaften (``title``, ``created``,
+    ``document_type`` usw.) per ``post_document`` hoch und gibt die
+    Task-ID zurück. Auch für Dokumente anderer Apps (Monatsliste der
+    Arbeitszeit); ``bezeichnung`` erscheint in Fehlermeldungen."""
+    try:
+        antwort = requests.post(
+            f'{settings.PAPERLESS_URL}/api/documents/post_document/',
+            headers=_kopf(),
+            data=felder,
+            files={'document': (dateiname, inhalt, 'application/pdf')},
+            timeout=settings.PAPERLESS_TIMEOUT,
+        )
+        antwort.raise_for_status()
     except requests.RequestException as fehler:
-        raise ArchivFehler(f'{beleg} ließ sich nicht ablegen: {fehler}') from fehler
+        raise ArchivFehler(
+            f'{bezeichnung} ließ sich nicht ablegen: {fehler}') from fehler
 
     # Die Antwort ist ein nackter JSON-String: "f6344ce5-...".
     aufgabe = antwort.json()
     if not isinstance(aufgabe, str) or not aufgabe:
         raise ArchivFehler(
-            f'{beleg}: Das Archiv hat die Datei angenommen, aber keine '
+            f'{bezeichnung}: Das Archiv hat die Datei angenommen, aber keine '
             f'Aufgabennummer geliefert (Antwort: {antwort.text[:200]}).'
         )
     return aufgabe

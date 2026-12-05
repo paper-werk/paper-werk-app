@@ -3,8 +3,8 @@
 * Terminal: Namenskacheln und die Seite einer Person, ohne Admin-Rahmen,
   weil das Terminal auf einem Tablet steht und große Flächen zum Tippen
   braucht. Nur mit ``RECHT_TERMINAL``.
-* Monatsliste je Person, Übersicht aller Personen, Monatsabschluss und
-  die LODAS-Datei, im Admin-Rahmen.
+* Monatsliste je Person mit PDF, Übersicht aller Personen,
+  Monatsabschluss und die LODAS-Datei, im Admin-Rahmen.
 
 Angemeldet wird über die Anmeldung des Admin.
 """
@@ -12,17 +12,18 @@ Angemeldet wird über die Anmeldung des Admin.
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from erfassung.formate import dauer_zeigen, personenname
+from faktura import archiv as faktura_archiv
 from faktura.models import Firma
 
 from . import abschluss, lodas, monat, terminal
-from .models import MONATE, RECHT_ALLE, RECHT_TERMINAL
+from .models import MONATE, RECHT_ALLE, RECHT_TERMINAL, Monatslistendokument
 
 #: Laufzeit der Sitzung am Terminal; jeder Aufruf verlängert sie. Das
 #: Konto bleibt angemeldet, weil morgens niemand die Zugangsdaten eintippt.
@@ -158,10 +159,17 @@ def monatsliste(request):
                                .order_by('last_name', 'first_name'))
     if mensch is not None:
         liste = monat.monatsliste(mensch, zeitraum)
+        dokumente = Monatslistendokument.objects.filter(
+            benutzer=mensch, monat=zeitraum.erster)
         kontext.update(
             person=mensch, name=personenname(mensch), liste=liste,
             summe=dauer_zeigen(liste.summe_minuten),
-            stunden=lodas.stunden_text(liste.summe_minuten))
+            stunden=lodas.stunden_text(liste.summe_minuten),
+            pdf_url=(f"{reverse('arbeitszeit_pdf')}?monat={zeitraum.text}"
+                     f"&person={mensch.pk}"),
+            dokumente=[{'dokument': d,
+                        'archiv_url': faktura_archiv.dokument_adresse(d)}
+                       for d in dokumente])
         return render(request, 'arbeitszeit/monatsliste_person.html', kontext)
 
     summen = monat.monatssummen(zeitraum)
@@ -181,6 +189,45 @@ def monatsliste(request):
                    if firma else reverse('admin:faktura_firma_add')),
     )
     return render(request, 'arbeitszeit/monatsliste.html', kontext)
+
+
+def monatsliste_pdf(request):
+    """PDF der Monatsliste für ``?monat=JJJJ-MM&person=``, aus dem
+    aktuellen Stand erzeugt. Ohne ``RECHT_ALLE`` nur die eigene Liste."""
+    if not request.user.has_perm('arbeitszeit.view_arbeitstag'):
+        raise PermissionDenied
+    zeitraum = monat.Monat.aus_text(request.GET.get('monat'))
+    mensch = request.user
+    if request.user.has_perm(RECHT_ALLE) and request.GET.get('person'):
+        mensch = get_object_or_404(get_user_model(),
+                                   pk=request.GET.get('person'))
+
+    # Import hier, weil faktura.pdf beim Import WeasyPrint lädt.
+    from . import pdf
+    liste = monat.monatsliste(mensch, zeitraum)
+    daten = pdf.monatsliste_als_pdf(liste, abschluss=abschluss.stand(zeitraum),
+                                    erzeugt_von=request.user)
+    antwort = HttpResponse(daten, content_type='application/pdf')
+    antwort['Content-Disposition'] = (
+        f'attachment; filename="{pdf.dateiname(liste)}"')
+    return antwort
+
+
+def abgelegtes_pdf(request, pk):
+    """Das beim Abschluss gespeicherte PDF, unverändert. Ohne
+    ``RECHT_ALLE`` nur eigene."""
+    if not request.user.has_perm('arbeitszeit.view_arbeitstag'):
+        raise PermissionDenied
+    dokumente = Monatslistendokument.objects.all()
+    if not request.user.has_perm(RECHT_ALLE):
+        dokumente = dokumente.filter(benutzer=request.user)
+    dokument = get_object_or_404(dokumente, pk=pk)
+    try:
+        datei = dokument.pdf.open('rb')
+    except FileNotFoundError:
+        raise Http404 from None
+    return FileResponse(datei, content_type='application/pdf',
+                        filename=dokument.pdf.name.rsplit('/', 1)[-1])
 
 
 def _zur_monatsliste(zeitraum):

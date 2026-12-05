@@ -23,6 +23,18 @@
   {% endcomponent %}
 </div>
 
+<div class="flex flex-wrap items-center gap-4 justify-between mb-4">
+  {% component "unfold/components/button.html" with variant="default" href=pdf_url icon="picture_as_pdf" %}PDF {{ monat.name }}{% endcomponent %}
+  {% if dokumente %}
+    <div class="text-font-subtle-light text-sm dark:text-font-subtle-dark">
+      Beim Abschluss abgelegt:
+      {% for d in dokumente %}
+        {% if d.archiv_url %}<a href="{{ d.archiv_url }}" target="_blank" class="text-primary-600 hover:underline dark:text-primary-500">{{ d.dokument.erzeugt_am|date:"d.m.Y H:i" }}</a>{% else %}<a href="{% url 'arbeitszeit_abgelegtes_pdf' d.dokument.pk %}" class="text-primary-600 hover:underline dark:text-primary-500">{{ d.dokument.erzeugt_am|date:"d.m.Y H:i" }}</a>{% endif %}{% if not forloop.last %}, {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
 {% component "unfold/components/card.html" with title=monat.name %}
   <div class="overflow-x-auto">
     <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">

@@ -275,3 +275,39 @@ class Monatsabschluss(models.Model):
 
     def __str__(self) -> str:
         return monatsname(self.monat)
+
+
+class Monatslistendokument(models.Model):
+    """PDF der Monatsliste einer Person, erzeugt beim Monatsabschluss.
+
+    Ein Datensatz je Person und Abschluss: Wird ein Monat geöffnet und
+    erneut abgeschlossen, kommt ein weiteres Dokument hinzu, das frühere
+    bleibt. Die Archivfelder entsprechen denen von ``faktura.Beleg``:
+    ``paperless_task_id`` zwischen Upload und Verarbeitung, danach
+    ``paperless_id``.
+    """
+
+    benutzer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='monatslisten', verbose_name='Person')
+    monat = models.DateField('Monat', db_comment='Erster Tag des Monats.')
+    pdf = models.FileField('PDF', upload_to='arbeitszeit/%Y/%m/')
+    pdf_sha256 = models.CharField(
+        'Prüfsumme PDF', max_length=64,
+        db_comment='SHA-256 der Datei beim Erzeugen.')
+    erzeugt_am = models.DateTimeField('Erzeugt am', auto_now_add=True)
+    paperless_task_id = models.CharField(
+        'Archivaufgabe', max_length=64, blank=True,
+        db_comment='Task-ID von Paperless zwischen Upload und Ergebnis.')
+    paperless_id = models.PositiveIntegerField(
+        'Archivdokument', null=True, blank=True)
+    archiviert_am = models.DateTimeField('Archiviert am', null=True,
+                                         blank=True)
+
+    class Meta:
+        verbose_name = 'Monatsliste im Archiv'
+        verbose_name_plural = 'Monatslisten im Archiv'
+        ordering = ['-monat', '-erzeugt_am']
+
+    def __str__(self) -> str:
+        return f'Monatsliste {monatsname(self.monat)}'
