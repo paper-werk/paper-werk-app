@@ -76,12 +76,29 @@ auf das Datum öffnet den Arbeitstag.
 | nach Frist erfasst | Der Tag wurde später als sieben Kalendertage nach dem Arbeitstag angelegt. Im Baugewerbe und für Minijobs ist die Arbeitszeit spätestens am siebten Kalendertag aufzuzeichnen (§ 17 MiLoG). |
 | ohne Ende | Ein vergangener Tag hat kein Ende. Er zählt mit 0 Stunden. |
 
-Befunde verhindern keine Eingabe und keine Übergabe.
+Befunde verhindern keine Eingabe, keinen Abschluss und keine Übergabe.
+
+### Monat abschließen {#monatsabschluss}
+
+Wer die Arbeitszeit aller verwaltet, schließt in der Übersicht unter
+„Monatsabschluss“ einen Monat für den ganzen Betrieb ab. Das geht ab dem
+Ersten des Folgemonats. Vor dem Abschluss nennt die Rückfrage die Zahl der
+Tage mit Befund.
+
+In einem abgeschlossenen Monat lassen sich keine Arbeitstage anlegen,
+ändern oder löschen, weder unter „Arbeitstage“ noch am Terminal. Ein Tag
+öffnet nur zum Lesen. Der Kopf der Monatsliste zeigt „Abgeschlossen.“, die
+Karte „Monatsabschluss“ zeigt, wann und von wem.
+
+**Offen** hebt den Abschluss wieder auf, mit demselben Recht. Danach sind
+Änderungen wieder möglich; die Karte zeigt, wann und von wem der Monat
+geöffnet wurde. Jeder Abschluss und jedes Öffnen bleibt in der
+Änderungsgeschichte erhalten.
 
 ### Übergabe an DATEV LODAS {#lodas}
 
 In der Übersicht steht unter „Übergabe an DATEV LODAS“ der Download der
-Importdatei für den angezeigten Monat. Die Datei enthält je Person die
+Importdatei für den angezeigten Monat, sobald er abgeschlossen ist. Die Datei enthält je Person die
 Stunden des Monats als Dezimalzahl unter der Lohnart für Arbeitsstunden.
 Die Kanzlei liest sie in LODAS ein.
 
@@ -95,8 +112,7 @@ in der Datei“.
 
 LODAS fügt die Stunden zu den vorhandenen Buchungen des Monats hinzu. Wird
 derselbe Monat zweimal übergeben, stehen die Stunden doppelt in der
-Abrechnung. Übergeben Sie jeden Monat einmal, nachdem alle Tage
-vollständig sind. Vor der ersten Übergabe mit der Kanzlei einen Testimport
+Abrechnung. Übergeben Sie jeden Monat einmal, nach dem Abschluss. Vor der ersten Übergabe mit der Kanzlei einen Testimport
 vereinbaren.
 
 ## Terminal {#terminal}

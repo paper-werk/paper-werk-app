@@ -10,6 +10,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
@@ -21,6 +23,42 @@ RECHT_ALLE = 'arbeitszeit.alle_verwalten'
 
 #: Recht, am Terminal Kommen und Gehen für alle zu erfassen.
 RECHT_TERMINAL = 'arbeitszeit.terminal'
+
+
+MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
+          'August', 'September', 'Oktober', 'November', 'Dezember']
+
+
+def monatsname(datum) -> str:
+    """``Dezember 2026``."""
+    return f'{MONATE[datum.month - 1]} {datum.year}'
+
+
+class MonatGesperrt(ValidationError):
+    """Schreibzugriff auf einen Arbeitstag in einem abgeschlossenen Monat.
+
+    Unterklasse von ``ValidationError``, damit Formulare und das Terminal
+    sie wie jede andere Ablehnung anzeigen; eigene Klasse, damit weitere
+    Schreibwege (Übernahme vom Handy) sie gezielt fangen.
+    """
+
+    def __init__(self, datum):
+        super().__init__(f'{monatsname(datum)} ist abgeschlossen.',
+                         code='monat_gesperrt')
+        self.datum = datum
+
+
+def ist_gesperrt(datum) -> bool:
+    """Ob der Monat von ``datum`` abgeschlossen ist."""
+    return Monatsabschluss.objects.filter(
+        monat=datum.replace(day=1), abgeschlossen=True).exists()
+
+
+def monat_pruefen(datum) -> None:
+    """Wirft ``MonatGesperrt``, wenn der Monat von ``datum`` abgeschlossen
+    ist."""
+    if datum is not None and ist_gesperrt(datum):
+        raise MonatGesperrt(datum)
 
 
 def _minuten(uhrzeit) -> int:
@@ -120,20 +158,46 @@ class Arbeitstag(MitVersion):
     def berechnete_dauer(self) -> int:
         return dauer_in_minuten(self.beginn, self.ende, self.pause_minuten)
 
+    def sperre_pruefen(self) -> None:
+        """Wirft ``MonatGesperrt``, wenn das Datum oder, bei einem
+        gespeicherten Tag, das bisherige Datum in einem abgeschlossenen Monat
+        liegt. Das bisherige Datum zählt, damit ein Tag nicht aus einem
+        abgeschlossenen Monat herausverschoben wird."""
+        daten = {self.datum}
+        if self.pk:
+            daten.add(Arbeitstag.objects.filter(pk=self.pk)
+                      .values_list('datum', flat=True).first())
+        for datum in daten:
+            monat_pruefen(datum)
+
     def save(self, *args, **kwargs):
-        """Setzt die Dauer. In ``save()``, weil auch Shell und spätere
-        Services darüber schreiben."""
+        """Prüft die Monatssperre und setzt die Dauer. In ``save()``, weil
+        auch Terminal, Shell und spätere Services darüber schreiben.
+        Löschen prüft ``delete()``."""
+        self.sperre_pruefen()
         self.dauer_minuten = max(self.berechnete_dauer(), 0)
         super().save(*args, **kwargs)
 
+    def delete(self, *args, **kwargs):
+        """Prüft die Monatssperre vor dem atomaren Block des Collectors, damit
+        die Ablehnung die Transaktion des Aufrufers nicht abbricht."""
+        monat_pruefen(self.datum)
+        return super().delete(*args, **kwargs)
+
     def clean(self):
-        """Ende nach Beginn, Pause kürzer als die Anwesenheit, ein Eintrag je
-        Person und Tag.
+        """Monat nicht abgeschlossen, Ende nach Beginn, Pause kürzer als die
+        Anwesenheit, ein Eintrag je Person und Tag.
 
         Die Eindeutigkeit wird hier geprüft und nicht nur über den
         Constraint, weil das Formular ohne Feld Person die Person nicht
         validiert und der Constraint sonst als IntegrityError endete.
         """
+        if self.datum:
+            try:
+                self.sperre_pruefen()
+            except MonatGesperrt as gesperrt:
+                raise ValidationError({'datum': gesperrt.messages}) from None
+
         if self.beginn is not None and self.ende is not None:
             if self.ende <= self.beginn:
                 raise ValidationError(
@@ -162,3 +226,52 @@ class Arbeitstag(MitVersion):
     def pause(self) -> str:
         """Die Pause als ``h:mm``."""
         return dauer_zeigen(self.pause_minuten)
+
+
+@receiver(pre_delete, sender=Arbeitstag)
+def _loeschen_pruefen(sender, instance, **kwargs):
+    """Sperrt ``QuerySet.delete()``, das ``Model.delete()`` nicht aufruft.
+
+    Die Exception entsteht im atomaren Block des Collectors; eine äußere
+    Transaktion ist danach unbrauchbar. Die Sammelaktion des Admin erreicht
+    diesen Weg nicht, weil ``has_delete_permission`` vorher ablehnt.
+    """
+    monat_pruefen(instance.datum)
+
+
+class Monatsabschluss(models.Model):
+    """Abschluss eines Monats der Arbeitszeit für den ganzen Betrieb.
+
+    Ein Datensatz je Monat. Solange ``abgeschlossen`` gesetzt ist, lehnt
+    ``Arbeitstag`` jedes Anlegen, Ändern und Löschen in diesem Monat ab,
+    und nur dann gibt es die LODAS-Datei. Öffnen setzt ``abgeschlossen``
+    zurück; der Datensatz bleibt. Jeder Wechsel steht mit Benutzer und
+    Zeitpunkt in ``history``.
+    """
+
+    monat = models.DateField(
+        'Monat', unique=True,
+        db_comment='Erster Tag des Monats.',
+    )
+    abgeschlossen = models.BooleanField('Abgeschlossen', default=False)
+    abgeschlossen_am = models.DateTimeField(
+        'Abgeschlossen am', null=True, blank=True)
+    abgeschlossen_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='+', verbose_name='Abgeschlossen von')
+    geoeffnet_am = models.DateTimeField(
+        'Geöffnet am', null=True, blank=True,
+        db_comment='Letztes Öffnen; leer, solange nie geöffnet wurde.')
+    geoeffnet_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+        blank=True, related_name='+', verbose_name='Geöffnet von')
+
+    history = HistoricalRecords(verbose_name='Änderung des Monatsabschlusses')
+
+    class Meta:
+        verbose_name = 'Monatsabschluss'
+        verbose_name_plural = 'Monatsabschlüsse'
+        ordering = ['-monat']
+
+    def __str__(self) -> str:
+        return monatsname(self.monat)

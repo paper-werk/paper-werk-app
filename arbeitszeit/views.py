@@ -3,8 +3,8 @@
 * Terminal: Namenskacheln und die Seite einer Person, ohne Admin-Rahmen,
   weil das Terminal auf einem Tablet steht und große Flächen zum Tippen
   braucht. Nur mit ``RECHT_TERMINAL``.
-* Monatsliste je Person, Übersicht aller Personen und die LODAS-Datei, im
-  Admin-Rahmen.
+* Monatsliste je Person, Übersicht aller Personen, Monatsabschluss und
+  die LODAS-Datei, im Admin-Rahmen.
 
 Angemeldet wird über die Anmeldung des Admin.
 """
@@ -16,12 +16,13 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from erfassung.formate import dauer_zeigen, personenname
 from faktura.models import Firma
 
-from . import lodas, monat, terminal
-from .models import RECHT_ALLE, RECHT_TERMINAL
+from . import abschluss, lodas, monat, terminal
+from .models import MONATE, RECHT_ALLE, RECHT_TERMINAL
 
 #: Laufzeit der Sitzung am Terminal; jeder Aufruf verlängert sie. Das
 #: Konto bleibt angemeldet, weil morgens niemand die Zugangsdaten eintippt.
@@ -29,8 +30,6 @@ SITZUNG_SEKUNDEN = 180 * 24 * 60 * 60
 
 WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag',
               'Samstag', 'Sonntag']
-MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
-          'August', 'September', 'Oktober', 'November', 'Dezember']
 
 
 def _zugang(request) -> None:
@@ -149,6 +148,8 @@ def monatsliste(request):
         'hilfe_anker': 'monatsliste',
         'monat': zeitraum,
         'darf_alle': darf_alle,
+        'abschluss': abschluss.stand(zeitraum),
+        'abschliessbar': abschluss.abschliessbar(zeitraum),
     }
     if darf_alle:
         kontext['personen'] = (get_user_model().objects
@@ -182,14 +183,40 @@ def monatsliste(request):
     return render(request, 'arbeitszeit/monatsliste.html', kontext)
 
 
-def lodas_datei(request):
-    """Download der LODAS-Datei für ``?monat=JJJJ-MM``."""
+def _zur_monatsliste(zeitraum):
+    return redirect(f"{reverse('arbeitszeit_monatsliste')}"
+                    f"?monat={zeitraum.text}")
+
+
+@require_POST
+def monat_abschliessen(request):
+    """``aktion=abschliessen`` oder ``aktion=oeffnen`` für ``monat``, danach
+    zurück zur Übersicht."""
     if not request.user.has_perm(RECHT_ALLE):
         raise PermissionDenied
-    if lodas.fehlende_angaben(Firma.aktuelle()):
-        return redirect(f"{reverse('arbeitszeit_monatsliste')}"
-                        f"?monat={request.GET.get('monat', '')}")
-    ergebnis = lodas.datei(monat.Monat.aus_text(request.GET.get('monat')))
+    zeitraum = monat.Monat.aus_text(request.POST.get('monat'))
+    try:
+        if request.POST.get('aktion') == 'oeffnen':
+            abschluss.oeffnen(zeitraum, request.user)
+            messages.success(request, f'{zeitraum.name} ist wieder offen.')
+        else:
+            abschluss.abschliessen(zeitraum, request.user)
+            messages.success(request, f'{zeitraum.name} abgeschlossen.')
+    except abschluss.AbschlussFehler as fehler:
+        messages.error(request, str(fehler))
+    return _zur_monatsliste(zeitraum)
+
+
+def lodas_datei(request):
+    """Download der LODAS-Datei für ``?monat=JJJJ-MM``, nur für einen
+    abgeschlossenen Monat."""
+    if not request.user.has_perm(RECHT_ALLE):
+        raise PermissionDenied
+    zeitraum = monat.Monat.aus_text(request.GET.get('monat'))
+    if (lodas.fehlende_angaben(Firma.aktuelle())
+            or not abschluss.ist_abgeschlossen(zeitraum)):
+        return _zur_monatsliste(zeitraum)
+    ergebnis = lodas.datei(zeitraum)
     antwort = HttpResponse(ergebnis.inhalt,
                            content_type='text/plain; charset=windows-1252')
     antwort['Content-Disposition'] = f'attachment; filename="{ergebnis.name}"'

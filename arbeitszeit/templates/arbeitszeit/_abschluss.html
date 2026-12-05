@@ -1,0 +1,64 @@
+{% load unfold %}
+{% comment %} Monatsabschluss in der Übersicht (arbeitszeit/abschluss.py).
+   Erwartet monat, abschluss, abschliessbar, befunde. Rückfrage als
+   <dialog>, Abbrechen über formmethod="dialog". {% endcomment %}
+<div class="mb-8" x-data>
+{% component "unfold/components/card.html" with title="Monatsabschluss" %}
+  {% if abschluss.abgeschlossen %}
+    <div class="flex flex-wrap items-center gap-4 justify-between">
+      <div>
+        <div class="font-medium text-font-important-light dark:text-font-important-dark">{{ monat.name }} abgeschlossen</div>
+        <div class="text-font-subtle-light text-sm dark:text-font-subtle-dark">
+          am {{ abschluss.abgeschlossen_am|date:"d.m.Y" }} um {{ abschluss.abgeschlossen_am|time:"H:i" }}{% if abschluss.abgeschlossen_von %} von {{ abschluss.abgeschlossen_von.get_full_name|default:abschluss.abgeschlossen_von.username }}{% endif %}
+        </div>
+      </div>
+      {% component "unfold/components/button.html" with variant="default" type="button" icon="lock_open" extra_attrs='x-on:click="$refs.oeffnen.showModal()"' %}Offen{% endcomponent %}
+    </div>
+    <dialog x-ref="oeffnen" class="az-dialog bg-white text-font-default-light dark:bg-base-900 dark:text-font-default-dark">
+      <form method="post" action="{% url 'arbeitszeit_abschluss' %}">{% csrf_token %}
+        <input type="hidden" name="monat" value="{{ monat.text }}">
+        <div class="font-semibold mb-1">{{ monat.name }} wieder öffnen</div>
+        <div class="text-sm mb-4">Ist die LODAS-Datei schon übergeben, verdoppelt eine zweite Übergabe die Stunden.</div>
+        <div class="flex justify-end gap-2">
+          {% component "unfold/components/button.html" with variant="default" submit=1 extra_attrs='formmethod="dialog" formnovalidate' %}Abbrechen{% endcomponent %}
+          {% component "unfold/components/button.html" with variant="danger" submit=1 name="aktion" value="oeffnen" %}Öffnen{% endcomponent %}
+        </div>
+      </form>
+    </dialog>
+  {% else %}
+    <div class="flex flex-wrap items-center gap-4 justify-between">
+      <div>
+        <div class="font-medium text-font-important-light dark:text-font-important-dark">{{ monat.name }} offen</div>
+        <div class="text-font-subtle-light text-sm dark:text-font-subtle-dark">
+          {% if not abschliessbar %}Abschließen ab {{ monat.nachher.erster|date:"d.m.Y" }}.
+          {% elif abschluss.geoeffnet_am %}Geöffnet am {{ abschluss.geoeffnet_am|date:"d.m.Y" }} um {{ abschluss.geoeffnet_am|time:"H:i" }}{% if abschluss.geoeffnet_von %} von {{ abschluss.geoeffnet_von.get_full_name|default:abschluss.geoeffnet_von.username }}{% endif %}.
+          {% endif %}
+        </div>
+      </div>
+      {% if abschliessbar %}
+        {% component "unfold/components/button.html" with type="button" icon="lock" extra_attrs='x-on:click="$refs.abschliessen.showModal()"' %}Monat abschließen{% endcomponent %}
+      {% endif %}
+    </div>
+    {% if abschliessbar %}
+    <dialog x-ref="abschliessen" class="az-dialog bg-white text-font-default-light dark:bg-base-900 dark:text-font-default-dark">
+      <form method="post" action="{% url 'arbeitszeit_abschluss' %}">{% csrf_token %}
+        <input type="hidden" name="monat" value="{{ monat.text }}">
+        <div class="font-semibold mb-1">{{ monat.name }} abschließen</div>
+        <div class="text-sm mb-4">Arbeitstage im {{ monat.name }} lassen sich danach nicht mehr anlegen, ändern oder löschen.</div>
+        {% if befunde %}
+          <div class="font-medium mb-4 text-red-600 text-sm dark:text-red-500">{{ befunde }} Tag{{ befunde|pluralize:"e" }} mit Befund</div>
+        {% endif %}
+        <div class="flex justify-end gap-2">
+          {% component "unfold/components/button.html" with variant="default" submit=1 extra_attrs='formmethod="dialog" formnovalidate' %}Abbrechen{% endcomponent %}
+          {% component "unfold/components/button.html" with submit=1 name="aktion" value="abschliessen" %}Abschließen{% endcomponent %}
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
+  {% endif %}
+{% endcomponent %}
+</div>
+<style>
+  .az-dialog { padding: 1rem 1.25rem; border-radius: .5rem; width: min(28rem, 92vw); }
+  .az-dialog::backdrop { background: rgb(0 0 0 / .35); }
+</style>

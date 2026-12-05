@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from arbeitszeit import lodas, monat
-from arbeitszeit.models import Arbeitstag
+from arbeitszeit.models import Arbeitstag, Monatsabschluss
 from core import gruppen
 from faktura.models import Firma
 
@@ -246,6 +246,7 @@ def test_leitung_sieht_die_uebersicht(leitung, hans, anna):
 
 def test_download(leitung, firma, hans):
     tag(hans, date(2026, 12, 1), time(7), time(16), 30)
+    Monatsabschluss.objects.create(monat=DEZ.erster, abgeschlossen=True)
     antwort = leitung.get(DOWNLOAD, {'monat': '2026-12'})
     assert antwort.status_code == 200
     assert 'LODAS_1234567_12345_2026-12.txt' in antwort['Content-Disposition']

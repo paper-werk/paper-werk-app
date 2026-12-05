@@ -21,15 +21,13 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from .models import Arbeitstag
+from .models import MONATE, Arbeitstag
 
 FRIST_TAGE = 7
 
 NACH_FRIST = 'nach Frist erfasst'
 OHNE_ENDE = 'ohne Ende'
 
-MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
-          'August', 'September', 'Oktober', 'November', 'Dezember']
 WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
 

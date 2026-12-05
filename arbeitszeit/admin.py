@@ -2,7 +2,8 @@
 
 Ohne ``RECHT_ALLE`` sieht und erfasst jede Person nur ihre eigenen Tage;
 das Feld Person fehlt dann im Formular und lässt sich auch per POST nicht
-setzen.
+setzen. Tage in einem abgeschlossenen Monat öffnen schreibgeschützt; ein
+neuer Tag dort scheitert an ``Arbeitstag.clean``.
 """
 
 from datetime import timedelta
@@ -22,7 +23,7 @@ from erfassung.admin.gemeinsam import (
 )
 from erfassung.formate import dauer_zeigen, personenname
 
-from .models import RECHT_ALLE, Arbeitstag
+from .models import RECHT_ALLE, Arbeitstag, ist_gesperrt
 from .terminal import pause_vorgabe
 
 WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
@@ -54,6 +55,19 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
         if self._darf_alle(request):
             return bestand
         return bestand.filter(benutzer=request.user)
+
+    def has_change_permission(self, request, obj=None):
+        """Tage in einem abgeschlossenen Monat nur zum Lesen."""
+        if obj is not None and ist_gesperrt(obj.datum):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        """Auch die Sammelaktion „Löschen“ fragt je Tag hier an und lehnt
+        ab, sobald ein Tag in einem abgeschlossenen Monat liegt."""
+        if obj is not None and ist_gesperrt(obj.datum):
+            return False
+        return super().has_delete_permission(request, obj)
 
     def get_list_display(self, request):
         if self._darf_alle(request):
