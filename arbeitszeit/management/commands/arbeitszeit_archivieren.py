@@ -1,9 +1,11 @@
 """Lädt Monatslisten ins Archiv, die beim Monatsabschluss nicht dorthin
-gelangt sind.
+gelangt sind, und setzt die Dokumentnummer zu einer vorhandenen Task-ID.
 
-Wie ``belege_archivieren``: idempotent, überspringt archivierte
-Dokumente, fragt offene Aufgaben ab und lädt den Rest hoch. Vorgesehen für
-denselben täglichen Lauf.
+Der Monatsabschluss wartet nicht auf das Archiv; ohne diesen Befehl hat
+keine Monatsliste eine Dokumentnummer. Wie ``belege_archivieren``:
+idempotent, überspringt archivierte Dokumente, fragt offene Aufgaben ab,
+ohne erneut hochzuladen, und lädt den Rest hoch. Vorgesehen für denselben
+täglichen Lauf.
 
     manage.py arbeitszeit_archivieren [--trocken]
 """

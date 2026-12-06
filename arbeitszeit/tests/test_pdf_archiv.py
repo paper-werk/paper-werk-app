@@ -169,8 +169,14 @@ def test_ohne_pdf_kein_abschluss(hans):
     assert not Monatslistendokument.objects.exists()
 
 
-def test_archivierung_nach_dem_commit(hans, anna,
-                                      django_capture_on_commit_callbacks):
+@pytest.mark.parametrize('warten_beim_festschreiben', [False, True])
+def test_archivierung_nach_dem_commit(hans, anna, settings,
+                                      django_capture_on_commit_callbacks,
+                                      warten_beim_festschreiben):
+    """Je Monatsliste ein Upload ohne Warten, auch mit
+    ``PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN``, weil sich die Wartezeit mit
+    der Zahl der Personen im Request addiert."""
+    settings.PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN = warten_beim_festschreiben
     zwei_tage(hans)
     zwei_tage(anna)
     with patch('arbeitszeit.archiv.archivieren') as archivieren, \
@@ -178,6 +184,8 @@ def test_archivierung_nach_dem_commit(hans, anna,
         abschluss.abschliessen(NOV, hans)
     assert sorted(a.args[0] for a in archivieren.call_args_list) == sorted(
         Monatslistendokument.objects.values_list('pk', flat=True))
+    assert all(a.kwargs == {'warten': False}
+               for a in archivieren.call_args_list)
 
 
 def test_abgelegtes_pdf_nur_fuer_berechtigte(client, konto, hans):

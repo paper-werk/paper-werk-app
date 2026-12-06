@@ -2,9 +2,9 @@
 
 Derselbe Ablauf wie bei den Belegen (``faktura/services/archivierung.py``):
 Beim Monatsabschluss entsteht je Person ein ``Monatslistendokument`` mit
-PDF; nach dem Commit wird es hochgeladen. Ist das Archiv nicht erreichbar,
-bleibt der Abschluss bestehen, und ``arbeitszeit_archivieren`` holt den
-Upload nach.
+PDF; nach dem Commit wird es ohne Warten hochgeladen. Die Dokumentnummer
+setzt ``arbeitszeit_archivieren``. Ist das Archiv nicht erreichbar, bleibt
+der Abschluss bestehen, und derselbe Befehl holt den Upload nach.
 
 HTTP-Client, Namensauflösung und Abfrage der Aufgabe kommen aus
 ``faktura/archiv.py``.
@@ -120,11 +120,18 @@ def _aufgabe_aufloesen(dokument: Monatslistendokument
 
 
 def archivierung_anstossen(dokument_id: int) -> None:
-    """``on_commit``-Callback nach dem Monatsabschluss; fängt jede
-    Exception, weil der Abschluss bereits gespeichert ist."""
-    warten = getattr(settings, 'PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN', False)
+    """``on_commit``-Callback nach dem Monatsabschluss.
+
+    Lädt ohne Warten hoch, unabhängig von
+    ``PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN``: Die Callbacks aller
+    Monatslisten laufen nacheinander im Request, die Wartezeit je Aufgabe
+    addiert sich mit der Zahl der Personen und kann das Timeout des
+    Workers überschreiten. Die Task-ID bleibt an der Monatsliste, die
+    Dokumentnummer setzt ``arbeitszeit_archivieren``. Fängt jede
+    Exception, weil der Abschluss bereits gespeichert ist.
+    """
     try:
-        archivieren(dokument_id, warten=warten)
+        archivieren(dokument_id, warten=False)
     except Exception:
         logger.exception('Archivierung der Monatsliste %s gescheitert.',
                          dokument_id)
