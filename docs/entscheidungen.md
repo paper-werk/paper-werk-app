@@ -309,7 +309,10 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   (`paperwerk/settings/base.py`, `paperwerk/settings/kern.py`).
 - **Zusätze** sind Django-Apps außerhalb dieses Repos. Eine Installation
   mountet sie in den Container und trägt sie in `PAPERWERK_ZUSATZAPPS` ein;
-  sie registrieren sich über `core/erweiterungen.py`.
+  sie registrieren sich über `core/erweiterungen.py`. Kapitel der
+  Bedienungsanleitung legt ein Zusatz in `<app>/hilfe/*.md` ab, Abschnitte zu
+  seinen Masken mit dem Anker `{#<model_name>}`; Kollisionen mit Ankern des
+  Kerns meldet `hilfe/checks.py` (`hilfe/texte.py`).
 - **Die Schnittstelle `/api/v1/`** gehört dem Kern: Eingangsrechnungen,
   Belege (Auskunft, Kopffelder, Festschreiben, Archivvermerk), Projekte,
   Kunden und Kontakte. Ein Zusatz kann Endpunkte ergänzen oder einen

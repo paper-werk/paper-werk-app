@@ -116,7 +116,8 @@ import sys  # noqa: E402
 
 PAPERWERK_ZUSATZPFAD = '/opt/paperwerk-zusatz'
 sys.path.append(PAPERWERK_ZUSATZPFAD)
-INSTALLED_APPS += env.list('PAPERWERK_ZUSATZAPPS', default=[])
+PAPERWERK_ZUSATZAPPS = env.list('PAPERWERK_ZUSATZAPPS', default=[])
+INSTALLED_APPS += PAPERWERK_ZUSATZAPPS
 
 # --- Weglassbare Apps -------------------------------------------------------
 #

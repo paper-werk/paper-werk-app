@@ -6,7 +6,8 @@ class HilfeConfig(AppConfig):
     """Bedienungsanleitung unter ``/hilfe/`` und als PDF.
 
     Quelle sind die Markdown-Dateien in ``hilfe/texte/``, versioniert mit dem
-    Code: Jede Installation zeigt die Anleitung ihrer eigenen Version.
+    Code: Jede Installation zeigt die Anleitung ihrer eigenen Version. Eine
+    Zusatz-App ergänzt Kapitel in ``<app>/hilfe/*.md`` (``hilfe/texte.py``).
     Keine Modelle.
     """
 
@@ -14,15 +15,19 @@ class HilfeConfig(AppConfig):
     verbose_name = 'Hilfe'
 
     def ready(self):
-        """Registriert Seite und Eintrag der Seitenleiste. ``admin_view()``
-        verlangt Anmeldung; ein weiteres Recht gibt es nicht, weil jeder
-        Benutzer die Anleitung lesen darf."""
+        """Registriert Seite, Eintrag der Seitenleiste und die Prüfung der
+        Anker (``hilfe/checks.py``). ``admin_view()`` verlangt Anmeldung;
+        ein weiteres Recht gibt es nicht, weil jeder Benutzer die Anleitung
+        lesen darf."""
         from django.contrib import admin
+        from django.core import checks as django_checks
         from django.urls import path
 
         from core import erweiterungen
 
-        from . import views
+        from . import checks, views
+
+        django_checks.register(checks.anker_eindeutig)
 
         erweiterungen.menue('Hilfe', collapsible=True, rang=60, eintraege=[
             {
