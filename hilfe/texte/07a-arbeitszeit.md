@@ -25,11 +25,12 @@ Personalnummer.
 
 | Spalte | Inhalt |
 |---|---|
-| Datum | mit Wochentag |
+| Datum | mit Wochentag; „erzeugt“ bei einem erzeugten Tag |
 | Person | nur mit dem Recht für alle |
 | Beginn, Ende | Uhrzeiten des Tages |
 | Pause | Summe aller Pausen als Stunden und Minuten |
 | Dauer | Ende minus Beginn minus Pause; leer, solange kein Ende eingetragen ist |
+| Text | die ersten 60 Zeichen des Texts |
 
 ### Einen Tag erfassen
 
@@ -42,12 +43,22 @@ Mitternacht lässt sich nicht erfassen. Einen geteilten Tag (Vormittag,
 Pause, Abend) tragen Sie mit Beginn am Morgen, Ende am Abend und der
 Unterbrechung als Pause ein.
 
+**Text** ist frei, etwa für Baustelle oder Tätigkeit. Er erscheint in der
+Monatsliste und im PDF, nicht in der Übergabe an DATEV LODAS.
+
 Gibt es für den Tag schon einen Eintrag, öffnen Sie ihn in der Liste und
 ändern ihn dort.
 
 Mit dem Recht für alle steht **Person** als erstes Feld. „Sichern und neu
 hinzufügen“ belegt die nächste Maske mit derselben Person und dem
 folgenden Tag vor.
+
+### Erzeugte Tage {#arbeitstag-erzeugt}
+
+Ein Zusatz kann Arbeitstage erzeugen, etwa aus erfassten Tätigkeiten. Diese
+Tage tragen in der Liste die Marke „erzeugt“ und öffnen nur zum Lesen.
+Ändern und löschen lassen sie sich nur dort, wo sie erzeugt werden. Auch
+für erzeugte Tage gilt der [Monatsabschluss](#monatsabschluss).
 
 ### Änderungen
 
@@ -66,7 +77,7 @@ Arbeitszeit, Stunden als Dezimalzahl und Zahl der Befunde; ein Klick auf
 den Namen oder die Auswahl oben öffnet die Liste einer Person.
 
 Die Liste einer Person enthält jeden Kalendertag des Monats mit Beginn,
-Ende, Pause und Dauer, Wochenenden grau, darunter die Monatssumme. Ein Klick
+Ende, Pause, Dauer, Befund und Text, Wochenenden grau, darunter die Monatssumme. Ein Klick
 auf das Datum öffnet den Arbeitstag.
 
 ### PDF {#monatsliste-pdf}
@@ -74,7 +85,7 @@ auf das Datum öffnet den Arbeitstag.
 **PDF** über der Liste einer Person lädt die Monatsliste als PDF herunter,
 in der Übersicht das Symbol am Ende jeder Zeile. Das PDF enthält Firma,
 Person, Personalnummer und Monat, jeden Kalendertag mit Beginn, Ende, Pause,
-Dauer und Befund und die Monatssumme in Stunden und Minuten und als
+Dauer, Befund und Text und die Monatssumme in Stunden und Minuten und als
 Dezimalzahl. Es zeigt den Stand beim Herunterladen; in der Fußzeile steht,
 ob und wann der Monat abgeschlossen wurde.
 

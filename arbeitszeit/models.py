@@ -84,6 +84,11 @@ class Arbeitstag(MitVersion):
     Datum und Uhrzeiten getrennt in Ortszeit wie in der Erfassung: "7:00
     bis 16:00" sind neun Stunden, auch am Tag der Zeitumstellung. Das Ende
     liegt am selben Tag; Arbeit über Mitternacht ist nicht abbildbar.
+
+    Ist ``erzeugt`` gesetzt, hat ein Zusatz den Tag über
+    ``abschluss.speichern`` angelegt. Der Admin des Kerns zeigt ihn dann nur
+    an; Ändern und Löschen bleiben dem Zusatz über ``abschluss.speichern``
+    und ``abschluss.loeschen``, damit Tag und Quelle übereinstimmen.
     """
 
     benutzer = models.ForeignKey(
@@ -112,6 +117,12 @@ class Arbeitstag(MitVersion):
         'Dauer in Minuten', default=0, editable=False,
         db_comment='BERECHNET in save(): Ende minus Beginn minus Pause, '
                    'ganze Minuten (R-193).',
+    )
+    text = models.TextField('Text', blank=True, default='')
+    erzeugt = models.BooleanField(
+        'Erzeugt', default=False, editable=False,
+        db_comment='Von einem Zusatz über abschluss.speichern angelegt; im '
+                   'Admin nur zur Ansicht.',
     )
     angelegt_am = models.DateTimeField(
         'Angelegt am', auto_now_add=True,
