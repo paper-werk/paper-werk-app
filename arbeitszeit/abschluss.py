@@ -50,7 +50,8 @@ def ist_abgeschlossen(monat: Monat) -> bool:
 
 def abschliessbar(monat: Monat, heute=None) -> bool:
     """Ein Monat lässt sich ab dem Ersten des Folgemonats abschließen, weil
-    ein laufender Monat sonst auch das Terminal sperrte."""
+    ein laufender Monat sonst auch die Erfassung des laufenden Tages
+    sperrte."""
     heute = heute or timezone.localdate()
     return monat.letzter < heute
 

@@ -1,8 +1,0 @@
-<input type="hidden" name="pin" value="" data-pin-wert>
-<div class="pin-anzeige" data-pin-anzeige aria-label="PIN">PIN eingeben</div>
-<div class="ziffern">
-  {% for z in "123456789" %}<button type="button" data-ziffer="{{ z }}">{{ z }}</button>{% endfor %}
-  <button type="button" data-ziffer="loeschen" aria-label="Löschen">⌫</button>
-  <button type="button" data-ziffer="0">0</button>
-  <span></span>
-</div>

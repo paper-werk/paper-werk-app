@@ -137,11 +137,6 @@ class Firma(models.Model):
         help_text='Nummer der Lohnart in LODAS, unter der die Stunden des '
                   'Monats übergeben werden. Legt die Kanzlei fest.',
     )
-    terminal_pin = models.BooleanField(
-        'PIN am Terminal abfragen', default=False,
-        help_text='Am Terminal der Zeiterfassung gibt jede Person nach dem '
-                  'Namen ihre PIN ein. Die PIN wird beim Benutzer festgelegt.',
-    )
 
     class Meta:
         verbose_name = 'Firma'

@@ -21,9 +21,6 @@ from erfassung.formate import MINUTEN_JE_TAG, dauer_zeigen
 #: Recht, die Arbeitstage aller Personen zu sehen, anzulegen und zu ändern.
 RECHT_ALLE = 'arbeitszeit.alle_verwalten'
 
-#: Recht, am Terminal Kommen und Gehen für alle zu erfassen.
-RECHT_TERMINAL = 'arbeitszeit.terminal'
-
 
 MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
           'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -37,9 +34,9 @@ def monatsname(datum) -> str:
 class MonatGesperrt(ValidationError):
     """Schreibzugriff auf einen Arbeitstag in einem abgeschlossenen Monat.
 
-    Unterklasse von ``ValidationError``, damit Formulare und das Terminal
-    sie wie jede andere Ablehnung anzeigen; eigene Klasse, damit weitere
-    Schreibwege (Übernahme vom Handy) sie gezielt fangen.
+    Unterklasse von ``ValidationError``, damit Formulare sie wie jede andere
+    Ablehnung anzeigen; eigene Klasse, damit weitere Schreibwege (Übernahme
+    vom Handy) sie gezielt fangen.
     """
 
     def __init__(self, datum):
@@ -133,9 +130,6 @@ class Arbeitstag(MitVersion):
             # Eigenes Recht, weil "Arbeitstage ändern" sonst Einblick in die
             # Arbeitszeit aller gäbe.
             ('alle_verwalten', 'Kann die Arbeitszeit aller Personen verwalten'),
-            # Für das Konto am Terminal: Kommen und Gehen für alle, nur
-            # heute, ohne Liste und Formular (arbeitszeit/terminal.py).
-            ('terminal', 'Kann am Terminal Kommen und Gehen für alle erfassen'),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -172,7 +166,7 @@ class Arbeitstag(MitVersion):
 
     def save(self, *args, **kwargs):
         """Prüft die Monatssperre und setzt die Dauer. In ``save()``, weil
-        auch Terminal, Shell und spätere Services darüber schreiben.
+        auch Shell und spätere Services darüber schreiben.
         Löschen prüft ``delete()``."""
         self.sperre_pruefen()
         self.dauer_minuten = max(self.berechnete_dauer(), 0)
