@@ -473,7 +473,10 @@ PAPERLESS_ARCHIVIERUNG = env.bool('PAPERLESS_ARCHIVIERUNG', default=False)
 # Timeout je HTTP-Request in Sekunden; requests hat ohne Angabe keinen.
 PAPERLESS_TIMEOUT = env.int('PAPERLESS_TIMEOUT', default=10)
 
-# Ob das Festschreiben auf das Archiv wartet.
+# Ob das Festschreiben auf das Archiv wartet. Gilt nur für Belege: Der
+# Monatsabschluss der Arbeitszeit lädt immer ohne Warten hoch, weil sich
+# die Wartezeit mit der Zahl der Personen addiert; die Dokumentnummer der
+# Monatslisten setzt "manage.py arbeitszeit_archivieren".
 #
 # Aus: hochladen ohne zu warten, weil Paperless die Dokumentnummer erst nach
 # einigen Sekunden liefert. Die Task-ID bleibt am Beleg, die Dokumentnummer

@@ -81,7 +81,8 @@ ob und wann der Monat abgeschlossen wurde.
 Beim Abschließen eines Monats entsteht für jede Person mit Arbeitstagen im
 Monat ein PDF, das im Archiv als „Arbeitszeitnachweis“ abgelegt wird.
 Neben dem Knopf **PDF** steht dann „Beim Abschluss abgelegt“ mit Datum und
-Uhrzeit; ein Klick öffnet das Dokument im Archiv. Wird der Monat geöffnet
+Uhrzeit; ein Klick öffnet das abgelegte PDF und, sobald es im Archiv
+verzeichnet ist, das Dokument im Archiv. Wird der Monat geöffnet
 und erneut abgeschlossen, kommt ein weiteres PDF hinzu; das frühere bleibt.
 
 ### Befunde
