@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 {% comment %} Monatsliste einer Person als PDF (arbeitszeit/pdf.py).
-   Inhalt wie die Seite: jeder Kalendertag mit Beginn, Ende, Pause, Dauer
-   und Befunden, darunter die Monatssumme. {% endcomment %}
+   Inhalt wie die Seite: jeder Kalendertag mit Beginn, Ende, Pause, Dauer,
+   Befunden und Text, darunter die Monatssumme. {% endcomment %}
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -29,6 +29,7 @@
       <th class="zeit">Pause</th>
       <th class="zeit">Dauer</th>
       <th class="befund">Befund</th>
+      <th class="text">Text</th>
     </tr>
   </thead>
   <tbody>
@@ -41,8 +42,9 @@
           <td class="zeit">{{ z.tag.pause }}</td>
           <td class="zeit">{% if z.tag.ende %}{{ z.tag.dauer }}{% endif %}</td>
           <td class="befund">{{ z.befunde|join:", " }}</td>
+          <td class="text">{{ z.tag.text|linebreaksbr }}</td>
         {% else %}
-          <td colspan="5"></td>
+          <td colspan="6"></td>
         {% endif %}
       </tr>
     {% endfor %}
@@ -52,6 +54,7 @@
       <td colspan="4">Summe {{ liste.monat.name }}, {{ liste.arbeitstage }} Arbeitstag{{ liste.arbeitstage|pluralize:"e" }}</td>
       <td class="zeit">{{ summe }}</td>
       <td class="befund">{{ stunden }} Stunden</td>
+      <td class="text"></td>
     </tr>
   </tfoot>
 </table>

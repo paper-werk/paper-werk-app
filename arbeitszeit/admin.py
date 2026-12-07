@@ -2,8 +2,9 @@
 
 Ohne ``RECHT_ALLE`` sieht und erfasst jede Person nur ihre eigenen Tage;
 das Feld Person fehlt dann im Formular und lässt sich auch per POST nicht
-setzen. Tage in einem abgeschlossenen Monat öffnen schreibgeschützt; ein
-neuer Tag dort scheitert an ``Arbeitstag.clean``.
+setzen. Tage in einem abgeschlossenen Monat und erzeugte Tage öffnen
+schreibgeschützt; ein neuer Tag in einem abgeschlossenen Monat scheitert an
+``Arbeitstag.clean``.
 """
 
 from datetime import timedelta
@@ -11,6 +12,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import admin
 from django.db.models import Sum
+from django.utils.html import format_html
+from django.utils.text import Truncator
 from unfold import admin as unfold_admin
 
 from core.adminhilfen import GeschichteZumLesen, Kopfleiste, Suchauswahl
@@ -41,7 +44,8 @@ def pause_vorgabe() -> int:
 @admin.register(Arbeitstag)
 class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
                       GeschichteZumLesen, unfold_admin.ModelAdmin):
-    list_display = ['tag', 'person', 'beginn', 'ende', 'pause', 'dauer']
+    list_display = ['tag', 'person', 'beginn', 'ende', 'pause', 'dauer',
+                    'text_kurz']
     list_display_links = ['tag']
     list_filter = [ZeitraumFilter, ('benutzer', PersonenFilter)]
     date_hierarchy = 'datum'
@@ -65,16 +69,20 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
             return bestand
         return bestand.filter(benutzer=request.user)
 
+    @staticmethod
+    def _nur_lesen(obj) -> bool:
+        """Erzeugte Tage und Tage in einem abgeschlossenen Monat."""
+        return obj is not None and (obj.erzeugt or ist_gesperrt(obj.datum))
+
     def has_change_permission(self, request, obj=None):
-        """Tage in einem abgeschlossenen Monat nur zum Lesen."""
-        if obj is not None and ist_gesperrt(obj.datum):
+        if self._nur_lesen(obj):
             return False
         return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         """Auch die Sammelaktion „Löschen“ fragt je Tag hier an und lehnt
-        ab, sobald ein Tag in einem abgeschlossenen Monat liegt."""
-        if obj is not None and ist_gesperrt(obj.datum):
+        ab, sobald ein ausgewählter Tag nur zum Lesen ist."""
+        if self._nur_lesen(obj):
             return False
         return super().has_delete_permission(request, obj)
 
@@ -97,7 +105,14 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
 
     @admin.display(description='Datum', ordering='datum')
     def tag(self, obj):
-        return f'{WOCHENTAGE[obj.datum.weekday()]} {obj.datum:%d.%m.%Y}'
+        """Mit der Marke „erzeugt“ statt einer eigenen Spalte, die ohne
+        Zusatz immer leer bliebe."""
+        datum = f'{WOCHENTAGE[obj.datum.weekday()]} {obj.datum:%d.%m.%Y}'
+        if not obj.erzeugt:
+            return datum
+        return format_html(
+            '{}<span class="ml-2 text-xs text-font-subtle-light '
+            'dark:text-font-subtle-dark">erzeugt</span>', datum)
 
     @admin.display(description='Person', ordering='benutzer__last_name')
     def person(self, obj):
@@ -112,6 +127,10 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
         """Ohne Ende leer, weil die Person noch anwesend ist."""
         return obj.dauer if obj.ende else None
 
+    @admin.display(description='Text')
+    def text_kurz(self, obj):
+        return Truncator(obj.text).chars(60)
+
     def changelist_view(self, request, extra_context=None):
         """Summe des gefilterten Bestands über alle Seiten (R-194)."""
         antwort = super().changelist_view(request, extra_context)
@@ -124,7 +143,9 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
     # ── Formular ─────────────────────────────────────────────────────────
 
     def get_fields(self, request, obj=None):
-        felder = ['datum', ('beginn', 'ende'), 'pause_minuten']
+        felder = ['datum', ('beginn', 'ende'), 'pause_minuten', 'text']
+        if obj is not None and obj.erzeugt:
+            felder.append('erzeugt')
         if self._darf_alle(request):
             # Als erstes Feld, weil beim Nachtragen eines Stundenzettels die
             # Person für alle Tage gilt.
@@ -150,6 +171,14 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
 
         return EigenerTag
 
+    def get_readonly_fields(self, request, obj=None):
+        """``erzeugt`` ist nicht editierbar und erscheint nur bei erzeugten
+        Tagen, die ohnehin nur zum Lesen öffnen."""
+        felder = super().get_readonly_fields(request, obj)
+        if obj is not None and obj.erzeugt:
+            return [*felder, 'erzeugt']
+        return felder
+
     def get_changeform_initial_data(self, request):
         """Pause mit der üblichen Pause der Firma; Werte aus der URL
         (``response_add``) haben Vorrang."""
@@ -167,6 +196,8 @@ class ArbeitstagAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
         feld = super().formfield_for_dbfield(db_field, request, **kwargs)
         if feld is not None and db_field.name == 'pause_minuten':
             feld.widget.attrs['step'] = '5'
+        if feld is not None and db_field.name == 'text':
+            feld.widget.attrs['rows'] = 2
         if feld is not None and hasattr(feld.widget, 'can_add_related'):
             for schalter in ('can_add_related', 'can_change_related',
                              'can_delete_related', 'can_view_related'):

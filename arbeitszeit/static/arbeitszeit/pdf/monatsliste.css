@@ -80,7 +80,21 @@ table {
 
 .tage .befund {
     text-align: left;
+    width: 30mm;
     padding-left: 4mm;
+}
+
+/* Freitext bricht um; die Zeile wird dann höher als 6,2 mm. */
+.tage .text {
+    text-align: left;
+    padding-left: 3mm;
+}
+
+.tage td.text {
+    padding-top: 0.8mm;
+    padding-bottom: 0.8mm;
+    font-size: 9pt;
+    line-height: 1.25;
 }
 
 .tage td.befund {

@@ -224,7 +224,47 @@ def test_loeschen_meldet_monat_gesperrt(hans):
     assert Arbeitstag.objects.exists()
 
 
-# ── Admin: Arbeitstage ────────────────────────────────────────────────────
+def erzeugt_von(person, datum=TAG):
+    return Arbeitstag(benutzer=person, datum=datum, beginn=time(7),
+                      ende=time(16), pause_minuten=30, text='Abbund',
+                      erzeugt=True)
+
+
+def test_speichern_eines_erzeugten_tags(hans):
+    tag = abschluss.speichern(erzeugt_von(hans))
+    tag.refresh_from_db()
+    assert tag.erzeugt
+    assert tag.text == 'Abbund'
+    assert tag.dauer_minuten == 510
+
+    tag.ende = time(15)
+    abschluss.speichern(tag)
+    tag.refresh_from_db()
+    assert tag.dauer_minuten == 450
+
+
+def test_erzeugter_tag_im_abgeschlossenen_monat(hans):
+    sperren(TAG)
+    with pytest.raises(MonatGesperrt):
+        abschluss.speichern(erzeugt_von(hans))
+    assert not Arbeitstag.objects.exists()
+
+    tag = abschluss.speichern(erzeugt_von(hans, date(2026, 10, 10)))
+    sperren(tag.datum)
+    tag.ende = time(15)
+    with pytest.raises(MonatGesperrt):
+        abschluss.speichern(tag)
+    with pytest.raises(MonatGesperrt):
+        abschluss.loeschen(tag)
+
+
+def test_loeschen_eines_erzeugten_tags(hans):
+    tag = abschluss.speichern(erzeugt_von(hans))
+    abschluss.loeschen(tag)
+    assert not Arbeitstag.objects.exists()
+
+
+# ── Admin: Arbeitstage────────────────────────────────────────────────────
 
 def formular(**werte):
     daten = {'datum': '10.11.2026', 'beginn': '07:00', 'ende': '16:00',

@@ -22,7 +22,7 @@ VORLAGE = 'arbeitszeit/pdf/monatsliste.html'
 
 #: Version des Templates, klein in der Fußzeile, damit sich ältere
 #: Fassungen zuordnen lassen. Bei jeder sichtbaren Änderung inkrementieren.
-VORLAGENVERSION = 'v1'
+VORLAGENVERSION = 'v2'
 
 #: Transliteration für den Dateinamen wie bei den Belegen.
 UMSCHRIFT = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae',

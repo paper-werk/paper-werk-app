@@ -183,3 +183,56 @@ def test_ohne_recht_kein_personenfilter(halle):
     antwort = halle.get(LISTE)
     assert not any(getattr(f, 'field_path', '') == 'benutzer'
                    for f in antwort.context['cl'].filter_specs)
+
+
+def test_text_wird_gespeichert(halle):
+    halle.post(ANLEGEN, formular(text='Dachstuhl Musterweg\nAbbund'))
+    assert Arbeitstag.objects.get().text == 'Dachstuhl Musterweg\nAbbund'
+
+
+def test_text_in_der_liste(halle):
+    Arbeitstag.objects.create(benutzer=halle.person, datum=TAG,
+                              beginn=time(7, 0), text='Abbund Halle')
+    assert 'Abbund Halle' in halle.get(LISTE).content.decode()
+
+
+@pytest.fixture
+def erzeugter_tag(leitung, kollege):
+    return Arbeitstag.objects.create(
+        benutzer=kollege, datum=TAG, beginn=time(7, 0), ende=time(16, 0),
+        pause_minuten=30, text='aus Tätigkeiten', erzeugt=True)
+
+
+def test_erzeugt_ist_per_post_nicht_setzbar(halle):
+    halle.post(ANLEGEN, formular(erzeugt='on'))
+    assert Arbeitstag.objects.get().erzeugt is False
+
+
+def test_erzeugter_tag_oeffnet_nur_zum_lesen(leitung, erzeugter_tag):
+    antwort = leitung.get(aendern(erzeugter_tag))
+    assert antwort.status_code == 200
+    assert not antwort.context['has_change_permission']
+
+
+def test_erzeugter_tag_nicht_aenderbar(leitung, erzeugter_tag, kollege):
+    leitung.post(aendern(erzeugter_tag), formular(
+        benutzer=kollege.pk, ende='12:00',
+        version_beim_laden=str(erzeugter_tag.version)))
+    erzeugter_tag.refresh_from_db()
+    assert erzeugter_tag.ende == time(16, 0)
+
+
+def test_erzeugter_tag_nicht_loeschbar(leitung, erzeugter_tag):
+    adresse = reverse('admin:arbeitszeit_arbeitstag_delete',
+                      args=[erzeugter_tag.pk])
+    assert leitung.post(adresse, {'post': 'yes'}).status_code == 403
+    assert Arbeitstag.objects.filter(pk=erzeugter_tag.pk).exists()
+
+
+def test_erzeugter_tag_nicht_per_sammelaktion_loeschbar(
+        leitung, erzeugter_tag, kollege):
+    normal = Arbeitstag.objects.create(benutzer=kollege, datum=date(2026, 12, 3),
+                                       beginn=time(7, 0))
+    leitung.post(LISTE, {'action': 'delete_selected', 'post': 'yes',
+                         '_selected_action': [erzeugter_tag.pk, normal.pk]})
+    assert Arbeitstag.objects.count() == 2
