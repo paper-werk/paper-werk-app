@@ -416,7 +416,7 @@ MARKE_NAME = env('PAPER_WERK_MARKE_NAME', default='').strip() or 'Paper-Werk'
 
 # Leer blendet den Untertitel aus.
 MARKE_UNTERTITEL = env(
-    'PAPER_WERK_MARKE_UNTERTITEL', default='Faktura, Projekte, Controlling')
+    'PAPER_WERK_MARKE_UNTERTITEL', default='Planen, ausführen, abrechnen')
 
 # Material-Symbol, angezeigt ohne Logo.
 MARKE_SYMBOL = env('PAPER_WERK_MARKE_SYMBOL', default='').strip() or 'finance_mode'
