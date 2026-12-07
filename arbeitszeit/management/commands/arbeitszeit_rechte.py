@@ -22,9 +22,6 @@ EIGENE = ['add_arbeitstag', 'view_arbeitstag', 'change_arbeitstag']
 #: Dazu für die Projektleitung.
 LEITUNG = ['delete_arbeitstag', 'alle_verwalten']
 
-#: Das Konto am Terminal: nur Kommen und Gehen, keine Liste.
-TERMINAL = ['terminal']
-
 
 class Command(BaseCommand):
     help = 'Setzt die Rechte der paper-werk-Gruppen an der Arbeitszeit.'
@@ -40,12 +37,9 @@ class Command(BaseCommand):
         eigene = set(alle.filter(codename__in=EIGENE))
         leitung = eigene | set(alle.filter(codename__in=LEITUNG))
 
-        terminal = set(alle.filter(codename__in=TERMINAL))
-
         for name, soll in ((gruppen.BUERO, eigene),
                            (gruppen.ARBEITSZEIT, eigene),
-                           (gruppen.PROJEKTLEITUNG, leitung),
-                           (gruppen.TERMINAL, terminal)):
+                           (gruppen.PROJEKTLEITUNG, leitung)):
             self._gruppe_stellen(name, soll, optionen['trocken'])
 
     def _gruppe_stellen(self, name: str, soll: set, trocken: bool) -> None:

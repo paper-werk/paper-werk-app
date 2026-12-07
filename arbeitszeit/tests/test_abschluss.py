@@ -7,13 +7,11 @@ Rechteprüfung so nicht auffallen.
 from datetime import date, time
 
 import pytest
-from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
-from django.utils import timezone
 
-from arbeitszeit import abschluss, monat, terminal
+from arbeitszeit import abschluss, monat
 from arbeitszeit.models import Arbeitstag, MonatGesperrt, Monatsabschluss
 from core import gruppen
 from faktura.models import Firma
@@ -278,46 +276,6 @@ def test_eigene_tage_im_abgeschlossenen_monat(halle):
     assert halle.post(aendern(tag), formular(datum='11.11.2026',
                                              ende='18:00')).status_code == 403
     assert Arbeitstag.objects.count() == 1
-
-
-# ── Terminal ──────────────────────────────────────────────────────────────
-
-@pytest.fixture
-def geraet(client, konto):
-    client.force_login(konto(gruppen.TERMINAL, 'terminal'))
-    return client
-
-
-def test_terminal_kommen_im_abgeschlossenen_monat(geraet, hans):
-    sperren(timezone.localdate())
-    seite = reverse('arbeitszeit_terminal_person', args=[hans.pk])
-    assert geraet.post(seite, {'aktion': 'kommen'}).status_code == 400
-    assert not Arbeitstag.objects.exists()
-
-
-def test_terminal_gehen_und_korrektur_im_abgeschlossenen_monat(geraet, hans):
-    hans.pin = make_password('4711')
-    hans.save()
-    heute = timezone.localdate()
-    Arbeitstag.objects.create(benutzer=hans, datum=heute, beginn=time(0))
-    sperren(heute)
-    seite = reverse('arbeitszeit_terminal_person', args=[hans.pk])
-
-    assert geraet.post(seite, {'aktion': 'gehen',
-                               'pause': '0'}).status_code == 400
-    assert geraet.post(seite, {'aktion': 'korrektur',
-                               'pin': '4711'}).status_code == 400
-    tag = Arbeitstag.objects.get()
-    assert tag.ende is None
-
-
-def test_terminal_korrigieren_meldet_die_sperre(hans):
-    heute = timezone.localdate()
-    Arbeitstag.objects.create(benutzer=hans, datum=heute, beginn=time(7),
-                              ende=time(8))
-    sperren(heute)
-    with pytest.raises(MonatGesperrt):
-        terminal.korrigieren(hans, heute)
 
 
 # ── Seiten ────────────────────────────────────────────────────────────────

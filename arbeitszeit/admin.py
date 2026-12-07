@@ -22,11 +22,20 @@ from erfassung.admin.gemeinsam import (
     ZeitraumFilter,
 )
 from erfassung.formate import dauer_zeigen, personenname
+from faktura.models import Firma
 
 from .models import RECHT_ALLE, Arbeitstag, ist_gesperrt
-from .terminal import pause_vorgabe
 
 WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+
+#: Vorbelegung der Pause ohne angelegte Firma, wie der Feldwert dort.
+PAUSE_OHNE_FIRMA = 30
+
+
+def pause_vorgabe() -> int:
+    """Übliche Pause des Betriebs aus der eigenen Firma."""
+    firma = Firma.aktuelle()
+    return firma.pause_vorgabe_minuten if firma else PAUSE_OHNE_FIRMA
 
 
 @admin.register(Arbeitstag)

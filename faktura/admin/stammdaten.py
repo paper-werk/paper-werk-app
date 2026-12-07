@@ -95,7 +95,7 @@ class FirmaAdmin(Kopfleiste, unfold_admin.ModelAdmin):
                         'mahngebuehr_letzte')],
             'description': 'Je Mahnstufe, in EUR, ohne Umsatzsteuer.',
         }),
-        ('Arbeitszeit', {'fields': ['pause_vorgabe_minuten', 'terminal_pin']}),
+        ('Arbeitszeit', {'fields': ['pause_vorgabe_minuten']}),
         ('Übergabe an DATEV LODAS', {
             'fields': [('datev_beraternummer', 'datev_mandantennummer'),
                        'lohnart_arbeitszeit'],
