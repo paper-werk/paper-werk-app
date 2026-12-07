@@ -104,12 +104,14 @@ def test_der_alte_name_verschwindet_vollstaendig(verwaltung, client, settings):
 
 
 def test_untertitel_laesst_sich_leeren(verwaltung, client, settings):
+    vorgabe = settings.MARKE_UNTERTITEL
+    assert vorgabe
     settings.MARKE_NAME = EIGENER
     settings.MARKE_UNTERTITEL = ''
 
     html = seite(client)
 
-    assert 'Faktura, Projekte, Controlling' not in html
+    assert vorgabe not in html
     assert EIGENER in html
 
 
