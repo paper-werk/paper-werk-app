@@ -1,10 +1,11 @@
-"""Zeilenarten: Titel, Text, Zuschlag (R-180, R-181).
+"""Zeilenarten: Titel, Text, Zuschlag (R-180, R-181, R-198).
 
 Referenzfall ist ein Leistungsverzeichnis: Titel "01" mit Positionen
 "01.0010", "01.0020", ein Text dazwischen, Nebenkosten 3 % auf alles und
 ein Erschwerniszuschlag auf eine einzelne Position.
 """
 
+import copy
 from datetime import date
 from decimal import Decimal
 
@@ -554,3 +555,100 @@ class TestFelderOhneBedeutung:
         from faktura.forms import BelegpositionForm
         assert (BelegpositionForm.felder_ohne_bedeutung('')
                 == BelegpositionForm.felder_ohne_bedeutung(Zeilenart.LEISTUNG))
+
+
+@pytest.mark.django_db
+class TestZusammenstellung:
+    """R-198: Titelsummen der obersten Ebene, Leistungen ohne Titel als
+    eine Zeile, Zuschläge ohne Titel einzeln; zusammen das Netto."""
+
+    @pytest.fixture
+    def gegliedert(self, kunde):
+        """10 Rohbau mit Untertitel 10.1 (600 + 150), 20 Dach (3.000, dazu
+        500 optional), 30 und 40 ohne Titel (91 + 9), 50 leerer Titel,
+        90 Zuschlag 5 % auf alles: 5 % von 3.850 = 192,50."""
+        beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.ANGEBOT)
+        _zeile(beleg, '10', 'Rohbau', art=Zeilenart.TITEL)
+        _zeile(beleg, '10.1', 'Wände', art=Zeilenart.TITEL)
+        _zeile(beleg, '10.1.10', 'Ständerwand', '2', '300.00')
+        _zeile(beleg, '10.2', 'Schwelle', '1', '150.00')
+        _zeile(beleg, '20', 'Dach', art=Zeilenart.TITEL)
+        _zeile(beleg, '20.10', 'Sparren', '3', '1000.00')
+        _zeile(beleg, '20.20', 'Gaube', '1', '500.00', optional=True)
+        _zeile(beleg, '30', 'Anfahrt', '2', '45.50')
+        _zeile(beleg, '40', 'Entsorgung', '1', '9.00')
+        _zeile(beleg, '50', 'Reserve', art=Zeilenart.TITEL)
+        _zeile(beleg, '90', 'Baustelleneinrichtung', art=Zeilenart.ZUSCHLAG,
+               prozent='5')
+        return beleg
+
+    def _zeilen(self, beleg):
+        z = services.zusammenstellung(list(beleg.positionen.all()))
+        return [(zeile.nummer, zeile.text, zeile.netto) for zeile in z.zeilen]
+
+    def test_zeilen_mit_sollwerten(self, gegliedert):
+        assert self._zeilen(gegliedert) == [
+            ('10', 'Rohbau', Decimal('750.00')),
+            ('20', 'Dach', Decimal('3000.00')),
+            ('', 'Weitere Positionen', Decimal('100.00')),
+            ('90', 'Baustelleneinrichtung', Decimal('192.50')),
+        ]
+
+    def test_ergibt_das_netto(self, gegliedert, lv):
+        for beleg in (gegliedert, lv):
+            z = services.zusammenstellung(list(beleg.positionen.all()))
+            assert z.netto == services.belegsummen(beleg).netto
+
+    def test_lv_mit_sollwerten(self, lv):
+        """Erschwernis 250 im Titel 01, Nebenkosten 3 % von 3.900."""
+        assert self._zeilen(lv) == [
+            ('01', 'Erdarbeiten', Decimal('3750.00')),
+            ('02', 'Analytik', Decimal('400.00')),
+            ('03', 'Nebenkosten', Decimal('117.00')),
+        ]
+
+    def test_ohne_titel_keine_zusammenstellung(self, kunde):
+        beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.ANGEBOT)
+        _zeile(beleg, '1', 'Dachstuhl', '1', '100.00')
+
+        assert not services.zusammenstellung(
+            list(beleg.positionen.all())).hat_titel
+        assert 'class="zusammenstellung"' not in pdf.beleg_als_html(beleg)
+
+    def test_im_angebot_vor_dem_summenblock(self, gegliedert):
+        html = pdf.beleg_als_html(gegliedert)
+
+        zusammenstellung = html.index('class="zusammenstellung"')
+        assert html.index('class="positionen"') < zusammenstellung
+        assert zusammenstellung < html.index('class="summen"')
+        assert html.count('Angebotssumme') == 1
+
+    def test_nicht_in_der_rechnung(self, kunde):
+        beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.RECHNUNG)
+        _zeile(beleg, '1', 'Dach', art=Zeilenart.TITEL)
+        _zeile(beleg, '1.1', 'Sparren', '1', '100.00')
+
+        assert 'class="zusammenstellung"' not in pdf.beleg_als_html(beleg)
+
+    def test_override_setzt_sie_mit_summen_auf_die_erste_seite(
+            self, gegliedert, tmp_path, settings):
+        """Wie eine Installation sie verschiebt (docs/anpassung.md)."""
+        datei = tmp_path / 'faktura' / 'pdf' / 'angebot.html'
+        datei.parent.mkdir(parents=True)
+        datei.write_text(
+            '{% extends "faktura/pdf/angebot.html" %}'
+            '{% block einleitung %}{{ block.super }}'
+            '{% include "faktura/pdf/_zusammenstellung.html" '
+            'with mit_summen=True %}{% endblock %}'
+            '{% block zusammenstellung %}{% endblock %}',
+            encoding='utf-8')
+        templates = copy.deepcopy(settings.TEMPLATES)
+        templates[0]['DIRS'] = [tmp_path, *templates[0]['DIRS']]
+        settings.TEMPLATES = templates
+
+        html = pdf.beleg_als_html(gegliedert)
+
+        assert html.count('<section class="zusammenstellung">') == 1
+        assert html.index('class="zusammenstellung"') < html.index(
+            'class="positionen"')
+        assert html.count('Angebotssumme') == 2

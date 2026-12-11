@@ -179,11 +179,13 @@ from .zahlungen import (
 )
 from .zuschlaege import (
     Titelsumme,
+    Zusammenstellung,
     bezugsfehler,
     gehoert_zu,
     ohne_bezug,
     optionale_zuschlaege,
     titelsummen,
+    zusammenstellung,
     zuschlaege_nachrechnen,
     zuschlagsbasis,
     zuschlagsbeschreibung,
@@ -195,7 +197,8 @@ __all__ = [
     'Titelsumme', 'bezugsfehler', 'gehoert_zu', 'ohne_bezug',
     'optionale_zuschlaege', 'titelsummen',
     'zuschlaege_nachrechnen',
-    'zuschlagsbasis', 'zuschlagsbeschreibung',
+    'zuschlagsbasis', 'zuschlagsbeschreibung', 'Zusammenstellung',
+    'zusammenstellung',
     'ZAHLUNGSSTAND_ABGERECHNET', 'ZAHLUNGSSTAND_BEZAHLT', 'ZAHLUNGSSTAND_OFFEN',
     'ZAHLUNGSSTAND_TEXT', 'ZAHLUNGSSTAND_UEBER_FRIST', 'tage_ueber_frist', 'zahlungsstand',
     'leistungszeitraum_vorschlag', 'rechnung_aus_abnahme',
