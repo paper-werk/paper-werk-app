@@ -32,7 +32,13 @@ from auswertung.controlling import (
 )
 from auswertung.ergebnisse import Projektergebnis
 from erfassung.services import Abrechnungsposition, aufgerundete_stunden
-from faktura.services import Kundenumsatz, Projektstand, positionssumme
+from faktura.models import Zeilenart
+from faktura.services import (
+    Kundenumsatz,
+    Projektstand,
+    positionssumme,
+    zusammenstellung,
+)
 
 CENT = Decimal('0.01')
 
@@ -478,3 +484,48 @@ def test_die_vorschau_rundet_wie_die_rechnung(menge, preis, erwartet):
 
     assert position.summe == erwartet
     assert position.summe == positionssumme(menge=menge, einzelpreis=preis)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# Zusammenstellung (R-198)
+# ══════════════════════════════════════════════════════════════════════════
+
+#: Nummern eines Belegs bis zur dritten Ebene; eindeutig wie in der
+#: Datenbank (``eindeutige_position_je_beleg``).
+NUMMERN = st.lists(
+    st.lists(st.sampled_from('123'), min_size=1, max_size=3).map('.'.join),
+    unique=True, max_size=12)
+
+
+@st.composite
+def gegliederte_positionen(draw):
+    positionen = []
+    for nummer in draw(NUMMERN):
+        art = draw(st.sampled_from(
+            [Zeilenart.TITEL, Zeilenart.LEISTUNG, Zeilenart.ZUSCHLAG,
+             Zeilenart.TEXT]))
+        mit_betrag = art in (Zeilenart.LEISTUNG, Zeilenart.ZUSCHLAG)
+        positionen.append(SimpleNamespace(
+            position=nummer, bezeichnung=nummer, zeilenart=art,
+            menge=draw(MENGE) if mit_betrag else Decimal('0'),
+            einzelpreis=draw(PREIS) if mit_betrag else Decimal('0'),
+            optional=mit_betrag and draw(st.booleans()),
+            ist_abzug=False))
+    return positionen
+
+
+class TestDieZusammenstellung:
+
+    @given(gegliederte_positionen())
+    def test_die_zeilen_ergeben_das_netto(self, positionen):
+        """Jede Leistung und jeder Zuschlag zählt genau einmal: unter einem
+        Titel der obersten Ebene, als "Weitere Positionen" oder als eigene
+        Zuschlagszeile. Optionale zählen nicht."""
+        netto = sum(
+            (positionssumme(menge=p.menge, einzelpreis=p.einzelpreis)
+             for p in positionen
+             if p.zeilenart in (Zeilenart.LEISTUNG, Zeilenart.ZUSCHLAG)
+             and not p.optional),
+            Decimal('0.00'))
+
+        assert zusammenstellung(positionen).netto == netto

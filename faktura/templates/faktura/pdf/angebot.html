@@ -11,6 +11,17 @@
 {% comment %} Ohne festen Einleitungstext; verwendet wird der Kopftext des
    Belegs. Der Hinweis unten (Bindefrist, Umsatzsteuer) steht auf jedem
    Angebot. {% endcomment %}
+{% comment %} Zusammenstellung der Titelsummen (R-198) zwischen Positionen
+   und Summenblock, ohne eigene Summen, weil der Summenblock direkt folgt.
+   Eine Installation kann den Block leeren und das Include an anderer
+   Stelle mit mit_summen=True einsetzen. {% endcomment %}
+{% block summen %}
+  {% block zusammenstellung %}
+    {% include "faktura/pdf/_zusammenstellung.html" %}
+  {% endblock %}
+  {{ block.super }}
+{% endblock %}
+
 {% block zahlungshinweis %}
   <p class="hinweis">Dieses Angebot ist 30 Tage g&uuml;ltig. Alle Preise verstehen
   sich zuz&uuml;glich der gesetzlichen Umsatzsteuer.</p>

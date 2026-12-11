@@ -170,6 +170,84 @@ def titelsummen(positionen) -> dict[int, list[Titelsumme]]:
     return nach
 
 
+@dataclass(frozen=True)
+class Zusammenstellungszeile:
+    nummer: str
+    text: str
+    netto: Decimal
+    ist_titel: bool = False
+
+
+@dataclass(frozen=True)
+class Zusammenstellung:
+    zeilen: list[Zusammenstellungszeile]
+
+    @property
+    def hat_titel(self) -> bool:
+        return any(z.ist_titel for z in self.zeilen)
+
+    @property
+    def netto(self) -> Decimal:
+        return sum((z.netto for z in self.zeilen), Decimal('0.00'))
+
+
+WEITERE_POSITIONEN = 'Weitere Positionen'
+
+
+def zusammenstellung(positionen) -> Zusammenstellung:
+    """Zeilen der Zusammenstellung (R-198), in der Reihenfolge des Belegs:
+    je Titel der obersten Ebene seine Titelsumme (R-181); Leistungen unter
+    keinem solchen Titel als eine Zeile "Weitere Positionen" an der Stelle
+    der ersten; Zuschläge unter keinem Titel je als eigene Zeile. Ohne
+    optionale und ohne Abzugszeilen; die Zeilen ergeben zusammen das Netto
+    des Belegs (R-002).
+
+    Oberste Ebene heißt: unter keinem anderen Titel, unabhängig von der
+    Anzahl der Punkte in der Nummer."""
+    positionen = list(positionen)
+    titel = [p for p in positionen
+             if p.zeilenart == Zeilenart.TITEL and p.position]
+    oberste = [
+        t for t in titel
+        if not any(o is not t and t.position.startswith(o.position + '.')
+                   for o in titel)]
+    oberste_ids = {id(t) for t in oberste}
+    # Über die Identität, weil die kumulierte Abschlagsrechnung Zeilen ohne
+    # Primärschlüssel liefert.
+    summen = {id(s.titel): s.netto
+              for liste in titelsummen(positionen).values() for s in liste}
+
+    def unter_titel(p) -> bool:
+        return any(p.position.startswith(t.position + '.') for t in oberste)
+
+    zeilen: list[Zusammenstellungszeile | None] = []
+    weitere_an: int | None = None
+    weitere = Decimal('0.00')
+    for p in positionen:
+        if p.ist_abzug:
+            continue
+        if id(p) in oberste_ids:
+            if id(p) in summen:
+                zeilen.append(Zusammenstellungszeile(
+                    p.position, p.bezeichnung, summen[id(p)],
+                    ist_titel=True))
+            continue
+        if p.optional or unter_titel(p):
+            continue
+        if p.zeilenart == Zeilenart.ZUSCHLAG:
+            zeilen.append(Zusammenstellungszeile(
+                p.position, p.bezeichnung, _netto(p)))
+        elif p.zeilenart == Zeilenart.LEISTUNG:
+            if weitere_an is None:
+                weitere_an = len(zeilen)
+                zeilen.append(None)
+            weitere += _netto(p)
+    if weitere_an is not None:
+        zeilen[weitere_an] = Zusammenstellungszeile(
+            '', WEITERE_POSITIONEN, weitere)
+    return Zusammenstellung(zeilen)
+
+
 RECHENWEG_TOLERANZ = Decimal('0.05')
 
 

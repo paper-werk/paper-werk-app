@@ -400,6 +400,45 @@ table.positionen td.preis,
 table.positionen td.steuer,
 table.positionen td.summe { text-align: right; }
 
+/* --------------------------------------------------- Zusammenstellung */
+
+/* Titelsummen der obersten Ebene (R-198), Spalten wie die Positionen,
+ * ohne Seitenumbruch in der Tabelle. */
+section.zusammenstellung {
+    margin: 4mm 0;
+    break-inside: avoid;
+}
+
+section.zusammenstellung h2 {
+    font-size: 10.5pt;
+    margin: 0 0 1mm 0;
+}
+
+table.zusammenstellung {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 9.5pt;
+}
+
+/* border-box wie bei den Positionen, damit Pos. und Gesamt dieselbe
+ * Breite haben (.pos aus pdf.pos_breite, .summe 20,7 mm). */
+table.zusammenstellung td {
+    box-sizing: border-box;
+    border-bottom: 0.2mm solid #ddd;
+    padding: 1.2mm 1.2mm;
+    vertical-align: top;
+}
+
+table.zusammenstellung td.summe {
+    text-align: right;
+    white-space: nowrap;
+}
+
+section.zusammenstellung table.summen {
+    margin-top: 2mm;
+}
+
 /* ------------------------------------------------------------- Summen */
 
 table.summen {

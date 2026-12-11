@@ -1,0 +1,41 @@
+{% load faktura_extras %}{% comment %}
+  Zusammenstellung der Titelsummen (R-198), nur mit mindestens einem Titel.
+
+  mit_summen: darunter Netto, Umsatzsteuer und Gesamtbetrag wie im
+  Summenblock, damit die Zusammenstellung allein stehen kann, etwa auf der
+  ersten Seite. Ohne, wo der Summenblock direkt folgt.
+{% endcomment %}{% if mit_preisen and zusammenstellung.hat_titel %}
+<section class="zusammenstellung">
+  <h2>Zusammenstellung</h2>
+  <table class="zusammenstellung">
+    {% for zeile in zusammenstellung.zeilen %}
+      <tr{% if zeile.ist_titel %} class="titel"{% endif %}>
+        <td class="pos" style="width: {{ pos_breite }}">{{ zeile.nummer }}</td>
+        <td class="bezeichnung">{{ zeile.text }}</td>
+        <td class="summe">{{ zeile.netto|geld }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  {% if mit_summen %}
+    <table class="summen">
+      <tr><th>Summe netto</th><td>{{ summen.netto|geld }} EUR</td></tr>
+      {% for anteil in summen.anteile %}
+        <tr>
+          <th>zzgl. {{ anteil.satz|prozent }} USt. auf {{ anteil.netto|geld }} EUR</th>
+          <td>{{ anteil.steuer|geld }} EUR</td>
+        </tr>
+      {% endfor %}
+      {% if abzuege_nach_steuer %}
+        <tr><th>Summe brutto</th><td>{{ summen.brutto|geld }} EUR</td></tr>
+        {% for text, betrag in abzuege_nach_steuer %}
+          <tr><th>abzgl. {{ text }}</th><td>-{{ betrag|geld }} EUR</td></tr>
+        {% endfor %}
+      {% endif %}
+      <tr class="gesamt">
+        <th>{% if beleg.typ == "angebot" %}Angebotssumme{% else %}Gesamtbetrag{% endif %}</th>
+        <td>{{ zahlbetrag|geld }} EUR</td>
+      </tr>
+    </table>
+  {% endif %}
+</section>
+{% endif %}

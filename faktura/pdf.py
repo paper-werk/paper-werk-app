@@ -67,7 +67,8 @@ logging.getLogger('fontTools').setLevel(logging.ERROR)
 #       voller Breite des Anschriftfelds (85 mm)
 #   v13 Umlage nach Steuer und Sicherheitseinbehalt unter dem Brutto,
 #       Gesamt ist der Zahlbetrag
-VORLAGENVERSION = 'v13'
+#   v14 Zusammenstellung der Titelsummen im Angebot vor dem Summenblock
+VORLAGENVERSION = 'v14'
 
 #: Spalte "Pos.": bis vier Zeichen bestimmt die Überschrift die Breite
 #: (beleg.css). Darüber je Zeichen 1,6 mm plus 2,4 mm Padding, höchstens
@@ -142,6 +143,10 @@ def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
         'abzuege': abzuege,
         'kumuliert': kumuliert is not None,
         'summen': summen,
+        # Titelsummen der obersten Ebene (R-198); angezeigt nur im Angebot,
+        # für alle berechnet, damit eine Installation sie per Override
+        # auch in anderen Belegarten zeigen kann (docs/anpassung.md).
+        'zusammenstellung': services.zusammenstellung(positionen),
         # Umlage nach Steuer und Einbehalt unter dem Brutto (R-189 bis
         # R-191).
         'abzuege_nach_steuer': services.abzuege_nach_steuer(beleg),
