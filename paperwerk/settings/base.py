@@ -237,13 +237,24 @@ SECURE_CSP = {
 
 ROOT_URLCONF = 'paperwerk.urls'
 
+# --- Anpassung je Installation ----------------------------------------------
+#
+# Templates unter <Ordner>/templates überschreiben gleichnamige der
+# Anwendung, gedacht für die Gestaltung der PDF-Vorlagen. Die Installation
+# hängt den Ordner aus ihrem Config-Repo read-only ein; fehlt er, ändert
+# sich nichts. Prüfung: ``manage.py anpassung`` (core/anpassung.py).
+PAPERWERK_ANPASSUNG = Path(
+    env('PAPERWERK_ANPASSUNG', default='/opt/paperwerk-anpassung'))
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
         # Für ``admin/index.html`` (Startseite): unfold liefert ein Template
         # gleichen Namens und steht in INSTALLED_APPS vorn; DIRS wird vor
         # allen Apps durchsucht.
-        'DIRS': [BASE_DIR / 'templates'],
+        # Der Anpassungsordner der Installation steht vor allem anderen,
+        # damit ein gleichnamiges Template dort gewinnt (docs/anpassung.md).
+        'DIRS': [PAPERWERK_ANPASSUNG / 'templates', BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

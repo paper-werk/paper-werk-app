@@ -71,3 +71,26 @@ def markenbilder_vorhanden(app_configs, **kwargs):
             ))
 
     return aus
+
+
+@register('templates')
+def anpassung_passt(app_configs, **kwargs):
+    """Warnt je Befund eines Templates im Anpassungsordner
+    (``core/anpassung.py``).
+
+    Nur eine Warnung, weil ein veralteter Override das PDF verändert, die
+    Anwendung aber weiter funktioniert. Ohne ``deploy=True``, damit die
+    Meldung bei jedem Start und ``migrate`` nach einem Update erscheint.
+    """
+    from core import anpassung
+
+    return [
+        Warning(
+            f'Anpassung {override.name}: {befund}',
+            hint=f'Anpassungsordner {anpassung.ordner()}; Übersicht mit '
+                 f'"manage.py anpassung", Beschreibung in docs/anpassung.md.',
+            id='paperwerk.W003',
+        )
+        for override in anpassung.pruefen()
+        for befund in override.befunde
+    ]
