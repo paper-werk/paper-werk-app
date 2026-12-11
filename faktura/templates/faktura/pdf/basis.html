@@ -11,6 +11,10 @@
   <meta charset="utf-8">
   <title>{{ beleg }}</title>
   <link rel="stylesheet" href="{% static 'faktura/pdf/beleg.css' %}">
+  {% comment %} Zusätzliches CSS einer Installation als <style>, nach
+     beleg.css, damit es gewinnt (docs/anpassung.md). Leer im Kern.
+     {% endcomment %}
+  {% block stil %}{% endblock %}
 </head>
 <body class="{% block belegklasse %}beleg{% endblock %}">
 
