@@ -109,9 +109,13 @@ def test_befund_ohne_ende_nur_fuer_vergangene_tage(hans):
 
 
 def test_monatssummen_je_person(hans, anna):
-    tag(hans, date(2026, 12, 1), time(7), time(16), 30)
-    tag(hans, date(2026, 12, 2), time(7), None)
-    tag(anna, date(2026, 12, 1), time(8), time(12))
+    # Angelegt am Tag selbst, damit kein Befund "nach Frist" (R-196) vom
+    # Datum des Testlaufs abhängt.
+    tag(hans, date(2026, 12, 1), time(7), time(16), 30,
+        angelegt=date(2026, 12, 1))
+    tag(hans, date(2026, 12, 2), time(7), None, angelegt=date(2026, 12, 2))
+    tag(anna, date(2026, 12, 1), time(8), time(12),
+        angelegt=date(2026, 12, 1))
     summen = {s.person: s for s in monat.monatssummen(DEZ, HEUTE)}
     assert (summen[hans].arbeitstage, summen[hans].summe_minuten,
             summen[hans].befunde) == (2, 510, 1)
