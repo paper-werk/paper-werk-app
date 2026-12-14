@@ -39,7 +39,10 @@ def eingerichtet(settings):
     settings.NEXTCLOUD_ANSICHT_URL = ''
     settings.NEXTCLOUD_BENUTZER = 'paperwerk'
     settings.NEXTCLOUD_PASSWORT = 'geheim'
-    settings.NEXTCLOUD_ORDNER = 'Paper-Werk'
+    settings.NEXTCLOUD_PFAD = 'Paper-Werk/{jahr}/{dokumenttyp}/{titel}'
+    settings.NEXTCLOUD_PFAD_JE_DOKUMENTTYP = {
+        typ: (variable, '') for typ, (variable, _)
+        in settings.NEXTCLOUD_PFAD_JE_DOKUMENTTYP.items()}
     settings.NEXTCLOUD_TIMEOUT = 1
     return settings
 
@@ -168,7 +171,7 @@ class TestAblegen:
         assert ZIEL in cloud.dateien
 
     def test_wurzel_mit_unterordnern(self, cloud, eingerichtet):
-        eingerichtet.NEXTCLOUD_ORDNER = '/Firma/Belege/'
+        eingerichtet.NEXTCLOUD_PFAD = '/Firma/Belege/{jahr}/{dokumenttyp}/{titel}'
 
         archiv.ablegen('x.pdf', PDF, _metadaten(), bezeichnung='x')
 
@@ -206,12 +209,12 @@ class TestAblegen:
                         'Rechnung R-1 - Müller & Söhne _GmbH__ Bau_Holz.pdf')
         assert cloud.props[pfad]['korrespondent'] == 'Müller & Söhne <GmbH>'
 
-    def test_ohne_dokumenttyp_sonstiges(self, cloud):
+    def test_ohne_dokumenttyp(self, cloud):
         archiv.ablegen('x.pdf', PDF, _metadaten(dokumenttyp=''),
                        bezeichnung='x')
 
         assert next(iter(cloud.dateien)).startswith(
-            'Paper-Werk/2026/Sonstiges/')
+            'Paper-Werk/2026/ohne Dokumenttyp/')
 
 
 class TestGleicherName:
@@ -300,6 +303,123 @@ class TestHilfsfunktionen:
         assert (zustand, nummer) == ('unbekannt', None)
 
 
+class TestPfadvorlage:
+    """``NEXTCLOUD_PFAD`` und ``NEXTCLOUD_PFAD_<DOKUMENTTYP>``."""
+
+    def test_vorgabe(self):
+        assert nextcloud.pfad(_metadaten()) == [
+            'Paper-Werk', '2026', 'Rechnung',
+            'Rechnung R-2026-0042 - Muster GmbH']
+
+    def test_alle_platzhalter(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = '/'.join(
+            '{' + name + '}' for name in nextcloud.ERSATZ)
+
+        assert nextcloud.pfad(_metadaten(
+            belegart='Stornorechnung', kundennummer='K-1004',
+            projekt='Turnhalle', person='Hans Halle', personalnummer='14',
+        )) == ['2026', '12', '2026-12-30', 'Rechnung', 'Stornorechnung',
+               'R-2026-0042', 'Rechnung R-2026-0042 - Muster GmbH',
+               'Muster GmbH', 'K-1004', '2026-031', 'Turnhalle',
+               'Hans Halle', '14']
+
+    def test_mehrere_platzhalter_in_einer_ebene(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = (
+            'Projekte/{projektnummer} {projekt}/Rechnungen/{nummer}')
+
+        assert nextcloud.pfad(_metadaten(projekt='Turnhalle')) == [
+            'Projekte', '2026-031 Turnhalle', 'Rechnungen', 'R-2026-0042']
+
+    def test_leerer_wert_erhaelt_festen_ersatz(self, eingerichtet):
+        """Die Ebene entfällt nicht."""
+        eingerichtet.NEXTCLOUD_PFAD = 'Projekte/{projektnummer} {projekt}/{nummer}'
+
+        assert nextcloud.pfad(_metadaten(projektnummer='')) == [
+            'Projekte', 'ohne Projektnummer ohne Projekt', 'R-2026-0042']
+
+    def test_ohne_datum(self, eingerichtet):
+        assert nextcloud.pfad(_metadaten(datum=None))[1] == 'ohne Datum'
+
+    def test_wert_aus_unzulaessigen_zeichen_gilt_als_leer(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = '{kunde}/{nummer}'
+
+        assert nextcloud.pfad(_metadaten(korrespondent=' .. '))[0] == 'ohne Kunde'
+
+    def test_schraegstrich_im_wert_bleibt_in_der_ebene(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = '{kunde}/{nummer}'
+
+        assert nextcloud.pfad(_metadaten(korrespondent='A/B GmbH')) == [
+            'A_B GmbH', 'R-2026-0042']
+
+    def test_vorlage_des_dokumenttyps(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD_JE_DOKUMENTTYP['Rechnung'] = (
+            'NEXTCLOUD_PFAD_RECHNUNG', 'Buchhaltung/Ausgang/{jahr}/{nummer}')
+
+        assert nextcloud.pfad(_metadaten()) == [
+            'Buchhaltung', 'Ausgang', '2026', 'R-2026-0042']
+        assert nextcloud.pfad(_metadaten(dokumenttyp='Angebot'))[0] == (
+            'Paper-Werk')
+
+    def test_ablage_unter_der_vorlage(self, cloud, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = 'Buchhaltung/{jahr}/{nummer}'
+
+        archiv.ablegen('x.pdf', PDF, _metadaten(), bezeichnung='x')
+
+        assert cloud.dateien == {'Buchhaltung/2026/R-2026-0042.pdf': PDF}
+
+    def test_fehlerhafte_vorlage_beim_ablegen(self, cloud, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD = 'Paper-Werk/{jahrr}/{titel}'
+
+        with pytest.raises(ArchivFehler, match='NEXTCLOUD_PFAD.*jahrr'):
+            archiv.ablegen('x.pdf', PDF, _metadaten(), bezeichnung='x')
+        assert cloud.dateien == {}
+
+    @pytest.mark.parametrize('vorlage', [
+        'Paper-Werk/{jahrr}/{titel}',
+        'Paper-Werk/{datum:%Y}/{titel}',
+        'Paper-Werk/{titel!r}',
+        'Paper-Werk/{}/{titel}',
+        'Paper-Werk/{jahr/{titel}',
+        'Paper-Werk//{titel}',
+        'Paper-Werk/{titel}/',
+        'Paper-Werk/{jahr}/Rechnung',
+    ])
+    def test_vorlage_pruefen_findet_fehler(self, vorlage):
+        assert nextcloud.vorlage_pruefen(vorlage)
+
+    @pytest.mark.parametrize('vorlage', [
+        'Paper-Werk/{jahr}/{dokumenttyp}/{titel}',
+        '/Firma/{titel}',
+        '{nummer}',
+        'Belege {{alt}}/{nummer}',
+    ])
+    def test_vorlage_pruefen_laesst_gueltige_durch(self, vorlage):
+        assert nextcloud.vorlage_pruefen(vorlage) == ''
+
+    def test_systempruefung(self, eingerichtet):
+        eingerichtet.NEXTCLOUD_PFAD_JE_DOKUMENTTYP['Rechnung'] = (
+            'NEXTCLOUD_PFAD_RECHNUNG', '{jahrr}/{titel}')
+
+        fehler = nextcloud.vorlagen_pruefen(None)
+
+        assert [f.id for f in fehler] == ['paperwerk.E001']
+        assert 'NEXTCLOUD_PFAD_RECHNUNG' in fehler[0].msg
+
+    def test_systempruefung_nur_fuer_nextcloud(self, eingerichtet):
+        eingerichtet.ARCHIV_SYSTEM = 'paperless'
+        eingerichtet.NEXTCLOUD_PFAD = '{jahrr}/{titel}'
+
+        assert nextcloud.vorlagen_pruefen(None) == []
+
+
+def test_jeder_dokumenttyp_hat_eine_eigene_vorlage(eingerichtet):
+    """``NEXTCLOUD_PFAD_JE_DOKUMENTTYP`` kennt alle Dokumenttypen."""
+    from arbeitszeit.archiv import DOKUMENTTYP
+
+    typen = {*archiv.DOKUMENTTYPEN.values(), DOKUMENTTYP}
+    assert set(eingerichtet.NEXTCLOUD_PFAD_JE_DOKUMENTTYP) == typen
+
+
 _ECHT = {name: os.environ.get(f'NEXTCLOUD_TEST_{name}', '')
          for name in ('URL', 'BENUTZER', 'PASSWORT')}
 
@@ -314,7 +434,8 @@ class TestGegenNextcloud:
         eingerichtet.NEXTCLOUD_BENUTZER = _ECHT['BENUTZER']
         eingerichtet.NEXTCLOUD_PASSWORT = _ECHT['PASSWORT']
         eingerichtet.NEXTCLOUD_TIMEOUT = 20
-        eingerichtet.NEXTCLOUD_ORDNER = f'Paper-Werk-Test/{uuid.uuid4().hex[:8]}'
+        eingerichtet.NEXTCLOUD_PFAD = (f'Paper-Werk-Test/{uuid.uuid4().hex[:8]}'
+                                       '/{jahr}/{dokumenttyp}/{titel}')
 
         erste = archiv.ablegen('x.pdf', PDF, _metadaten(), bezeichnung='x')
         nochmal = archiv.ablegen('x.pdf', PDF, _metadaten(), bezeichnung='x')
@@ -341,7 +462,8 @@ class TestGegenNextcloud:
         eingerichtet.NEXTCLOUD_BENUTZER = _ECHT['BENUTZER']
         eingerichtet.NEXTCLOUD_PASSWORT = _ECHT['PASSWORT']
         eingerichtet.NEXTCLOUD_TIMEOUT = 20
-        eingerichtet.NEXTCLOUD_ORDNER = f'Paper-Werk-Test/{uuid.uuid4().hex[:8]}'
+        eingerichtet.NEXTCLOUD_PFAD = (f'Paper-Werk-Test/{uuid.uuid4().hex[:8]}'
+                                       '/{jahr}/{dokumenttyp}/{titel}')
 
         kunde = Kontakt.anlegen(nummer='K-1000', name='Müller & Söhne GmbH',
                                 strasse='Hauptstraße 1', plz='10115',
@@ -362,10 +484,8 @@ class TestGegenNextcloud:
         assert beleg.archiv_id
         assert beleg.archiv_aufgabe == ''
         assert archiv.dokument_adresse(beleg).endswith(f'/f/{beleg.archiv_id}')
-        pfad = '/'.join([*nextcloud.ordner(archiv.metadaten_fuer(beleg)),
-                         nextcloud.dateiname(archiv.metadaten_fuer(beleg).titel)
-                         + '.pdf'])
+        *ordner, name = nextcloud.pfad(archiv.metadaten_fuer(beleg))
         antwort = requests.get(
-            nextcloud._url(pfad.split('/')),
+            nextcloud._url([*ordner, f'{name}.pdf']),
             auth=(_ECHT['BENUTZER'], _ECHT['PASSWORT']), timeout=20)
         assert antwort.content == PDF

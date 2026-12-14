@@ -49,7 +49,8 @@ __all__ = [
 SYSTEME = {'paperless': paperless, 'nextcloud': nextcloud}
 
 #: Dokumenttyp je Belegart, mit den Namen des Starterpakets von Paperless;
-#: in Nextcloud der Ordner unter dem Jahr. Rechnung, Storno, Korrektur und
+#: in Nextcloud der Platzhalter ``{dokumenttyp}`` und der Schlüssel von
+#: ``NEXTCLOUD_PFAD_JE_DOKUMENTTYP``. Rechnung, Storno, Korrektur und
 #: Mahnung teilen einen Typ, weil das Archiv nach Buchungsrelevanz ordnet;
 #: gesucht wird über die Nummer im Titel.
 #
@@ -165,13 +166,17 @@ def metadaten_fuer(beleg: Beleg) -> Metadaten:
     from .. import services
 
     kunde = _kunde(beleg)
+    projekt = beleg.projekt if beleg.projekt_id else None
     return Metadaten(
         titel=_titel(beleg),
         dokumenttyp=DOKUMENTTYPEN.get(beleg.typ, ''),
+        belegart=beleg.get_typ_display(),
         datum=beleg.belegdatum,
         korrespondent=kunde.name if kunde else '',
+        kundennummer=kunde.nummer if kunde else '',
         belegnummer=beleg.nummer or '',
-        projektnummer=beleg.projekt.nummer if beleg.projekt_id else '',
+        projektnummer=projekt.nummer if projekt else '',
+        projekt=projekt.bezeichnung if projekt else '',
         # Nur bei Wertbelegen, weil ein Lieferschein keine Preise zeigt.
         gesamtbetrag=(services.belegsummen(beleg).brutto
                       if beleg.ist_wertbeleg else None),

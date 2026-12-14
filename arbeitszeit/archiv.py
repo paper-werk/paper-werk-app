@@ -45,7 +45,9 @@ def metadaten_fuer(dokument: Monatslistendokument) -> Metadaten:
     Dezemberliste im alten Jahr abgelegt wird."""
     monat = Monat(dokument.monat.year, dokument.monat.month)
     return Metadaten(titel=titel(dokument), dokumenttyp=DOKUMENTTYP,
-                     datum=monat.letzter)
+                     datum=monat.letzter,
+                     person=personenname(dokument.benutzer),
+                     personalnummer=dokument.benutzer.personalnummer)
 
 
 def hochladen(dokument: Monatslistendokument) -> archiv.Ablage:

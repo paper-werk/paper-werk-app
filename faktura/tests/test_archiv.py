@@ -212,7 +212,10 @@ class TestMetadaten:
 
         assert daten.dokumenttyp == 'Rechnung'
         assert daten.datum == festgeschrieben.belegdatum
+        assert daten.belegart == 'Rechnung'
         assert daten.korrespondent == 'Muster GmbH'
+        assert daten.kundennummer == 'K-1000'
+        assert (daten.projektnummer, daten.projekt) == ('', '')
         assert daten.belegnummer == festgeschrieben.nummer
         assert daten.gesamtbetrag == Decimal('1190.00')
         assert daten.faellig_am == festgeschrieben.faellig_am

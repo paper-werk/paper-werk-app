@@ -28,6 +28,14 @@ class FakturaConfig(AppConfig):
         post_save.connect(einheit.zwischenspeicher_leeren, sender=einheit.Einheit)
         post_delete.connect(einheit.zwischenspeicher_leeren, sender=einheit.Einheit)
 
+        # Pfadvorlagen der Nextcloud beim Start prüfen
+        # (docs/nextcloud-pfad.md).
+        from django.core import checks as django_checks
+
+        from .archiv import nextcloud
+
+        django_checks.register(nextcloud.vorlagen_pruefen)
+
         # Für die API-Selbstauskunft (core.schnittstelle.views.IchAnsicht).
         erweiterungen.fachliche_app("faktura")
 

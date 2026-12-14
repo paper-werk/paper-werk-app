@@ -24,12 +24,20 @@ class Metadaten:
     titel: str
     #: Name des Dokumenttyps, etwa "Rechnung" oder "Arbeitszeitnachweis".
     dokumenttyp: str = ''
+    #: Belegart, etwa "Stornorechnung"; feiner als der Dokumenttyp.
+    belegart: str = ''
     #: Datum des Dokuments; bestimmt das Jahr der Ablage.
     datum: date | None = None
     #: Kunde oder Lieferant.
     korrespondent: str = ''
+    kundennummer: str = ''
     belegnummer: str = ''
     projektnummer: str = ''
+    #: Bezeichnung des Projekts.
+    projekt: str = ''
+    #: Person und Personalnummer, etwa bei Arbeitszeitnachweisen.
+    person: str = ''
+    personalnummer: str = ''
     #: Bruttobetrag in Euro, nur bei Belegen mit Preisen.
     gesamtbetrag: Decimal | None = None
     faellig_am: date | None = None
