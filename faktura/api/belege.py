@@ -10,7 +10,7 @@ zurück, wo das Dokument gelandet ist::
     GET  /api/v1/belege/{id}/xml/            (nur bei Rechnungen)
     POST /api/v1/belege/{id}/archiviert/     {"paperless_document_id": 123}
 
-Der Weg des XML zum Steuerberater (``?paperless_id=`` und ``xml/``) gehört
+Der Weg des XML zum Steuerberater (``?archiv_id=`` und ``xml/``) gehört
 zur Archiv-Anbindung und steht in ``anbindung.py``. Diese Fassung erbt
 ihn.
 
@@ -201,7 +201,7 @@ class BelegViewSet(BelegAnbindungViewSet):
 
         beleg = services.archivierung_vermerken(
             beleg_id=self.get_object().pk,
-            paperless_id=eingabe.validated_data['paperless_document_id'],
+            archiv_id=eingabe.validated_data['paperless_document_id'],
         )
 
         return Response(

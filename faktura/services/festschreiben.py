@@ -474,9 +474,9 @@ def beleg_wiedereroeffnen(*, beleg_id: int, benutzer=None) -> Beleg:
         geaendert_von=benutzer,
         # Auch die offene Task-ID, weil der nächste Lauf sonst das Dokument
         # der alten Fassung als neues speicherte.
-        paperless_id=None,
+        archiv_id=None,
         archiviert_am=None,
-        paperless_task_id='',
+        archiv_aufgabe='',
         pdf=None, pdf_sha256='', xml=None, xml_sha256='',
         erechnungsprofil='', vorlagenversion='',
     )
@@ -540,7 +540,7 @@ def erechnung_neu_ausstellen(
         vorlagenversion=beleg.vorlagenversion,
         leitweg_id=beleg.leitweg_id,
         bestellnummer=beleg.bestellnummer,
-        paperless_id=beleg.paperless_id,
+        archiv_id=beleg.archiv_id,
         abgeloest_von=benutzer,
         grund=grund.strip(),
     )
@@ -553,7 +553,7 @@ def erechnung_neu_ausstellen(
         erechnungsprofil='',
         # Das Archivdokument gehört zur alten Fassung und ist dort
         # gespeichert.
-        paperless_id=None, archiviert_am=None, paperless_task_id='',
+        archiv_id=None, archiviert_am=None, archiv_aufgabe='',
     )
     version_erhoehen(Beleg, beleg.pk)
     beleg.refresh_from_db()

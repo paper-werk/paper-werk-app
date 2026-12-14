@@ -303,7 +303,7 @@ class TestDokumentAdresse:
 
     def test_verweis_auf_das_dokument(self, eingerichtet, festgeschrieben):
         eingerichtet.PAPERLESS_ANSICHT_URL = 'http://archiv.example'
-        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, paperless_id=42)
+        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, archiv_id=42)
         beleg = Beleg.objects.get(pk=festgeschrieben.pk)
 
         assert archiv.dokument_adresse(beleg) == (
@@ -320,7 +320,7 @@ class TestDokumentAdresse:
         """
         eingerichtet.PAPERLESS_URL = 'http://paperless:8000'
         eingerichtet.PAPERLESS_ANSICHT_URL = 'http://paper-werk.example:8005'
-        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, paperless_id=7)
+        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, archiv_id=7)
         beleg = Beleg.objects.get(pk=festgeschrieben.pk)
 
         assert archiv.dokument_adresse(beleg).startswith(
@@ -333,7 +333,7 @@ class TestDokumentAdresse:
         identisch ist."""
         eingerichtet.PAPERLESS_URL = 'http://localhost:8005'
         eingerichtet.PAPERLESS_ANSICHT_URL = ''
-        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, paperless_id=7)
+        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, archiv_id=7)
         beleg = Beleg.objects.get(pk=festgeschrieben.pk)
 
         assert archiv.dokument_adresse(beleg) == (
@@ -371,7 +371,7 @@ class TestAufgabeAbfragen:
 
     def test_erfolg_ohne_nummer_gilt_als_fehlschlag(self, eingerichtet):
         """Erfolg ohne Dokumentnummer gilt als Fehlschlag, damit keine
-        ``paperless_id`` None gespeichert wird."""
+        ``archiv_id`` None gespeichert wird."""
         zustand, nummer, meldung = self._mit({'results': [{'status': 'success'}]})
 
         assert zustand == 'failure'
@@ -419,16 +419,16 @@ class TestBelegArchivieren:
             beleg = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
 
         assert upload.call_count == 1
-        assert beleg.paperless_id == 99
+        assert beleg.archiv_id == 99
         assert beleg.archiviert_am is not None
         # Die Task-ID wird geleert, weil sie sonst einen offenen Task
         # anzeigte.
-        assert beleg.paperless_task_id == ''
+        assert beleg.archiv_aufgabe == ''
 
     def test_bereits_archiviert_laedt_nicht_erneut(
         self, eingerichtet, festgeschrieben
     ):
-        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, paperless_id=4711)
+        services.archivierung_vermerken(beleg_id=festgeschrieben.pk, archiv_id=4711)
 
         with patch('faktura.archiv.hochladen') as upload:
             services.beleg_archivieren(beleg_id=festgeschrieben.pk)
@@ -439,7 +439,7 @@ class TestBelegArchivieren:
         """Mit offener Task-ID wird der Status abgefragt und nicht erneut
         hochgeladen, weil Paperless sonst ein zweites Dokument anlegt
         (geprüft)."""
-        Beleg.objects.filter(pk=festgeschrieben.pk).update(paperless_task_id='läuft')
+        Beleg.objects.filter(pk=festgeschrieben.pk).update(archiv_aufgabe='läuft')
 
         with patch('faktura.archiv.hochladen') as upload, \
              patch('faktura.archiv.aufgabe_abfragen',
@@ -448,7 +448,7 @@ class TestBelegArchivieren:
 
         assert upload.call_count == 0
         assert frage.call_args.args == ('läuft',)
-        assert beleg.paperless_id == 12
+        assert beleg.archiv_id == 12
 
     def test_unbekannte_aufgabe_laedt_nicht_erneut(
         self, eingerichtet, festgeschrieben
@@ -458,7 +458,7 @@ class TestBelegArchivieren:
         Paperless löscht alte Tasks; das Dokument kann vorhanden sein, und
         ein zweiter Upload legte es doppelt ab.
         """
-        Beleg.objects.filter(pk=festgeschrieben.pk).update(paperless_task_id='alt')
+        Beleg.objects.filter(pk=festgeschrieben.pk).update(archiv_aufgabe='alt')
 
         with patch('faktura.archiv.hochladen') as upload, \
              patch('faktura.archiv.aufgabe_abfragen',
@@ -466,10 +466,10 @@ class TestBelegArchivieren:
             beleg = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
 
         assert upload.call_count == 0
-        assert beleg.paperless_id is None
+        assert beleg.archiv_id is None
         # Die Task-ID bleibt, weil nur sie die manuelle Klärung des Uploads
         # erlaubt.
-        assert beleg.paperless_task_id == 'alt'
+        assert beleg.archiv_aufgabe == 'alt'
 
     def test_ablehnung_gibt_die_aufgabe_frei(self, eingerichtet, festgeschrieben):
         """Nach einem fehlgeschlagenen Task wird die Task-ID freigegeben, weil
@@ -481,8 +481,8 @@ class TestBelegArchivieren:
                 services.beleg_archivieren(beleg_id=festgeschrieben.pk)
 
         beleg = Beleg.objects.get(pk=festgeschrieben.pk)
-        assert beleg.paperless_task_id == ''
-        assert beleg.paperless_id is None
+        assert beleg.archiv_aufgabe == ''
+        assert beleg.archiv_id is None
 
     def test_wartezeit_abgelaufen_haelt_die_aufgabe_fest(
         self, eingerichtet, festgeschrieben
@@ -494,8 +494,8 @@ class TestBelegArchivieren:
                    return_value=('started', None, '')):
             beleg = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
 
-        assert beleg.paperless_id is None
-        assert beleg.paperless_task_id == 'aufgabe-1'
+        assert beleg.archiv_id is None
+        assert beleg.archiv_aufgabe == 'aufgabe-1'
 
     def test_ohne_einrichtung_geschieht_nichts(self, settings, festgeschrieben):
         settings.PAPERLESS_ARCHIVIERUNG = False
@@ -518,7 +518,7 @@ class TestBelegArchivieren:
                 beleg_id=festgeschrieben.pk, warten=False)
 
         assert frage.call_count == 0
-        assert beleg.paperless_task_id == 'aufgabe-1'
+        assert beleg.archiv_aufgabe == 'aufgabe-1'
 
 
 @pytest.mark.django_db
@@ -592,7 +592,7 @@ class TestFestschreibenLoestAus:
 
         assert beleg.nummer
         assert not beleg.ist_entwurf
-        assert beleg.paperless_id is None
+        assert beleg.archiv_id is None
 
     def test_ohne_pdf_kein_archivierungsversuch(
         self, eingerichtet, rechnung, django_capture_on_commit_callbacks
@@ -634,7 +634,7 @@ class TestDasArchivBeimWiedereroeffnen:
     def abgelegt(self, angebot):
         """Festgeschriebenes, archiviertes Angebot, Fassung 1."""
         services.beleg_festschreiben(beleg_id=angebot.pk)
-        services.archivierung_vermerken(beleg_id=angebot.pk, paperless_id=99)
+        services.archivierung_vermerken(beleg_id=angebot.pk, archiv_id=99)
         return Beleg.objects.get(pk=angebot.pk)
 
     def test_die_neue_fassung_bekommt_ein_eigenes_dokument(
@@ -655,7 +655,7 @@ class TestDasArchivBeimWiedereroeffnen:
         assert upload.call_count == 1
         # Das alte Dokument 99 bleibt in Paperless; kein Verweis mehr
         # darauf.
-        assert beleg.paperless_id == 100
+        assert beleg.archiv_id == 100
 
     def test_der_verweis_wird_geloest_auch_ohne_archiv(
         self, mit_pdf, abgelegt
@@ -665,11 +665,11 @@ class TestDasArchivBeimWiedereroeffnen:
         Sonst zeigte er auf eine überholte Fassung, während
         ``pruefe_belegarchiv`` und die Archivspalte "abgelegt" meldeten.
         ``belege_archivieren`` findet den Beleg über die leere
-        ``paperless_id``.
+        ``archiv_id``.
         """
         beleg = services.beleg_wiedereroeffnen(beleg_id=abgelegt.pk)
 
-        assert beleg.paperless_id is None
+        assert beleg.archiv_id is None
         assert beleg.archiviert_am is None
 
     def test_eine_offene_aufgabe_gehoert_zur_alten_fassung(
@@ -682,11 +682,11 @@ class TestDasArchivBeimWiedereroeffnen:
         archiviert.
         """
         services.beleg_festschreiben(beleg_id=angebot.pk)
-        Beleg.objects.filter(pk=angebot.pk).update(paperless_task_id='läuft')
+        Beleg.objects.filter(pk=angebot.pk).update(archiv_aufgabe='läuft')
 
         services.beleg_wiedereroeffnen(beleg_id=angebot.pk)
 
-        assert Beleg.objects.get(pk=angebot.pk).paperless_task_id == ''
+        assert Beleg.objects.get(pk=angebot.pk).archiv_aufgabe == ''
 
     def test_das_dokument_wird_neu_erzeugt(self, mit_pdf, abgelegt):
         """Das Dokument wird neu erzeugt.

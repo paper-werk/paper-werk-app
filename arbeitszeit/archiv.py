@@ -66,19 +66,19 @@ def archivieren(dokument_id: int, *, warten: bool = True
                 ) -> Monatslistendokument:
     """Lädt die Monatsliste hoch und speichert die Dokumentnummer.
 
-    Idempotent wie ``beleg_archivieren``: mit ``paperless_id`` nichts zu
-    tun, mit ``paperless_task_id`` nur die Aufgabe abfragen, sonst
+    Idempotent wie ``beleg_archivieren``: mit ``archiv_id`` nichts zu
+    tun, mit ``archiv_aufgabe`` nur die Aufgabe abfragen, sonst
     hochladen.
     """
     dokument = Monatslistendokument.objects.select_related('benutzer').get(
         pk=dokument_id)
-    if not archiv.ist_eingerichtet() or dokument.paperless_id is not None:
+    if not archiv.ist_eingerichtet() or dokument.archiv_id is not None:
         return dokument
-    if not dokument.paperless_task_id:
+    if not dokument.archiv_aufgabe:
         aufgabe = hochladen(dokument)
         Monatslistendokument.objects.filter(pk=dokument.pk).update(
-            paperless_task_id=aufgabe)
-        dokument.paperless_task_id = aufgabe
+            archiv_aufgabe=aufgabe)
+        dokument.archiv_aufgabe = aufgabe
         logger.info('%s ans Archiv übergeben (Aufgabe %s).',
                     titel(dokument), aufgabe)
         if not warten:
@@ -89,30 +89,30 @@ def archivieren(dokument_id: int, *, warten: bool = True
 def _aufgabe_aufloesen(dokument: Monatslistendokument
                        ) -> Monatslistendokument:
     """Fragt die Aufgabe bis ``PAPERLESS_WARTEZEIT`` ab. Erfolg setzt
-    ``paperless_id``; nur ein Fehlschlag löscht die Task-ID, weil nur dann
+    ``archiv_id``; nur ein Fehlschlag löscht die Task-ID, weil nur dann
     ein neuer Upload kein Duplikat erzeugt."""
     grenze = time.monotonic() + settings.PAPERLESS_WARTEZEIT
     while True:
         zustand, nummer, meldung = archiv.aufgabe_abfragen(
-            dokument.paperless_task_id)
+            dokument.archiv_aufgabe)
         if zustand == 'success':
             jetzt = timezone.now()
             Monatslistendokument.objects.filter(pk=dokument.pk).update(
-                paperless_task_id='', paperless_id=nummer,
+                archiv_aufgabe='', archiv_id=nummer,
                 archiviert_am=jetzt)
-            dokument.paperless_task_id = ''
-            dokument.paperless_id = nummer
+            dokument.archiv_aufgabe = ''
+            dokument.archiv_id = nummer
             dokument.archiviert_am = jetzt
             return dokument
         if zustand == 'failure':
             Monatslistendokument.objects.filter(pk=dokument.pk).update(
-                paperless_task_id='')
-            dokument.paperless_task_id = ''
+                archiv_aufgabe='')
+            dokument.archiv_aufgabe = ''
             raise ArchivFehler(
                 f'{titel(dokument)}: Das Archiv hat abgelehnt; {meldung}')
         if zustand == 'unbekannt':
             logger.warning('%s: Das Archiv kennt Aufgabe %s nicht mehr.',
-                           titel(dokument), dokument.paperless_task_id)
+                           titel(dokument), dokument.archiv_aufgabe)
             return dokument
         if time.monotonic() >= grenze:
             return dokument

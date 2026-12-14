@@ -35,7 +35,7 @@ def projekt(db):
 def _uebertragen(**abweichend):
     """Übernahme mit den Werten, die n8n sendet."""
     daten = {
-        'paperless_id': 463,
+        'archiv_id': 463,
         'lieferant': 'Bodenlabor Isartal GmbH',
         'nummer': 'AL-2026-08777',
         'datum': date(2026, 8, 28),
@@ -51,7 +51,7 @@ class TestDerErsteUebertrag:
         rechnung, neu = _uebertragen()
 
         assert neu
-        assert rechnung.paperless_id == 463
+        assert rechnung.archiv_id == 463
         assert rechnung.betrag_netto == Decimal('1758.00')
         # Eine Position über den vollen Betrag, Rest null.
         assert rechnung.positionen.count() == 1
@@ -234,6 +234,8 @@ class TestDieSchnittstelle:
                               format='json')
 
         assert antwort.status_code == 201
+        # paperless_id ist der frühere Name, für vorhandene Workflows.
+        assert antwort.json()['archiv_id'] == 463
         assert antwort.json()['paperless_id'] == 463
         assert antwort.json()['projekte'] == ['2026-042']
 
@@ -255,13 +257,15 @@ class TestDieSchnittstelle:
 
         assert antwort.status_code == 400
 
-    def test_ein_workflow_kann_vorher_nachfragen(self, dienst, projekt):
-        """Mit ``?paperless_id=`` prüft ein Workflow, ob ein Dokument
-        übernommen ist."""
+    @pytest.mark.parametrize('filter', ['paperless_id', 'archiv_id'])
+    def test_ein_workflow_kann_vorher_nachfragen(self, dienst, projekt,
+                                                  filter):
+        """Mit ``?paperless_id=`` (früherer Name) oder ``?archiv_id=``
+        prüft ein Workflow, ob ein Dokument übernommen ist."""
         dienst.post('/api/v1/eingangsrechnungen/', self._daten(),
                     format='json')
 
-        antwort = dienst.get('/api/v1/eingangsrechnungen/?paperless_id=463')
+        antwort = dienst.get(f'/api/v1/eingangsrechnungen/?{filter}=463')
 
         assert antwort.status_code == 200
         gefunden = antwort.json()

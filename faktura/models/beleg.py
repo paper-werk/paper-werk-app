@@ -454,19 +454,21 @@ class Beleg(MitVersion):
                   'nachvollziehen, warum ein Beleg anders aussieht.',
     )
 
-    # --- Archiv (Paperless) ---
-    # Rückverweis zum Belegverweis in Paperless; zeigt ohne Abfrage im
-    # Archiv, ob der Beleg archiviert ist.
-    paperless_id = models.PositiveIntegerField(
+    # --- Archiv (faktura/archiv/) ---
+    # Rückverweis auf das Dokument im Archiv (Paperless: Dokumentnummer,
+    # Nextcloud: Datei-ID); zeigt ohne Abfrage im Archiv, ob der Beleg
+    # archiviert ist.
+    archiv_id = models.PositiveIntegerField(
         'Dokument-ID im Archiv', null=True, blank=True, unique=True,
-        help_text='Nummer des Dokuments in Paperless. Wird vom '
+        help_text='Nummer des Dokuments im Archiv. Wird vom '
                   'Archivierungslauf gesetzt, nicht von Hand.',
     )
     archiviert_am = models.DateTimeField('Archiviert am', null=True, blank=True)
-    # Task-ID eines Uploads, dessen Dokumentnummer aussteht. Paperless
-    # verhindert keine Duplikate; solange ein Task offen ist, wird sein
-    # Status abgefragt und nicht erneut hochgeladen.
-    paperless_task_id = models.CharField(
+    # Task-ID eines Uploads, dessen Dokumentnummer aussteht (nur Paperless,
+    # dort asynchron). Paperless verhindert keine Duplikate; solange ein
+    # Task offen ist, wird sein Status abgefragt und nicht erneut
+    # hochgeladen.
+    archiv_aufgabe = models.CharField(
         'Aufgabennummer im Archiv', max_length=64, blank=True, default='',
         help_text='Quittung für einen laufenden Upload. Wird geleert, sobald '
                   'die Dokument-ID feststeht.',
@@ -1021,7 +1023,7 @@ class Belegfassung(models.Model):
                                      max_length=50, blank=True, default='')
     #: Anders als am Beleg nicht unique, weil mehrere Fassungen auf
     #: dieselbe ID verweisen können.
-    paperless_id = models.PositiveIntegerField(
+    archiv_id = models.PositiveIntegerField(
         'Dokument-ID im Archiv', null=True, blank=True)
     abgeloest_am = models.DateTimeField('Abgelöst am', auto_now_add=True)
     abgeloest_von = models.ForeignKey(

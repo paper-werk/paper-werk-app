@@ -31,7 +31,7 @@ class Command(BaseCommand):
                 'PAPERLESS_URL, PAPERLESS_TOKEN und PAPERLESS_ARCHIVIERUNG=True.')
 
         offen = (Monatslistendokument.objects
-                 .filter(paperless_id__isnull=True)
+                 .filter(archiv_id__isnull=True)
                  .select_related('benutzer')
                  .order_by('monat', 'pk'))
         if not offen:
@@ -53,7 +53,7 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(
                     f'  {archiv.titel(dokument)}: {fehler}'))
                 continue
-            if ergebnis.paperless_id is not None:
+            if ergebnis.archiv_id is not None:
                 abgelegt += 1
             else:
                 wartend += 1

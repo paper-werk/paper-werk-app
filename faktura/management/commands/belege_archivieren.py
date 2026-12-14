@@ -54,7 +54,7 @@ class Command(BaseCommand):
             Beleg.objects
             .exclude(status=BelegStatus.ENTWURF)
             .filter(typ__in=BelegTyp.mit_dokument())
-            .filter(paperless_id__isnull=True)
+            .filter(archiv_id__isnull=True)
             .order_by('nummer')
         )
         if grenze := optionen['grenze']:
@@ -68,8 +68,8 @@ class Command(BaseCommand):
         if optionen['trocken']:
             self.stdout.write(f'{gesamt} Beleg(e) wären zu archivieren:')
             for beleg in offen:
-                stand = (f'Aufgabe {beleg.paperless_task_id} offen'
-                         if beleg.paperless_task_id else 'noch nicht hochgeladen')
+                stand = (f'Aufgabe {beleg.archiv_aufgabe} offen'
+                         if beleg.archiv_aufgabe else 'noch nicht hochgeladen')
                 self.stdout.write(f'  {beleg.nummer}: {stand}')
             return
 
@@ -86,10 +86,10 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f'  {beleg.nummer}: {fehler}'))
                 continue
 
-            if ergebnis.paperless_id is not None:
+            if ergebnis.archiv_id is not None:
                 abgelegt += 1
                 self.stdout.write(self.style.SUCCESS(
-                    f'  {beleg.nummer}: Dokument {ergebnis.paperless_id}'))
+                    f'  {beleg.nummer}: Dokument {ergebnis.archiv_id}'))
             else:
                 wartend += 1
                 self.stdout.write(

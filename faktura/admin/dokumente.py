@@ -279,12 +279,12 @@ class DokumentMixin:
         if beleg.pk is None:
             return '-'
 
-        if beleg.paperless_id:
+        if beleg.archiv_id:
             adresse = archiv.dokument_adresse(beleg)
             marke = format_html(
                 '<a href="{}" target="_blank">Dokument {}</a>',
-                adresse, beleg.paperless_id,
-            ) if adresse else f'Dokument {beleg.paperless_id}'
+                adresse, beleg.archiv_id,
+            ) if adresse else f'Dokument {beleg.archiv_id}'
             if beleg.archiviert_am:
                 return format_html(
                     '{} <span style="color:#666">&middot; {}</span>',
@@ -293,7 +293,7 @@ class DokumentMixin:
             return marke
 
         # mark_safe für festen Text, weil format_html Argumente verlangt.
-        if beleg.paperless_task_id:
+        if beleg.archiv_aufgabe:
             return mark_safe(
                 '<span style="color:#9a6700">wird abgelegt &hellip;</span>')
 

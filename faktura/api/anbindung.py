@@ -6,7 +6,7 @@ ein Portal), ist das XML das Original und muss gesondert zum Steuerberater.
 Der Workflow (n8n, ``sub-duo-versand-paperwerk``) beginnt beim Dokument im
 Archiv::
 
-    GET  /api/v1/belege/?paperless_id=<Dokument-ID>
+    GET  /api/v1/belege/?archiv_id=<Dokument-ID>   (auch ?paperless_id=)
          -> erechnungsprofil, xml_sha256
     GET  /api/v1/belege/{id}/xml/            (die abgelegte Datei)
 
@@ -81,12 +81,14 @@ class BelegAnbindungSerializer(serializers.ModelSerializer):
                                        read_only=True)
     brutto = serializers.SerializerMethodField()
     projektstand = serializers.SerializerMethodField()
+    #: Früherer Name von ``archiv_id``, für vorhandene Workflows.
+    paperless_id = serializers.IntegerField(source='archiv_id', read_only=True)
 
     class Meta:
         model = Beleg
         fields = [
             'id', 'nummer', 'typ_kennung', 'status_kennung', 'belegdatum',
-            'festgeschrieben_am', 'archiviert', 'paperless_id',
+            'festgeschrieben_am', 'archiviert', 'archiv_id', 'paperless_id',
             'erechnungsprofil', 'xml_sha256',
             # Eigenschaften wie im Ereignis (faktura/ereignisse.py).
             'faellig_am', 'kunde_name', 'vorgaenger_id', 'projekt_id', 'brutto',
@@ -97,9 +99,9 @@ class BelegAnbindungSerializer(serializers.ModelSerializer):
         ]
 
     def get_archiviert(self, beleg: Beleg) -> bool:
-        """Boolean neben ``paperless_id``, in n8n einfacher auszuwerten als
+        """Boolean neben ``archiv_id``, in n8n einfacher auszuwerten als
         "Zahl oder null"."""
-        return beleg.paperless_id is not None
+        return beleg.archiv_id is not None
 
     def get_brutto(self, beleg: Beleg) -> str:
         """Zahlbetrag aus ``belegsummen``, mit zwei Nachkommastellen."""
@@ -165,7 +167,10 @@ class BelegAnbindungFilter(filters.FilterSet):
 
     # Für den Versand des XML: von der Dokument-ID zum Beleg; am Profil ist
     # erkennbar, ob das XML mitgeht.
-    paperless_id = filters.NumberFilter(label='Dokument-ID im Archiv')
+    archiv_id = filters.NumberFilter(label='Dokument-ID im Archiv')
+    # Früherer Name, von sub-duo-versand-paperwerk benutzt.
+    paperless_id = filters.NumberFilter(field_name='archiv_id',
+                                        label='Dokument-ID im Archiv')
     erechnungsprofil = filters.CharFilter(
         lookup_expr='iexact',
         label='E-Rechnungsprofil ("EN 16931" oder "XRECHNUNG")',

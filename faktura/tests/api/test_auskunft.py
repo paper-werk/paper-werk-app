@@ -54,7 +54,7 @@ def xrechnung(db):
     rechnung.xml.save('probe.xml', ContentFile(XML), save=False)
     Beleg.objects.filter(pk=rechnung.pk).update(
         xml=rechnung.xml.name, xml_sha256=hashlib.sha256(XML).hexdigest(),
-        erechnungsprofil='XRECHNUNG', paperless_id=4711)
+        erechnungsprofil='XRECHNUNG', archiv_id=4711)
     rechnung.refresh_from_db()
     return rechnung
 
@@ -88,7 +88,7 @@ class TestVolleAuskunft:
 
     def test_die_felder_der_anbindung_bleiben(self, n8n, xrechnung):
         """Was ``sub-duo-versand-paperwerk`` liest, trägt auch die volle."""
-        eintrag = n8n.get('/api/v1/belege/', {'paperless_id': 4711}).json()['results'][0]
+        eintrag = n8n.get('/api/v1/belege/', {'archiv_id': 4711}).json()['results'][0]
 
         assert eintrag['erechnungsprofil'] == 'XRECHNUNG'
         assert eintrag['xml_sha256'] == hashlib.sha256(XML).hexdigest()

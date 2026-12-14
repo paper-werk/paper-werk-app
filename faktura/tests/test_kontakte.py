@@ -27,7 +27,7 @@ def _lieferant(name='ISARTAL', **felder):
 
 def _uebertragen(lieferant):
     return eingangsrechnung_aus_archiv(
-        paperless_id=4711, lieferant=lieferant, nummer='AL-1',
+        archiv_id=4711, lieferant=lieferant, nummer='AL-1',
         datum=date(2026, 9, 1), betrag_netto=Decimal('50.00'))
 
 

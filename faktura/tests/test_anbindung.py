@@ -77,7 +77,7 @@ def xrechnung(rechnung):
     rechnung.xml.save('probe.xml', ContentFile(XML), save=False)
     Beleg.objects.filter(pk=rechnung.pk).update(
         xml=rechnung.xml.name, xml_sha256=hashlib.sha256(XML).hexdigest(),
-        erechnungsprofil='XRECHNUNG', paperless_id=4711)
+        erechnungsprofil='XRECHNUNG', archiv_id=4711)
     rechnung.refresh_from_db()
     return rechnung
 
@@ -120,6 +120,7 @@ class TestVomArchivdokumentZumXml:
         assert eintrag['nummer'] == xrechnung.nummer
         assert eintrag['typ_kennung'] == 'rechnung'
         assert eintrag['archiviert'] is True
+        assert eintrag['archiv_id'] == eintrag['paperless_id'] == 4711
 
     def test_das_xml_ist_die_abgelegte_datei(self, n8n, xrechnung):
         antwort = n8n.get(f'/api/v1/belege/{xrechnung.pk}/xml/')

@@ -224,14 +224,14 @@ def test_archivieren_uebergibt_titel_und_datum(eingerichtet, dokument):
     assert felder == {'title': 'Arbeitszeit November 2026 Hans Halle (14)',
                       'created': '2026-11-30'}
     dokument.refresh_from_db()
-    assert (ergebnis.paperless_id, dokument.paperless_id) == (815, 815)
-    assert dokument.paperless_task_id == ''
+    assert (ergebnis.archiv_id, dokument.archiv_id) == (815, 815)
+    assert dokument.archiv_aufgabe == ''
     assert dokument.archiviert_am is not None
 
 
 def test_archivieren_ist_idempotent(eingerichtet, dokument):
     Monatslistendokument.objects.filter(pk=dokument.pk).update(
-        paperless_id=815)
+        archiv_id=815)
     with patch('faktura.archiv.ablegen') as ab:
         archiv.archivieren(dokument.pk)
     ab.assert_not_called()
@@ -239,13 +239,13 @@ def test_archivieren_ist_idempotent(eingerichtet, dokument):
 
 def test_offene_aufgabe_wird_nicht_erneut_hochgeladen(eingerichtet, dokument):
     Monatslistendokument.objects.filter(pk=dokument.pk).update(
-        paperless_task_id='aufgabe-1')
+        archiv_aufgabe='aufgabe-1')
     with patch('faktura.archiv.ablegen') as ab, \
             patch('faktura.archiv.aufgabe_abfragen',
                   return_value=('pending', None, '')):
         ergebnis = archiv.archivieren(dokument.pk)
     ab.assert_not_called()
-    assert ergebnis.paperless_task_id == 'aufgabe-1'
+    assert ergebnis.archiv_aufgabe == 'aufgabe-1'
 
 
 def test_abgelehnte_aufgabe_wird_freigegeben(eingerichtet, dokument):
@@ -256,7 +256,7 @@ def test_abgelehnte_aufgabe_wird_freigegeben(eingerichtet, dokument):
             pytest.raises(ArchivFehler):
         archiv.archivieren(dokument.pk)
     dokument.refresh_from_db()
-    assert (dokument.paperless_task_id, dokument.paperless_id) == ('', None)
+    assert (dokument.archiv_aufgabe, dokument.archiv_id) == ('', None)
 
 
 def test_ohne_archiv_bleibt_das_dokument_liegen(dokument):

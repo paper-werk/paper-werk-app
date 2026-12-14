@@ -184,12 +184,12 @@ class TestFilter:
     def test_vom_archivdokument_zum_beleg(self, client, rechnung):
         """Der Ablauf startet beim Dokument in Paperless und kennt nur
         dessen Nummer."""
-        services.archivierung_vermerken(beleg_id=rechnung.pk, paperless_id=4711)
+        services.archivierung_vermerken(beleg_id=rechnung.pk, archiv_id=4711)
 
         treffer = client.get(
-            '/api/v1/belege/', {'paperless_id': 4711}).json()['results']
+            '/api/v1/belege/', {'archiv_id': 4711}).json()['results']
         daneben = client.get(
-            '/api/v1/belege/', {'paperless_id': 4712}).json()['results']
+            '/api/v1/belege/', {'archiv_id': 4712}).json()['results']
 
         assert [t['id'] for t in treffer] == [rechnung.pk]
         assert daneben == []
@@ -242,7 +242,7 @@ class TestFilter:
         assert abgelegt['count'] == 0
 
     def test_nach_der_ablage_dreht_sich_das_um(self, client, rechnung):
-        services.archivierung_vermerken(beleg_id=rechnung.pk, paperless_id=4711)
+        services.archivierung_vermerken(beleg_id=rechnung.pk, archiv_id=4711)
 
         assert client.get('/api/v1/belege/', {'archiviert': 'false'}).json()['count'] == 0
         assert client.get('/api/v1/belege/', {'archiviert': 'true'}).json()['count'] == 1
@@ -371,10 +371,10 @@ class TestDokument:
 
 class TestArchivvermerk:
 
-    def _melden(self, client, beleg, paperless_id):
+    def _melden(self, client, beleg, archiv_id):
         return client.post(
             f'/api/v1/belege/{beleg.pk}/archiviert/',
-            {'paperless_document_id': paperless_id}, format='json',
+            {'paperless_document_id': archiv_id}, format='json',
         )
 
     def test_leserecht_allein_genuegt_nicht(self, client, rechnung):
@@ -387,7 +387,7 @@ class TestArchivvermerk:
 
         assert antwort.status_code == 200
         rechnung.refresh_from_db()
-        assert rechnung.paperless_id == 4711
+        assert rechnung.archiv_id == 4711
 
     def test_haelt_den_zeitpunkt_fest(self, client, darf_archivieren, rechnung):
         """Die ID allein sagt "ist archiviert". Für eine Nachfrage des Prüfers
@@ -401,7 +401,7 @@ class TestArchivvermerk:
         daten = self._melden(client, rechnung, 4711).json()
 
         assert daten['archiviert'] is True
-        assert daten['paperless_id'] == 4711
+        assert daten['archiv_id'] == 4711
 
     def test_derselbe_vermerk_darf_wiederholt_werden(
             self, client, darf_archivieren, rechnung):
@@ -461,7 +461,7 @@ class TestArchivvermerk:
         # einer Datenbankregel prüfen will, muss sie dort angreifen, wo die
         # Datenbank sie herhat.
         with pytest.raises(IntegrityError), transaction.atomic():
-            Beleg.objects.filter(pk=zweite.pk).update(paperless_id=4711)
+            Beleg.objects.filter(pk=zweite.pk).update(archiv_id=4711)
 
     def test_eine_fehlende_angabe_wird_bemaengelt(self, client, darf_archivieren, rechnung):
         antwort = client.post(

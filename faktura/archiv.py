@@ -10,7 +10,7 @@ Verhalten von Paperless (geprüft):
   ``related_document_ids``). Das ältere ``related_document`` bleibt bei
   Erfolg null.
 * Paperless nimmt dieselbe Datei mehrfach an; Duplikate verhindern
-  ``paperless_id`` und ``paperless_task_id`` am Beleg.
+  ``archiv_id`` und ``archiv_aufgabe`` am Beleg.
 * ``custom_fields`` nimmt ein JSON-Objekt ``{feld-id: wert}``, Geldbeträge
   als ``"EUR123.45"``.
 
@@ -96,18 +96,18 @@ def ist_eingerichtet() -> bool:
 
 def dokument_adresse(beleg) -> str:
     """URL des Archivdokuments für den Browser, leer ohne Archivierung.
-    Für alle Objekte mit ``paperless_id``, auch Eingangsrechnungen.
+    Für alle Objekte mit ``archiv_id``, auch Eingangsrechnungen.
 
     Aus ``PAPERLESS_ANSICHT_URL``, weil ``PAPERLESS_URL`` die URL aus Sicht
     des Servers ist ("http://paperless:8000"). Ohne Ansichts-URL gilt
     ``PAPERLESS_URL`` (bei runserver identisch).
     """
-    if not beleg.paperless_id:
+    if not beleg.archiv_id:
         return ''
     basis = settings.PAPERLESS_ANSICHT_URL or settings.PAPERLESS_URL
     if not basis:
         return ''
-    return f'{basis}/documents/{beleg.paperless_id}/details'
+    return f'{basis}/documents/{beleg.archiv_id}/details'
 
 
 def _kopf() -> dict[str, str]:

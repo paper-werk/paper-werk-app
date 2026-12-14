@@ -44,8 +44,8 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
 
     Idempotent aus jedem Zwischenzustand:
 
-    * ``paperless_id`` gesetzt: nichts zu tun.
-    * ``paperless_task_id`` gesetzt: Status abfragen, nie erneut hochladen,
+    * ``archiv_id`` gesetzt: nichts zu tun.
+    * ``archiv_aufgabe`` gesetzt: Status abfragen, nie erneut hochladen,
       weil Paperless die Datei ein zweites Mal ablegte.
     * sonst: hochladen.
 
@@ -72,10 +72,10 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
                      'archivieren.', beleg)
         return beleg
 
-    if beleg.paperless_id is not None:
+    if beleg.archiv_id is not None:
         return beleg
 
-    if beleg.paperless_task_id:
+    if beleg.archiv_aufgabe:
         return _aufgabe_aufloesen(beleg)
 
     aufgabe = archiv.hochladen(beleg)
@@ -90,8 +90,8 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
 
 def _aufgabe_merken(beleg: Beleg, aufgabe: str) -> None:
     """Speichert die Task-ID über ``update()``, wie jedes Archivfeld."""
-    Beleg.objects.filter(pk=beleg.pk).update(paperless_task_id=aufgabe)
-    beleg.paperless_task_id = aufgabe
+    Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe=aufgabe)
+    beleg.archiv_aufgabe = aufgabe
 
 
 def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
@@ -103,12 +103,12 @@ def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
     grenze = time.monotonic() + settings.PAPERLESS_WARTEZEIT
 
     while True:
-        zustand, nummer, meldung = archiv.aufgabe_abfragen(beleg.paperless_task_id)
+        zustand, nummer, meldung = archiv.aufgabe_abfragen(beleg.archiv_aufgabe)
 
         if zustand == 'success':
-            Beleg.objects.filter(pk=beleg.pk).update(paperless_task_id='')
-            beleg.paperless_task_id = ''
-            beleg = archivierung_vermerken(beleg_id=beleg.pk, paperless_id=nummer)
+            Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe='')
+            beleg.archiv_aufgabe = ''
+            beleg = archivierung_vermerken(beleg_id=beleg.pk, archiv_id=nummer)
             logger.info('Beleg %s liegt im Archiv als Dokument %s.',
                         beleg.nummer, nummer)
             return beleg
@@ -116,8 +116,8 @@ def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
         if zustand == 'failure':
             # Nur nach einem fehlgeschlagenen Task ist ein neuer Upload
             # sicher; deshalb wird die Task-ID nur hier gelöscht.
-            Beleg.objects.filter(pk=beleg.pk).update(paperless_task_id='')
-            beleg.paperless_task_id = ''
+            Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe='')
+            beleg.archiv_aufgabe = ''
             raise ArchivFehler(f'{beleg}: Das Archiv hat abgelehnt; {meldung}')
 
         if zustand == 'unbekannt':
@@ -127,7 +127,7 @@ def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
                 'Beleg %s: Das Archiv kennt Aufgabe %s nicht mehr. Bitte dort '
                 'nachsehen, ob das Dokument vorhanden ist, und den Vermerk von '
                 'Hand setzen.',
-                beleg.nummer, beleg.paperless_task_id,
+                beleg.nummer, beleg.archiv_aufgabe,
             )
             return beleg
 
@@ -135,7 +135,7 @@ def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
             logger.info(
                 'Beleg %s: Das Archiv verarbeitet noch (Aufgabe %s). Die '
                 'Dokumentnummer holt der nächste Lauf.',
-                beleg.nummer, beleg.paperless_task_id,
+                beleg.nummer, beleg.archiv_aufgabe,
             )
             return beleg
 
@@ -143,7 +143,7 @@ def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
 
 
 @transaction.atomic
-def archivierung_vermerken(*, beleg_id: int, paperless_id: int) -> Beleg:
+def archivierung_vermerken(*, beleg_id: int, archiv_id: int) -> Beleg:
     """Speichert die Dokumentnummer des Belegs im Archiv.
 
     Nur für festgeschriebene Belege. Derselbe Wert erneut ist zulässig
@@ -161,23 +161,23 @@ def archivierung_vermerken(*, beleg_id: int, paperless_id: int) -> Beleg:
             f'festschreiben.'
         )
 
-    if beleg.paperless_id is not None and beleg.paperless_id != paperless_id:
+    if beleg.archiv_id is not None and beleg.archiv_id != archiv_id:
         raise BereitsArchiviert(
-            f'{beleg} ist bereits als Dokument {beleg.paperless_id} '
-            f'vermerkt, jetzt käme {paperless_id} dazu. Ein Beleg gehört zu '
+            f'{beleg} ist bereits als Dokument {beleg.archiv_id} '
+            f'vermerkt, jetzt käme {archiv_id} dazu. Ein Beleg gehört zu '
             f'genau einem Archivdokument; vermutlich wurde er zweimal '
             f'abgelegt.'
         )
 
-    if beleg.paperless_id == paperless_id:
+    if beleg.archiv_id == archiv_id:
         return beleg
 
     zeitpunkt = timezone.now()
 
     Beleg.objects.filter(pk=beleg.pk).update(
-        paperless_id=paperless_id, archiviert_am=zeitpunkt,
+        archiv_id=archiv_id, archiviert_am=zeitpunkt,
     )
-    beleg.paperless_id = paperless_id
+    beleg.archiv_id = archiv_id
     beleg.archiviert_am = zeitpunkt
     return beleg
 

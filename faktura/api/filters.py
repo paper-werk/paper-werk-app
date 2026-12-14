@@ -53,4 +53,4 @@ class BelegFilter(BelegAnbindungFilter):
 
     def nach_archivierung(self, queryset, name, wert):
         """``?archiviert=false`` liefert, was noch abzulegen ist."""
-        return queryset.filter(paperless_id__isnull=not wert)
+        return queryset.filter(archiv_id__isnull=not wert)

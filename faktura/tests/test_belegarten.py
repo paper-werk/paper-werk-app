@@ -225,8 +225,8 @@ class TestDerAuftragBekommtKeinDokument:
 
         zurueck = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
 
-        assert zurueck.paperless_id is None
-        assert not zurueck.paperless_task_id
+        assert zurueck.archiv_id is None
+        assert not zurueck.archiv_aufgabe
 
 
 @pytest.mark.django_db

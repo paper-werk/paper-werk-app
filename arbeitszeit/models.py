@@ -288,8 +288,8 @@ class Monatslistendokument(models.Model):
     Ein Datensatz je Person und Abschluss: Wird ein Monat geöffnet und
     erneut abgeschlossen, kommt ein weiteres Dokument hinzu, das frühere
     bleibt. Die Archivfelder entsprechen denen von ``faktura.Beleg``:
-    ``paperless_task_id`` zwischen Upload und Verarbeitung, danach
-    ``paperless_id``.
+    ``archiv_aufgabe`` zwischen Upload und Verarbeitung, danach
+    ``archiv_id``.
     """
 
     benutzer = models.ForeignKey(
@@ -301,10 +301,11 @@ class Monatslistendokument(models.Model):
         'Prüfsumme PDF', max_length=64,
         db_comment='SHA-256 der Datei beim Erzeugen.')
     erzeugt_am = models.DateTimeField('Erzeugt am', auto_now_add=True)
-    paperless_task_id = models.CharField(
+    archiv_aufgabe = models.CharField(
         'Archivaufgabe', max_length=64, blank=True,
-        db_comment='Task-ID von Paperless zwischen Upload und Ergebnis.')
-    paperless_id = models.PositiveIntegerField(
+        db_comment='Task-ID des Archivs zwischen Upload und Ergebnis '
+                   '(nur Paperless).')
+    archiv_id = models.PositiveIntegerField(
         'Archivdokument', null=True, blank=True)
     archiviert_am = models.DateTimeField('Archiviert am', null=True,
                                          blank=True)
