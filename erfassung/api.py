@@ -29,6 +29,7 @@ lesenden Schlüssel für fremde Dokumente braucht.
 Archiv-Anbindung des Kerns.
 """
 
+from django_filters import rest_framework as filters
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
@@ -54,12 +55,15 @@ class EingangsrechnungSerializer(serializers.ModelSerializer):
     zugeordnet = serializers.DecimalField(max_digits=12, decimal_places=2,
                                           read_only=True)
     archiv_adresse = serializers.CharField(read_only=True)
+    #: Früherer Name von ``archiv_id``, für vorhandene Workflows.
+    paperless_id = serializers.IntegerField(source='archiv_id', read_only=True)
     projekte = serializers.SerializerMethodField()
 
     class Meta:
         model = Eingangsrechnung
         fields = ['id', 'lieferant', 'nummer', 'datum', 'betrag_netto',
-                  'zugeordnet', 'rest', 'paperless_id', 'archiv_adresse',
+                  'zugeordnet', 'rest', 'archiv_id', 'paperless_id',
+                  'archiv_adresse',
                   'projekte', 'notiz', 'erfasst_am']
 
     def get_projekte(self, rechnung) -> list[str]:
@@ -76,7 +80,7 @@ class UebertragSerializer(serializers.Serializer):
     """
 
     paperless_id = serializers.IntegerField(
-        min_value=1,
+        min_value=1, source='archiv_id',
         help_text='Die Nummer des Dokuments in Paperless.')
     lieferant = serializers.CharField(
         max_length=200,
@@ -143,12 +147,23 @@ class ArchivERechnungSerializer(DateiSerializer):
     """Eingabe von n8n zur Übernahme einer E-Rechnung."""
 
     paperless_id = serializers.IntegerField(
-        min_value=1,
+        min_value=1, source='archiv_id',
         help_text='Die Nummer des Dokuments in Paperless.')
     projekt = serializers.CharField(
         max_length=30, required=False, allow_blank=True, default='',
         help_text='Die Projektnummer aus Paperless. Leer lassen, dann '
                   'entscheidet die Projektreferenz der Rechnung.')
+
+
+class EingangsrechnungFilter(filters.FilterSet):
+    """Filter der Liste; ``paperless_id`` ist der frühere Name von
+    ``archiv_id`` und bleibt für vorhandene Workflows."""
+
+    paperless_id = filters.NumberFilter(field_name='archiv_id')
+
+    class Meta:
+        model = Eingangsrechnung
+        fields = ['archiv_id', 'lieferant__name', 'nummer']
 
 
 class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
@@ -162,7 +177,7 @@ class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
     permission_classes = [IsAuthenticated, Modellrechte]
     serializer_class = EingangsrechnungSerializer
     filter_backends = [DjangoFilterBackend]
-    filterset_fields = ['paperless_id', 'lieferant__name', 'nummer']
+    filterset_class = EingangsrechnungFilter
     queryset = Eingangsrechnung.objects.none()  # nur für die Rechteprüfung
 
     def get_queryset(self):
@@ -243,7 +258,7 @@ class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
 
         rechnung, neu = services.eingangsrechnung_aus_archiv_erechnung(
             daten=_datei_lesen(werte['datei']),
-            paperless_id=werte['paperless_id'],
+            archiv_id=werte['archiv_id'],
             projekt=werte['projekt'],
         )
 

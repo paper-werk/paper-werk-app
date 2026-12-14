@@ -13,7 +13,7 @@ from pypdf import PdfReader
 from arbeitszeit import abschluss, archiv, monat, pdf
 from arbeitszeit.models import Arbeitstag, Monatslistendokument
 from core import gruppen
-from faktura.archiv import ArchivFehler
+from faktura.archiv import Ablage, ArchivFehler, Metadaten
 from faktura.models import Firma
 
 NOV = monat.Monat(2026, 11)
@@ -212,26 +212,42 @@ def dokument(hans):
 
 
 def test_archivieren_uebergibt_titel_und_datum(eingerichtet, dokument):
-    with patch('faktura.archiv.nummer_fuer', return_value=None), \
-            patch('faktura.archiv.ablegen', return_value='aufgabe-1') as ab, \
+    with patch('faktura.archiv.ablegen',
+               return_value=Ablage(aufgabe='aufgabe-1')) as ab, \
             patch('faktura.archiv.aufgabe_abfragen',
                   return_value=('success', 815, '')):
         ergebnis = archiv.archivieren(dokument.pk)
 
-    name, inhalt, felder = ab.call_args.args
+    name, inhalt, metadaten = ab.call_args.args
     assert name.startswith('Arbeitszeit_2026-11_14_Hans_Halle')
     assert inhalt.startswith(b'%PDF')
-    assert felder == {'title': 'Arbeitszeit November 2026 Hans Halle (14)',
-                      'created': '2026-11-30'}
+    assert metadaten == Metadaten(
+        titel='Arbeitszeit November 2026 Hans Halle (14)',
+        dokumenttyp='Arbeitszeitnachweis', datum=date(2026, 11, 30))
     dokument.refresh_from_db()
-    assert (ergebnis.paperless_id, dokument.paperless_id) == (815, 815)
-    assert dokument.paperless_task_id == ''
+    assert (ergebnis.archiv_id, dokument.archiv_id) == (815, 815)
+    assert dokument.archiv_aufgabe == ''
+    assert dokument.archiviert_am is not None
+
+
+def test_synchrones_archiv_vermerkt_sofort(eingerichtet, dokument):
+    """Liefert das Archiv die ID beim Upload (Nextcloud), entsteht keine
+    Aufgabe und keine Abfrage."""
+    with patch('faktura.archiv.ablegen',
+               return_value=Ablage(archiv_id=900)), \
+            patch('faktura.archiv.aufgabe_abfragen') as frage:
+        ergebnis = archiv.archivieren(dokument.pk, warten=False)
+
+    frage.assert_not_called()
+    dokument.refresh_from_db()
+    assert (ergebnis.archiv_id, dokument.archiv_id) == (900, 900)
+    assert dokument.archiv_aufgabe == ''
     assert dokument.archiviert_am is not None
 
 
 def test_archivieren_ist_idempotent(eingerichtet, dokument):
     Monatslistendokument.objects.filter(pk=dokument.pk).update(
-        paperless_id=815)
+        archiv_id=815)
     with patch('faktura.archiv.ablegen') as ab:
         archiv.archivieren(dokument.pk)
     ab.assert_not_called()
@@ -239,24 +255,24 @@ def test_archivieren_ist_idempotent(eingerichtet, dokument):
 
 def test_offene_aufgabe_wird_nicht_erneut_hochgeladen(eingerichtet, dokument):
     Monatslistendokument.objects.filter(pk=dokument.pk).update(
-        paperless_task_id='aufgabe-1')
+        archiv_aufgabe='aufgabe-1')
     with patch('faktura.archiv.ablegen') as ab, \
             patch('faktura.archiv.aufgabe_abfragen',
                   return_value=('pending', None, '')):
         ergebnis = archiv.archivieren(dokument.pk)
     ab.assert_not_called()
-    assert ergebnis.paperless_task_id == 'aufgabe-1'
+    assert ergebnis.archiv_aufgabe == 'aufgabe-1'
 
 
 def test_abgelehnte_aufgabe_wird_freigegeben(eingerichtet, dokument):
-    with patch('faktura.archiv.nummer_fuer', return_value=None), \
-            patch('faktura.archiv.ablegen', return_value='aufgabe-1'), \
+    with patch('faktura.archiv.ablegen',
+               return_value=Ablage(aufgabe='aufgabe-1')), \
             patch('faktura.archiv.aufgabe_abfragen',
                   return_value=('failure', None, 'Duplikat')), \
             pytest.raises(ArchivFehler):
         archiv.archivieren(dokument.pk)
     dokument.refresh_from_db()
-    assert (dokument.paperless_task_id, dokument.paperless_id) == ('', None)
+    assert (dokument.archiv_aufgabe, dokument.archiv_id) == ('', None)
 
 
 def test_ohne_archiv_bleibt_das_dokument_liegen(dokument):

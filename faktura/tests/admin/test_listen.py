@@ -66,7 +66,7 @@ class TestDokumentspalte:
         settings.MEDIA_ROOT = tmp_path
         settings.PAPERLESS_ANSICHT_URL = 'http://archiv.example'
         beleg = services.beleg_festschreiben(beleg_id=rechnungsentwurf.pk)
-        services.archivierung_vermerken(beleg_id=beleg.pk, paperless_id=10)
+        services.archivierung_vermerken(beleg_id=beleg.pk, archiv_id=10)
         beleg.refresh_from_db()
 
         spalte = self._spalte(beleg)
@@ -121,7 +121,7 @@ class TestArchivverweisImAdmin:
         settings.MEDIA_ROOT = tmp_path
         settings.PAPERLESS_ANSICHT_URL = 'http://archiv.example'
         beleg = services.beleg_festschreiben(beleg_id=rechnungsentwurf.pk)
-        services.archivierung_vermerken(beleg_id=beleg.pk, paperless_id=4711)
+        services.archivierung_vermerken(beleg_id=beleg.pk, archiv_id=4711)
 
         antwort = buero.get(
             reverse('admin:faktura_rechnung_change', args=[beleg.pk]))

@@ -284,10 +284,10 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
 
     @admin.display(description='Archiv')
     def archivverweis(self, rechnung):
-        """Link auf das Dokument in Paperless; ein PDF wird hier nicht
-        gespeichert (``Eingangsrechnung.paperless_id``).
+        """Link auf das Dokument im Archiv; ein PDF wird hier nicht
+        gespeichert (``Eingangsrechnung.archiv_id``).
         """
-        if rechnung.pk is None or not rechnung.paperless_id:
+        if rechnung.pk is None or not rechnung.archiv_id:
             # format_html verlangt Argumente.
             return mark_safe(
                 '<span class="text-font-subtle-light '
@@ -296,19 +296,19 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
         return format_html(
             '<a href="{}" target="_blank" class="text-primary-600 '
             'dark:text-primary-500">Dokument {} ansehen</a>',
-            rechnung.archiv_adresse, rechnung.paperless_id)
+            rechnung.archiv_adresse, rechnung.archiv_id)
 
-    @admin.display(description='Archiv', ordering='paperless_id')
+    @admin.display(description='Archiv', ordering='archiv_id')
     def archiv_anzeige(self, rechnung):
         """Symbol in der Liste, nur bei Rechnungen aus dem Archiv."""
-        if not rechnung.paperless_id:
+        if not rechnung.archiv_id:
             return ''
         return format_html(
             '<a href="{}" target="_blank" title="Dokument {} im Archiv" '
             'class="text-primary-600 dark:text-primary-500">'
             '<span class="material-symbols-outlined text-base!">'
             'description</span></a>',
-            rechnung.archiv_adresse, rechnung.paperless_id)
+            rechnung.archiv_adresse, rechnung.archiv_id)
 
     def get_queryset(self, request):
         return (super().get_queryset(request)

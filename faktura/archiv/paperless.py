@@ -1,5 +1,4 @@
-"""HTTP-Client für das Archiv (Paperless-ngx). Wann ein Beleg archiviert
-wird, entscheidet ``services``.
+"""Archiv in Paperless-ngx.
 
 Ablauf: ``POST /api/documents/post_document/`` liefert eine Task-ID,
 ``GET /api/tasks/?task_id=`` einige Sekunden später die Dokumentnummer.
@@ -10,7 +9,7 @@ Verhalten von Paperless (geprüft):
   ``related_document_ids``). Das ältere ``related_document`` bleibt bei
   Erfolg null.
 * Paperless nimmt dieselbe Datei mehrfach an; Duplikate verhindern
-  ``paperless_id`` und ``paperless_task_id`` am Beleg.
+  ``archiv_id`` und ``archiv_aufgabe`` am Beleg.
 * ``custom_fields`` nimmt ein JSON-Objekt ``{feld-id: wert}``, Geldbeträge
   als ``"EUR123.45"``.
 
@@ -29,32 +28,9 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from .models import Beleg, BelegTyp
+from .gemeinsam import Ablage, ArchivFehler, Metadaten
 
 logger = logging.getLogger(__name__)
-
-
-class ArchivFehler(Exception):
-    """Das Archiv war nicht erreichbar oder hat abgelehnt; kapselt
-    ``requests``-Fehler für den Aufrufer."""
-
-
-#: Dokumenttyp in Paperless je Belegart, mit den Namen des Starterpakets.
-#: Rechnung, Storno, Korrektur und Mahnung teilen einen Typ, weil das Archiv
-#: nach Buchungsrelevanz ordnet; gesucht wird über die Nummer im Titel.
-#
-# Im Code; wird ein Typ in Paperless umbenannt, entstehen Dokumente ohne Typ
-# (mit Warnung). Langfristig gehört die Zuordnung in den Admin.
-DOKUMENTTYPEN = {
-    BelegTyp.ANGEBOT: 'Angebot',
-    # Bezeichnung wie auf dem Beleg.
-    BelegTyp.AUFTRAG: 'Auftragsbestätigung',
-    BelegTyp.LIEFERSCHEIN: 'Lieferschein',
-    BelegTyp.RECHNUNG: 'Rechnung',
-    BelegTyp.STORNO: 'Rechnung',
-    BelegTyp.GUTSCHRIFT: 'Rechnung',
-    BelegTyp.MAHNUNG: 'Rechnung',
-}
 
 
 #: Cache-Dauer einer aufgelösten ID in Sekunden, kurz, damit Umbenennungen
@@ -85,29 +61,22 @@ TAG_ERECHNUNG = 'E-Rechnung'
 
 
 def ist_eingerichtet() -> bool:
-    """Ob Schalter, URL und Token gesetzt sind. Der Schalter allein führte
-    bei leerer URL bei jedem Festschreiben zu einem Fehler."""
-    return bool(
-        settings.PAPERLESS_ARCHIVIERUNG
-        and settings.PAPERLESS_URL
-        and settings.PAPERLESS_TOKEN
-    )
+    """Ob URL und Token gesetzt sind. Ohne URL führte jedes Festschreiben
+    zu einem Fehler."""
+    return bool(settings.PAPERLESS_URL and settings.PAPERLESS_TOKEN)
 
 
-def dokument_adresse(beleg) -> str:
-    """URL des Archivdokuments für den Browser, leer ohne Archivierung.
-    Für alle Objekte mit ``paperless_id``, auch Eingangsrechnungen.
+def adresse(archiv_id: int) -> str:
+    """URL des Dokuments für den Browser.
 
     Aus ``PAPERLESS_ANSICHT_URL``, weil ``PAPERLESS_URL`` die URL aus Sicht
     des Servers ist ("http://paperless:8000"). Ohne Ansichts-URL gilt
     ``PAPERLESS_URL`` (bei runserver identisch).
     """
-    if not beleg.paperless_id:
-        return ''
     basis = settings.PAPERLESS_ANSICHT_URL or settings.PAPERLESS_URL
     if not basis:
         return ''
-    return f'{basis}/documents/{beleg.paperless_id}/details'
+    return f'{basis}/documents/{archiv_id}/details'
 
 
 def _kopf() -> dict[str, str]:
@@ -194,63 +163,38 @@ def _anlegen(bereich: str, name: str) -> int | None:
     return nummer
 
 
-def _kunde(beleg: Beleg):
-    """Kunde des Belegs, direkt oder über das Projekt
-    (``services.anschriftgeber``)."""
-    from . import services
-    return services.anschriftgeber(beleg)
-
-
-def _titel(beleg: Beleg) -> str:
-    """Titel im Archiv: Belegnummer, nach der gesucht wird, dann der Kunde."""
-    teile = [beleg.get_typ_display(), beleg.nummer or f'(Entwurf {beleg.pk})']
-    if kunde := _kunde(beleg):
-        teile.append(f'- {kunde}')
-    return ' '.join(teile)
-
-
-def hochladen(beleg: Beleg) -> str:
-    """Lädt das PDF ins Archiv und gibt die Task-ID zurück; das Ergebnis
-    liefert ``aufgabe_abfragen``."""
-    if not beleg.pdf:
-        raise ArchivFehler(
-            f'{beleg} hat kein Dokument. Ein Beleg wird beim Festschreiben '
-            f'archiviert, nicht davor.'
-        )
-
-    felder: dict[str, str] = {'title': _titel(beleg)}
+def felder(metadaten: Metadaten) -> dict[str, str]:
+    """Formularfelder von ``post_document`` aus den Metadaten."""
+    werte: dict[str, str] = {'title': metadaten.titel}
 
     # Belegdatum, damit eine Rechnung vom 30.12. nicht im Speicherpfad des
     # Folgejahres landet.
-    if beleg.belegdatum:
-        felder['created'] = beleg.belegdatum.isoformat()
+    if metadaten.datum:
+        werte['created'] = metadaten.datum.isoformat()
 
-    typ_name = DOKUMENTTYPEN.get(beleg.typ)
-    if typ_name and (nummer := nummer_fuer('document_types', typ_name)):
-        felder['document_type'] = str(nummer)
+    if nummer := nummer_fuer('document_types', metadaten.dokumenttyp):
+        werte['document_type'] = str(nummer)
 
     pfad_name = settings.PAPERLESS_SPEICHERPFAD
     if pfad_name and (nummer := nummer_fuer('storage_paths', pfad_name)):
-        felder['storage_path'] = str(nummer)
+        werte['storage_path'] = str(nummer)
 
     # Der Kunde wird Korrespondent und bei Bedarf angelegt.
-    if (kunde := _kunde(beleg)) and (
-        nummer := nummer_fuer('correspondents', kunde.name, anlegen=True)
+    if metadaten.korrespondent and (
+        nummer := nummer_fuer('correspondents', metadaten.korrespondent,
+                              anlegen=True)
     ):
-        felder['correspondent'] = str(nummer)
+        werte['correspondent'] = str(nummer)
 
-    if zusatz := _zusatzfelder(beleg):
+    if zusatz := _zusatzfelder(metadaten):
         # JSON-Objekt {feld-id: wert} in einem Formularfeld.
-        felder['custom_fields'] = json.dumps(zusatz)
+        werte['custom_fields'] = json.dumps(zusatz)
 
-    return _absenden(beleg, felder)
+    return werte
 
 
-def _zusatzfelder(beleg: Beleg) -> dict[int, str]:
-    """Custom Fields des Archivdokuments, nur mit Werten des Belegs."""
-    # Lokaler Import, weil services archiv importiert.
-    from . import services
-
+def _zusatzfelder(metadaten: Metadaten) -> dict[int, str]:
+    """Custom Fields des Dokuments, nur mit Werten."""
     werte: dict[int, str] = {}
 
     def setzen(feldname: str, wert) -> None:
@@ -259,52 +203,26 @@ def _zusatzfelder(beleg: Beleg) -> dict[int, str]:
         if nummer := nummer_fuer('custom_fields', feldname):
             werte[nummer] = wert
 
-    if beleg.nummer:
-        setzen(FELD_RECHNUNGSNUMMER, beleg.nummer)
-
-    if beleg.projekt_id:
-        setzen(FELD_PROJEKTNUMMER, beleg.projekt.nummer)
-
-    if beleg.faellig_am:
-        setzen(FELD_FAELLIG_AM, beleg.faellig_am.isoformat())
-
-    # Nur bei Wertbelegen, weil ein Lieferschein keine Preise zeigt.
-    if beleg.ist_wertbeleg:
-        summen = services.belegsummen(beleg)
+    setzen(FELD_RECHNUNGSNUMMER, metadaten.belegnummer)
+    setzen(FELD_PROJEKTNUMMER, metadaten.projektnummer)
+    if metadaten.faellig_am:
+        setzen(FELD_FAELLIG_AM, metadaten.faellig_am.isoformat())
+    if metadaten.gesamtbetrag is not None:
         # Paperless erwartet bei "monetary" den Währungscode vor dem Betrag.
-        setzen(FELD_GESAMTBETRAG, f'EUR{summen.brutto}')
+        setzen(FELD_GESAMTBETRAG, f'EUR{metadaten.gesamtbetrag}')
 
     return werte
 
 
-def _absenden(beleg: Beleg, felder: dict[str, str]) -> str:
-    """Sendet Datei und alle Eigenschaften in einem POST."""
-    try:
-        beleg.pdf.open('rb')
-        try:
-            inhalt = beleg.pdf.read()
-        finally:
-            beleg.pdf.close()
-    except FileNotFoundError as fehler:
-        raise ArchivFehler(
-            f'{beleg}: Das Dokument ist vermerkt, die Datei fehlt aber im '
-            f'Ablageverzeichnis.'
-        ) from fehler
-    return ablegen(beleg.pdf.name.rsplit('/', 1)[-1], inhalt, felder,
-                   bezeichnung=str(beleg))
-
-
-def ablegen(dateiname: str, inhalt: bytes, felder: dict[str, str], *,
-            bezeichnung: str) -> str:
-    """Lädt ein PDF mit Eigenschaften (``title``, ``created``,
-    ``document_type`` usw.) per ``post_document`` hoch und gibt die
-    Task-ID zurück. Auch für Dokumente anderer Apps (Monatsliste der
-    Arbeitszeit); ``bezeichnung`` erscheint in Fehlermeldungen."""
+def ablegen(dateiname: str, inhalt: bytes, metadaten: Metadaten, *,
+            bezeichnung: str) -> Ablage:
+    """Lädt ein PDF mit allen Eigenschaften in einem ``post_document`` hoch.
+    Die Dokumentnummer steht erst später fest; zurück kommt die Task-ID."""
     try:
         antwort = requests.post(
             f'{settings.PAPERLESS_URL}/api/documents/post_document/',
             headers=_kopf(),
-            data=felder,
+            data=felder(metadaten),
             files={'document': (dateiname, inhalt, 'application/pdf')},
             timeout=settings.PAPERLESS_TIMEOUT,
         )
@@ -320,7 +238,7 @@ def ablegen(dateiname: str, inhalt: bytes, felder: dict[str, str], *,
             f'{bezeichnung}: Das Archiv hat die Datei angenommen, aber keine '
             f'Aufgabennummer geliefert (Antwort: {antwort.text[:200]}).'
         )
-    return aufgabe
+    return Ablage(aufgabe=aufgabe)
 
 
 def aufgabe_abfragen(aufgabe: str) -> tuple[str, int | None, str]:
@@ -328,7 +246,7 @@ def aufgabe_abfragen(aufgabe: str) -> tuple[str, int | None, str]:
 
     Liefert ``(zustand, dokumentnummer, meldung)``:
 
-    * ``zustand`` ist ``pending``, ``started``, ``success``, ``failure`` -
+    * ``zustand`` ist ``pending``, ``started``, ``success``, ``failure``
       oder ``unbekannt``, wenn Paperless die Aufgabe nicht mehr kennt.
     * ``dokumentnummer`` ist nur bei ``success`` gesetzt.
     * ``meldung`` trägt bei ``failure`` den Grund.

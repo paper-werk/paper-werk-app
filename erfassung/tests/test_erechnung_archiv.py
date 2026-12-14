@@ -123,10 +123,10 @@ class TestUebernahme:
     def test_die_rechnung_entsteht_mit_verweis_und_positionen(
             self, db, projekt):
         rechnung, neu = eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463, projekt='2026-042')
+            daten=pdf_mit_xml(), archiv_id=463, projekt='2026-042')
 
         assert neu is True
-        assert rechnung.paperless_id == 463
+        assert rechnung.archiv_id == 463
         assert rechnung.betrag_netto == Decimal('672.50')
         assert rechnung.datum == date(2026, 8, 12)
         assert rechnung.positionen.count() == 2, \
@@ -137,13 +137,13 @@ class TestUebernahme:
     def test_ohne_projekt_entscheidet_die_referenz(self, db, projekt):
         rechnung, _ = eingangsrechnung_aus_archiv_erechnung(
             daten=pdf_mit_xml(cii(projekt=projektreferenz('2026-042'))),
-            paperless_id=463)
+            archiv_id=463)
 
         assert {p.projekt for p in rechnung.positionen.all()} == {projekt}
 
     def test_ohne_projekt_und_referenz_nur_der_kopf(self, db):
         rechnung, _ = eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463)
+            daten=pdf_mit_xml(), archiv_id=463)
 
         assert rechnung.positionen.count() == 0
         assert rechnung.rest == Decimal('672.50')
@@ -156,28 +156,28 @@ class TestUebernahme:
 
         rechnung, _ = eingangsrechnung_aus_archiv_erechnung(
             daten=pdf_mit_xml(cii(projekt=projektreferenz('2026-042'))),
-            paperless_id=463, projekt='2026-043')
+            archiv_id=463, projekt='2026-043')
 
         assert {p.projekt for p in rechnung.positionen.all()} == {anderes}
 
     def test_eine_unbekannte_nummer_ist_ein_fehler(self, db, projekt):
         with pytest.raises(ProjektUnbekannt):
             eingangsrechnung_aus_archiv_erechnung(
-                daten=pdf_mit_xml(), paperless_id=463, projekt='2099-999')
+                daten=pdf_mit_xml(), archiv_id=463, projekt='2099-999')
 
         assert not Eingangsrechnung.objects.exists()
 
     def test_ein_pdf_ohne_xml_ist_ein_fehler(self, db):
         with pytest.raises(erechnung.ERechnungFehler):
             eingangsrechnung_aus_archiv_erechnung(
-                daten=leeres_pdf(), paperless_id=463)
+                daten=leeres_pdf(), archiv_id=463)
 
     def test_ein_zweiter_uebertrag_aendert_nichts(self, db, projekt):
         eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463, projekt='2026-042')
+            daten=pdf_mit_xml(), archiv_id=463, projekt='2026-042')
 
         rechnung, neu = eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463, projekt='2026-042')
+            daten=pdf_mit_xml(), archiv_id=463, projekt='2026-042')
 
         assert neu is False
         assert Eingangsrechnung.objects.count() == 1
@@ -189,10 +189,10 @@ class TestUebernahme:
         """Eine in Paperless nachgetragene Projektnummer führt bei erneuter
         Übernahme zu Positionen."""
         eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463)
+            daten=pdf_mit_xml(), archiv_id=463)
 
         rechnung, neu = eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463, projekt='2026-042')
+            daten=pdf_mit_xml(), archiv_id=463, projekt='2026-042')
 
         assert neu is False
         assert rechnung.positionen.count() == 2
@@ -204,21 +204,21 @@ class TestUebernahme:
         hochgeladen, _ = eingangsrechnung_aus_xml(daten=cii())
 
         rechnung, neu = eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463)
+            daten=pdf_mit_xml(), archiv_id=463)
 
         assert neu is False
         assert rechnung == hochgeladen
         rechnung.refresh_from_db()
-        assert rechnung.paperless_id == 463
+        assert rechnung.archiv_id == 463
         assert Eingangsrechnung.objects.count() == 1
 
     def test_dasselbe_papier_zweimal_im_archiv(self, db):
         eingangsrechnung_aus_archiv_erechnung(
-            daten=pdf_mit_xml(), paperless_id=463)
+            daten=pdf_mit_xml(), archiv_id=463)
 
         with pytest.raises(RechnungBereitsErfasst) as fehler:
             eingangsrechnung_aus_archiv_erechnung(
-                daten=pdf_mit_xml(), paperless_id=464)
+                daten=pdf_mit_xml(), archiv_id=464)
 
         assert '463' in str(fehler.value)
         assert Eingangsrechnung.objects.count() == 1
@@ -266,7 +266,7 @@ class TestSchnittstelle:
             'projekt': '2026-042'}, format='multipart')
 
         assert erste.status_code == 201
-        assert erste.json()['paperless_id'] == 463
+        assert erste.json()['archiv_id'] == 463
         assert erste.json()['projekte'] == ['2026-042']
         assert zweite.status_code == 200
 

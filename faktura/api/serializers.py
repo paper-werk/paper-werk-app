@@ -104,6 +104,7 @@ class BelegListeSerializer(SummenMixin, serializers.ModelSerializer):
     # In der Einzelauskunft gefüllt, in der Liste null (wie in der App).
     projektstand = serializers.SerializerMethodField()
     get_projektstand = BelegAnbindungSerializer.get_projektstand
+    paperless_id = serializers.IntegerField(source='archiv_id', read_only=True)
 
     class Meta:
         model = Beleg
@@ -115,7 +116,8 @@ class BelegListeSerializer(SummenMixin, serializers.ModelSerializer):
             'kunde', 'kunde_name', 'projekt', 'projekt_bezeichnung',
             'empfaenger_name', 'empfaenger_ort',
             'ist_wertbeleg', 'summen',
-            'festgeschrieben_am', 'archiviert', 'paperless_id', 'archiviert_am',
+            'festgeschrieben_am', 'archiviert', 'archiv_id', 'paperless_id',
+            'archiviert_am',
             'erechnungsprofil', 'xml_sha256',
             'vorgaenger_id', 'brutto', FELD,
             'projekt_id', 'projektstand',
@@ -130,9 +132,9 @@ class BelegListeSerializer(SummenMixin, serializers.ModelSerializer):
         return f'{services.belegsummen(beleg).brutto:.2f}'
 
     def get_archiviert(self, beleg: Beleg) -> bool:
-        """Ein Wahrheitswert neben ``paperless_id``, in n8n leichter zu
+        """Ein Wahrheitswert neben ``archiv_id``, in n8n leichter zu
         verzweigen als "Zahl oder null"."""
-        return beleg.paperless_id is not None
+        return beleg.archiv_id is not None
 
 
 class BelegSerializer(BelegListeSerializer):
@@ -162,8 +164,9 @@ class ArchivvermerkSerializer(serializers.Serializer):
 
     paperless_document_id = serializers.IntegerField(
         min_value=1,
-        help_text='Nummer des Dokuments in Paperless, unter der der Beleg '
-                  'dort abgelegt wurde.',
+        help_text='Nummer des Dokuments im Archiv, unter der der Beleg '
+                  'dort abgelegt wurde. Der Name stammt aus der Zeit, als '
+                  'Paperless das einzige Archiv war.',
     )
 
 

@@ -823,7 +823,7 @@ class TestDienst:
         assert rechnung.nummer == 'BLI-2026-4711'
         assert rechnung.betrag_netto == Decimal('672.50')
         assert rechnung.lieferant.name == 'Bodenlabor Isartal GmbH'
-        assert rechnung.paperless_id is None, \
+        assert rechnung.archiv_id is None, \
             'Es liegt kein Dokument im Archiv, auf das verwiesen werden könnte'
 
     def test_der_neue_lieferant_traegt_einen_vermerk(self, db):

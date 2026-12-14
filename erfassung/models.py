@@ -505,8 +505,7 @@ class Eingangsrechnung(MitVersion):
 
     Der Kopf enthält den geforderten Betrag, die Positionen verteilen ihn
     auf Projekte; der Rest bleibt sichtbar. Netto wie alle Auswertungen.
-    Kein Beleg im Sinne von faktura; das Dokument liegt im Archiv
-    (Paperless).
+    Kein Beleg im Sinne von faktura; das Dokument liegt im Archiv.
     """
 
     #: Kontakt mit der Rolle Lieferant. Unbekannte Lieferanten legt die
@@ -536,9 +535,9 @@ class Eingangsrechnung(MitVersion):
     #: Dokument im Archiv, die einzige Verbindung zum PDF. Unique, damit eine
     #: wiederholte Übernahme nichts doppelt anlegt; NULL bei von Hand
     #: erfassten Rechnungen.
-    paperless_id = models.PositiveIntegerField(
+    archiv_id = models.PositiveIntegerField(
         'Dokument im Archiv', null=True, blank=True, unique=True,
-        help_text='Die Nummer des Dokuments in Paperless. Wird beim '
+        help_text='Die Nummer des Dokuments im Archiv. Wird beim '
                   'Übertrag aus dem Archiv gesetzt und bleibt sonst leer.',
     )
     erfasst_am = models.DateTimeField('Erfasst am', auto_now_add=True)
@@ -589,8 +588,8 @@ class Eingangsrechnung(MitVersion):
 
     @property
     def archiv_adresse(self) -> str:
-        """URL des Dokuments in Paperless, leer ohne ID."""
-        if not self.paperless_id:
+        """URL des Dokuments im Archiv, leer ohne ID."""
+        if not self.archiv_id:
             return ''
         from faktura import archiv
 
@@ -600,7 +599,7 @@ class Eingangsrechnung(MitVersion):
     def kommt_aus_dem_archiv(self) -> bool:
         """Ob die Rechnung aus dem Archiv übernommen wurde; nur dann darf ein
         Workflow sie aktualisieren."""
-        return self.paperless_id is not None
+        return self.archiv_id is not None
 
 
 class Fremdleistung(ErhoehtElternversion):

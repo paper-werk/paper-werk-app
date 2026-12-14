@@ -121,8 +121,8 @@ Rückfragen des Steuerberaters oder eines Rechnungsportals gedacht.
   Summen je Steuersatz, das Dokument und der Archivverweis. Unter
   „Dokument“ stehen das PDF mit Prüfsumme und Vorlagenversion, bei
   E-Rechnungen die XML-Datei und, falls die Rechnung neu ausgestellt wurde,
-  die früheren Fassungen. „Im Archiv“ zeigt die Dokumentnummer in
-  Paperless mit Verweis, „wird abgelegt …“ während der Übertragung oder
+  die früheren Fassungen. „Im Archiv“ zeigt die Dokumentnummer im
+  Archiv (Paperless oder Nextcloud) mit Verweis, „wird abgelegt …“ während der Übertragung oder
   „nicht archiviert“.
 - **Zahlungen** (nur an festgeschriebenen Rechnungen): alle
   Zahlungseingänge auf diese Rechnung mit Datum, Betrag, Skonto, Kürzung,

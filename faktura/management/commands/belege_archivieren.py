@@ -3,7 +3,7 @@
 Das Festschreiben lädt sofort hoch. Nachgeholt werden drei Fälle:
 
 1. Das Archiv war nicht erreichbar (Neustart, Netz, Wartung).
-2. Das Archiv hat die Datei angenommen, die Verarbeitung dauerte aber länger
+2. Paperless hat die Datei angenommen, die Verarbeitung dauerte aber länger
    als ``PAPERLESS_WARTEZEIT``. Der Beleg hat dann eine Task-ID, aber noch
    keine Dokumentnummer.
 3. Die Archivierung war ausgeschaltet, als die Belege entstanden.
@@ -41,7 +41,10 @@ class Command(BaseCommand):
         if not archiv.ist_eingerichtet():
             raise CommandError(
                 'Die Archivierung ist nicht eingerichtet. Gebraucht werden '
-                'PAPERLESS_URL, PAPERLESS_TOKEN und PAPERLESS_ARCHIVIERUNG=True.'
+                'ARCHIV_SYSTEM=nextcloud mit NEXTCLOUD_URL, '
+                'NEXTCLOUD_BENUTZER und NEXTCLOUD_PASSWORT oder '
+                'PAPERLESS_ARCHIVIERUNG=True mit PAPERLESS_URL und '
+                'PAPERLESS_TOKEN.'
             )
 
         # Ohne Entwürfe, mit stornierten Belegen, weil auch eine stornierte
@@ -54,7 +57,7 @@ class Command(BaseCommand):
             Beleg.objects
             .exclude(status=BelegStatus.ENTWURF)
             .filter(typ__in=BelegTyp.mit_dokument())
-            .filter(paperless_id__isnull=True)
+            .filter(archiv_id__isnull=True)
             .order_by('nummer')
         )
         if grenze := optionen['grenze']:
@@ -68,8 +71,8 @@ class Command(BaseCommand):
         if optionen['trocken']:
             self.stdout.write(f'{gesamt} Beleg(e) wären zu archivieren:')
             for beleg in offen:
-                stand = (f'Aufgabe {beleg.paperless_task_id} offen'
-                         if beleg.paperless_task_id else 'noch nicht hochgeladen')
+                stand = (f'Aufgabe {beleg.archiv_aufgabe} offen'
+                         if beleg.archiv_aufgabe else 'noch nicht hochgeladen')
                 self.stdout.write(f'  {beleg.nummer}: {stand}')
             return
 
@@ -86,10 +89,10 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f'  {beleg.nummer}: {fehler}'))
                 continue
 
-            if ergebnis.paperless_id is not None:
+            if ergebnis.archiv_id is not None:
                 abgelegt += 1
                 self.stdout.write(self.style.SUCCESS(
-                    f'  {beleg.nummer}: Dokument {ergebnis.paperless_id}'))
+                    f'  {beleg.nummer}: Dokument {ergebnis.archiv_id}'))
             else:
                 wartend += 1
                 self.stdout.write(

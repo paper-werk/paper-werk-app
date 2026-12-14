@@ -28,10 +28,13 @@ class Command(BaseCommand):
         if not faktura_archiv.ist_eingerichtet():
             raise CommandError(
                 'Die Archivierung ist nicht eingerichtet. Gebraucht werden '
-                'PAPERLESS_URL, PAPERLESS_TOKEN und PAPERLESS_ARCHIVIERUNG=True.')
+                'ARCHIV_SYSTEM=nextcloud mit NEXTCLOUD_URL, '
+                'NEXTCLOUD_BENUTZER und NEXTCLOUD_PASSWORT oder '
+                'PAPERLESS_ARCHIVIERUNG=True mit PAPERLESS_URL und '
+                'PAPERLESS_TOKEN.')
 
         offen = (Monatslistendokument.objects
-                 .filter(paperless_id__isnull=True)
+                 .filter(archiv_id__isnull=True)
                  .select_related('benutzer')
                  .order_by('monat', 'pk'))
         if not offen:
@@ -53,7 +56,7 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(
                     f'  {archiv.titel(dokument)}: {fehler}'))
                 continue
-            if ergebnis.paperless_id is not None:
+            if ergebnis.archiv_id is not None:
                 abgelegt += 1
             else:
                 wartend += 1

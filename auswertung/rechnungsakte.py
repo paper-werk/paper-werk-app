@@ -89,17 +89,18 @@ def belegweg(rechnung) -> list[dict]:
     per Post oder Portal versendet werden kann; der Schritt trägt das Datum
     der ersten Mail oder bleibt leer.
 
-    "Im Archiv" erscheint nur mit ``PAPERLESS_ARCHIVIERUNG`` oder wenn der
-    Beleg schon archiviert ist, damit Installationen ohne Paperless keinen
-    unerreichbaren Schritt zeigen.
+    "Im Archiv" erscheint nur mit gewähltem Archiv (``ARCHIV_SYSTEM``,
+    ``PAPERLESS_ARCHIVIERUNG``) oder wenn der Beleg schon archiviert ist,
+    damit Installationen ohne Archiv keinen unerreichbaren Schritt zeigen.
 
     "Bezahlt" ist der Tag der letzten Zahlung, sobald nichts mehr offen ist
     (R-176). Ein Abschlag, den die Schlussrechnung vollständig absetzt,
     heißt "Abgerechnet" und gilt nicht als bezahlt. Ein Storno endet mit
     "Storniert" ohne weitere Schritte.
     """
-    from django.conf import settings
     from django.utils.timezone import localtime
+
+    from faktura import archiv
 
     def tag(zeitpunkt):
         return localtime(zeitpunkt).strftime('%d.%m.%Y') if zeitpunkt else ''
@@ -114,7 +115,7 @@ def belegweg(rechnung) -> list[dict]:
     else:
         schritte.append(('E-Mail', bool(rechnung.versendet_am),
                          tag(rechnung.versendet_am)))
-        if settings.PAPERLESS_ARCHIVIERUNG or rechnung.archiviert_am:
+        if archiv.systemname() or rechnung.archiviert_am:
             schritte.append(('Im Archiv', bool(rechnung.archiviert_am),
                              tag(rechnung.archiviert_am)))
         stand = faktura_services.zahlungsstand(rechnung)
