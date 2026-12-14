@@ -284,7 +284,7 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
 
     @admin.display(description='Archiv')
     def archivverweis(self, rechnung):
-        """Link auf das Dokument in Paperless; ein PDF wird hier nicht
+        """Link auf das Dokument im Archiv; ein PDF wird hier nicht
         gespeichert (``Eingangsrechnung.archiv_id``).
         """
         if rechnung.pk is None or not rechnung.archiv_id:

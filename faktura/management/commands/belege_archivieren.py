@@ -3,7 +3,7 @@
 Das Festschreiben lädt sofort hoch. Nachgeholt werden drei Fälle:
 
 1. Das Archiv war nicht erreichbar (Neustart, Netz, Wartung).
-2. Das Archiv hat die Datei angenommen, die Verarbeitung dauerte aber länger
+2. Paperless hat die Datei angenommen, die Verarbeitung dauerte aber länger
    als ``PAPERLESS_WARTEZEIT``. Der Beleg hat dann eine Task-ID, aber noch
    keine Dokumentnummer.
 3. Die Archivierung war ausgeschaltet, als die Belege entstanden.
@@ -41,7 +41,10 @@ class Command(BaseCommand):
         if not archiv.ist_eingerichtet():
             raise CommandError(
                 'Die Archivierung ist nicht eingerichtet. Gebraucht werden '
-                'PAPERLESS_URL, PAPERLESS_TOKEN und PAPERLESS_ARCHIVIERUNG=True.'
+                'ARCHIV_SYSTEM=nextcloud mit NEXTCLOUD_URL, '
+                'NEXTCLOUD_BENUTZER und NEXTCLOUD_PASSWORT oder '
+                'PAPERLESS_ARCHIVIERUNG=True mit PAPERLESS_URL und '
+                'PAPERLESS_TOKEN.'
             )
 
         # Ohne Entwürfe, mit stornierten Belegen, weil auch eine stornierte

@@ -1,4 +1,5 @@
-"""Archivierung von Belegen in Paperless und Prüfung des Belegarchivs.
+"""Archivierung von Belegen (``faktura/archiv/``) und Prüfung des
+Belegarchivs.
 
 Das Festschreiben ist der handelsrechtliche Vorgang, die Archivierung eine
 Kopie an einem zweiten Ort. Ist das Archiv nicht erreichbar, wird die
@@ -27,8 +28,9 @@ def _archivierung_anstossen(beleg_id: int) -> None:
     """Archiviert den Beleg nach dem Festschreiben und fängt jede Exception.
 
     Läuft als on_commit-Callback, in dem eine Exception den Aufrufer
-    träfe, obwohl der Beleg bereits festgeschrieben ist. Gewartet wird nur
-    bei ``PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN``, weil der Callback im
+    träfe, obwohl der Beleg bereits festgeschrieben ist. Auf die Aufgabe
+    eines asynchronen Archivs (Paperless) wird nur bei
+    ``PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN`` gewartet, weil der Callback im
     Request des Benutzers läuft.
     """
     warten = getattr(settings, 'PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN', False)
@@ -47,10 +49,11 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
     * ``archiv_id`` gesetzt: nichts zu tun.
     * ``archiv_aufgabe`` gesetzt: Status abfragen, nie erneut hochladen,
       weil Paperless die Datei ein zweites Mal ablegte.
-    * sonst: hochladen.
+    * sonst: hochladen. Ein synchrones Archiv (Nextcloud) liefert die ID
+      sofort, ein asynchrones (Paperless) eine Aufgabe.
 
     ``warten=False`` kehrt nach dem Upload sofort zurück, für den Lauf über
-    viele Belege.
+    viele Belege; gilt nur für asynchrone Archive.
     """
     beleg = Beleg.objects.get(pk=beleg_id)
 
@@ -78,9 +81,17 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
     if beleg.archiv_aufgabe:
         return _aufgabe_aufloesen(beleg)
 
-    aufgabe = archiv.hochladen(beleg)
-    _aufgabe_merken(beleg, aufgabe)
-    logger.info('Beleg %s ans Archiv übergeben (Aufgabe %s).', beleg.nummer, aufgabe)
+    ablage = archiv.hochladen(beleg)
+    if ablage.archiv_id is not None:
+        beleg = archivierung_vermerken(beleg_id=beleg.pk,
+                                       archiv_id=ablage.archiv_id)
+        logger.info('Beleg %s liegt im Archiv als Dokument %s.',
+                    beleg.nummer, ablage.archiv_id)
+        return beleg
+
+    _aufgabe_merken(beleg, ablage.aufgabe)
+    logger.info('Beleg %s ans Archiv übergeben (Aufgabe %s).',
+                beleg.nummer, ablage.aufgabe)
 
     if not warten:
         return beleg

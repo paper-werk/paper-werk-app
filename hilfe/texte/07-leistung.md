@@ -279,7 +279,7 @@ etwa eines Labors. Erfasst werden sie hier, damit ihre Positionen dem
 Projekt zugeordnet und an den Kunden weiterberechnet werden können.
 
 **Die Liste** zeigt Datum, Lieferant, Nummer, Betrag netto, Zugeordnet,
-Rest, die Projekte und ein Symbol, wenn das Dokument in Paperless liegt.
+Rest, die Projekte und ein Symbol, wenn das Dokument im Archiv liegt.
 Ein Rest bedeutet: Nicht alle Positionen sind verteilt. Filter nach
 Lieferant und Datum als Zeitraum.
 

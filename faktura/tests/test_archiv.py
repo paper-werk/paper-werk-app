@@ -40,7 +40,9 @@ def leerer_zwischenspeicher():
 
 @pytest.fixture
 def eingerichtet(settings):
-    """Settings mit eingeschalteter Archivierung."""
+    """Settings mit eingeschalteter Archivierung in Paperless, über den
+    Schalter der Installationen vor ``ARCHIV_SYSTEM``."""
+    settings.ARCHIV_SYSTEM = ''
     settings.PAPERLESS_URL = 'http://archiv.invalid'
     settings.PAPERLESS_TOKEN = 'geheim'
     settings.PAPERLESS_ARCHIVIERUNG = True
@@ -102,6 +104,10 @@ def _nummern():
     return aufloesen
 
 
+#: Ergebnis eines Uploads in Paperless.
+AUFGABE = archiv.Ablage(aufgabe='aufgabe-1')
+
+
 def _antwort(nutzlast, status=200):
     """Minimaler Mock einer ``requests``-Response."""
     antwort = Mock()
@@ -134,6 +140,85 @@ class TestIstEingerichtet:
         assert not archiv.ist_eingerichtet()
 
 
+class TestSystemwahl:
+    """Auswahl des Archivs über ``ARCHIV_SYSTEM``."""
+
+    @pytest.fixture
+    def nextcloud(self, settings):
+        settings.ARCHIV_SYSTEM = 'nextcloud'
+        settings.PAPERLESS_ARCHIVIERUNG = False
+        settings.NEXTCLOUD_URL = 'http://cloud.invalid'
+        settings.NEXTCLOUD_ANSICHT_URL = ''
+        settings.NEXTCLOUD_BENUTZER = 'paperwerk'
+        settings.NEXTCLOUD_PASSWORT = 'geheim'
+        return settings
+
+    def test_schalter_ohne_auswahl_bedeutet_paperless(self, eingerichtet):
+        """Bestehende Installationen setzen nur PAPERLESS_ARCHIVIERUNG."""
+        assert archiv.system() is archiv.paperless
+
+    def test_ohne_auswahl_und_schalter_kein_archiv(self, settings):
+        settings.ARCHIV_SYSTEM = ''
+        settings.PAPERLESS_ARCHIVIERUNG = False
+
+        assert archiv.system() is None
+        assert not archiv.ist_eingerichtet()
+
+    def test_nextcloud(self, nextcloud):
+        assert archiv.system() is archiv.nextcloud
+        assert archiv.ist_eingerichtet()
+
+    def test_auswahl_schlaegt_den_paperless_schalter(self, nextcloud):
+        nextcloud.PAPERLESS_ARCHIVIERUNG = True
+
+        assert archiv.system() is archiv.nextcloud
+
+    def test_nextcloud_ohne_passwort_nicht_eingerichtet(self, nextcloud):
+        nextcloud.NEXTCLOUD_PASSWORT = ''
+
+        assert not archiv.ist_eingerichtet()
+
+    def test_unbekanntes_system_ist_ein_fehler(self, settings):
+        """Ein Tippfehler schaltet die Archivierung nicht stillschweigend
+        ab."""
+        settings.ARCHIV_SYSTEM = 'nextclod'
+
+        with pytest.raises(archiv.ArchivFehler, match='nextclod'):
+            archiv.ist_eingerichtet()
+
+    def test_ansicht_in_nextcloud(self, nextcloud):
+        nextcloud.NEXTCLOUD_ANSICHT_URL = 'https://cloud.example'
+
+        assert archiv.dokument_adresse(Mock(archiv_id=90)) == (
+            'https://cloud.example/f/90')
+
+    def test_ansicht_ohne_auswahl_bleibt_bei_paperless(self, settings):
+        """Vorhandene Verweise bleiben bedienbar, wenn nur die
+        Ansichts-URL gesetzt ist."""
+        settings.ARCHIV_SYSTEM = ''
+        settings.PAPERLESS_ARCHIVIERUNG = False
+        settings.PAPERLESS_ANSICHT_URL = 'http://archiv.example'
+
+        assert archiv.dokument_adresse(Mock(archiv_id=5)) == (
+            'http://archiv.example/documents/5/details')
+
+
+@pytest.mark.django_db
+class TestMetadaten:
+    """Metadaten eines Belegs, unabhängig vom System."""
+
+    def test_rechnung(self, festgeschrieben):
+        daten = archiv.metadaten_fuer(festgeschrieben)
+
+        assert daten.dokumenttyp == 'Rechnung'
+        assert daten.datum == festgeschrieben.belegdatum
+        assert daten.korrespondent == 'Muster GmbH'
+        assert daten.belegnummer == festgeschrieben.nummer
+        assert daten.gesamtbetrag == Decimal('1190.00')
+        assert daten.faellig_am == festgeschrieben.faellig_am
+        assert festgeschrieben.nummer in daten.titel
+
+
 @pytest.mark.django_db
 class TestHochladen:
     """Gesendete Daten des Uploads."""
@@ -145,14 +230,14 @@ class TestHochladen:
         Verworfen: Upload und anschließendes PATCH, weil die Dokumentnummer
         zu diesem Zeitpunkt fehlt.
         """
-        with patch('faktura.archiv.nummer_fuer', side_effect=_nummern()):
-            with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.nummer_fuer', side_effect=_nummern()):
+            with patch('faktura.archiv.paperless.requests') as netz:
                 netz.post.return_value = _antwort('aufgabe-1')
                 netz.RequestException = Exception
 
-                aufgabe = archiv.hochladen(festgeschrieben)
+                ablage = archiv.hochladen(festgeschrieben)
 
-        assert aufgabe == 'aufgabe-1'
+        assert ablage == archiv.Ablage(aufgabe='aufgabe-1')
         assert netz.post.call_count == 1
 
         felder = netz.post.call_args.kwargs['data']
@@ -180,7 +265,7 @@ class TestHochladen:
         Korrespondenten führten unbemerkt zu Belegen ohne Korrespondent.
         Dokumenttyp und Speicherpfad richtet das Setup ein.
         """
-        with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.requests') as netz:
             netz.get.return_value = _antwort({'results': []})
             netz.post.side_effect = [_antwort({'id': 55}), _antwort('aufgabe-1')]
             netz.RequestException = Exception
@@ -213,8 +298,8 @@ class TestHochladen:
         Beleg.objects.filter(pk=beleg.pk).update(pdf=beleg.pdf.name)
         beleg = Beleg.objects.get(pk=beleg.pk)
 
-        with patch('faktura.archiv.nummer_fuer', side_effect=_nummern()):
-            with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.nummer_fuer', side_effect=_nummern()):
+            with patch('faktura.archiv.paperless.requests') as netz:
                 netz.post.return_value = _antwort('aufgabe-1')
                 netz.RequestException = Exception
 
@@ -242,8 +327,8 @@ class TestHochladen:
         Beleg.objects.filter(pk=beleg.pk).update(pdf=beleg.pdf.name)
         beleg = Beleg.objects.get(pk=beleg.pk)
 
-        with patch('faktura.archiv.nummer_fuer', side_effect=_nummern()):
-            with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.nummer_fuer', side_effect=_nummern()):
+            with patch('faktura.archiv.paperless.requests') as netz:
                 netz.post.return_value = _antwort('aufgabe-1')
                 netz.RequestException = Exception
 
@@ -258,8 +343,8 @@ class TestHochladen:
     ):
         """Ein nicht vorhandener Speicherpfad lässt das Feld weg, ohne den
         Upload zu verhindern."""
-        with patch('faktura.archiv.nummer_fuer', return_value=None):
-            with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.nummer_fuer', return_value=None):
+            with patch('faktura.archiv.paperless.requests') as netz:
                 netz.post.return_value = _antwort('aufgabe-2')
                 netz.RequestException = Exception
 
@@ -285,8 +370,8 @@ class TestHochladen:
         Sonst stünde eine leere Task-ID am Beleg, und der nächste Lauf
         hielte ihn für nicht hochgeladen.
         """
-        with patch('faktura.archiv.nummer_fuer', return_value=None):
-            with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.nummer_fuer', return_value=None):
+            with patch('faktura.archiv.paperless.requests') as netz:
                 netz.post.return_value = _antwort({'irgendwas': 'anderes'})
                 netz.RequestException = Exception
 
@@ -344,7 +429,7 @@ class TestAufgabeAbfragen:
     """Parsen der Antwort von ``/api/tasks/``."""
 
     def _mit(self, nutzlast):
-        with patch('faktura.archiv.requests') as netz:
+        with patch('faktura.archiv.paperless.requests') as netz:
             netz.get.return_value = _antwort(nutzlast)
             netz.RequestException = Exception
             return archiv.aufgabe_abfragen('aufgabe-1')
@@ -412,8 +497,24 @@ class TestAufgabeAbfragen:
 class TestBelegArchivieren:
     """Bedingungen für den Upload."""
 
+    def test_synchrones_archiv_vermerkt_ohne_aufgabe(
+        self, eingerichtet, festgeschrieben
+    ):
+        """Nextcloud liefert die ID beim Upload: kein Warten, keine
+        Abfrage, auch ohne ``warten``."""
+        with patch('faktura.archiv.hochladen',
+                   return_value=archiv.Ablage(archiv_id=77)), \
+             patch('faktura.archiv.aufgabe_abfragen') as frage:
+            beleg = services.beleg_archivieren(
+                beleg_id=festgeschrieben.pk, warten=False)
+
+        frage.assert_not_called()
+        assert beleg.archiv_id == 77
+        assert beleg.archiv_aufgabe == ''
+        assert Beleg.objects.get(pk=festgeschrieben.pk).archiviert_am
+
     def test_ablauf_bis_zum_vermerk(self, eingerichtet, festgeschrieben):
-        with patch('faktura.archiv.hochladen', return_value='aufgabe-1') as upload, \
+        with patch('faktura.archiv.hochladen', return_value=AUFGABE) as upload, \
              patch('faktura.archiv.aufgabe_abfragen',
                    return_value=('success', 99, '')):
             beleg = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
@@ -474,7 +575,7 @@ class TestBelegArchivieren:
     def test_ablehnung_gibt_die_aufgabe_frei(self, eingerichtet, festgeschrieben):
         """Nach einem fehlgeschlagenen Task wird die Task-ID freigegeben, weil
         nur dann ein neuer Upload sicher ist."""
-        with patch('faktura.archiv.hochladen', return_value='aufgabe-1'), \
+        with patch('faktura.archiv.hochladen', return_value=AUFGABE), \
              patch('faktura.archiv.aufgabe_abfragen',
                    return_value=('failure', None, 'Datei unlesbar')):
             with pytest.raises(services.ArchivFehler, match='Datei unlesbar'):
@@ -489,7 +590,7 @@ class TestBelegArchivieren:
     ):
         """Nach Ablauf der Wartezeit bleibt die Task-ID für den nächsten Lauf
         gesetzt, ohne Fehler."""
-        with patch('faktura.archiv.hochladen', return_value='aufgabe-1'), \
+        with patch('faktura.archiv.hochladen', return_value=AUFGABE), \
              patch('faktura.archiv.aufgabe_abfragen',
                    return_value=('started', None, '')):
             beleg = services.beleg_archivieren(beleg_id=festgeschrieben.pk)
@@ -512,7 +613,7 @@ class TestBelegArchivieren:
     def test_ohne_warten_wird_nicht_gefragt(self, eingerichtet, festgeschrieben):
         """Mit ``warten=False`` keine Statusabfrage, für den Lauf über viele
         Belege."""
-        with patch('faktura.archiv.hochladen', return_value='aufgabe-1'), \
+        with patch('faktura.archiv.hochladen', return_value=AUFGABE), \
              patch('faktura.archiv.aufgabe_abfragen') as frage:
             beleg = services.beleg_archivieren(
                 beleg_id=festgeschrieben.pk, warten=False)
@@ -645,7 +746,7 @@ class TestDasArchivBeimWiedereroeffnen:
         services.beleg_wiedereroeffnen(beleg_id=abgelegt.pk)
 
         with patch('faktura.archiv.hochladen',
-                   return_value='aufgabe-2') as upload, \
+                   return_value=archiv.Ablage(aufgabe='aufgabe-2')) as upload, \
              patch('faktura.archiv.aufgabe_abfragen',
                    return_value=('success', 100, '')):
             with django_capture_on_commit_callbacks(execute=True):

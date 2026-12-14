@@ -133,10 +133,18 @@ curl -H "Authorization: Token <schluessel>" http://localhost:8000/api/v1/ich/
 
 `/api/v1/ich/` liefert die Rechte des Schlüssels.
 
-## Anbindung an Paperless-ngx (optional)
+## Archiv (optional)
 
-Ist sie eingeschaltet, legt das Festschreiben das PDF zusätzlich in
-Paperless-ngx ab, in einem Aufruf mit allen Eigenschaften:
+Ist ein Archiv eingerichtet, legt das Festschreiben das PDF zusätzlich dort
+ab, ebenso der Monatsabschluss die Monatslisten der Arbeitszeit. Zur Wahl
+stehen Paperless-ngx und Nextcloud (`ARCHIV_SYSTEM`, Code in
+`faktura/archiv/`). Die Ablage in `media/` bleibt maßgeblich, weil im
+Archiv Dokumente gelöscht werden können; `manage.py pruefe_belegarchiv`
+prüft sie gegen die SHA-256-Summen.
+
+### Paperless-ngx
+
+In einem Aufruf mit allen Eigenschaften:
 
 | In Paperless | Quelle |
 | --- | --- |
@@ -148,9 +156,6 @@ Paperless-ngx ab, in einem Aufruf mit allen Eigenschaften:
 | Rechnungsnummer, Projektnummer, Fällig am, Gesamtbetrag | Custom Fields |
 
 Den Gesamtbetrag erhalten nur Belege mit Preisen, ein Lieferschein nicht.
-Die Ablage in `media/` bleibt maßgeblich, weil in Paperless Dokumente
-gelöscht werden können; `manage.py pruefe_belegarchiv` prüft sie gegen die
-SHA-256-Summen.
 
 ```bash
 PAPERLESS_URL=http://paperless:8000          # Adresse aus Sicht des Servers
@@ -165,6 +170,36 @@ Task-ID. Steht die Dokument-ID beim Festschreiben noch aus, holt
 Der Lauf lädt nichts doppelt hoch; Paperless selbst weist Duplikate nicht
 ab. Ist Paperless nicht erreichbar, gilt das Festschreiben trotzdem, und die
 Ablage wird nachgeholt.
+
+### Nextcloud
+
+Ablage per WebDAV im Konto eines Dienstbenutzers unter
+`<NEXTCLOUD_ORDNER>/<Jahr>/<Dokumenttyp>/<Titel>.pdf`, etwa
+`Paper-Werk/2026/Rechnung/Rechnung R-2026-0042 - Muster GmbH.pdf`.
+
+| In Nextcloud | Quelle |
+| --- | --- |
+| Ordner | Jahr des Belegdatums, Belegart wie oben |
+| Dateiname | Titel; gibt es ihn mit anderem Inhalt schon, mit Zusatz „(2)“ |
+| WebDAV-Properties im Namensraum `https://paper-werk.de/ns` | Titel, Dokumenttyp, Datum, Korrespondent, Belegnummer, Projektnummer, Gesamtbetrag, Fälligkeit |
+
+Der Upload ist synchron, die Datei-ID (`oc:fileid`) wird sofort als
+`archiv_id` gespeichert und bleibt beim Verschieben der Datei gültig. Der
+Link im Admin führt auf `/f/<id>`. Damit Mitarbeitende die Dateien sehen,
+wird der Ordner des Dienstkontos freigegeben oder als Team-Ordner angelegt.
+
+```bash
+ARCHIV_SYSTEM=nextcloud
+NEXTCLOUD_URL=http://nextcloud                   # Adresse aus Sicht des Servers
+NEXTCLOUD_ANSICHT_URL=https://cloud.example.de   # Adresse aus Sicht des Browsers
+NEXTCLOUD_BENUTZER=paperwerk
+NEXTCLOUD_PASSWORT=<app-passwort>
+NEXTCLOUD_ORDNER=Paper-Werk                      # Vorgabe
+```
+
+Ist die Nextcloud nicht erreichbar, gilt das Festschreiben trotzdem;
+`manage.py belege_archivieren` und `manage.py arbeitszeit_archivieren`
+holen die Ablage nach.
 
 ## Dokumentation
 

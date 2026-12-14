@@ -3,7 +3,7 @@
     uv run python manage.py paperless_einrichten [--trocken]
 
 Beide Richtungen setzen Objekte im Archiv voraus: Beim Festschreiben
-schreibt die App Custom Fields an das Dokument (``faktura/archiv.py``), der
+schreibt die App Custom Fields an das Dokument (``faktura/archiv/``), der
 Eingangsweg liest sie. Eine neue Installation braucht sechs Felder, drei
 Tags und zwei Dokumenttypen; der Befehl ersetzt die manuelle Einrichtung in
 der Oberfläche von Paperless.
@@ -13,13 +13,15 @@ noch umbenannt.
 """
 
 import requests
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from faktura import archiv
+from faktura.archiv import paperless
 
 #: Anzulegende Objekte: Endpunkt, Name, weitere Angaben.
 #
-# Die Feldnamen sind die Konstanten aus ``archiv.py``, damit es nur eine
+# Die Feldnamen sind die Konstanten aus ``archiv/paperless.py``, damit es nur eine
 # Liste gibt.
 FELDER = [
     (archiv.FELD_PROJEKTNUMMER, 'string'),
@@ -53,14 +55,14 @@ class Command(BaseCommand):
             help='Nur zeigen, was fehlt; nichts anlegen.')
 
     def handle(self, *args, **options):
-        if not archiv.ist_eingerichtet():
+        if archiv.systemname() != 'paperless' or not paperless.ist_eingerichtet():
             raise CommandError(
                 'Paperless ist nicht eingerichtet. Es fehlen PAPERLESS_URL, '
-                'PAPERLESS_TOKEN oder PAPERLESS_ARCHIVIERUNG=True; siehe '
-                '.env.example.')
+                'PAPERLESS_TOKEN oder PAPERLESS_ARCHIVIERUNG=True (oder '
+                'ARCHIV_SYSTEM=paperless); siehe .env.example.')
 
         trocken = options['trocken']
-        self.stdout.write(f'Archiv: {archiv.settings.PAPERLESS_URL}')
+        self.stdout.write(f'Archiv: {settings.PAPERLESS_URL}')
 
         fehlend = 0
         for name, art in FELDER:
@@ -93,7 +95,7 @@ class Command(BaseCommand):
         hier die weiteren Angaben vorliegen (ein Custom Field braucht seinen
         Datentyp, ein Tag nicht).
         """
-        vorhanden = archiv.nummer_fuer(bereich, name)
+        vorhanden = paperless.nummer_fuer(bereich, name)
         if vorhanden is not None:
             self.stdout.write(f'  {bereich:<15} {name:<28} da (#{vorhanden})')
             return 0
@@ -104,11 +106,10 @@ class Command(BaseCommand):
             return 1
 
         antwort = requests.post(
-            f'{archiv.settings.PAPERLESS_URL}/api/{bereich}/',
-            headers={'Authorization':
-                     f'Token {archiv.settings.PAPERLESS_TOKEN}'},
+            f'{settings.PAPERLESS_URL}/api/{bereich}/',
+            headers={'Authorization': f'Token {settings.PAPERLESS_TOKEN}'},
             json={'name': name, **zusatz},
-            timeout=archiv.settings.PAPERLESS_TIMEOUT,
+            timeout=settings.PAPERLESS_TIMEOUT,
         )
         if antwort.status_code >= 400:
             raise CommandError(

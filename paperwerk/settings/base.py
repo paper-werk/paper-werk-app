@@ -456,11 +456,30 @@ from .unfold import UNFOLD  # noqa: E402, F401
 # ignoriert PATH beim Laden von DLLs; faktura/pdf.py registriert es.
 GTK_BIN_DIR = env('GTK_BIN_DIR')
 
-# --- Archiv (Paperless-ngx) --------------------------------------------------
+# --- Archiv ------------------------------------------------------------------
 #
 # Beim Festschreiben lädt die App das Beleg-PDF direkt ins Archiv hoch, ohne
 # n8n. Das Archiv hält eine Kopie; maßgeblich bleibt media/ (geprüft von
-# "pruefe_belegarchiv"), weil in Paperless Benutzer Dokumente löschen können.
+# "pruefe_belegarchiv"), weil im Archiv Benutzer Dokumente löschen können.
+#
+# ARCHIV_SYSTEM: "paperless", "nextcloud" oder leer (aus). Leer mit
+# PAPERLESS_ARCHIVIERUNG=True bedeutet "paperless" (faktura/archiv/).
+ARCHIV_SYSTEM = env('ARCHIV_SYSTEM', default='')
+
+# --- Archiv in Nextcloud (ARCHIV_SYSTEM=nextcloud) ---------------------------
+#
+# URL aus Sicht der App, ohne /remote.php; Ansichts-URL für den Browser,
+# leer bedeutet NEXTCLOUD_URL.
+NEXTCLOUD_URL = env('NEXTCLOUD_URL', default='').rstrip('/')
+NEXTCLOUD_ANSICHT_URL = env('NEXTCLOUD_ANSICHT_URL', default='').rstrip('/')
+# Dienstkonto mit App-Passwort (Einstellungen > Sicherheit in Nextcloud).
+NEXTCLOUD_BENUTZER = env('NEXTCLOUD_BENUTZER', default='')
+NEXTCLOUD_PASSWORT = env('NEXTCLOUD_PASSWORT', default='')
+# Wurzelordner im Konto; darunter <Jahr>/<Dokumenttyp>/.
+NEXTCLOUD_ORDNER = env('NEXTCLOUD_ORDNER', default='Paper-Werk')
+NEXTCLOUD_TIMEOUT = env.int('NEXTCLOUD_TIMEOUT', default=20)
+
+# --- Archiv in Paperless-ngx (ARCHIV_SYSTEM=paperless) -----------------------
 #
 # URL aus Sicht der App:
 #   im Stack       http://paperless:8000   (Servicename im Compose-Netz)
