@@ -69,7 +69,8 @@ nötig. Wie Beiträge ablaufen, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 `paperwerk.settings.dev` und `paperwerk.settings.prod` mit gemeinsamer
 Grundlage in `base.py`. `manage.py` und pytest verwenden `dev`, das
-Dockerfile `prod`. Alle Umgebungsvariablen stehen mit Erläuterung in
+Dockerfile `prod`. Alle Umgebungsvariablen mit Vorgabe und Wirkung stehen in
+[docs/konfiguration.md](docs/konfiguration.md), die Vorlage zum Kopieren ist
 [.env.example](.env.example).
 
 ### Entwicklung im vollständigen Stack
@@ -89,8 +90,9 @@ docker build -t paper-werk-app .
 
 Das Image enthält Pango, Cairo und die Schrift Carlito, damit WeasyPrint im
 Betrieb dieselben Belege erzeugt wie in den Tests. Statische Dateien liefert
-WhiteNoise aus. Nötige Umgebungsvariablen: `.env.example`, Abschnitt „Nur für
-den Betrieb“.
+WhiteNoise aus. Umgebungsvariablen für den Betrieb:
+[docs/konfiguration.md](docs/konfiguration.md), Abschnitt „Django und
+Sicherheit“.
 
 Persistent zu halten sind zwei Volumes:
 
@@ -118,8 +120,8 @@ Gruppennamen bleiben; die Gruppen `paper-werk-buero`,
 `paper-werk-projektleitung` und `paper-werk-superuser` heißen im
 Identitätsanbieter, in Paperless und hier gleich. Belege tragen ohnehin die
 Firma aus den Stammdaten. Fehlt eine eingestellte Bilddatei, meldet
-`manage.py check` das (`paperwerk.W002`). Alle Werte: `.env.example`,
-Abschnitt „Name und Logo der Anwendung“.
+`manage.py check` das (`paperwerk.W002`). Alle Werte:
+[docs/konfiguration.md](docs/konfiguration.md), Abschnitt „Name und Logo“.
 
 ## Schnittstelle
 
@@ -205,8 +207,8 @@ holen die Ablage nach.
 
 ## Dokumentation
 
-In [docs/](docs/): Rechenregister, Entscheidungen,
-Belegansicht, E-Rechnung, Ablagepfad in Nextcloud, Prüfprotokoll Lasttest und eine Vorlage für die
+In [docs/](docs/): Konfiguration (alle Umgebungsvariablen), Rechenregister,
+Entscheidungen, Belegansicht, E-Rechnung, Ablagepfad in Nextcloud, Prüfprotokoll Lasttest und eine Vorlage für die
 Verfahrensdokumentation nach GoBD. Die Bedienungsanleitung für Anwender liegt
 in `hilfe/texte/` und ist in der Anwendung unter `/hilfe/` erreichbar.
 
