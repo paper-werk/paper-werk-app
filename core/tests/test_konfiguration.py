@@ -44,7 +44,9 @@ def gelesen(monkeypatch):
         return original(self, var, *args, **kwargs)
 
     monkeypatch.setattr(environ.Env, 'get_value', protokollieren)
-    # Zweige, die nur mit gesetztem Postausgang lesen (<PRAEFIX>EMAIL_FROM).
+    # Zweige, die nur mit gesetztem Postausgang lesen (EMAIL_PORT,
+    # <PRAEFIX>EMAIL_FROM). Ohne .env, etwa in der CI, ist keiner gesetzt.
+    monkeypatch.setenv('EMAIL_HOST', 'smtp.invalid')
     monkeypatch.setenv('ANGEBOT_EMAIL_HOST', 'smtp.invalid')
     monkeypatch.setenv('RECHNUNG_EMAIL_HOST', 'smtp.invalid')
     for datei in ('base', 'dev', 'prod'):
