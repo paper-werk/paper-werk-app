@@ -1,7 +1,8 @@
 """Archiv in einer Nextcloud, per WebDAV.
 
-Ablage unter ``<NEXTCLOUD_ORDNER>/<Jahr>/<Dokumenttyp>/<Titel>.pdf`` im
-Konto ``NEXTCLOUD_BENUTZER``. Der Upload ist synchron: Nach dem ``PUT``
+Ablage im Konto ``NEXTCLOUD_BENUTZER`` unter dem Pfad aus der Vorlage
+``NEXTCLOUD_PFAD`` oder ``NEXTCLOUD_PFAD_<DOKUMENTTYP>`` (Platzhalter siehe
+``ERSATZ``, Anleitung in ``docs/nextcloud-pfad.md``). Der Upload ist synchron: Nach dem ``PUT``
 steht die Datei-ID (``oc:fileid``) fest und wird ``archiv_id``. Sie bleibt
 gleich, wenn ein Benutzer die Datei verschiebt oder umbenennt; die Ansicht
 ``/f/<id>`` findet sie weiter.
@@ -29,12 +30,12 @@ import hashlib
 import logging
 import re
 import xml.etree.ElementTree as ET
+from string import Formatter
 from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 import requests
 from django.conf import settings
-from django.utils import timezone
 
 from .gemeinsam import Ablage, ArchivFehler, Metadaten
 
@@ -71,17 +72,145 @@ def adresse(archiv_id: int) -> str:
 
 def dateiname(titel: str) -> str:
     """Dateiname ohne Endung aus dem Titel, ohne unzulässige Zeichen."""
-    name = _UNZULAESSIG.sub('_', titel)
-    name = ' '.join(name.split())[:180].strip(' .')
-    return name or 'Dokument'
+    return bereinigen(titel) or 'Dokument'
 
 
-def ordner(metadaten: Metadaten) -> list[str]:
-    """Ordnerpfad als Liste: Wurzel, Jahr des Dokuments, Dokumenttyp."""
-    wurzel = [teil for teil in settings.NEXTCLOUD_ORDNER.split('/') if teil]
-    jahr = (metadaten.datum or timezone.localdate()).year
-    typ = dateiname(metadaten.dokumenttyp) if metadaten.dokumenttyp else 'Sonstiges'
-    return [*wurzel, str(jahr), typ]
+def bereinigen(text: str) -> str:
+    """Eine Pfadebene ohne unzulässige Zeichen, mit einfachen Leerzeichen,
+    höchstens 180 Zeichen, ohne Punkte und Leerzeichen am Rand. Kann leer
+    sein."""
+    text = _UNZULAESSIG.sub('_', text)
+    return ' '.join(text.split())[:180].strip(' .')
+
+
+#: Platzhalter der Pfadvorlage mit dem festen Ersatz für einen leeren Wert.
+#: Eine Ebene entfällt nie, damit sich der Pfad allein aus der Vorlage
+#: ablesen lässt.
+ERSATZ = {
+    'jahr': 'ohne Datum',
+    'monat': 'ohne Datum',
+    'datum': 'ohne Datum',
+    'dokumenttyp': 'ohne Dokumenttyp',
+    'belegart': 'ohne Belegart',
+    'nummer': 'ohne Nummer',
+    'titel': 'ohne Titel',
+    'kunde': 'ohne Kunde',
+    'kundennummer': 'ohne Kundennummer',
+    'projektnummer': 'ohne Projektnummer',
+    'projekt': 'ohne Projekt',
+    'person': 'ohne Person',
+    'personalnummer': 'ohne Personalnummer',
+}
+
+
+def vorlage_fuer(dokumenttyp: str) -> tuple[str, str]:
+    """``(variable, vorlage)``: die Vorlage des Dokumenttyps, sonst
+    ``NEXTCLOUD_PFAD``."""
+    eigene = settings.NEXTCLOUD_PFAD_JE_DOKUMENTTYP.get(dokumenttyp)
+    if eigene and eigene[1]:
+        return eigene
+    return 'NEXTCLOUD_PFAD', settings.NEXTCLOUD_PFAD
+
+
+def vorlagen() -> list[tuple[str, str]]:
+    """Alle gesetzten Vorlagen als ``(variable, vorlage)``."""
+    return [('NEXTCLOUD_PFAD', settings.NEXTCLOUD_PFAD),
+            *(eigene for eigene in
+              settings.NEXTCLOUD_PFAD_JE_DOKUMENTTYP.values() if eigene[1])]
+
+
+def _ebenen(vorlage: str) -> list[list[tuple[str, str | None]]]:
+    """Zerlegt die Vorlage in Ebenen aus ``(text, platzhalter)``.
+
+    Ein führender Schrägstrich wird ignoriert. ``ValueError`` bei
+    unbekanntem Platzhalter, Formatangabe, leerer Ebene oder fehlendem
+    Platzhalter im Dateinamen.
+    """
+    teile = vorlage.strip().removeprefix('/').split('/')
+    ebenen = []
+    for teil in teile:
+        if not teil.strip(' .'):
+            raise ValueError('enthält eine leere Ebene')
+        ebene = []
+        for text, name, angabe, umwandlung in Formatter().parse(teil):
+            if name is not None:
+                if name not in ERSATZ:
+                    raise ValueError(f'enthält den unbekannten Platzhalter '
+                                     f'{{{name}}}')
+                if angabe or umwandlung:
+                    raise ValueError(f'enthält eine Formatangabe in '
+                                     f'{{{name}...}}; erlaubt sind nur '
+                                     f'Platzhalter wie {{{name}}}')
+            ebene.append((text, name))
+        ebenen.append(ebene)
+    if all(name is None for _, name in ebenen[-1]):
+        raise ValueError('hat keinen Platzhalter im Dateinamen (letzte '
+                         'Ebene); alle Dateien hießen gleich')
+    return ebenen
+
+
+def vorlage_pruefen(vorlage: str) -> str:
+    """Fehlerbeschreibung der Vorlage oder ''."""
+    try:
+        _ebenen(vorlage)
+    except ValueError as fehler:
+        return str(fehler)
+    return ''
+
+
+def werte(metadaten: Metadaten) -> dict[str, str]:
+    """Werte der Platzhalter, bereinigt; leere Werte erhalten den Ersatz
+    aus ``ERSATZ``."""
+    datum = metadaten.datum
+    roh = {
+        'jahr': f'{datum.year}' if datum else '',
+        'monat': f'{datum.month:02d}' if datum else '',
+        'datum': datum.isoformat() if datum else '',
+        'dokumenttyp': metadaten.dokumenttyp,
+        'belegart': metadaten.belegart,
+        'nummer': metadaten.belegnummer,
+        'titel': metadaten.titel,
+        'kunde': metadaten.korrespondent,
+        'kundennummer': metadaten.kundennummer,
+        'projektnummer': metadaten.projektnummer,
+        'projekt': metadaten.projekt,
+        'person': metadaten.person,
+        'personalnummer': metadaten.personalnummer,
+    }
+    return {name: bereinigen(wert) or ERSATZ[name]
+            for name, wert in roh.items()}
+
+
+def pfad(metadaten: Metadaten) -> list[str]:
+    """Pfad im Konto als Liste der Ebenen; die letzte ist der Dateiname
+    ohne Endung."""
+    variable, vorlage = vorlage_fuer(metadaten.dokumenttyp)
+    try:
+        ebenen = _ebenen(vorlage)
+    except ValueError as fehler:
+        raise ArchivFehler(f'{variable} {fehler}.') from None
+    belegt = werte(metadaten)
+    return [bereinigen(''.join(text + (belegt[name] if name else '')
+                               for text, name in ebene))
+            for ebene in ebenen]
+
+
+def vorlagen_pruefen(app_configs, **kwargs):
+    """Systemprüfung (``manage.py check``): meldet fehlerhafte Vorlagen,
+    wenn Nextcloud das Archiv ist."""
+    from django.core.checks import Error
+
+    from . import systemname
+
+    if systemname() != 'nextcloud':
+        return []
+    return [Error(f'{variable} {fehler}: "{vorlage}"',
+                  hint=f'Erlaubte Platzhalter: '
+                       f'{", ".join("{" + n + "}" for n in ERSATZ)}. '
+                       f'Siehe docs/nextcloud-pfad.md.',
+                  id='paperwerk.E001')
+            for variable, vorlage in vorlagen()
+            if (fehler := vorlage_pruefen(vorlage))]
 
 
 def _url(teile: list[str]) -> str:
@@ -149,9 +278,14 @@ def eigenschaften(metadaten: Metadaten) -> dict[str, str]:
         'titel': metadaten.titel,
         'dokumenttyp': metadaten.dokumenttyp,
         'datum': metadaten.datum.isoformat() if metadaten.datum else '',
+        'belegart': metadaten.belegart,
         'korrespondent': metadaten.korrespondent,
+        'kundennummer': metadaten.kundennummer,
         'belegnummer': metadaten.belegnummer,
         'projektnummer': metadaten.projektnummer,
+        'projekt': metadaten.projekt,
+        'person': metadaten.person,
+        'personalnummer': metadaten.personalnummer,
         'gesamtbetrag': ('' if metadaten.gesamtbetrag is None
                          else f'{metadaten.gesamtbetrag:.2f}'),
         'faellig_am': (metadaten.faellig_am.isoformat()
@@ -185,12 +319,12 @@ def ablegen(dateiname_alt: str, inhalt: bytes, metadaten: Metadaten, *,
             bezeichnung: str) -> Ablage:
     """Lädt das PDF hoch und gibt die Datei-ID zurück.
 
-    ``dateiname_alt`` (Name in ``media/``) gilt nur, wenn der Titel fehlt.
+    ``dateiname_alt`` (Name in ``media/``) wird nicht verwendet; der
+    Dateiname kommt aus der Vorlage.
     """
-    teile = ordner(metadaten)
+    *teile, stamm = pfad(metadaten)
     _ordner_anlegen(teile)
 
-    stamm = dateiname(metadaten.titel or dateiname_alt.rsplit('.', 1)[0])
     for versuch in range(1, _MAX_VERSUCHE + 1):
         name = stamm if versuch == 1 else f'{stamm} ({versuch})'
         url = _url([*teile, f'{name}.pdf'])

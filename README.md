@@ -173,20 +173,22 @@ Ablage wird nachgeholt.
 
 ### Nextcloud
 
-Ablage per WebDAV im Konto eines Dienstbenutzers unter
-`<NEXTCLOUD_ORDNER>/<Jahr>/<Dokumenttyp>/<Titel>.pdf`, etwa
-`Paper-Werk/2026/Rechnung/Rechnung R-2026-0042 - Muster GmbH.pdf`.
+Ablage per WebDAV im Konto eines Dienstbenutzers unter dem Pfad aus der
+Vorlage `NEXTCLOUD_PFAD`, mit der Vorgabe `Paper-Werk/{jahr}/{dokumenttyp}/{titel}`
+etwa `Paper-Werk/2026/Rechnung/Rechnung R-2026-0042 - Muster GmbH.pdf`.
+Platzhalter, Vorlagen je Dokumenttyp und Beispiele in
+[docs/nextcloud-pfad.md](docs/nextcloud-pfad.md).
 
 | In Nextcloud | Quelle |
 | --- | --- |
-| Ordner | Jahr des Belegdatums, Belegart wie oben |
-| Dateiname | Titel; gibt es ihn mit anderem Inhalt schon, mit Zusatz „(2)“ |
-| WebDAV-Properties im Namensraum `https://paper-werk.de/ns` | Titel, Dokumenttyp, Datum, Korrespondent, Belegnummer, Projektnummer, Gesamtbetrag, Fälligkeit |
+| Ordner und Dateiname | Pfadvorlage; gibt es die Datei mit anderem Inhalt schon, mit Zusatz „(2)“ |
+| WebDAV-Properties im Namensraum `https://paper-werk.de/ns` | Titel, Dokumenttyp, Belegart, Datum, Korrespondent, Kundennummer, Belegnummer, Projektnummer, Projekt, Person, Personalnummer, Gesamtbetrag, Fälligkeit |
 
 Der Upload ist synchron, die Datei-ID (`oc:fileid`) wird sofort als
 `archiv_id` gespeichert und bleibt beim Verschieben der Datei gültig. Der
 Link im Admin führt auf `/f/<id>`. Damit Mitarbeitende die Dateien sehen,
-wird der Ordner des Dienstkontos freigegeben oder als Team-Ordner angelegt.
+wird der Ordner des Dienstkontos freigegeben oder als Team-Ordner angelegt
+(siehe docs/nextcloud-pfad.md, Abschnitt Freigabe).
 
 ```bash
 ARCHIV_SYSTEM=nextcloud
@@ -194,7 +196,7 @@ NEXTCLOUD_URL=http://nextcloud                   # Adresse aus Sicht des Servers
 NEXTCLOUD_ANSICHT_URL=https://cloud.example.de   # Adresse aus Sicht des Browsers
 NEXTCLOUD_BENUTZER=paperwerk
 NEXTCLOUD_PASSWORT=<app-passwort>
-NEXTCLOUD_ORDNER=Paper-Werk                      # Vorgabe
+NEXTCLOUD_PFAD=Paper-Werk/{jahr}/{dokumenttyp}/{titel}   # Vorgabe
 ```
 
 Ist die Nextcloud nicht erreichbar, gilt das Festschreiben trotzdem;
@@ -204,7 +206,7 @@ holen die Ablage nach.
 ## Dokumentation
 
 In [docs/](docs/): Rechenregister, Entscheidungen,
-Belegansicht, E-Rechnung, Prüfprotokoll Lasttest und eine Vorlage für die
+Belegansicht, E-Rechnung, Ablagepfad in Nextcloud, Prüfprotokoll Lasttest und eine Vorlage für die
 Verfahrensdokumentation nach GoBD. Die Bedienungsanleitung für Anwender liegt
 in `hilfe/texte/` und ist in der Anwendung unter `/hilfe/` erreichbar.
 

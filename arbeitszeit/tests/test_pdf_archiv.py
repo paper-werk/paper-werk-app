@@ -223,7 +223,8 @@ def test_archivieren_uebergibt_titel_und_datum(eingerichtet, dokument):
     assert inhalt.startswith(b'%PDF')
     assert metadaten == Metadaten(
         titel='Arbeitszeit November 2026 Hans Halle (14)',
-        dokumenttyp='Arbeitszeitnachweis', datum=date(2026, 11, 30))
+        dokumenttyp='Arbeitszeitnachweis', datum=date(2026, 11, 30),
+        person='Hans Halle', personalnummer='14')
     dokument.refresh_from_db()
     assert (ergebnis.archiv_id, dokument.archiv_id) == (815, 815)
     assert dokument.archiv_aufgabe == ''

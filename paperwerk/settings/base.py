@@ -475,8 +475,21 @@ NEXTCLOUD_ANSICHT_URL = env('NEXTCLOUD_ANSICHT_URL', default='').rstrip('/')
 # Dienstkonto mit App-Passwort (Einstellungen > Sicherheit in Nextcloud).
 NEXTCLOUD_BENUTZER = env('NEXTCLOUD_BENUTZER', default='')
 NEXTCLOUD_PASSWORT = env('NEXTCLOUD_PASSWORT', default='')
-# Wurzelordner im Konto; darunter <Jahr>/<Dokumenttyp>/.
-NEXTCLOUD_ORDNER = env('NEXTCLOUD_ORDNER', default='Paper-Werk')
+# Pfadvorlage für Ordner und Dateinamen ohne Endung, je Dokumenttyp
+# überschreibbar (docs/nextcloud-pfad.md). Schlüssel sind die Dokumenttypen
+# aus faktura/archiv/__init__.py und arbeitszeit/archiv.py.
+NEXTCLOUD_PFAD = env('NEXTCLOUD_PFAD',
+                     default='Paper-Werk/{jahr}/{dokumenttyp}/{titel}')
+NEXTCLOUD_PFAD_JE_DOKUMENTTYP = {
+    typ: (variable, env(variable, default=''))
+    for typ, variable in (
+        ('Angebot', 'NEXTCLOUD_PFAD_ANGEBOT'),
+        ('Auftragsbestätigung', 'NEXTCLOUD_PFAD_AUFTRAGSBESTAETIGUNG'),
+        ('Lieferschein', 'NEXTCLOUD_PFAD_LIEFERSCHEIN'),
+        ('Rechnung', 'NEXTCLOUD_PFAD_RECHNUNG'),
+        ('Arbeitszeitnachweis', 'NEXTCLOUD_PFAD_ARBEITSZEITNACHWEIS'),
+    )
+}
 NEXTCLOUD_TIMEOUT = env.int('NEXTCLOUD_TIMEOUT', default=20)
 
 # --- Archiv in Paperless-ngx (ARCHIV_SYSTEM=paperless) -----------------------
