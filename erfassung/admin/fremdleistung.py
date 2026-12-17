@@ -38,6 +38,7 @@ from core.optimistic_locking import VersionAdminMixin
 from faktura.admin.menge import MengeOhneNullen
 from faktura.formate import geld
 from faktura.models import Belegposition, BelegStatus, BelegTyp, Einheit, Projekt
+from faktura.models import einheit as einheit_tabelle
 
 from ..formate import personenname
 from ..models import (
@@ -121,8 +122,7 @@ class AuftragspositionFeld:
                 Q(zur_auswahl=True) | Q(code__in=verwendet))
             return forms.ChoiceField(
                 label=db_field.verbose_name, initial=db_field.default,
-                choices=[('', '---------')]
-                + [(e.code, str(e)) for e in einheiten],
+                choices=einheit_tabelle.als_choices(einheiten),
                 widget=UnfoldAdminSelectWidget)
         feld = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == 'auftragsposition' and feld is not None:

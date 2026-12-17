@@ -163,13 +163,18 @@ wer das Recht dafür hat; sie sind eine Leistungsbewertung.
 ## Einheiten {#einheit}
 
 Die Einheiten, die in Katalog, Belegen und Fremdleistungen zur Wahl stehen.
-Die Liste enthält alle Einheitencodes der E-Rechnung (UN/ECE), rund 2.000
-Einträge. In der Auswahl erscheinen nur die mit **Zur Auswahl**; der Filter
-„Zur Auswahl“ zeigt sie.
+Die Liste zeigt zunächst nur die Einheiten mit **Zur Auswahl**. Der Filter
+„Gebräuchliche“ zeigt zusätzlich ausgeschaltete wie lfm, Rolle oder kWh,
+„Alle“ die rund 2.000 Einheitencodes der E-Rechnung (UN/ECE). Die Suche geht
+immer über alle.
+
+**Weitere Einheit einschalten:** Einheit suchen, etwa „laufender Meter“,
+öffnen und **Zur Auswahl** anhaken. Fehlt die Anzeige, dort eintragen.
 
 - **Code**: der Code in der E-Rechnung, etwa HUR für die Stunde. Nicht
   änderbar.
-- **Bezeichnung (UN/ECE)**: die englische Bezeichnung aus der Codeliste.
+- **Bezeichnung**: die englische Bezeichnung aus der Codeliste, bei
+  gebräuchlichen Einheiten mit deutscher Übersetzung davor.
 - **Anzeige**: so steht die Einheit in Maske und PDF, etwa „Std“ oder „h“.
   Eine Änderung gilt für alle Positionen mit dieser Einheit. Bereits
   festgeschriebene PDFs bleiben unverändert.

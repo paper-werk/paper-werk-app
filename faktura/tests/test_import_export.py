@@ -134,7 +134,7 @@ class TestWasAusEinerDateiHereinkommt:
         assert Katalogposition.objects.get().einheit == erwartet
 
     def test_eine_unbekannte_einheit_wird_gemeldet(self):
-        daten = _tabelle(['1', 'Etwas', '', 'Eimer', '10,00', '19', 'menge',
+        daten = _tabelle(['1', 'Etwas', '', 'Fuhre', '10,00', '19', 'menge',
                           'ja'])
 
         ergebnis = KatalogpositionResource().import_data(daten, dry_run=True)

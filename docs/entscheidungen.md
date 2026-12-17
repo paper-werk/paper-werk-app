@@ -34,7 +34,10 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   aus dem Katalog gesetzt und in keiner Maske angezeigt wurde; ein
   Fremdschlüssel auf `Einheit`, weil Stammdaten in den Beleg kopiert
   werden. Schreibweisen werden nur noch beim Import aus Tabellen erkannt
-  (`einheit.code_zum_text`).
+  (`einheit.code_zum_text`). Gebräuchliche Einheiten haben ab Werk eine
+  Anzeige, stehen aber nicht zur Auswahl. Verworfen: die Codeliste auf
+  gebräuchliche Codes kürzen, weil eine eingehende E-Rechnung jeden Code
+  tragen darf.
 - **Die Anschrift eines neuen Belegs folgt der Belegart**: Angebot und Auftrag
   die Postanschrift, Lieferschein die Lieferanschrift, sonst die
   Rechnungsanschrift (`services.VERWENDUNG_JE_BELEGART`). Umwandeln kopiert

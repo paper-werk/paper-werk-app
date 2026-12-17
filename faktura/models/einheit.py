@@ -9,7 +9,8 @@ in der Auswahl steht.
 Die Tabelle enthält alle Codes der KoSIT-Codelisten zu XRechnung
 (``faktura/daten/einheiten_unece.json``), damit jeder Code einer
 eingehenden E-Rechnung bekannt ist. Zur Auswahl steht nur, was der Betrieb
-einschaltet.
+einschaltet. Gebräuchliche Einheiten (``GEBRAEUCHLICH``) haben ab Werk
+Anzeige und deutsche Bezeichnung, sind aber ausgeschaltet.
 
 Gefüllt wird nach jedem ``migrate`` über ``post_migrate``
 (``grundausstattung_anlegen``), wie beim Steuersatz. Fehlende Codes werden
@@ -65,9 +66,67 @@ GRUNDAUSSTATTUNG = {
     'SET': ('Satz', Leistungsart.MENGE),
 }
 
-#: Anzeigetext weiterer Codes aus ``SCHREIBWEISEN``, die beim ersten Füllen
-#: nur dann zur Auswahl stehen, wenn Positionen sie tragen.
-ANZEIGE = {'MIN': 'Min', 'WEE': 'Woche', 'MON': 'Monat', 'PR': 'Paar'}
+#: Code: (Anzeigetext, deutsche Bezeichnung) weiterer Einheiten. Beim ersten
+#: Füllen nur dann zur Auswahl, wenn Positionen sie tragen.
+#:
+#: Eine Ergänzung erreicht bestehende Installationen nur mit einer
+#: Datenmigration wie ``0074_einheiten_gebraeuchlich``.
+GEBRAEUCHLICH = {
+    'LM': ('lfm', 'Laufender Meter'),
+    'MMT': ('mm', 'Millimeter'),
+    'CMT': ('cm', 'Zentimeter'),
+    'DMT': ('dm', 'Dezimeter'),
+    'MMK': ('mm²', 'Quadratmillimeter'),
+    'CMK': ('cm²', 'Quadratzentimeter'),
+    'CMQ': ('cm³', 'Kubikzentimeter'),
+    'DMQ': ('dm³', 'Kubikdezimeter'),
+    'GRM': ('g', 'Gramm'),
+    'DTN': ('dt', 'Dezitonne'),
+    'MLT': ('ml', 'Milliliter'),
+    'HLT': ('hl', 'Hektoliter'),
+    'MIN': ('Min', 'Minute'),
+    'E49': ('Arbeitstag', 'Arbeitstag'),
+    'WEE': ('Woche', 'Woche'),
+    'MON': ('Monat', 'Monat'),
+    'ANN': ('Jahr', 'Jahr'),
+    'H87': ('Stk', 'Stück'),
+    'PR': ('Paar', 'Paar'),
+    'DZN': ('Dutzend', 'Dutzend'),
+    'CEN': ('100 Stk', 'Hundert Stück'),
+    'MIL': ('1000 Stk', 'Tausend Stück'),
+    'XRO': ('Rolle', 'Rolle'),
+    'XPK': ('Paket', 'Paket'),
+    'XPX': ('Palette', 'Palette'),
+    'XCT': ('Karton', 'Karton'),
+    'XCS': ('Kiste', 'Kiste'),
+    'XBE': ('Bund', 'Bund'),
+    'XSA': ('Sack', 'Sack'),
+    'XBG': ('Beutel', 'Beutel'),
+    'XBJ': ('Eimer', 'Eimer'),
+    'XCX': ('Dose', 'Dose'),
+    'XTD': ('Tube', 'Tube'),
+    'KWT': ('kW', 'Kilowatt'),
+    'KWH': ('kWh', 'Kilowattstunde'),
+    'MWH': ('MWh', 'Megawattstunde'),
+    'TKM': ('tkm', 'Tonnenkilometer'),
+    'P1': ('%', 'Prozent'),
+}
+
+#: Deutsche Bezeichnung der ``GRUNDAUSSTATTUNG``.
+BEZEICHNUNG = {
+    'C62': 'Stück',
+    'HUR': 'Stunde',
+    'DAY': 'Tag',
+    'LS': 'Pauschale',
+    'MTR': 'Meter',
+    'MTK': 'Quadratmeter',
+    'MTQ': 'Kubikmeter',
+    'KGM': 'Kilogramm',
+    'TNE': 'Tonne',
+    'LTR': 'Liter',
+    'KMT': 'Kilometer',
+    'SET': 'Satz',
+}
 
 #: Übliche Schreibweisen zum Code, für Importe und Demodaten, deren Einheit
 #: als Text vorliegt. Schlüssel normalisiert (``_normalisiert``). Die
@@ -98,8 +157,9 @@ class Einheit(models.Model):
                   'E-Rechnung und ist nicht änderbar.',
     )
     bezeichnung = models.CharField(
-        'Bezeichnung (UN/ECE)', max_length=100,
-        help_text='Englische Bezeichnung aus der Codeliste.',
+        'Bezeichnung', max_length=100,
+        help_text='Bezeichnung aus der Codeliste (englisch), bei '
+                  'gebräuchlichen Einheiten mit deutscher Übersetzung.',
     )
     anzeige = models.CharField(
         'Anzeige', max_length=20, blank=True, default='',
@@ -171,6 +231,12 @@ def codes() -> frozenset[str]:
     return frozenset(code for code, _ in codeliste())
 
 
+def bezeichnung(code: str, name: str) -> str:
+    """„Laufender Meter (linear metre)“, ohne Übersetzung nur ``name``."""
+    deutsch = BEZEICHNUNG.get(code) or GEBRAEUCHLICH.get(code, ('', ''))[1]
+    return (f'{deutsch} ({name})' if deutsch else name)[:100]
+
+
 _zwischenspeicher = threading.local()
 
 
@@ -219,12 +285,25 @@ def codes_der_art(art: str):
     return Einheit.objects.filter(erfassungsart=art).values('code')
 
 
+def als_choices(einheiten) -> list[tuple[str, str]]:
+    """Choices mit Leerauswahl. Kommt eine Anzeige mehrfach vor, etwa „Stk“
+    bei ``C62`` und ``H87``, steht ab der zweiten der Code dabei."""
+    choices = [('', '---------')]
+    vergeben = set()
+    for einheit in einheiten:
+        text = str(einheit)
+        choices.append((einheit.code, f'{text} ({einheit.code})'
+                        if text in vergeben else text))
+        vergeben.add(text)
+    return choices
+
+
 def angeboten(aktuell: str | None = None) -> list[tuple[str, str]]:
     """Choices für ein Formular: die Einheiten zur Auswahl, dazu
     ``aktuell``, wenn die Position eine nicht mehr ausgewählte trägt."""
     einheiten = Einheit.objects.filter(
         models.Q(zur_auswahl=True) | models.Q(pk=aktuell or None))
-    return [('', '---------')] + [(e.code, str(e)) for e in einheiten]
+    return als_choices(einheiten)
 
 
 def _normalisiert(text: str) -> str:
@@ -236,18 +315,27 @@ def code_zum_text(text: str) -> str:
     """UN/ECE-Code zu einer Einheit als Text, ``''`` ohne Treffer.
 
     Für Importe und Demodaten. In dieser Reihenfolge: Anzeigetexte der
-    Tabelle, ``SCHREIBWEISEN``, der Code selbst. Der Code zuletzt, weil
-    „Stk“ sonst ``STK`` (stick) ergäbe."""
+    Einheiten zur Auswahl, ``SCHREIBWEISEN``, Anzeigetexte der übrigen, der
+    Code selbst. Die Auswahl zuerst, weil Anzeigetexte mehrfach vorkommen
+    („Stk“ bei ``C62`` und ``H87``) und „lfm“ ``MTR`` bleibt, solange ``LM``
+    ausgeschaltet ist. Der Code zuletzt, weil „Stk“ sonst ``STK`` (stick)
+    ergäbe."""
     if not (text or '').strip():
         return ''
     roh = text.strip()
     normal = _normalisiert(roh)
-    for code, angezeigt in Einheit.objects.exclude(anzeige='').values_list(
-            'code', 'anzeige'):
-        if _normalisiert(angezeigt) == normal:
+    uebrige = ''
+    for code, angezeigt, zur_auswahl in Einheit.objects.exclude(
+            anzeige='').values_list('code', 'anzeige', 'zur_auswahl'):
+        if _normalisiert(angezeigt) != normal:
+            continue
+        if zur_auswahl:
             return code
+        uebrige = uebrige or code
     if normal in SCHREIBWEISEN:
         return SCHREIBWEISEN[normal]
+    if uebrige:
+        return uebrige
     return roh.upper() if Einheit.objects.filter(pk=roh.upper()).exists() else ''
 
 
@@ -291,9 +379,9 @@ def grundausstattung_anlegen(sender, apps=None, using='default', **kwargs):
         if code in vorhanden:
             continue
         text, art = GRUNDAUSSTATTUNG.get(
-            code, (ANZEIGE.get(code, ''), Leistungsart.MENGE))
+            code, (GEBRAEUCHLICH.get(code, ('', ''))[0], Leistungsart.MENGE))
         auswahl = erstes_fuellen and (code in GRUNDAUSSTATTUNG or code in verwendet)
-        neu.append(modell(code=code, bezeichnung=name[:100],
+        neu.append(modell(code=code, bezeichnung=bezeichnung(code, name),
                           anzeige=text or (code if auswahl else ''),
                           erfassungsart=art, zur_auswahl=auswahl))
     tabelle.bulk_create(neu)
