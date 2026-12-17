@@ -6,8 +6,9 @@ from decimal import Decimal
 
 from django.contrib import admin, messages
 from django.contrib.admin.options import IS_POPUP_VAR
+from django.contrib.admin.views.main import SEARCH_VAR
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count
+from django.db.models import Case, Count, Value, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
@@ -694,6 +695,45 @@ class ErfassungsartFilter(admin.SimpleListFilter):
         return queryset
 
 
+class EinheitAuswahlFilter(admin.SimpleListFilter):
+    """Ohne Filter nur die Einheiten zur Auswahl, mit Suchbegriff alle, damit
+    die Suche auch ausgeschaltete Einheiten findet."""
+
+    title = 'Auswahl'
+    parameter_name = 'auswahl'
+
+    def __init__(self, request, params, model, model_admin):
+        super().__init__(request, params, model, model_admin)
+        self.vorgabe = ('alle' if request.GET.get(SEARCH_VAR, '').strip()
+                        else 'auswahl')
+
+    def lookups(self, request, model_admin):
+        return [
+            ('auswahl', 'Zur Auswahl'),
+            ('gebraeuchlich', 'Gebräuchliche'),
+            ('alle', 'Alle'),
+        ]
+
+    def choices(self, changelist):
+        """Ohne Djangos Eintrag „Alle“, der hier die Vorgabe wäre."""
+        gewaehlt = self.value() or self.vorgabe
+        for wert, text in self.lookup_choices:
+            yield {
+                'selected': wert == gewaehlt,
+                'query_string': changelist.get_query_string(
+                    {self.parameter_name: wert}),
+                'display': text,
+            }
+
+    def queryset(self, request, queryset):
+        wert = self.value() or self.vorgabe
+        if wert == 'auswahl':
+            return queryset.filter(zur_auswahl=True)
+        if wert == 'gebraeuchlich':
+            return queryset.exclude(anzeige='')
+        return queryset
+
+
 @admin.register(Einheit)
 class EinheitAdmin(Kopfleiste, unfold_admin.ModelAdmin):
     """Einheiten nach UN/ECE (``models/einheit.py``).
@@ -707,7 +747,12 @@ class EinheitAdmin(Kopfleiste, unfold_admin.ModelAdmin):
     list_display = ['code', 'anzeige', 'bezeichnung', 'erfassungsart',
                     'zur_auswahl']
     list_display_links = ['code', 'anzeige']
-    list_filter = ['zur_auswahl', 'erfassungsart']
+    list_filter = [EinheitAuswahlFilter, 'erfassungsart']
+    #: Einheiten ohne Anzeige ans Ende; ``Meta.ordering`` stellt sie vor die
+    #: gebräuchlichen.
+    ordering = ['-zur_auswahl',
+                Case(When(anzeige='', then=Value(1)), default=Value(0)),
+                'anzeige', 'code']
     search_fields = ['code', 'anzeige', 'bezeichnung']
     fields = ['code', 'bezeichnung', 'anzeige', 'erfassungsart', 'zur_auswahl']
     readonly_fields = ['code', 'bezeichnung']
