@@ -453,7 +453,7 @@ class TestDieMaskeIstAufgeraeumt:
         """
         from faktura.models import Katalogposition
         neu = Katalogposition.objects.create(
-            bezeichnung='Gerüstbau', einheit='HUR', einzelpreis=Decimal('55.00'),
+            bezeichnung='Gerüstbau', einheit='HUR', fester_preis=Decimal('55.00'),
         )
 
         als_mitarbeiter.post(reverse(ANLEGEN), _formular(projekt, neu))

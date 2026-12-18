@@ -306,7 +306,7 @@ class TestMengenleistungen:
         from faktura.models import Katalogposition
         pauschale = Katalogposition.objects.create(
             bezeichnung='Anfahrtspauschale', einheit='LS',
-            einzelpreis=Decimal('35.00'),
+            fester_preis=Decimal('35.00'),
         )
 
         zeile = services.zeile_erfassen(

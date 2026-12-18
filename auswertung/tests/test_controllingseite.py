@@ -47,7 +47,7 @@ def projekt(kunde):
 def stunde(db):
     return Katalogposition.objects.create(
         bezeichnung='Ingenieurstunde', einheit='HUR',
-        einzelpreis=Decimal('95.00'), kontierbar=True)
+        fester_preis=Decimal('95.00'), kontierbar=True)
 
 
 @pytest.fixture

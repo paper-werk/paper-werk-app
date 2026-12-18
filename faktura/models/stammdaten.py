@@ -121,6 +121,12 @@ class Firma(models.Model):
         'Übliche Pause (Minuten)', default=30,
         help_text='Vorbelegung der Pause beim Erfassen der Arbeitszeit.',
     )
+    aufschlag_vorgabe = ProzentFeld(
+        'Standardaufschlag (%)', null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0'))],
+        help_text='Für importierte Artikel ohne eigenen Aufschlag. Leer: '
+                  'Verkaufspreis gleich Einkaufspreis.',
+    )
     # Übergabe der Arbeitszeit an DATEV LODAS als ASCII-Datei
     # (``arbeitszeit/lodas.py``). Die Nummern vergibt die Kanzlei.
     datev_beraternummer = models.CharField(

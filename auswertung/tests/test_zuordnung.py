@@ -91,7 +91,7 @@ def ben(db):
 def regie(db):
     """Arbeit ohne Auftrag über den Katalog, 68 EUR je Stunde."""
     return Katalogposition.objects.create(
-        bezeichnung='Regiestunde', einheit='HUR', einzelpreis=Decimal('68.00'),
+        bezeichnung='Regiestunde', einheit='HUR', fester_preis=Decimal('68.00'),
          kontierbar=True)
 
 

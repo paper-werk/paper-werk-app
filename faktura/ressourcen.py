@@ -98,7 +98,7 @@ class KatalogpositionResource(resources.ModelResource):
 
     einzelpreis = fields.Field(
         column_name='einzelpreis',
-        attribute='einzelpreis',
+        attribute='fester_preis',
         widget=KommaDezimalWidget(),
     )
 

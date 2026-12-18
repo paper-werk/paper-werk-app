@@ -73,7 +73,7 @@ class TestGrundausstattung:
         position = Belegposition.objects.create(
             beleg=beleg, bezeichnung='Prüfung', einzelpreis=Decimal('100.00'))
         katalog = Katalogposition.objects.create(
-            bezeichnung='Prüfung', einzelpreis=Decimal('100.00'))
+            bezeichnung='Prüfung', fester_preis=Decimal('100.00'))
 
         assert position.steuersatz == '20.00'
         assert katalog.steuersatz == '20.00'

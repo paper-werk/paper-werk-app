@@ -116,11 +116,11 @@ class TestPositionenImFormular:
     def katalog(self, db):
         Katalogposition.objects.create(
             nummer='E-100', bezeichnung='Gesellenstunde', einheit='HUR',
-            einzelpreis=Decimal('62.00'))
+            fester_preis=Decimal('62.00'))
         return Katalogposition.objects.create(
             nummer='E-210', bezeichnung='Unterverteilung setzen',
             langtext='Aufputz, bis 24 Module, inkl. Hutschiene',
-            einheit='C62', einzelpreis=Decimal('340.00'),
+            einheit='C62', fester_preis=Decimal('340.00'),
             fremdschluessel='UV-24')
 
     def test_die_suche_findet_ueber_den_langtext_und_fuellt_die_zeile(

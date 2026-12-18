@@ -793,7 +793,7 @@ class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
     def einheit_text(self, position):
         return position.einheit_anzeige
 
-    @admin.display(description='Einzelpreis netto', ordering='einzelpreis')
+    @admin.display(description='Verkaufspreis netto', ordering='einzelpreis')
     def preis(self, position):
         return formate.geld_mit_waehrung(position.einzelpreis)
 
@@ -865,7 +865,8 @@ class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
             'langtext': position.langtext,
             'einheit': position.einheit,
             'einheit_anzeige': position.einheit_anzeige,
-            'einzelpreis': str(position.einzelpreis),
+            'einzelpreis': ('' if position.einzelpreis is None
+                            else str(position.einzelpreis)),
             'steuersatz': position.steuersatz,
             'fremdschluessel': position.fremdschluessel,
         })

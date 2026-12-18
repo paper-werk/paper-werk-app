@@ -222,7 +222,7 @@ class TestWasHinausgeht:
         Katalogposition.objects.create(
             nummer='2.10', bezeichnung='Probenahme vor Ort',
             langtext='Nach DIN ISO 10381-1', einheit='HUR',
-            einzelpreis=Decimal('85.00'))
+            fester_preis=Decimal('85.00'))
 
         daten = KatalogpositionResource().export()
 
@@ -252,7 +252,7 @@ class TestWasHinausgeht:
         """Nur "=" wird entfernt; ein führendes Minus gehört zum Betrag."""
         Katalogposition.objects.create(
             nummer='9.10', bezeichnung='Nachlass', einheit='LS',
-            einzelpreis=Decimal('-50.00'))
+            fester_preis=Decimal('-50.00'))
 
         datei = base_formats.CSV().export_data(KatalogpositionResource().export())
 
@@ -263,7 +263,7 @@ class TestWasHinausgeht:
         """Ein Export lässt sich nach Änderung wieder importieren."""
         Katalogposition.objects.create(
             nummer='2.10', bezeichnung='Probenahme', einheit='HUR',
-            einzelpreis=Decimal('85.00'))
+            fester_preis=Decimal('85.00'))
         hinaus = KatalogpositionResource().export()
         Katalogposition.objects.all().delete()
 

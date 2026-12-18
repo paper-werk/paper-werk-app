@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 165 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 166 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -403,6 +403,14 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 | R-195 | Monatssumme einer Person | Summe von R-193 über die Tage vom 1. bis zum letzten des Monats; Tage ohne Ende zählen 0 | `Monatsliste.summe_minuten`, `monat.monatssummen` | `+` |
 | R-196 | Befunde eines Arbeitstags | „nach Frist erfasst“: angelegt (Ortszeit) **später als sieben Kalendertage** nach dem Datum; „ohne Ende“: vergangener Tag ohne Ende. Hinweis, keine Sperre | `monat.befunde` | `+` |
 | R-197 | Stunden für LODAS | R-195 in Minuten durch 60, **einmal** kaufmännisch auf zwei Nachkommastellen, mit Dezimalkomma | `lodas.stunden` | `+` |
+
+## N. Leistungskatalog
+
+`faktura/models/katalog.py`
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-199 | Verkaufspreis | Die erste zutreffende Zeile: fester VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein fester VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
 
 ## Regeln für Änderungen
 

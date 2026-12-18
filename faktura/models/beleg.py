@@ -1162,6 +1162,14 @@ class Belegposition(ErhoehtElternversion):
                    'Katalogposition.fremdschluessel.',
     )
 
+    #: Kopie aus dem Katalog. Mit dem Fremdschlüssel findet die Maske den
+    #: Artikel im Katalog; nicht im PDF und nicht in der E-Rechnung.
+    lieferant = models.ForeignKey(
+        'faktura.Kontakt', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='gelieferte_positionen', verbose_name='Lieferant',
+        db_comment='Intern; kopiert aus Katalogposition.lieferant.',
+    )
+
     #: Abgerechnete Auftragsposition. An der Position, weil eine Rechnung
     #: Positionen mehrerer Aufträge enthalten kann. Leer für nicht
     #: Beauftragtes (Regie, Nebenkosten). Der Auftrag ergibt sich über

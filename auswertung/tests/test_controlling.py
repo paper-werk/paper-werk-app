@@ -212,7 +212,7 @@ def projekt(kunde):
 def stunde(db):
     return Katalogposition.objects.create(
         bezeichnung='Ingenieurstunde', einheit='HUR',
-        einzelpreis=Decimal('100.00'),
+        fester_preis=Decimal('100.00'),
         steuersatz='19.00',
     )
 

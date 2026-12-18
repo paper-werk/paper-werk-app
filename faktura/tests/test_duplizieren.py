@@ -247,7 +247,7 @@ class TestRechnungDuplizieren:
         rechnung = self._rechnung(auftrag)
         leistung = Katalogposition.objects.create(
             bezeichnung='Montage', einheit='HUR',
-            einzelpreis=Decimal('89.50'))
+            fester_preis=Decimal('89.50'))
         person = get_user_model().objects.create_user(username='monteur')
         zeile = erfassung_services.zeile_erfassen(
             projekt=projekt, leistung=leistung, benutzer=person,

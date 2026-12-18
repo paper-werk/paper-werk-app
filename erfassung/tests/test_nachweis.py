@@ -83,7 +83,7 @@ class TestDieAufstellungRechnetRichtig:
         addiert."""
         probe = Katalogposition.objects.create(
             bezeichnung='Bodenprobe', einheit='C62',
-            einzelpreis=Decimal('45.00'), kontierbar=True,
+            fester_preis=Decimal('45.00'), kontierbar=True,
             )
         services.zeile_erfassen(
             projekt=projekt, leistung=mengenleistung, benutzer=mitarbeiter,
@@ -118,7 +118,7 @@ class TestDieAufstellungRechnetRichtig:
         Einheit."""
         ingenieur = Katalogposition.objects.create(
             bezeichnung='Ingenieurleistungen', einheit='LS',
-            einzelpreis=Decimal('900.00'), kontierbar=True,
+            fester_preis=Decimal('900.00'), kontierbar=True,
             )
         services.zeile_erfassen(
             projekt=projekt, leistung=ingenieur, benutzer=mitarbeiter,

@@ -112,7 +112,7 @@ class TestPflege:
 
     def test_die_erfassungsart_ist_fest_sobald_positionen_sie_tragen(self):
         Katalogposition.objects.create(bezeichnung='Probe', einheit='KGM',
-                                       einzelpreis=Decimal('1.00'))
+                                       fester_preis=Decimal('1.00'))
         einheit = Einheit.objects.get(pk='KGM')
         einheit.erfassungsart = Leistungsart.PAUSCHALE
 

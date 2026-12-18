@@ -1,11 +1,21 @@
 """Leistungskatalog und Textbausteine, aus denen Belege kopieren.
 Spätere Änderungen wirken nicht auf bestehende Belege."""
 
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Case, F, Q, Value, When
+from django.db.models.functions import Round
+from django.utils import timezone
+
+from core import rechnen
+from core.felder import ProzentFeld
 
 from . import einheit as einheit_tabelle
 from . import steuersatz as steuersatz_tabelle
-from .beleg import BelegTyp
+from .beleg import BelegStatus, BelegTyp
 
 
 class TextbausteinVerwendung(models.TextChoices):
@@ -86,32 +96,77 @@ class Textbaustein(models.Model):
             return self.text
 
 
-class Katalogposition(models.Model):
-    """Leistungskatalog: Positionen für Angebote und Stammdaten der
-    Leistungserfassung.
+def verkaufspreis(*, fester_preis: Decimal | None,
+                  einkaufspreis: Decimal | None,
+                  aufschlag: Decimal | None) -> Decimal | None:
+    """Geltender Verkaufspreis (R-199): der feste Preis, sonst Einkaufspreis
+    plus Aufschlag, kaufmännisch auf Cent; ohne beide ``None``.
 
-    Die Belegposition übernimmt Bezeichnung, Einheit, Preis, Steuersatz und
-    Fremdschlüssel als Kopie; deshalb kein Fremdschlüssel von dort hierher.
+    Dieselbe Regel steht als ``VERKAUFSPREIS`` in der Datenbank. Hier für
+    Werte, die noch nicht gespeichert sind."""
+    if fester_preis is not None:
+        return fester_preis
+    if einkaufspreis is None:
+        return None
+    return rechnen.auf_cent(
+        einkaufspreis * (100 + (aufschlag or Decimal('0'))) / 100)
+
+
+#: R-199 als Ausdruck der Spalte ``einzelpreis``. ``ROUND`` auf ``numeric``
+#: rundet in PostgreSQL die Hälfte von der Null weg, wie ``rechnen.auf_cent``.
+#: Mal 0,01 statt durch 100, weil die Division die Nachkommastellen begrenzt.
+VERKAUFSPREIS = Case(
+    When(fester_preis__isnull=False, then=F('fester_preis')),
+    When(Q(einkaufspreis__isnull=False) & Q(aufschlag__isnull=False),
+         then=Round(F('einkaufspreis')
+                    * (Value(Decimal('100')) + F('aufschlag'))
+                    * Value(Decimal('0.01')), precision=2)),
+    default=Round(F('einkaufspreis'), precision=2),
+    output_field=models.DecimalField(max_digits=12, decimal_places=2),
+)
+
+
+class Katalogposition(models.Model):
+    """Leistungskatalog: eigene Leistungen und Artikel der Lieferanten, für
+    Belege und für die Leistungserfassung.
+
+    Ein Artikel hat einen ``lieferant``, eine eigene Leistung keinen. Die
+    Belegposition übernimmt die Werte als Kopie; deshalb kein
+    Fremdschlüssel von dort hierher.
     """
 
     # Optional und unique. Leer als NULL, weil zwei NULL in einem
     # Unique-Index nicht kollidieren.
     nummer = models.CharField(
-        'Artikelnummer', max_length=30, unique=True, null=True, blank=True,
+        'Eigene Nummer', max_length=30, unique=True, null=True, blank=True,
         help_text='Freiwillig. Wenn vergeben, dann eindeutig; sie dient dem '
                   'Wiederfinden und dem Verweis im Angebot.',
         db_comment='Freiwillig und eindeutig. NULL statt Leerstring, damit '
                    'mehrere Positionen ohne Nummer nebeneinander bestehen.',
     )
     bezeichnung = models.CharField('Bezeichnung', max_length=300)
+    #: PROTECT, weil der Schlüssel eines Artikels den Lieferanten enthält.
+    lieferant = models.ForeignKey(
+        'faktura.Kontakt', on_delete=models.PROTECT, null=True, blank=True,
+        limit_choices_to={'ist_lieferant': True},
+        related_name='katalogpositionen', verbose_name='Lieferant',
+        help_text='Leer bei eigenen Leistungen.',
+        db_comment='Leer bei eigenen Leistungen.',
+    )
     fremdschluessel = models.CharField(
-        'Fremdschlüssel', max_length=50, blank=True, default='',
-        db_index=True,
-        help_text='Freiwillig. Artikel- oder Paketnummer des Lieferanten, '
-                  'unter der diese Leistung eingekauft wird. Wird mit der '
-                  'Katalogposition in die Belegposition übernommen.',
-        db_comment='Vorgabe für Belegposition.fremdschluessel. Ohne Bezug '
-                   'auf den Lieferanten.',
+        'Artikelnummer des Lieferanten', max_length=50, blank=True,
+        default='', db_index=True,
+        help_text='Nummer, unter der der Lieferant den Artikel oder die '
+                  'Leistung berechnet. Wird in die Belegposition übernommen.',
+        db_comment='Vorgabe für Belegposition.fremdschluessel. Mit lieferant '
+                   'und verpackungseinheit der Schlüssel eines Artikels.',
+    )
+    # Leerstring statt NULL, weil zwei NULL im Unique-Index nicht
+    # kollidieren und derselbe Artikel sonst doppelt entstünde.
+    verpackungseinheit = models.CharField(
+        'Verpackungseinheit', max_length=50, blank=True, default='',
+        help_text='Nur, wenn dieselbe Artikelnummer je Packung einen eigenen '
+                  'Preis hat.',
     )
     #: Ausführliche Leistungsbeschreibung unter der Bezeichnung.
     langtext = models.TextField(
@@ -126,7 +181,35 @@ class Katalogposition(models.Model):
         db_comment='UN/ECE-Code (Recommendation 20/21), Anzeigetext und '
                    'Erfassungsart in faktura_einheit.',
     )
-    einzelpreis = models.DecimalField('Einzelpreis netto', max_digits=12, decimal_places=2)
+
+    # ── Preise (R-199) ────────────────────────────────────────────────────
+
+    einkaufspreis = models.DecimalField(
+        'Einkaufspreis netto', max_digits=14, decimal_places=4,
+        null=True, blank=True, validators=[MinValueValidator(Decimal('0'))],
+        help_text='Je Einheit, nach Abzug von Rabatten.',
+    )
+    aufschlag = ProzentFeld(
+        'Aufschlag (%)', null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0'))],
+        help_text='Auf den Einkaufspreis.',
+    )
+    fester_preis = models.DecimalField(
+        'Fester VK', max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text='Überschreibt die Berechnung. Leer: EK plus Aufschlag.',
+        db_comment='Vorrang vor einkaufspreis und aufschlag. NULL bedeutet '
+                   'berechnet.',
+    )
+    #: Geltender Verkaufspreis. Von der Datenbank berechnet, damit er ohne
+    #: Nachrechnen auch nach ``update()`` und ``bulk_create`` stimmt und
+    #: sortierbar ist. Vor dem ersten Speichern nicht lesbar.
+    einzelpreis = models.GeneratedField(
+        verbose_name='Verkaufspreis netto', expression=VERKAUFSPREIS,
+        output_field=models.DecimalField(max_digits=12, decimal_places=2),
+        db_persist=True,
+        db_comment='Geltender Verkaufspreis: fester_preis, sonst '
+                   'einkaufspreis plus aufschlag. NULL ohne Preis.',
+    )
     steuersatz = models.CharField(
         'Steuersatz', max_length=5, default=steuersatz_tabelle.vorgabe,
     )
@@ -143,14 +226,97 @@ class Katalogposition(models.Model):
         db_comment='Erscheint diese Leistung in der Leistungserfassung? '
                    'Vorgabe an; abgewählt wird bei reinen Angebotszeilen.',
     )
+
+    # ── Pflege ────────────────────────────────────────────────────────────
+
+    entfallen_am = models.DateField(
+        'Entfallen am', null=True, blank=True,
+        help_text='Ab diesem Tag nicht mehr auswählbar. Erfasste Leistung '
+                  'bleibt abrechenbar.',
+    )
+    aktualisiert_am = models.DateTimeField(
+        'Aktualisiert am', null=True, blank=True, editable=False,
+        db_comment='Letztes Speichern oder letzter Import, der den Artikel '
+                   'enthielt, auch ohne Änderung.',
+    )
+    notiz = models.TextField(
+        'Notizen', blank=True, default='',
+        help_text='Nur intern, durchsuchbar. Der Import ändert sie nicht.',
+    )
+
     class Meta:
         verbose_name = 'Katalogposition'
         verbose_name_plural = 'Leistungskatalog'
         ordering = ['bezeichnung']
+        permissions = [
+            # Eigenes Recht, weil das Büro den Katalog pflegt, ohne die
+            # Spanne des Betriebs zu sehen.
+            ('einkaufspreise_katalogposition',
+             'Kann Einkaufspreise und Aufschläge sehen und ändern'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['lieferant', 'fremdschluessel', 'verpackungseinheit'],
+                condition=Q(lieferant__isnull=False) & ~Q(fremdschluessel=''),
+                name='katalogposition_artikel_je_lieferant',
+                violation_error_message='Diese Artikelnummer gibt es bei dem '
+                                        'Lieferanten schon.',
+            ),
+        ]
+
+    def __init__(self, *args, **kwargs):
+        # Django nimmt den Wert eines GeneratedField an und verwirft ihn beim
+        # Speichern; die Position stünde ohne Meldung ohne Preis da.
+        if 'einzelpreis' in kwargs:
+            raise TypeError('einzelpreis wird berechnet; fester_preis oder '
+                            'einkaufspreis setzen.')
+        super().__init__(*args, **kwargs)
 
     def __str__(self) -> str:
         return f'{self.nummer} {self.bezeichnung}' if self.nummer \
             else self.bezeichnung
+
+    def save(self, *args, **kwargs):
+        self.aktualisiert_am = timezone.now()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = {*kwargs['update_fields'],
+                                       'aktualisiert_am'}
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        """Die Abrechnung erfasster Leistung liest den Preis aus dem Katalog.
+        Er ist deshalb Pflicht, solange die Position in der Erfassung steht
+        oder abrechenbare Leistung auf sie erfasst ist."""
+        super().clean()
+        preis = verkaufspreis(fester_preis=self.fester_preis,
+                              einkaufspreis=self.einkaufspreis,
+                              aufschlag=self.aufschlag)
+        if preis is not None and abs(preis) >= Decimal('1e10'):
+            raise ValidationError('Der Verkaufspreis ist zu groß.')
+        if self.kontierbar:
+            if preis is None:
+                raise ValidationError({
+                    'fester_preis': 'Preis eintragen oder „In der Erfassung“ '
+                                    'abwählen.'})
+            return
+        if self.pk is None:
+            return
+        erfasst = self.erfassung.filter(abrechenbar=True)
+        # Auch bereits abgerechnete, weil ein Storno sie wieder öffnen kann.
+        if preis is None and erfasst.exists():
+            raise ValidationError({
+                'fester_preis': 'Preis eintragen. Auf diese Leistung ist '
+                                'Arbeit erfasst.'})
+        # Wie ``erfassung.services.NOCH_NICHT_ABGERECHNET``; ``faktura``
+        # importiert ``erfassung`` nicht.
+        offen = erfasst.filter(
+            Q(abgerechnet_in__isnull=True)
+            | Q(abgerechnet_in__beleg__status=BelegStatus.ENTWURF))
+        if (offen.exists() and type(self).objects.filter(
+                pk=self.pk, kontierbar=True).exists()):
+            raise ValidationError({
+                'kontierbar': 'Noch nicht abgerechnete Leistung vorhanden. '
+                              'Erst abrechnen oder „Entfallen am“ setzen.'})
 
     @property
     def einheit_anzeige(self) -> str:
