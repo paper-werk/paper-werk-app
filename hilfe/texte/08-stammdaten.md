@@ -94,9 +94,10 @@ Lieferanten. Aus ihm füllt die Katalogsuche die Positionen der Belege, und
 die Erfassung bietet seine Leistungen für Arbeit ohne Auftrag an. Ein Artikel
 hat einen Lieferanten, eine eigene Leistung keinen.
 
-**Die Liste** zeigt eigene Nummer, Bezeichnung, Lieferant, Artikelnummer,
-Einheit, Einkaufspreis (EK), Aufschlag, Verkaufspreis (VK), Steuersatz und
-„Aktualisiert am“. EK und Aufschlag sieht nur, wer das Recht an
+**Die Liste** zeigt eigene Nummer (Nr.), Bezeichnung, Lieferant,
+Artikelnummer (Art.-Nr.), Einheit, Einkaufspreis (EK) und Verkaufspreis (VK)
+netto in Euro, Aufschlag, Umsatzsteuersatz und das Datum der letzten
+Änderung. EK und Aufschlag sieht nur, wer das Recht an
 Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Auswahl** zeigt
 auch entfallene Positionen, der Filter **Verkaufspreis** findet manuelle
 Preise und Positionen ohne Preis.

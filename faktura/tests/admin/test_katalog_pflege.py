@@ -51,6 +51,13 @@ def _bezeichnungen(antwort):
     return {p.bezeichnung for p in antwort.context['cl'].result_list}
 
 
+def _betroffene(seite):
+    """Bezeichnungen auf der Bestätigungsseite einer Aktion."""
+    stelle = [titel for titel, _ in seite.context['spalten']].index(
+        'Bezeichnung')
+    return {zeile[stelle][0] for zeile in seite.context['zeilen']}
+
+
 class TestRechtAnEinkaufspreisen:
 
     def test_nur_die_projektleitung_erhaelt_es(self, db):
@@ -202,7 +209,7 @@ class TestLoeschen:
         seite = _aktion(leitung, 'delete_selected', [artikel['berechnet']],
                         f'?lieferant={lieferant.pk}', **angaben)
         assert seite.context['filter'] == [f'Lieferant: {lieferant.name}']
-        assert {z[3] for z in seite.context['zeilen']} == {'Balken', 'Latte'}
+        assert _betroffene(seite) == {'Balken', 'Latte'}
         assert Katalogposition.objects.count() == 3
 
         _aktion(leitung, 'delete_selected', [artikel['berechnet']],
@@ -220,14 +227,14 @@ class TestLoeschen:
             leistung=artikel['eigen'], menge=D('1'),
             benutzer=django_user_model.objects.first())
         seite = _aktion(leitung, 'delete_selected', artikel.values())
-        assert {z[3] for z in seite.context['zeilen']} == {'Balken', 'Latte'}
+        assert _betroffene(seite) == {'Balken', 'Latte'}
         _aktion(leitung, 'delete_selected', artikel.values(), bestaetigt='ja')
         assert [p.bezeichnung for p in Katalogposition.objects.all()] == [
             'Beratung']
 
     def test_ohne_einkaufspreise_fuer_das_buero(self, buero, artikel):
         seite = _aktion(buero, 'als_entfallen_markieren', artikel.values())
-        assert 'EK netto' not in seite.context['spalten']
+        assert '77,12' not in seite.content.decode()
 
 
 def test_die_katalogsuche_laesst_entfallene_aus(buero, artikel):

@@ -26,6 +26,7 @@ from unfold.contrib.import_export.forms import (
     SelectableFieldsExportForm,
 )
 from unfold.decorators import action as unfold_action
+from unfold.decorators import display
 
 from core import erweiterungen
 from core.adminhilfen import WEITERE, Kopfleiste, weitere
@@ -906,10 +907,11 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
 
     EINKAUFSFELDER = ('einkaufspreis', 'aufschlag')
 
-    list_display = ['nummer', 'bezeichnung', 'lieferant_name', 'artikelnummer',
+    empty_value_display = ''
+    list_display = ['nr', 'bezeichnung', 'lieferant_name', 'artikelnummer',
                     'einheit_text', 'ek', 'aufschlag_text', 'preis', 'satz',
-                    'aktualisiert_am']
-    list_display_links = ['nummer', 'bezeichnung']
+                    'aktualisiert']
+    list_display_links = ['nr', 'bezeichnung']
     list_select_related = ['lieferant']
     list_filter = [EntfallenFilter, LieferantFilter, PreisFilter,
                    SteuersatzFilter, ErfassungsartFilter, 'kontierbar']
@@ -955,22 +957,28 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             kwargs['widget'] = MengeWidget
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
+    # Kurze Überschriften und die Währung nur dort, weil die Liste sonst
+    # breiter als der Bildschirm wird.
+    @admin.display(description='Nr.', ordering='nummer')
+    def nr(self, position):
+        return position.nummer or ''
+
     @admin.display(description='Lieferant', ordering='lieferant__name')
     def lieferant_name(self, position):
         return position.lieferant.name if position.lieferant_id else ''
 
-    @admin.display(description='Artikelnummer', ordering='fremdschluessel')
+    @admin.display(description='Art.-Nr.', ordering='fremdschluessel')
     def artikelnummer(self, position):
         return ' '.join(filter(None, [position.fremdschluessel,
                                       position.verpackungseinheit]))
 
-    @admin.display(description='EK netto', ordering='einkaufspreis')
+    @display(description='EK €', ordering='einkaufspreis',
+             formatting='price')
     def ek(self, position):
-        # Geschütztes Leerzeichen, weil die Spalte schmal ist.
-        return formate.einkaufspreis(position.einkaufspreis).replace(
-            ' ', '\N{NO-BREAK SPACE}')
+        return formate.einkaufspreis_zahl(position.einkaufspreis)
 
-    @admin.display(description='Aufschlag', ordering='aufschlag')
+    @display(description='Aufschlag', ordering='aufschlag',
+             formatting='price')
     def aufschlag_text(self, position):
         return formate.prozent(position.aufschlag)
 
@@ -978,19 +986,28 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
     def einheit_text(self, position):
         return position.einheit_anzeige
 
-    @admin.display(description='VK netto', ordering='einzelpreis')
+    @display(description='VK €', ordering='einzelpreis',
+             formatting='price')
     def preis(self, position):
-        """Geltender Preis; „manuell“, wo er eine Berechnung überschreibt."""
-        text = formate.geld_mit_waehrung(position.einzelpreis).replace(
-            ' ', '\N{NO-BREAK SPACE}')
+        """Geltender Preis; „manuell“, wo er eine Berechnung überschreibt,
+        vor dem Betrag, damit die Beträge bündig stehen."""
+        text = formate.geld(position.einzelpreis)
         if (position.fester_preis is not None
                 and position.einkaufspreis is not None):
-            return f'{text} manuell'
+            return f'manuell {text}'
         return text
 
-    @admin.display(description='VK netto', ordering='einzelpreis')
+    @display(description='VK €', ordering='einzelpreis',
+             formatting='price')
     def preis_ohne_herkunft(self, position):
-        return formate.geld_mit_waehrung(position.einzelpreis)
+        return formate.geld(position.einzelpreis)
+
+    @admin.display(description='Aktualisiert', ordering='aktualisiert_am')
+    def aktualisiert(self, position):
+        """Nur das Datum; die Uhrzeit steht in der Maske."""
+        if position.aktualisiert_am is None:
+            return ''
+        return f'{timezone.localtime(position.aktualisiert_am):%d.%m.%Y}'
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         # ``geltender_preis`` erhält als Readonly-Feld keinen Request.
@@ -1003,7 +1020,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         """Preis nach R-199, mit dem Recht an Einkaufspreisen auch seine
         Herkunft."""
         if position.pk is None:
-            return '-'
+            return ''
         if position.einzelpreis is None:
             return 'Kein Preis'
         betrag = formate.euro(position.einzelpreis)
@@ -1150,24 +1167,21 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                       for wahl in filter_.choices(liste) if wahl['selected']]
         return texte
 
-    def _tabelle(self, request, positionen) -> tuple[list[str], list[list]]:
-        """Spalten und höchstens ``VORSCHAUZEILEN`` Zeilen für die
-        Bestätigung einer Aktion."""
-        spalten = [
-            ('Eigene Nummer', lambda p: p.nummer or ''),
-            ('Lieferant', self.lieferant_name),
-            ('Artikelnummer', self.artikelnummer),
-            ('Bezeichnung', lambda p: p.bezeichnung),
-            ('Einheit', self.einheit_text)]
-        if self.darf_einkaufspreise(request):
-            spalten += [('EK netto', self.ek),
-                        ('Aufschlag', self.aufschlag_text),
-                        ('VK netto', self.preis)]
-        else:
-            spalten.append(('VK netto', self.preis_ohne_herkunft))
-        spalten.append(('Notizen', lambda p: p.notiz))
-        return ([titel for titel, _ in spalten],
-                [[wert(p) for _, wert in spalten]
+    def _tabelle(self, request, positionen) -> tuple[list, list]:
+        """Spalten der Liste und höchstens ``VORSCHAUZEILEN`` Zeilen für die
+        Bestätigung einer Aktion, je Zelle Text und „rechtsbündig“."""
+        spalten = []
+        for name in self.get_list_display(request):
+            if name == 'bezeichnung':
+                spalten.append(('Bezeichnung', False,
+                                lambda p: p.bezeichnung))
+            elif name not in ('aktualisiert', 'entfallen_am'):
+                spalte = getattr(self, name)
+                spalten.append((
+                    spalte.short_description,
+                    getattr(spalte, 'formatting', None) == 'price', spalte))
+        return ([(titel, rechts) for titel, rechts, _ in spalten],
+                [[(wert(p), rechts) for _, rechts, wert in spalten]
                  for p in positionen.select_related('lieferant')
                  [:VORSCHAUZEILEN]])
 
@@ -1283,7 +1297,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             aktion='delete_selected', knopf='Löschen', hinweise=hinweise,
             loeschen=True)
 
-    @admin.display(description='Steuersatz', ordering='steuersatz')
+    @display(description='USt.', ordering='steuersatz', formatting='price')
     def satz(self, position):
         return formate.prozent(position.steuersatz)
 

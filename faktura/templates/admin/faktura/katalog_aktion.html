@@ -48,14 +48,14 @@
   <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
     <table class="border-spacing-none border-separate w-full">
       <thead class="text-important whitespace-nowrap">
-        <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
-          {% for spalte in spalten %}<th>{{ spalte }}</th>{% endfor %}
+        <tr class="*:font-semibold *:px-3 *:py-2">
+          {% for spalte, rechts in spalten %}<th class="{% if rechts %}text-right{% else %}text-left{% endif %}">{{ spalte }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for zeile in zeilen %}
-          <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
-            {% for wert in zeile %}<td>{{ wert }}</td>{% endfor %}
+          <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:dark:border-base-800">
+            {% for wert, rechts in zeile %}<td class="{% if rechts %}text-right whitespace-nowrap{% else %}text-left{% endif %}"{% if rechts %} style="font-variant-numeric: tabular-nums"{% endif %}>{{ wert }}</td>{% endfor %}
           </tr>
         {% endfor %}
       </tbody>
