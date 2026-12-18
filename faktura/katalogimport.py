@@ -37,9 +37,10 @@ from .ressourcen import wahrheit
 #: Spaltennamen älterer Dateien.
 ALTE_SPALTEN = {'fremdschluessel': 'artikelnummer', 'einzelpreis': 'fester_vk'}
 
-#: Über diesem Anteil entfallender Artikel ist eine Bestätigung nötig, weil
-#: dann eher die falsche Datei oder der falsche Lieferant gewählt ist.
-NACHFRAGE_AB = Decimal('0.2')
+#: Über diesem Anteil entfallender Artikel hebt die Vorschau die Zahl der
+#: wiedererkannten hervor, weil dann eher die falsche Datei oder der falsche
+#: Lieferant gewählt ist.
+VIELE_ENTFALLEN_AB = Decimal('0.2')
 
 
 class ImportAbgelehnt(ValueError):
@@ -166,9 +167,10 @@ class Uebersicht:
     einheiten: list[str] = field(default_factory=list)
 
     @property
-    def nachfrage(self) -> bool:
+    def viele_entfallen(self) -> bool:
+        """Hinweis auf eine falsche Datei oder den falschen Lieferanten."""
         return bool(self.entfallen) and (
-            len(self.entfallen) > NACHFRAGE_AB * self.bisher)
+            len(self.entfallen) > VIELE_ENTFALLEN_AB * self.bisher)
 
 
 class Zeilenvergleich:
@@ -692,11 +694,11 @@ class ArtikelResource(KatalogpositionResource):
         uebersicht.entfallen_werte = [
             [*self.vorschau_werte(p), p.notiz]
             for p in uebersicht.entfallen[:VORSCHAUZEILEN]]
-        if (uebersicht.nachfrage and not self.entfall_bestaetigt
+        if (uebersicht.entfallen and not self.entfall_bestaetigt
                 and not kwargs.get('dry_run')):
             raise ImportAbgelehnt(
                 f'{len(fehlend)} von {uebersicht.bisher} Artikeln würden '
-                f'entfallen. Import bestätigen.')
+                f'gelöscht. Löschen bestätigen.')
         Katalogposition.objects.filter(
             pk__in=[p.pk for p in uebersicht.entfallen]).update(
             entfallen_am=timezone.localdate())

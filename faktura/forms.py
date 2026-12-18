@@ -153,8 +153,9 @@ class KatalogImportBestaetigung(ConfirmImportForm):
         widget=forms.HiddenInput)
     vollstaendig = forms.BooleanField(required=False,
                                       widget=forms.HiddenInput)
-    entfall_bestaetigt = forms.BooleanField(required=False,
-                                            widget=UnfoldBooleanWidget)
+    entfall_bestaetigt = forms.BooleanField(
+        required=False, widget=UnfoldBooleanWidget(
+            {'x-model': 'loeschen', 'required': True}))
 
     def __init__(self, *args, mit_lieferant: bool, **kwargs):
         super().__init__(*args, **kwargs)

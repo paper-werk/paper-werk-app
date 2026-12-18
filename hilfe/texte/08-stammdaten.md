@@ -147,8 +147,9 @@ Leere Dateien mit den Spalten und einer Erklärung stehen unter „Weitere …�
 4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
    den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
    geänderte zuerst. Artikel, die entfallen, stehen darüber mit allen Werten.
-5. **Importieren** übernimmt alle Zeilen. Entfällt mehr als ein Fünftel der
-   Artikel, ist vorher ein Haken zu setzen.
+5. **Importieren** übernimmt alle Zeilen. Entfallen Artikel, ist der Knopf
+   gesperrt, bis „… bestehende Artikel löschen“ angehakt ist. Sollen sie
+   bleiben, über **Andere Datei** zurück und den Haken aus Schritt 3 weglassen.
 
 Ein vorhandener Artikel wird an Lieferant, Artikelnummer und
 Verpackungseinheit erkannt, eine eigene Leistung an der eigenen Nummer, ohne

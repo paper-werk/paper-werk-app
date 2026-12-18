@@ -212,7 +212,7 @@ class TestEntfallen:
         assert Katalogposition.objects.auswaehlbar().count() == 10
 
         zahlen = _ok(_einlesen(lieferant, *self._zeilen(zehn[1:]),
-                               vollstaendig=True))
+                               vollstaendig=True, entfall_bestaetigt=True))
         zehn[0].refresh_from_db()
         assert zehn[0].entfallen_am == timezone.localdate()
         assert zahlen.entfallen == [zehn[0]]
@@ -226,7 +226,8 @@ class TestEntfallen:
         for artikel, tag in ((zehn[0], frueher), (zehn[1], spaeter)):
             Katalogposition.objects.filter(pk=artikel.pk).update(
                 entfallen_am=tag)
-        _ok(_einlesen(lieferant, *self._zeilen(zehn[2:]), vollstaendig=True))
+        _ok(_einlesen(lieferant, *self._zeilen(zehn[2:]), vollstaendig=True,
+                      entfall_bestaetigt=True))
         zehn[0].refresh_from_db()
         zehn[1].refresh_from_db()
         assert (zehn[0].entfallen_am, zehn[1].entfallen_am) == (frueher, heute)
@@ -245,18 +246,18 @@ class TestEntfallen:
         ohne.refresh_from_db()
         assert ohne.entfallen_am is None
 
-    @pytest.mark.parametrize('fehlend, nachfrage', [(2, False), (3, True)])
-    def test_nachfrage_ueber_einem_fuenftel(self, lieferant, zehn, fehlend,
-                                            nachfrage):
+    @pytest.mark.parametrize('fehlend, viele', [(1, False), (2, False),
+                                                (3, True)])
+    def test_loeschen_ist_zu_bestaetigen(self, lieferant, zehn, fehlend,
+                                         viele):
         zeilen = self._zeilen(zehn[fehlend:])
         vorschau = _einlesen(lieferant, *zeilen, vollstaendig=True,
                              dry_run=True)
-        assert _ok(vorschau).nachfrage is nachfrage
+        assert _ok(vorschau).viele_entfallen is viele
 
         ergebnis = _einlesen(lieferant, *zeilen, vollstaendig=True)
-        assert ergebnis.has_errors() is nachfrage
-        assert Katalogposition.objects.auswaehlbar().count() == (
-            10 if nachfrage else 10 - fehlend)
+        assert ergebnis.has_errors()
+        assert Katalogposition.objects.auswaehlbar().count() == 10
 
         _ok(_einlesen(lieferant, *zeilen, vollstaendig=True,
                       entfall_bestaetigt=True))
@@ -439,7 +440,7 @@ class TestMaske:
             leitung, _datei(('1', 'Neuer Name', 'Stk', 11),
                             ('5', 'Neu', 'Stk', 7)),
             lieferant=lieferant.pk, vollstaendig='on')
-        assert vorschau.context['result'].uebersicht.nachfrage
+        assert vorschau.context['result'].uebersicht.entfallen
         zeilen = [' '.join(z.diff) for z in vorschau.context['result'].rows]
         assert '12,00 EUR' in zeilen[0] and '13,20 EUR' in zeilen[0]
         assert 'Stk' in zeilen[1] and '8,40 EUR' in zeilen[1]
