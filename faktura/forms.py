@@ -22,6 +22,9 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
+from import_export.forms import ConfirmImportForm
+from unfold.contrib.import_export.forms import ImportForm
 from unfold.widgets import (
     UnfoldAdminDecimalFieldWidget,
     UnfoldAdminEmailInputWidget,
@@ -107,6 +110,76 @@ class KatalogpositionForm(forms.ModelForm):
             # inzwischen verloren hat.
             self.fields['lieferant'].queryset = Kontakt.objects.filter(
                 Q(ist_lieferant=True) | Q(pk=self.instance.lieferant_id))
+
+
+class KatalogImportForm(ImportForm):
+    """Erste Maske von „Artikel importieren“. ``mit_lieferant`` ist das Recht
+    an Einkaufspreisen; ohne es bleiben nur eigene Leistungen."""
+
+    lieferant = forms.ModelChoiceField(
+        label='Lieferant', queryset=Kontakt.objects.none(), required=False,
+        empty_label='Ohne, eigene Leistungen', widget=UnfoldAdminSelectWidget)
+    gueltig_ab = forms.DateField(
+        label='Gültig ab', required=False, widget=UnfoldAdminSingleDateWidget,
+        help_text='Datum der Preisliste. Künftige Listen werden abgelehnt, '
+                  'weil die Preise sofort gelten.')
+    vollstaendig = forms.BooleanField(
+        label='Liste ist vollständig', required=False,
+        widget=UnfoldBooleanWidget,
+        help_text='Artikel des Lieferanten, die in der Datei fehlen, '
+                  'entfallen.')
+
+    field_order = ['lieferant', 'import_file', 'format', 'gueltig_ab',
+                   'vollstaendig']
+
+    def __init__(self, *args, mit_lieferant: bool, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Das Format wählt ein Skript nach der Dateiendung.
+        formate_ = self.fields['format']
+        formate_.choices = [(wert, text if wert else 'Nach Dateiendung')
+                            for wert, text in formate_.choices]
+        if mit_lieferant:
+            self.fields['lieferant'].queryset = waehlbare_lieferanten()
+        else:
+            for name in ('lieferant', 'gueltig_ab', 'vollstaendig'):
+                del self.fields[name]
+
+    def clean_gueltig_ab(self):
+        tag = self.cleaned_data['gueltig_ab']
+        if tag and tag > timezone.localdate():
+            raise ValidationError(
+                f'Die Liste gilt erst ab {tag:%d.%m.%Y}. An diesem Tag '
+                f'importieren.')
+        return tag
+
+    def clean(self):
+        daten = super().clean()
+        if (not daten.get('lieferant') and 'lieferant' not in self.errors
+                and (daten.get('vollstaendig') or daten.get('gueltig_ab'))):
+            self.add_error('lieferant', 'Lieferant wählen.')
+        return daten
+
+
+class KatalogImportBestaetigung(ConfirmImportForm):
+    """Trägt die Angaben der ersten Maske durch die Vorschau."""
+
+    lieferant = forms.ModelChoiceField(
+        queryset=Kontakt.objects.none(), required=False,
+        widget=forms.HiddenInput)
+    vollstaendig = forms.BooleanField(required=False,
+                                      widget=forms.HiddenInput)
+    entfall_bestaetigt = forms.BooleanField(required=False,
+                                            widget=UnfoldBooleanWidget)
+
+    def __init__(self, *args, mit_lieferant: bool, **kwargs):
+        super().__init__(*args, **kwargs)
+        if mit_lieferant:
+            self.fields['lieferant'].queryset = waehlbare_lieferanten()
+
+
+def waehlbare_lieferanten():
+    return Kontakt.objects.filter(ist_lieferant=True, aktiv=True).order_by(
+        'name')
 
 
 class AufschlagSetzenForm(forms.Form):

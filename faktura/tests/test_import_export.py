@@ -14,6 +14,7 @@ import tablib
 from django.urls import reverse
 from import_export.formats import base_formats
 
+from faktura.katalogimport import KatalogpositionResource
 from faktura.models import (
     Katalogposition,
     Kontakt,
@@ -21,7 +22,6 @@ from faktura.models import (
     Projekt,
 )
 from faktura.ressourcen import (
-    KatalogpositionResource,
     KontaktResource,
     ProjektResource,
 )
@@ -34,8 +34,9 @@ SPALTEN = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'einzelpreis',
            'steuersatz', 'art', 'kontierbar']
 
 #: Spalten des Exports.
-EXPORT = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'einzelpreis',
-          'steuersatz', 'kontierbar', 'fremdschluessel']
+EXPORT = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'lieferant',
+          'artikelnummer', 'verpackungseinheit', 'einkaufspreis', 'aufschlag',
+          'fester_vk', 'geltender_vk', 'steuersatz', 'kontierbar']
 
 
 def _tabelle(*zeilen) -> tablib.Dataset:
@@ -257,7 +258,7 @@ class TestWasHinausgeht:
         datei = base_formats.CSV().export_data(KatalogpositionResource().export())
 
         zeile = base_formats.CSV().create_dataset(datei).dict[0]
-        assert Decimal(zeile['einzelpreis'].replace(',', '.')) == Decimal('-50.00')
+        assert Decimal(zeile['fester_vk'].replace(',', '.')) == Decimal('-50.00')
 
     def test_und_er_laesst_sich_wieder_einlesen(self, db):
         """Ein Export lässt sich nach Änderung wieder importieren."""

@@ -1,8 +1,8 @@
-"""Import und Export als Tabelle: Leistungskatalog, Kunden, Projekte.
+"""Import und Export als Tabelle: Kunden und Projekte.
 
-Für vorhandene Kataloge und Kundenlisten (Excel, Altsystem) und
-Preisänderungen in größerer Zahl. Ob eine Zeile neu oder vorhanden ist,
-bestimmt je Tabelle ``import_id_fields``.
+Für vorhandene Listen (Excel, Altsystem). Ob eine Zeile neu oder vorhanden
+ist, bestimmt je Tabelle ``import_id_fields``. Der Leistungskatalog steht in
+``katalogimport.py``.
 
 Belege und Fremdleistungen sind ausgenommen, weil sie an Nummernkreisen und
 Festschreibung hängen. Erfasste Stunden nur als neue Zeilen, siehe
@@ -15,22 +15,17 @@ from django.core.exceptions import ObjectDoesNotExist
 from import_export import fields, resources, widgets
 
 from .models import (
-    STEUERFREI,
-    Katalogposition,
     Kontakt,
     Projekt,
-    Steuersatz,
 )
-from .models import einheit as einheit_tabelle
-from .models import steuersatz as steuersatz_tabelle
 
 
 class KommaDezimalWidget(widgets.DecimalWidget):
     """Parst "85,00" wie "85.00", für Dateien aus einer deutschen
     Tabellenkalkulation.
 
-    Tausenderpunkte werden nur bei eindeutigem Format erkannt: "1.250,00"
-    ist eindeutig, "1.250" nicht und wird als ungültig gemeldet.
+    Tausenderpunkte werden nur mit Dezimalkomma erkannt: "1.250,00" ist
+    1250, "1.250" ist 1,25.
     """
 
     def clean(self, value, row=None, **kwargs):
@@ -68,83 +63,12 @@ class KundenWidget(widgets.ForeignKeyWidget):
             ) from None
 
 
-class KatalogpositionResource(resources.ModelResource):
-    """Leistungskatalog als Tabelle.
-
-    Zuordnung über die Artikelnummer, ohne Nummer über die Bezeichnung.
-    Verworfen: die Datenbank-ID, die in fremden Preislisten fehlt; ein
-    zweiter Import verdoppelte den Katalog.
-    """
-
-    class Meta:
-        model = Katalogposition
-        import_id_fields = ('nummer', 'bezeichnung')
-        fields = ('nummer', 'bezeichnung', 'langtext', 'einheit',
-                  'einzelpreis', 'steuersatz', 'kontierbar',
-                  'fremdschluessel')
-        export_order = fields
-        # Zeigt bei Preisänderungen die Zahl geänderter und unveränderter
-        # Zeilen.
-        skip_unchanged = True
-        report_skipped = True
-        # Prüft die Einheit gegen die Tabelle (`einheit.pruefen`).
-        clean_model_instances = True
-
-    nummer = fields.Field(
-        column_name='nummer',
-        attribute='nummer',
-        widget=LeerIstNichtsWidget(),
-    )
-
-    einzelpreis = fields.Field(
-        column_name='einzelpreis',
-        attribute='fester_preis',
-        widget=KommaDezimalWidget(),
-    )
-
-    def dehydrate_einheit(self, position) -> str:
-        """Der Anzeigetext, weil die Tabelle von Menschen gelesen wird; der
-        Import erkennt ihn wieder (``einheit.code_zum_text``)."""
-        return position.einheit_anzeige
-
-    def before_import_row(self, row, **kwargs):
-        """Parst Steuersatz und Einheit auch als Text ("19 %", "Std") und
-        "kontierbar" als Ja/Nein. Eine Spalte ``art`` älterer Exporte wird
-        ignoriert, weil die Erfassungsart an der Einheit hängt."""
-        if 'steuersatz' in row:
-            row['steuersatz'] = self._steuersatz(row['steuersatz'])
-        if 'einheit' in row:
-            # Nicht Erkanntes bleibt und schlägt bei der Validierung fehl.
-            row['einheit'] = (einheit_tabelle.code_zum_text(str(row['einheit'] or ''))
-                              or row['einheit'])
-        if 'kontierbar' in row:
-            row['kontierbar'] = self._wahrheit(row['kontierbar'])
-
-    @staticmethod
-    def _steuersatz(wert) -> str:
-        """Parst "19 %", "19", "19,00" und "voll" als denselben Satz. Zahlen
-        mit Komma oder Punkt (Excel verwendet das Trennzeichen des Systems);
-        Wörter werden mit der Bezeichnung in ``Steuersatz`` verglichen.
-        "voll" ist die Vorgabe, "frei" 0 %, leer die Vorgabe. Nicht Erkanntes
-        bleibt unverändert und schlägt bei der Validierung der Zeile fehl."""
-        text = str(wert or '').strip().lower().replace('%', '').strip()
-        if not text or text == 'voll':
-            return steuersatz_tabelle.vorgabe()
-        if text == 'frei':
-            return STEUERFREI
-        try:
-            return steuersatz_tabelle.als_wert(text.replace(',', '.'))
-        except InvalidOperation:
-            pass
-        treffer = Steuersatz.objects.filter(bezeichnung__iexact=text).first()
-        return treffer.wert if treffer else wert
-
-    @staticmethod
-    def _wahrheit(wert) -> bool:
-        if isinstance(wert, bool):
-            return wert
-        return str(wert or '').strip().lower() in {
-            'ja', 'j', 'true', 'wahr', '1', 'x', 'y', 'yes'}
+def wahrheit(wert) -> bool:
+    """Parst Ja/Nein wie True/False, das Format von Excel."""
+    if isinstance(wert, bool):
+        return wert
+    return str(wert or '').strip().lower() in {
+        'ja', 'j', 'true', 'wahr', '1', 'x', 'y', 'yes'}
 
 
 # ── Kunden und Projekte ──────────────────────────────────────────────────
@@ -269,5 +193,4 @@ class ProjektResource(resources.ModelResource):
     def before_import_row(self, row, **kwargs):
         """Parst Ja/Nein wie True/False, das Format von Excel."""
         if 'abgeschlossen' in row:
-            row['abgeschlossen'] = KatalogpositionResource._wahrheit(
-                row['abgeschlossen'])
+            row['abgeschlossen'] = wahrheit(row['abgeschlossen'])

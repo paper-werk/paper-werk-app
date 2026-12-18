@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from faktura import services
 from faktura.forms import BelegpositionForm, KatalogpositionForm, NachlassForm
+from faktura.katalogimport import KatalogpositionResource
 from faktura.models import (
     STEUERFREI,
     Belegposition,
@@ -25,7 +26,6 @@ from faktura.models import (
     Steuersatz,
 )
 from faktura.models import steuersatz as steuersatz_tabelle
-from faktura.ressourcen import KatalogpositionResource
 from faktura.tests.test_gleichzeitig import formulardaten, gesichert
 
 pytestmark = pytest.mark.django_db

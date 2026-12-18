@@ -1,0 +1,108 @@
+{% extends "admin/import_export/import.html" %}
+{% load admin_urls static unfold %}
+
+{% comment %} „Artikel importieren“: Maske, danach Vorschau mit Bestätigung
+   (``KatalogpositionAdmin.import_action``, ``katalogimport.Uebersicht``). {% endcomment %}
+
+{% block extrahead %}
+  {# Für den Kalender am Feld „Gültig ab“. #}
+  <script src="{% static "admin/js/core.js" %}"></script>
+  {{ block.super }}
+{% endblock %}
+
+{% block content %}
+{% if confirm_form %}
+  <form action="{% url opts|admin_urlname:"process_import" %}" method="post">{% csrf_token %}
+    {% for feld in confirm_form.hidden_fields %}{{ feld }}{% endfor %}
+    {% for fehler in confirm_form.errors.values %}
+      {% include "unfold/helpers/messages/error.html" with error=fehler %}
+    {% endfor %}
+
+    {% with zahlen=result.uebersicht %}{% if zahlen %}
+      <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+        {{ zahlen.neu }} neu, {{ zahlen.geaendert }} geändert, {{ zahlen.unveraendert }} unverändert{% if zahlen.entfallen %}, {{ zahlen.entfallen|length }} entfallen{% endif %}
+      </div>
+      <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+        {% if form.cleaned_data.lieferant %}<li>Lieferant: {{ form.cleaned_data.lieferant.name }}</li>{% endif %}
+        {% if zahlen.bisher %}<li>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
+        {% if zahlen.wieder_auswaehlbar %}<li>{{ zahlen.wieder_auswaehlbar }} entfallene wieder auswählbar</li>{% endif %}
+      </ul>
+
+      {% if zahlen.entfallen %}
+        <details class="border border-base-200 mb-6 px-3 py-2 rounded-default text-sm dark:border-base-800"{% if zahlen.nachfrage %} open{% endif %}>
+          <summary class="cursor-pointer font-semibold">Entfallene Artikel</summary>
+          <ul class="max-h-64 mt-2 overflow-auto">
+            {% for artikel in zahlen.entfallen %}
+              <li>{{ artikel.fremdschluessel }} {{ artikel.verpackungseinheit }} {{ artikel.bezeichnung }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+
+      {% if zahlen.nachfrage %}
+        <label class="flex gap-3 items-center mb-6 text-sm">
+          <input type="checkbox" name="entfall_bestaetigt" required>
+          <span>{{ zahlen.entfallen|length }} von {{ zahlen.bisher }} Artikeln entfallen. Datei und Lieferant sind richtig.</span>
+        </label>
+      {% endif %}
+    {% endif %}{% endwith %}
+
+    <div class="flex gap-3 justify-end mb-6">
+      {% url opts|admin_urlname:"import" as zurueck %}
+      {% component "unfold/components/button.html" with href=zurueck variant="default" %}Andere Datei{% endcomponent %}
+      {% component "unfold/components/button.html" with submit=1 %}Importieren{% endcomponent %}
+    </div>
+  </form>
+{% else %}
+  {% if mit_lieferant and firma_ohne_aufschlag %}
+    <div class="bg-orange-100 leading-[18px] mb-6 px-3 py-2.5 rounded-default text-orange-700 dark:bg-orange-500/20 dark:text-orange-400">
+      Kein Standardaufschlag. Neue Artikel ohne Aufschlag haben VK = EK.
+      <a class="font-semibold underline" href="{% url "admin:faktura_firma_change" firma_ohne_aufschlag.pk %}">Standardaufschlag eintragen</a>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <fieldset class="border border-base-200 mb-8 rounded-default p-3 shadow-xs dark:border-base-800">
+      <div class="flex flex-col gap-3 mb-3 *:mb-0">
+        {% for field in form.visible_fields %}
+          {% include "unfold/helpers/field.html" with field=field %}
+        {% endfor %}
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+      </div>
+      <div class="border-t border-base-200 flex gap-4 items-center justify-end -mx-3 pt-3 px-3 text-sm dark:border-base-800">
+        <span class="mr-auto">
+          Vorlage:
+          {% if mit_lieferant %}<a class="text-primary-600 underline dark:text-primary-500" href="{% url "admin:faktura_katalogposition_vorlage" "artikel" %}">Artikel</a>,{% endif %}
+          <a class="text-primary-600 underline dark:text-primary-500" href="{% url "admin:faktura_katalogposition_vorlage" "eigene" %}">eigene Leistungen</a>
+        </span>
+        {% component "unfold/components/button.html" with submit=1 %}Vorschau{% endcomponent %}
+      </div>
+    </fieldset>
+  </form>
+{% endif %}
+
+{% if result.has_errors %}
+  {% include "admin/import_export/import_errors.html" %}
+{% elif result.has_validation_errors %}
+  {% include "admin/import_export/import_validation.html" %}
+{% elif result %}
+  <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
+    <table class="import-preview-table border-spacing-none border-separate w-full">
+      <thead class="text-important whitespace-nowrap">
+        <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
+          <th></th>
+          {% for spalte in result.diff_headers %}<th>{{ spalte }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for zeile in result.valid_rows %}
+          <tr class="data-row {{ zeile.import_type }} *:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
+            <td>{% if zeile.import_type == 'new' %}{% include "unfold/helpers/label.html" with text="Neu" variant="success" %}{% elif zeile.import_type == 'update' %}{% include "unfold/helpers/label.html" with text="Geändert" variant="info" %}{% else %}Unverändert{% endif %}</td>
+            {% for wert in zeile.diff %}<td>{{ wert }}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

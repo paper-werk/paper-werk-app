@@ -12,7 +12,7 @@ from django.contrib.admin.views.main import SEARCH_VAR
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Case, Count, Q, Value, When
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
@@ -36,11 +36,20 @@ from .. import formate
 from ..forms import (
     AdresseFormSet,
     AufschlagSetzenForm,
+    KatalogImportBestaetigung,
+    KatalogImportForm,
     KatalogpositionForm,
     KontaktwegFormSet,
     MengeWidget,
     ProzentWidget,
     StandardZeileForm,
+)
+from ..katalogimport import (
+    VORLAGEN,
+    ArtikelResource,
+    KatalogOhneEinkaufspreiseResource,
+    KatalogpositionResource,
+    vorlage,
 )
 from ..models import (
     Abzugsgrundlage,
@@ -61,7 +70,6 @@ from ..models import (
 from ..models import einheit as einheit_tabelle
 from ..models.katalog import RECHT_EINKAUFSPREISE
 from ..ressourcen import (
-    KatalogpositionResource,
     KontaktResource,
     ProjektResource,
 )
@@ -885,8 +893,10 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
     """
 
     form = KatalogpositionForm
-    resource_classes = [KatalogpositionResource]
-    import_form_class = ImportForm
+    import_form_class = KatalogImportForm
+    confirm_form_class = KatalogImportBestaetigung
+    import_template_name = 'admin/faktura/katalog_import.html'
+    import_export_change_list_template = 'admin/faktura/katalog_liste.html'
     # Wählbare Spalten, damit eine Preisliste ohne interne Felder exportiert
     # werden kann.
     export_form_class = SelectableFieldsExportForm
@@ -967,7 +977,8 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
     @admin.display(description='VK netto', ordering='einzelpreis')
     def preis(self, position):
         """Geltender Preis; „fest“, wo er eine Berechnung überschreibt."""
-        text = formate.geld_mit_waehrung(position.einzelpreis)
+        text = formate.geld_mit_waehrung(position.einzelpreis).replace(
+            ' ', '\N{NO-BREAK SPACE}')
         if (position.fester_preis is not None
                 and position.einkaufspreis is not None):
             return f'{text} fest'
@@ -1001,6 +1012,96 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         if position.aufschlag is None:
             return f'{betrag} (EK)'
         return f'{betrag} (EK + {formate.prozent(position.aufschlag)})'
+
+    # ── Import und Export (``katalogimport.py``) ──────────────────────────
+
+    def get_resource_classes(self, request):
+        return [KatalogpositionResource if self.darf_einkaufspreise(request)
+                else KatalogOhneEinkaufspreiseResource]
+
+    def choose_import_resource_class(self, form, request):
+        if form.cleaned_data.get('lieferant'):
+            return ArtikelResource
+        return super().choose_import_resource_class(form, request)
+
+    def get_import_resource_kwargs(self, request, **kwargs):
+        angaben = getattr(kwargs.get('form'), 'cleaned_data', {})
+        if not angaben.get('lieferant'):
+            return {}
+        return {name: angaben.get(name) for name in (
+            'lieferant', 'vollstaendig', 'entfall_bestaetigt')}
+
+    def get_import_form_kwargs(self, request):
+        return {**super().get_import_form_kwargs(request),
+                'mit_lieferant': self.darf_einkaufspreise(request)}
+
+    def get_confirm_form_kwargs(self, request, import_form=None):
+        return {**super().get_confirm_form_kwargs(request, import_form),
+                'mit_lieferant': self.darf_einkaufspreise(request)}
+
+    def get_confirm_form_initial(self, request, import_form):
+        initial = super().get_confirm_form_initial(request, import_form)
+        if import_form is not None:
+            for name in ('lieferant', 'vollstaendig'):
+                initial[name] = import_form.cleaned_data.get(name)
+        return initial
+
+    def import_action(self, request, **kwargs):
+        antwort = super().import_action(request, **kwargs)
+        firma = Firma.aktuelle()
+        antwort.context_data.update({
+            'title': 'Artikel importieren',
+            'mit_lieferant': self.darf_einkaufspreise(request),
+            'firma_ohne_aufschlag': (
+                firma if firma and firma.aufschlag_vorgabe is None else None),
+        })
+        return antwort
+
+    def process_dataset(self, dataset, form, request, **kwargs):
+        return super().process_dataset(
+            dataset, form, request, rollback_on_validation_errors=True,
+            **kwargs)
+
+    def process_result(self, result, request):
+        """Fehler trotz geprüfter Vorschau, etwa weil der Katalog inzwischen
+        geändert wurde. Übernommen ist dann nichts."""
+        if result.has_errors() or result.has_validation_errors():
+            texte = [str(f.error) for f in result.base_errors]
+            texte += [f'Zeile {z.number}: {" ".join(z.error.messages)}'
+                      for z in result.invalid_rows[:3]]
+            self.message_user(
+                request, 'Nicht importiert. ' + ' '.join(texte)
+                         + ' Datei erneut hochladen.', messages.ERROR)
+            return redirect('admin:faktura_katalogposition_import')
+        return super().process_result(result, request)
+
+    def generate_log_entries(self, result, request):
+        super().generate_log_entries(result, request)
+        if entfallen := result.uebersicht.entfallen:
+            LogEntry.objects.log_actions(
+                request.user.pk, entfallen, CHANGE,
+                'Im Import nicht enthalten, entfallen.')
+
+    def add_success_message(self, result, request):
+        zahlen = result.uebersicht
+        teile = [f'{zahlen.neu} neu', f'{zahlen.geaendert} geändert',
+                 f'{zahlen.unveraendert} unverändert']
+        if zahlen.entfallen:
+            teile.append(f'{len(zahlen.entfallen)} entfallen')
+        self.message_user(request, 'Importiert: ' + ', '.join(teile) + '.',
+                          messages.SUCCESS)
+
+    def vorlage(self, request, art):
+        if not self.has_import_permission(request):
+            raise PermissionDenied
+        if art not in VORLAGEN:
+            raise Http404
+        return HttpResponse(
+            vorlage(art), headers={
+                'Content-Type': 'application/vnd.openxmlformats-officedocument'
+                                '.spreadsheetml.sheet',
+                'Content-Disposition':
+                    f'attachment; filename="vorlage-{art}.xlsx"'})
 
     # ── Aktionen ──────────────────────────────────────────────────────────
 
@@ -1101,6 +1202,11 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                 'suche/',
                 self.admin_site.admin_view(self.suche),
                 name='faktura_katalogposition_suche',
+            ),
+            path(
+                'import/vorlage/<str:art>/',
+                self.admin_site.admin_view(self.vorlage),
+                name='faktura_katalogposition_vorlage',
             ),
         ]
         return eigene + super().get_urls()

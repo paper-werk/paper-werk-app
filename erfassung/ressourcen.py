@@ -21,7 +21,7 @@ from django.db.models import Q
 from import_export import fields, resources, widgets
 
 from faktura.models import Belegposition, BelegStatus, BelegTyp, Katalogposition, Projekt
-from faktura.ressourcen import KatalogpositionResource, KommaDezimalWidget
+from faktura.ressourcen import KommaDezimalWidget, wahrheit
 
 from .admin.gemeinsam import RECHT_FREMDE
 from .models import Erfassungszeile
@@ -181,7 +181,7 @@ class ErfassungszeileResource(resources.ModelResource):
         if 'abrechenbar' in row:
             wert = row['abrechenbar']
             row['abrechenbar'] = (True if str(wert or '').strip() == ''
-                                  else KatalogpositionResource._wahrheit(wert))
+                                  else wahrheit(wert))
 
     def import_instance(self, instance, row, **kwargs):
         """Liest die Zeile und prüft die Regeln außerhalb von ``full_clean``.
