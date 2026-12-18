@@ -291,7 +291,7 @@ class TestFehler:
             3: {'bezeichnung'}}
 
     def test_einheiten_der_datei_stehen_zur_auswahl(self, lieferant):
-        zeilen = [('1', 'A', 'Packung', 10), ('2', 'B', 'LM', 10),
+        zeilen = [('1', 'A', 'Paket', 10), ('2', 'B', 'LM', 10),
                   ('3', 'C', 'Stk', 10)]
         zahlen = _ok(_einlesen(lieferant, *zeilen, dry_run=True))
         assert zahlen.einheiten == ['Paket']
@@ -489,24 +489,19 @@ class TestMaske:
         _bestaetigen(leitung, vorschau)
         assert Katalogposition.objects.count() == 2
 
-    def test_kuenftige_liste(self, leitung, lieferant):
-        morgen = timezone.localdate() + timedelta(days=1)
-        antwort = _hochladen(
-            leitung, _datei(('1', 'A', 'Stk', 10)), lieferant=lieferant.pk,
-            gueltig_ab=morgen.strftime('%d.%m.%Y'))
-        assert 'gueltig_ab' in antwort.context['form'].errors
-        assert 'confirm_form' not in antwort.context
-
     def test_vollstaendig_verlangt_den_lieferanten(self, leitung):
         antwort = _hochladen(leitung, _datei(('1', 'A', 'Stk', 10)),
                              vollstaendig='on')
         assert 'lieferant' in antwort.context['form'].errors
 
     def test_vorlagen_enthalten_die_pflichtspalten(self, leitung):
+        seite = leitung.get(reverse(IMPORT)).content.decode()
         for art, klasse in (('artikel', ArtikelResource),
                             ('eigene', KatalogpositionResource)):
-            antwort = leitung.get(reverse(
-                'admin:faktura_katalogposition_vorlage', args=[art]))
+            url = reverse('admin:faktura_katalogposition_vorlage',
+                          args=[art])
+            assert f'href="{url}"' in seite
+            antwort = leitung.get(url)
             blatt = openpyxl.load_workbook(io.BytesIO(antwort.content)).active
             spalten = {zelle.value for zelle in blatt[1]}
             assert set(klasse.PFLICHTSPALTEN) <= spalten

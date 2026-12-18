@@ -145,8 +145,6 @@ SCHREIBWEISEN = {
     'l': 'LTR', 'ltr': 'LTR', 'liter': 'LTR',
     'km': 'KMT',
     'satz': 'SET',
-    'packung': 'XPK', 'pack': 'XPK', 'pck': 'XPK', 'pkg': 'XPK',
-    'pkt': 'XPK',
     'min': 'MIN', 'woche': 'WEE', 'wochen': 'WEE', 'monat': 'MON',
     'monate': 'MON', 'paar': 'PR',
 }

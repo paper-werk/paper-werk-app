@@ -373,7 +373,8 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         code = self._einheiten[text]
         if not code:
             self._fehler['einheit'] = (
-                f'Unbekannte Einheit „{text}“.' if text else 'Einheit fehlt.')
+                f'Unbekannte Einheit „{text}“. Anzeige oder Code aus '
+                f'„Einheiten“ eintragen.' if text else 'Einheit fehlt.')
         return code
 
     @staticmethod
@@ -714,7 +715,7 @@ VORLAGE_ARTIKEL = (
                                   'Packung einen eigenen Preis hat'),
     ('bezeichnung', True, 'Erscheint im Beleg'),
     ('langtext', False, 'Erscheint im Beleg unter der Bezeichnung'),
-    ('einheit', True, 'Text wie „Stk“ oder „m“, oder UN/ECE-Code'),
+    ('einheit', True, 'Anzeige oder Code aus „Einheiten“, etwa „Stk“ oder „m“'),
     ('einkaufspreis', True, 'Netto je Einheit, nach Abzug von Rabatten'),
     ('aufschlag', False, 'Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, '
                          'sonst Standardaufschlag'),
@@ -726,7 +727,7 @@ VORLAGE_EIGENE = (
                       'zugeordnet'),
     ('bezeichnung', True, 'Erscheint im Beleg'),
     ('langtext', False, 'Erscheint im Beleg unter der Bezeichnung'),
-    ('einheit', False, 'Text wie „Std“ oder „m²“, oder UN/ECE-Code'),
+    ('einheit', False, 'Anzeige oder Code aus „Einheiten“, etwa „Std“ oder „m²“'),
     ('fester_vk', False, 'Verkaufspreis netto'),
     ('steuersatz', False, 'Prozent. Leer: Vorgabe'),
     ('kontierbar', False, 'ja oder nein: in der Erfassung wählbar'),

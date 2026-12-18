@@ -22,7 +22,6 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db.models import Q
 from django.urls import reverse
-from django.utils import timezone
 from import_export.forms import ConfirmImportForm
 from unfold.contrib.import_export.forms import ImportForm
 from unfold.widgets import (
@@ -119,18 +118,12 @@ class KatalogImportForm(ImportForm):
     lieferant = forms.ModelChoiceField(
         label='Lieferant', queryset=Kontakt.objects.none(), required=False,
         empty_label='Ohne, eigene Leistungen', widget=UnfoldAdminSelectWidget)
-    gueltig_ab = forms.DateField(
-        label='Gültig ab', required=False, widget=UnfoldAdminSingleDateWidget,
-        help_text='Datum der Preisliste. Künftige Listen werden abgelehnt, '
-                  'weil die Preise sofort gelten.')
     vollstaendig = forms.BooleanField(
-        label='Fehlende Artikel entfallen lassen', required=False,
-        widget=UnfoldBooleanWidget,
-        help_text='Artikel dieses Lieferanten, die nicht in der Datei stehen, '
-                  'sind danach nicht mehr auswählbar.')
+        label='Bestehende Artikel, die in dieser Datei nicht vorhanden sind, '
+              'löschen',
+        required=False, widget=UnfoldBooleanWidget)
 
-    field_order = ['lieferant', 'import_file', 'format', 'gueltig_ab',
-                   'vollstaendig']
+    field_order = ['lieferant', 'import_file', 'format', 'vollstaendig']
 
     def __init__(self, *args, mit_lieferant: bool, **kwargs):
         super().__init__(*args, **kwargs)
@@ -141,21 +134,13 @@ class KatalogImportForm(ImportForm):
         if mit_lieferant:
             self.fields['lieferant'].queryset = waehlbare_lieferanten()
         else:
-            for name in ('lieferant', 'gueltig_ab', 'vollstaendig'):
+            for name in ('lieferant', 'vollstaendig'):
                 del self.fields[name]
-
-    def clean_gueltig_ab(self):
-        tag = self.cleaned_data['gueltig_ab']
-        if tag and tag > timezone.localdate():
-            raise ValidationError(
-                f'Die Liste gilt erst ab {tag:%d.%m.%Y}. An diesem Tag '
-                f'importieren.')
-        return tag
 
     def clean(self):
         daten = super().clean()
         if (not daten.get('lieferant') and 'lieferant' not in self.errors
-                and (daten.get('vollstaendig') or daten.get('gueltig_ab'))):
+                and daten.get('vollstaendig')):
             self.add_error('lieferant', 'Lieferant wählen.')
         return daten
 

@@ -28,7 +28,7 @@ from unfold.contrib.import_export.forms import (
 from unfold.decorators import action as unfold_action
 
 from core import erweiterungen
-from core.adminhilfen import Kopfleiste, weitere
+from core.adminhilfen import WEITERE, Kopfleiste, weitere
 from core.felder import ProzentFeld
 from core.optimistic_locking import VersionAdminMixin
 
@@ -804,7 +804,7 @@ class EinheitAdmin(Kopfleiste, unfold_admin.ModelAdmin):
     list_display = ['code', 'anzeige', 'bezeichnung', 'erfassungsart',
                     'zur_auswahl']
     list_display_links = ['code', 'anzeige']
-    list_filter = [EinheitAuswahlFilter, 'erfassungsart']
+    list_filter = [EinheitAuswahlFilter]
     #: Einheiten ohne Anzeige ans Ende; ``Meta.ordering`` stellt sie vor die
     #: gebräuchlichen.
     ordering = ['-zur_auswahl',
@@ -1057,6 +1057,9 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             'firma_ohne_aufschlag': (
                 firma if firma and firma.aufschlag_vorgabe is None else None),
         })
+        if 'confirm_form' not in antwort.context_data:
+            antwort.context_data['actions_detail'] = [
+                self._menue_vorlagen(request)]
         if result := antwort.context_data.get('result'):
             antwort.context_data.update({
                 'zeilen': vorschau_zeilen(result),
@@ -1065,6 +1068,19 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             })
             del result.invalid_rows[FEHLERZEILEN:]
         return antwort
+
+    def _menue_vorlagen(self, request) -> dict:
+        """„Weitere …“ in der Kopfleiste mit den leeren Dateien."""
+        arten = [('eigene', 'Vorlage Leistungen')]
+        if self.darf_einkaufspreise(request):
+            arten.insert(0, ('artikel', 'Vorlage Artikel'))
+        return {
+            'title': WEITERE, 'icon': 'more_horiz', 'method_name': 'vorlagen',
+            'items': [{
+                'title': titel, 'icon': 'download',
+                'path': reverse('admin:faktura_katalogposition_vorlage',
+                                args=[art]),
+            } for art, titel in arten]}
 
     def process_dataset(self, dataset, form, request, **kwargs):
         return super().process_dataset(

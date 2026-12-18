@@ -168,7 +168,7 @@ class TestCodeZumText:
         ('m²', 'MTK'),
         ('HUR', 'HUR'),
         ('Eimer', 'XBJ'),
-        ('Packung', 'XPK'),
+        ('Paket', 'XPK'),
         ('Fuhre', ''),
         ('', ''),
     ])

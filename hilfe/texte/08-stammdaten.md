@@ -135,16 +135,15 @@ Belege und Aufträge behalten ihren Preis.
 ### Artikel importieren {#artikel-import}
 
 **Artikel importieren** über der Liste liest eine Excel- oder CSV-Datei ein.
-Unter der Maske stehen zwei Vorlagen mit den Spalten und einer Erklärung.
+Leere Dateien mit den Spalten und einer Erklärung stehen unter „Weitere …“.
 
 1. **Lieferant** wählen. „Ohne, eigene Leistungen“ liest eigene Leistungen
    ein. Den Lieferanten sieht nur, wer das Recht an Einkaufspreisen hat.
-2. Datei wählen. **Gültig ab** nimmt das Datum der Preisliste auf; eine
-   künftige Liste wird abgelehnt, weil die Preise sofort gelten.
-3. **Fehlende Artikel entfallen lassen** ankreuzen, wenn die Datei das ganze
-   Sortiment des Lieferanten enthält. Seine Artikel, die nicht in der Datei
-   stehen, erhalten „Entfallen am“ und sind nicht mehr auswählbar. Ohne Haken
-   bleiben sie unverändert.
+2. Datei wählen.
+3. **Bestehende Artikel, die in dieser Datei nicht vorhanden sind, löschen**:
+   nur ankreuzen, wenn die Datei das ganze Sortiment des Lieferanten enthält.
+   Die Artikel erhalten „Entfallen am“ und fehlen danach in der Auswahl. Über
+   den Filter **Auswahl** bleiben sie auffindbar.
 4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
    den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
    geänderte zuerst.
@@ -164,7 +163,7 @@ Spalten für Artikel eines Lieferanten:
 | verpackungseinheit | nur bei eigenem Preis je Packung |
 | bezeichnung | Pflicht |
 | langtext | |
-| einheit | Pflicht, etwa „Stk“, „m“, „Rolle“ oder ein UN/ECE-Code |
+| einheit | Pflicht, Anzeige oder Code aus [Einheiten](#einheit), etwa „Stk“ oder „m“ |
 | einkaufspreis | Pflicht, netto je Einheit nach Abzug von Rabatten |
 | aufschlag | in Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, bei neuen Artikeln der Standardaufschlag aus [Eigene Firma](#firma) |
 | fester_vk | leer: ein vorhandener fester VK bleibt |

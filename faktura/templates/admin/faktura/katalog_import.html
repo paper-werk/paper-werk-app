@@ -4,12 +4,6 @@
 {% comment %} „Artikel importieren“: Maske, danach Vorschau mit Bestätigung
    (``KatalogpositionAdmin.import_action``, ``katalogimport.Uebersicht``). {% endcomment %}
 
-{% block extrahead %}
-  {# Für den Kalender am Feld „Gültig ab“. #}
-  <script src="{% static "admin/js/core.js" %}"></script>
-  {{ block.super }}
-{% endblock %}
-
 {% block content %}
 {% if confirm_form %}
   <form action="{% url opts|admin_urlname:"process_import" %}" method="post">{% csrf_token %}
@@ -73,11 +67,6 @@
         {% for field in form.hidden_fields %}{{ field }}{% endfor %}
       </div>
       <div class="border-t border-base-200 flex gap-4 items-center justify-end -mx-3 pt-3 px-3 text-sm dark:border-base-800">
-        <span class="mr-auto">
-          Vorlage:
-          {% if mit_lieferant %}<a class="text-primary-600 underline dark:text-primary-500" href="{% url "admin:faktura_katalogposition_vorlage" "artikel" %}">Artikel</a>,{% endif %}
-          <a class="text-primary-600 underline dark:text-primary-500" href="{% url "admin:faktura_katalogposition_vorlage" "eigene" %}">eigene Leistungen</a>
-        </span>
         {% component "unfold/components/button.html" with submit=1 %}Vorschau{% endcomponent %}
       </div>
     </fieldset>
