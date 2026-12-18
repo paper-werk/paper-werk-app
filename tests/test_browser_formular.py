@@ -315,3 +315,23 @@ class TestSucheInAuswahlfeldern:
         treffer.click()
         expect(page.locator('#id_empfaenger')).to_have_value(
             re.compile('Wohnbau Isartal'))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_katalog_mit_einheit_die_nicht_zur_auswahl_steht(
+        live_server, page, chefin, kunde):
+    """Das Skript trägt die Einheit des Katalogs ein; das Speichern muss sie
+    annehmen."""
+    Katalogposition.objects.create(
+        bezeichnung='Schrauben', einheit='XPK', fester_preis=Decimal('44.88'))
+    beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.ANGEBOT)
+    _anmelden(page, live_server.url)
+    page.goto(f'{live_server.url}/admin/faktura/angebot/{beleg.pk}/change/')
+
+    _katalog_waehlen(page, 0, 'Schrauben', 'Schrauben')
+    expect(page.locator('#id_positionen-0-einheit')).to_have_value('XPK')
+    page.click('[name=_continue]')
+    page.wait_for_load_state('networkidle')
+
+    assert beleg.positionen.get().einheit == 'XPK'
+    expect(page.locator('#id_positionen-0-einheit')).to_have_value('XPK')

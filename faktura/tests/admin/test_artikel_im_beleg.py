@@ -14,6 +14,7 @@ from faktura.models import (
     Abnahmeart,
     Beleg,
     BelegTyp,
+    Einheit,
     Katalogposition,
     Kontakt,
     Projekt,
@@ -72,6 +73,24 @@ class TestUebernahme:
     def test_aus_der_katalogsuche(self, buero, kunde, artikel, art):
         position = _neu(buero, art, kunde, artikel).positionen.get()
         assert _bezug(position) == (artikel.lieferant, 'AB-4711')
+
+    @pytest.mark.parametrize('art', ['angebot', 'rechnung', 'lieferschein'])
+    def test_einheit_nicht_zur_auswahl(self, buero, kunde, artikel, art):
+        """Das Skript trägt die Einheit des Katalogs ein, auch wenn sie nicht
+        zur Auswahl steht."""
+        assert not Einheit.objects.get(pk='XPK').zur_auswahl
+        Katalogposition.objects.update(einheit='XPK')
+        beleg = _neu(buero, art, kunde, artikel,
+                     **{'positionen-0-einheit': 'XPK'})
+        assert beleg.positionen.get().einheit == 'XPK'
+
+    def test_fremde_einheit_wird_abgelehnt(self, buero, kunde, artikel):
+        buero.post(reverse('admin:faktura_angebot_add'), {
+            'kunde': kunde.pk, 'zahlungsziel_tage': '14',
+            'positionen-TOTAL_FORMS': '1', 'positionen-INITIAL_FORMS': '0',
+            'positionen-0-katalog': str(artikel.pk),
+            'positionen-0-menge': '1', 'positionen-0-einheit': 'XPK'})
+        assert not Beleg.objects.exists()
 
     def test_eigene_leistung_hat_keinen_lieferanten(self, buero, kunde):
         eigene = Katalogposition.objects.create(

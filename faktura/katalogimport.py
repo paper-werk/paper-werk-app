@@ -28,7 +28,7 @@ from openpyxl.utils import get_column_letter
 from core import rechnen
 
 from . import formate
-from .models import STEUERFREI, Firma, Katalogposition, Steuersatz
+from .models import STEUERFREI, Einheit, Firma, Katalogposition, Steuersatz
 from .models import einheit as einheit_tabelle
 from .models import steuersatz as steuersatz_tabelle
 from .models.katalog import verkaufspreis
@@ -159,6 +159,8 @@ class Uebersicht:
     #: Zeilen mit Einkaufspreis 0, in Preislisten oft „auf Anfrage“.
     preis_null: int = 0
     entfallen: list[Katalogposition] = field(default_factory=list)
+    #: Anzeigetexte der Einheiten, die der Import zur Auswahl stellt.
+    einheiten: list[str] = field(default_factory=list)
 
     @property
     def nachfrage(self) -> bool:
@@ -493,8 +495,22 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         self.uebersicht.neu = result.totals['new']
         self.uebersicht.geaendert = result.totals['update']
         self.uebersicht.unveraendert = result.totals['skip']
+        self._einheiten_zur_auswahl()
         result.uebersicht = self.uebersicht
         self._fehlerzeilen_beschriften(result)
+
+    def _einheiten_zur_auswahl(self) -> None:
+        """Stellt die Einheiten der Datei zur Auswahl, damit sie auch in frei
+        geschriebenen Positionen wählbar sind. Nicht, wenn der Anzeigetext
+        für einen anderen Code steht: Mit ``LM`` in der Auswahl läse der
+        nächste Import „lfm“ als ``LM`` statt ``MTR``."""
+        neu = [e for e in Einheit.objects.filter(
+                   pk__in=self._einheiten.values(), zur_auswahl=False)
+               .exclude(anzeige='')
+               if einheit_tabelle.code_zum_text(e.anzeige) == e.code]
+        Einheit.objects.filter(pk__in=[e.code for e in neu]).update(
+            zur_auswahl=True)
+        self.uebersicht.einheiten = [e.anzeige for e in neu]
 
     def _fehlerzeilen_beschriften(self, result) -> None:
         """Zeilennummer und Spaltenname der Datei statt Datensatznummer und

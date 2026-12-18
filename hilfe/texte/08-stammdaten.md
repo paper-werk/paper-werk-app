@@ -168,7 +168,8 @@ Spalten für Artikel eines Lieferanten:
 | fester_vk | leer: ein vorhandener fester VK bleibt |
 
 Eigene Nummer, Steuersatz, „In der Erfassung“ und Notizen vorhandener Artikel
-ändert der Import nicht.
+ändert der Import nicht. Einheiten, die in der Datei vorkommen, stellt er zur
+Auswahl; die Vorschau nennt sie.
 
 **Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
 Preisliste. Die Spalte „geltender_vk“ enthält den Verkaufspreis, „fester_vk“

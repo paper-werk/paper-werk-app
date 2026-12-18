@@ -18,7 +18,7 @@ from faktura.katalogimport import (
     KatalogpositionResource,
     ZahlWidget,
 )
-from faktura.models import Firma, Katalogposition, Kontakt
+from faktura.models import Einheit, Firma, Katalogposition, Kontakt
 
 pytestmark = pytest.mark.django_db
 
@@ -289,6 +289,17 @@ class TestFehler:
         assert _fehler(_einlesen(lieferant, ('1', 'A', 'Stk', 10),
                                  ('1', 'A', 'Stk', 11))) == {
             3: {'bezeichnung'}}
+
+    def test_einheiten_der_datei_stehen_zur_auswahl(self, lieferant):
+        zeilen = [('1', 'A', 'Packung', 10), ('2', 'B', 'LM', 10),
+                  ('3', 'C', 'Stk', 10)]
+        zahlen = _ok(_einlesen(lieferant, *zeilen, dry_run=True))
+        assert zahlen.einheiten == ['Paket']
+        assert not Einheit.objects.get(pk='XPK').zur_auswahl
+
+        _ok(_einlesen(lieferant, *zeilen))
+        assert Einheit.objects.get(pk='XPK').zur_auswahl
+        assert not Einheit.objects.get(pk='LM').zur_auswahl
 
     def test_einkaufspreis_null_wird_gezaehlt(self, lieferant):
         zahlen = _ok(_einlesen(lieferant, ('1', 'A', 'Stk', 0),
