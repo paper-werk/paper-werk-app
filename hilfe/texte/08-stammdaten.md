@@ -146,7 +146,7 @@ Leere Dateien mit den Spalten und einer Erklärung stehen unter „Weitere …�
    den Filter **Auswahl** bleiben sie auffindbar.
 4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
    den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
-   geänderte zuerst.
+   geänderte zuerst. Artikel, die entfallen, stehen darüber mit allen Werten.
 5. **Importieren** übernimmt alle Zeilen. Entfällt mehr als ein Fünftel der
    Artikel, ist vorher ein Haken zu setzen.
 

@@ -159,6 +159,9 @@ class Uebersicht:
     #: Zeilen mit Einkaufspreis 0, in Preislisten oft „auf Anfrage“.
     preis_null: int = 0
     entfallen: list[Katalogposition] = field(default_factory=list)
+    #: Werte der entfallenden Artikel in den Spalten der Vorschau, dahinter
+    #: die Notizen; höchstens ``VORSCHAUZEILEN``.
+    entfallen_werte: list[list[str]] = field(default_factory=list)
     #: Anzeigetexte der Einheiten, die der Import zur Auswahl stellt.
     einheiten: list[str] = field(default_factory=list)
 
@@ -686,6 +689,9 @@ class ArtikelResource(KatalogpositionResource):
         if not self.vollstaendig:
             return
         uebersicht.entfallen = [self._artikel[s] for s in sorted(fehlend)]
+        uebersicht.entfallen_werte = [
+            [*self.vorschau_werte(p), p.notiz]
+            for p in uebersicht.entfallen[:VORSCHAUZEILEN]]
         if (uebersicht.nachfrage and not self.entfall_bestaetigt
                 and not kwargs.get('dry_run')):
             raise ImportAbgelehnt(

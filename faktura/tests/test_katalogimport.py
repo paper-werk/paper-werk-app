@@ -216,6 +216,7 @@ class TestEntfallen:
         zehn[0].refresh_from_db()
         assert zehn[0].entfallen_am == timezone.localdate()
         assert zahlen.entfallen == [zehn[0]]
+        assert zehn[0].bezeichnung in zahlen.entfallen_werte[0]
         assert (zahlen.wiedererkannt, zahlen.bisher) == (9, 10)
 
     def test_datum_erreicht_bleibt_kuenftiges_wird_ersetzt(self, lieferant,
