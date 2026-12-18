@@ -128,6 +128,20 @@ class AufschlagWidget(ZahlWidget):
 
 # ── Ergebnis ─────────────────────────────────────────────────────────────
 
+#: Angezeigte Zeilen in Vorschau und Fehlerliste; 5.000 Zeilen ergäben 9 MB
+#: HTML.
+VORSCHAUZEILEN = 1000
+FEHLERZEILEN = 100
+
+
+def vorschau_zeilen(result) -> list:
+    """Geänderte Zeilen vor neuen und unveränderten, sonst wie in der Datei,
+    damit die Begrenzung zuletzt Änderungen trifft."""
+    rang = {'update': 0, 'new': 1}
+    return sorted(result.valid_rows(),
+                  key=lambda z: rang.get(z.import_type, 2))[:VORSCHAUZEILEN]
+
+
 @dataclass
 class Uebersicht:
     """Zahlen über der Vorschau und in der Meldung nach dem Import."""
@@ -140,6 +154,10 @@ class Uebersicht:
     #: Lieferant.
     bisher: int | None = None
     wiedererkannt: int = 0
+    #: Zeilen, die in der Datei vollständig gleich noch einmal stehen.
+    wiederholt: int = 0
+    #: Zeilen mit Einkaufspreis 0, in Preislisten oft „auf Anfrage“.
+    preis_null: int = 0
     entfallen: list[Katalogposition] = field(default_factory=list)
 
     @property
@@ -293,15 +311,21 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
             raise ImportAbgelehnt('Spalte fehlt: ' + ', '.join(fehlend))
 
         # Zeile 1 enthält die Spaltennamen.
-        zeilen = [(nummer, werte) for nummer, werte in enumerate(dataset, 2)
-                  if not all(_leer(wert) for wert in werte)]
+        zeilen = {}
+        for nummer, werte in enumerate(dataset, 2):
+            if all(_leer(wert) for wert in werte):
+                continue
+            # Vollständig gleiche Zeilen kommen in Preislisten vor und
+            # zählen einmal.
+            if zeilen.setdefault(tuple(werte), nummer) != nummer:
+                self.uebersicht.wiederholt += 1
         if not zeilen:
             raise ImportAbgelehnt('Die Datei enthält keine Zeilen.')
         dataset.wipe()
         dataset.headers = spalten
-        for _nummer, werte in zeilen:
+        for werte in zeilen:
             dataset.append(werte)
-        self._zeilennummern = [nummer for nummer, _werte in zeilen]
+        self._zeilennummern = list(zeilen.values())
 
         if not self.MIT_EINKAUFSPREISEN and any(
                 not _leer(wert) for name in ('einkaufspreis', 'aufschlag')
@@ -518,6 +542,10 @@ class ArtikelResource(KatalogpositionResource):
     deren Schlüssel in der Datei fehlt, „Entfallen am“. Positionen des
     Lieferanten ohne Artikelnummer haben keinen Schlüssel und bleiben
     unberührt.
+
+    Geschrieben wird gesammelt (``use_bulk``), damit 10.000 Zeilen unter dem
+    Zeitlimit des Webservers bleiben. ``Katalogposition.save`` läuft dabei
+    nicht.
     """
 
     PFLICHTSPALTEN = ('artikelnummer', 'bezeichnung', 'einheit',
@@ -526,12 +554,18 @@ class ArtikelResource(KatalogpositionResource):
                      'langtext', 'einheit', 'einkaufspreis', 'aufschlag',
                      'fester_vk', 'geltender_vk')
 
+    class Meta(KatalogpositionResource.Meta):
+        use_bulk = True
+        store_instance = True
+
     def __init__(self, *, lieferant, vollstaendig=False,
                  entfall_bestaetigt=False, **kwargs):
         super().__init__(**kwargs)
         self.lieferant = lieferant
         self.vollstaendig = vollstaendig
         self.entfall_bestaetigt = entfall_bestaetigt
+        self._steuersatz_vorgabe = steuersatz_tabelle.vorgabe()
+        self._neu: list[tuple] = []
 
     def _bestand_laden(self) -> None:
         self._artikel = {
@@ -558,12 +592,34 @@ class ArtikelResource(KatalogpositionResource):
 
     def init_instance(self, row=None):
         # Nicht in der Erfassung, damit Material deren Auswahl nicht füllt.
-        return Katalogposition(lieferant=self.lieferant, kontierbar=False)
+        return Katalogposition(lieferant=self.lieferant, kontierbar=False,
+                               steuersatz=self._steuersatz_vorgabe)
+
+    def before_save_instance(self, instance, row, **kwargs):
+        instance.aktualisiert_am = timezone.now()
+
+    def bulk_update(self, using_transactions, dry_run, raise_errors,
+                    batch_size=None, result=None):
+        """``INSERT … ON CONFLICT`` statt ``QuerySet.bulk_update``, dessen
+        ``CASE`` je Zeile und Feld bei 5.000 Zeilen 7 s statt 0,4 s
+        braucht."""
+        try:
+            Katalogposition.objects.bulk_create(
+                self.update_instances, batch_size=batch_size,
+                update_conflicts=True, unique_fields=['id'],
+                update_fields=self.get_bulk_update_fields())
+        except Exception as e:
+            self.handle_import_error(result, e, raise_errors)
+        finally:
+            self.update_instances.clear()
+
+    def get_bulk_update_fields(self):
+        return ['bezeichnung', 'langtext', 'einheit', 'einkaufspreis',
+                'aufschlag', 'fester_preis', 'entfallen_am', 'aktualisiert_am']
 
     def validate_instance(self, instance, import_validation_errors=None,
                           validate_unique=True):
-        """Nur die Feldprüfungen ohne Datenbankabfrage, damit Listen mit
-        einigen tausend Zeilen unter dem Zeitlimit des Webservers bleiben.
+        """Nur die Feldprüfungen ohne Datenbankabfrage, wegen der Laufzeit.
         Lieferant, Schlüssel und Einheit sind an dieser Stelle geprüft, und
         ``Katalogposition.clean`` betrifft Felder, die der Import mit
         Lieferant nicht ändert."""
@@ -580,6 +636,8 @@ class ArtikelResource(KatalogpositionResource):
             self._fehler['einkaufspreis'] = 'Einkaufspreis fehlt.'
             return
         super()._nach_den_feldern(position, row)
+        if not position.einkaufspreis:
+            self.uebersicht.preis_null += 1
         if position.ist_entfallen:
             position.entfallen_am = None
 
@@ -591,6 +649,8 @@ class ArtikelResource(KatalogpositionResource):
 
     def after_import_row(self, row, row_result, **kwargs):
         super().after_import_row(row, row_result, **kwargs)
+        if row_result.is_new():
+            self._neu.append((row_result, row_result.instance))
         if row_result.is_update() and row_result.original.ist_entfallen:
             self.uebersicht.wieder_auswaehlbar += 1
 
@@ -598,6 +658,10 @@ class ArtikelResource(KatalogpositionResource):
         super().after_import(dataset, result, **kwargs)
         if result.base_errors:
             return
+        # Den Primärschlüssel vergibt erst ``bulk_create``; das Protokoll des
+        # Admins braucht ihn.
+        for zeile, position in self._neu:
+            zeile.add_instance_info(position)
         uebersicht = self.uebersicht
         uebersicht.bisher = len(self._auswaehlbar)
         fehlend = self._auswaehlbar - set(self._gelesen)

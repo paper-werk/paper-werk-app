@@ -282,6 +282,19 @@ class TestFehler:
             10: {'einheit', 'einkaufspreis'}}
         assert not Katalogposition.objects.exists()
 
+    def test_vollstaendig_gleiche_zeile_zaehlt_einmal(self, lieferant):
+        zahlen = _ok(_einlesen(lieferant, ('1', 'A', 'Stk', 10),
+                               ('1', 'A', 'Stk', 10)))
+        assert (zahlen.neu, zahlen.wiederholt) == (1, 1)
+        assert _fehler(_einlesen(lieferant, ('1', 'A', 'Stk', 10),
+                                 ('1', 'A', 'Stk', 11))) == {
+            3: {'bezeichnung'}}
+
+    def test_einkaufspreis_null_wird_gezaehlt(self, lieferant):
+        zahlen = _ok(_einlesen(lieferant, ('1', 'A', 'Stk', 0),
+                               ('2', 'B', 'Stk', 10)))
+        assert zahlen.preis_null == 1
+
     def test_verkaufspreis_null_trotz_einkaufspreis(self, lieferant):
         assert _fehler(_einlesen(lieferant, ('1', 'Scheibe', 'Stk', 0.0032))
                        ) == {2: {'einkaufspreis'}}
@@ -435,6 +448,25 @@ class TestMaske:
         assert alt[0].ist_entfallen
         assert set(LogEntry.objects.values_list('object_id', flat=True)) == {
             str(p.pk) for p in Katalogposition.objects.all()}
+
+    def test_lange_vorschau_zeigt_geaenderte_zeilen_zuerst(
+            self, leitung, lieferant, monkeypatch):
+        monkeypatch.setattr('faktura.katalogimport.VORSCHAUZEILEN', 2)
+        _artikel(lieferant, '9')
+        vorschau = _hochladen(
+            leitung, _datei(('1', 'A', 'Stk', 1), ('2', 'B', 'Stk', 1),
+                            ('9', 'C', 'Stk', 1)), lieferant=lieferant.pk)
+        assert [z.import_type for z in vorschau.context['zeilen']] == [
+            'update', 'new']
+        assert vorschau.context['zeilen_gesamt'] == 3
+
+    def test_fehlerliste_ist_begrenzt(self, leitung, lieferant, monkeypatch):
+        monkeypatch.setattr('faktura.admin.stammdaten.FEHLERZEILEN', 2)
+        vorschau = _hochladen(
+            leitung, _datei(*((str(n), 'A', 'Fuhre', 1) for n in range(3))),
+            lieferant=lieferant.pk)
+        assert len(vorschau.context['result'].invalid_rows) == 2
+        assert vorschau.context['fehlerzeilen_gesamt'] == 3
 
     def test_inzwischen_geaenderter_katalog_uebernimmt_nichts(self, leitung):
         spalten = ['nummer', 'bezeichnung', 'fester_vk']

@@ -25,6 +25,8 @@
       <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
         {% if form.cleaned_data.lieferant %}<li>Lieferant: {{ form.cleaned_data.lieferant.name }}</li>{% endif %}
         {% if zahlen.bisher %}<li>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
+        {% if zahlen.wiederholt %}<li>{{ zahlen.wiederholt }} gleiche Zeilen zusammengefasst</li>{% endif %}
+        {% if zahlen.preis_null %}<li class="font-semibold text-orange-700 dark:text-orange-400">{{ zahlen.preis_null }} mit Einkaufspreis 0,00 EUR</li>{% endif %}
         {% if zahlen.wieder_auswaehlbar %}<li>{{ zahlen.wieder_auswaehlbar }} entfallene wieder auswählbar</li>{% endif %}
       </ul>
 
@@ -84,8 +86,14 @@
 {% if result.has_errors %}
   {% include "admin/import_export/import_errors.html" %}
 {% elif result.has_validation_errors %}
+  {% if fehlerzeilen_gesamt > result.invalid_rows|length %}
+    <p class="mb-3 text-sm">{{ result.invalid_rows|length }} von {{ fehlerzeilen_gesamt }} fehlerhaften Zeilen angezeigt</p>
+  {% endif %}
   {% include "admin/import_export/import_validation.html" %}
 {% elif result %}
+  {% if zeilen_gesamt > zeilen|length %}
+    <p class="mb-3 text-sm">{{ zeilen|length }} von {{ zeilen_gesamt }} Zeilen angezeigt, geänderte zuerst</p>
+  {% endif %}
   <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
     <table class="import-preview-table border-spacing-none border-separate w-full">
       <thead class="text-important whitespace-nowrap">
@@ -95,7 +103,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for zeile in result.valid_rows %}
+        {% for zeile in zeilen %}
           <tr class="data-row {{ zeile.import_type }} *:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
             <td>{% if zeile.import_type == 'new' %}{% include "unfold/helpers/label.html" with text="Neu" variant="success" %}{% elif zeile.import_type == 'update' %}{% include "unfold/helpers/label.html" with text="Geändert" variant="info" %}{% else %}Unverändert{% endif %}</td>
             {% for wert in zeile.diff %}<td>{{ wert }}</td>{% endfor %}

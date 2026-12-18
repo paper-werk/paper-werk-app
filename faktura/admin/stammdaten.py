@@ -45,11 +45,13 @@ from ..forms import (
     StandardZeileForm,
 )
 from ..katalogimport import (
+    FEHLERZEILEN,
     VORLAGEN,
     ArtikelResource,
     KatalogOhneEinkaufspreiseResource,
     KatalogpositionResource,
     vorlage,
+    vorschau_zeilen,
 )
 from ..models import (
     Abzugsgrundlage,
@@ -1055,6 +1057,13 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             'firma_ohne_aufschlag': (
                 firma if firma and firma.aufschlag_vorgabe is None else None),
         })
+        if result := antwort.context_data.get('result'):
+            antwort.context_data.update({
+                'zeilen': vorschau_zeilen(result),
+                'zeilen_gesamt': len(result.rows),
+                'fehlerzeilen_gesamt': len(result.invalid_rows),
+            })
+            del result.invalid_rows[FEHLERZEILEN:]
         return antwort
 
     def process_dataset(self, dataset, form, request, **kwargs):
