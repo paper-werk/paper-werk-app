@@ -124,10 +124,10 @@ class KatalogImportForm(ImportForm):
         help_text='Datum der Preisliste. Künftige Listen werden abgelehnt, '
                   'weil die Preise sofort gelten.')
     vollstaendig = forms.BooleanField(
-        label='Liste ist vollständig', required=False,
+        label='Fehlende Artikel entfallen lassen', required=False,
         widget=UnfoldBooleanWidget,
-        help_text='Artikel des Lieferanten, die in der Datei fehlen, '
-                  'entfallen.')
+        help_text='Artikel dieses Lieferanten, die nicht in der Datei stehen, '
+                  'sind danach nicht mehr auswählbar.')
 
     field_order = ['lieferant', 'import_file', 'format', 'gueltig_ab',
                    'vollstaendig']

@@ -141,8 +141,10 @@ Unter der Maske stehen zwei Vorlagen mit den Spalten und einer Erklärung.
    ein. Den Lieferanten sieht nur, wer das Recht an Einkaufspreisen hat.
 2. Datei wählen. **Gültig ab** nimmt das Datum der Preisliste auf; eine
    künftige Liste wird abgelehnt, weil die Preise sofort gelten.
-3. **Liste ist vollständig** ankreuzen, wenn Artikel entfallen sollen, die in
-   der Datei fehlen.
+3. **Fehlende Artikel entfallen lassen** ankreuzen, wenn die Datei das ganze
+   Sortiment des Lieferanten enthält. Seine Artikel, die nicht in der Datei
+   stehen, erhalten „Entfallen am“ und sind nicht mehr auswählbar. Ohne Haken
+   bleiben sie unverändert.
 4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
    den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
    geänderte zuerst.
