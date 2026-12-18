@@ -5,13 +5,17 @@ Ansprechpartnern, Projekte, Textbausteine, Leistungskatalog."""
 from decimal import Decimal
 
 from django.contrib import admin, messages
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.admin.options import IS_POPUP_VAR
 from django.contrib.admin.views.main import SEARCH_VAR
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, Count, Value, When
+from django.db import transaction
+from django.db.models import Case, Count, Q, Value, When
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from import_export.admin import ImportExportModelAdmin
@@ -31,8 +35,10 @@ from core.optimistic_locking import VersionAdminMixin
 from .. import formate
 from ..forms import (
     AdresseFormSet,
+    AufschlagSetzenForm,
     KatalogpositionForm,
     KontaktwegFormSet,
+    MengeWidget,
     ProzentWidget,
     StandardZeileForm,
 )
@@ -53,6 +59,7 @@ from ..models import (
     projektnummer_vorschlag,
 )
 from ..models import einheit as einheit_tabelle
+from ..models.katalog import RECHT_EINKAUFSPREISE
 from ..ressourcen import (
     KatalogpositionResource,
     KontaktResource,
@@ -60,6 +67,7 @@ from ..ressourcen import (
 )
 from .gemeinsam import (
     AktionNachDemSichern,
+    ArchiviertFilter,
     KontaktAktivFilter,
     ProjektAbgeschlossenFilter,
     RolleFilter,
@@ -67,9 +75,47 @@ from .gemeinsam import (
 )
 
 
+class OhneEinkaufspreise:
+    """Entfernt ohne ``RECHT_EINKAUFSPREISE`` die Felder in
+    ``EINKAUFSFELDER`` aus Formular und URL-Filtern. Ein Filter wie
+    ``?einkaufspreis__gt=10`` verriete die Preise auch ohne Spalte."""
+
+    EINKAUFSFELDER: tuple[str, ...] = ()
+
+    @staticmethod
+    def darf_einkaufspreise(request) -> bool:
+        return request.user.has_perm(RECHT_EINKAUFSPREISE)
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if self.darf_einkaufspreise(request):
+            return fieldsets
+        gekuerzt = []
+        for titel, angaben in fieldsets:
+            zeilen = []
+            for zeile in angaben['fields']:
+                # Eine Zeile ist ein Feldname oder ein Tupel.
+                felder = (zeile,) if isinstance(zeile, str) else zeile
+                if bleibt := tuple(f for f in felder
+                                   if f not in self.EINKAUFSFELDER):
+                    zeilen.append(bleibt)
+            if zeilen:
+                gekuerzt.append((titel, {**angaben, 'fields': zeilen}))
+        return gekuerzt
+
+    def lookup_allowed(self, lookup, value, request):
+        if (lookup.split('__')[0] in self.EINKAUFSFELDER
+                and not self.darf_einkaufspreise(request)):
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
+
 @admin.register(Firma)
-class FirmaAdmin(Kopfleiste, unfold_admin.ModelAdmin):
+class FirmaAdmin(Kopfleiste, OhneEinkaufspreise, unfold_admin.ModelAdmin):
     """Eigene Firma, genau ein Datensatz; "Hinzufügen" entfällt danach."""
+
+    EINKAUFSFELDER = ('aufschlag_vorgabe',)
+    formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
 
     list_display = ['name', 'ort', 'steuerangabe', 'kleinunternehmer']
     fieldsets = [
@@ -96,6 +142,7 @@ class FirmaAdmin(Kopfleiste, unfold_admin.ModelAdmin):
                         'mahngebuehr_letzte')],
             'description': 'Je Mahnstufe, in EUR, ohne Umsatzsteuer.',
         }),
+        ('Leistungskatalog', {'fields': ['aufschlag_vorgabe']}),
         ('Arbeitszeit', {'fields': ['pause_vorgabe_minuten']}),
         ('Übergabe an DATEV LODAS', {
             'fields': [('datev_beraternummer', 'datev_mandantennummer'),
@@ -764,9 +811,71 @@ class EinheitAdmin(Kopfleiste, unfold_admin.ModelAdmin):
         return False
 
 
+class LieferantFilter(admin.SimpleListFilter):
+    """Eigene Leistungen oder die Artikel eines Lieferanten. Zur Wahl stehen
+    die Lieferanten mit Einträgen im Katalog."""
+
+    title = 'Lieferant'
+    parameter_name = 'lieferant'
+
+    def lookups(self, request, model_admin):
+        return [('eigene', 'Eigene Leistungen'),
+                *((str(pk), name) for pk, name in Kontakt.objects.filter(
+                    katalogpositionen__isnull=False).distinct()
+                  .order_by('name').values_list('pk', 'name'))]
+
+    def queryset(self, request, queryset):
+        wert = self.value()
+        if wert == 'eigene':
+            return queryset.filter(lieferant__isnull=True)
+        if wert:
+            return (queryset.filter(lieferant=wert) if wert.isdecimal()
+                    else queryset.none())
+        return queryset
+
+
+class EntfallenFilter(ArchiviertFilter):
+    """Ohne Auswahl nur Einträge, die zur Wahl stehen."""
+
+    title = 'Auswahl'
+    parameter_name = 'auswahl'
+    laufend_beschriftung = 'Nur auswählbare'
+    erledigt_beschriftung = 'Nur entfallene'
+
+    def queryset(self, request, queryset):
+        if self.value() == 'alle':
+            return queryset
+        if self.value() == 'erledigt':
+            return queryset.filter(entfallen_am__lte=timezone.localdate())
+        return queryset.auswaehlbar()
+
+
+class PreisFilter(admin.SimpleListFilter):
+    """Herkunft des Verkaufspreises (R-199)."""
+
+    title = 'Verkaufspreis'
+    parameter_name = 'preis'
+
+    def lookups(self, request, model_admin):
+        return [('berechnet', 'Berechnet'),
+                ('fest', 'Fest trotz Einkaufspreis'),
+                ('ohne', 'Ohne Preis')]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'berechnet':
+            return queryset.filter(fester_preis__isnull=True,
+                                   einkaufspreis__isnull=False)
+        if self.value() == 'fest':
+            return queryset.filter(fester_preis__isnull=False,
+                                   einkaufspreis__isnull=False)
+        if self.value() == 'ohne':
+            return queryset.filter(einzelpreis__isnull=True)
+        return queryset
+
+
 @admin.register(Katalogposition)
-class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
-                           unfold_admin.ModelAdmin):
+class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
+                           ImportExportModelAdmin, unfold_admin.ModelAdmin):
     """Leistungskatalog mit Import und Export, weil Kataloge als Tabelle
     angeliefert werden. Belege haben keinen Import, weil sie in der
     Anwendung entstehen und festgeschrieben werden.
@@ -782,20 +891,200 @@ class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
     # werden kann.
     export_form_class = SelectableFieldsExportForm
 
-    list_display = ['nummer', 'bezeichnung', 'fremdschluessel', 'einheit_text',
-                    'preis', 'satz']
+    EINKAUFSFELDER = ('einkaufspreis', 'aufschlag')
+
+    list_display = ['nummer', 'bezeichnung', 'lieferant_name', 'artikelnummer',
+                    'einheit_text', 'ek', 'aufschlag_text', 'preis', 'satz',
+                    'aktualisiert_am']
     list_display_links = ['nummer', 'bezeichnung']
-    list_filter = [SteuersatzFilter, ErfassungsartFilter, 'kontierbar']
-    search_fields = ['nummer', 'bezeichnung', 'langtext', 'fremdschluessel']
+    list_select_related = ['lieferant']
+    list_filter = [EntfallenFilter, LieferantFilter, PreisFilter,
+                   SteuersatzFilter, ErfassungsartFilter, 'kontierbar']
+    search_fields = ['nummer', 'bezeichnung', 'langtext', 'fremdschluessel',
+                     'lieferant__name', 'notiz']
     ordering = ['nummer', 'bezeichnung']
+    actions = ['aufschlag_setzen', 'als_entfallen_markieren']
+    autocomplete_fields = ['lieferant']
+    formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
+    readonly_fields = ['geltender_preis', 'aktualisiert_am']
+    fieldsets = [
+        (None, {'fields': ['nummer', 'bezeichnung', 'langtext',
+                           ('einheit', 'steuersatz')]}),
+        ('Lieferant', {'fields': ['lieferant', ('fremdschluessel',
+                                                'verpackungseinheit')]}),
+        ('Preis', {'fields': [('einkaufspreis', 'aufschlag'), 'fester_preis',
+                              'geltender_preis']}),
+        ('Verwendung', {'fields': [('kontierbar', 'entfallen_am')]}),
+        ('Intern', {'fields': ['notiz', 'aktualisiert_am']}),
+    ]
+
+    def get_list_display(self, request):
+        """Ohne das Recht keine Einkaufsspalten; „Entfallen am“ nur, wenn die
+        Liste entfallene zeigt."""
+        spalten = list(super().get_list_display(request))
+        if not self.darf_einkaufspreise(request):
+            spalten = [s for s in spalten if s not in ('ek', 'aufschlag_text')]
+            spalten[spalten.index('preis')] = 'preis_ohne_herkunft'
+        if request.GET.get(EntfallenFilter.parameter_name) in ('alle',
+                                                              'erledigt'):
+            spalten.append('entfallen_am')
+        return spalten
+
+    def get_list_filter(self, request):
+        filter_ = list(super().get_list_filter(request))
+        if not self.darf_einkaufspreise(request):
+            filter_.remove(PreisFilter)
+        return filter_
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'einkaufspreis':
+            kwargs['widget'] = MengeWidget
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    @admin.display(description='Lieferant', ordering='lieferant__name')
+    def lieferant_name(self, position):
+        return position.lieferant.name if position.lieferant_id else ''
+
+    @admin.display(description='Artikelnummer', ordering='fremdschluessel')
+    def artikelnummer(self, position):
+        return ' '.join(filter(None, [position.fremdschluessel,
+                                      position.verpackungseinheit]))
+
+    @admin.display(description='EK netto', ordering='einkaufspreis')
+    def ek(self, position):
+        # Geschütztes Leerzeichen, weil die Spalte schmal ist.
+        return formate.einkaufspreis(position.einkaufspreis).replace(
+            ' ', '\N{NO-BREAK SPACE}')
+
+    @admin.display(description='Aufschlag', ordering='aufschlag')
+    def aufschlag_text(self, position):
+        return formate.prozent(position.aufschlag)
 
     @admin.display(description='Einheit', ordering='einheit')
     def einheit_text(self, position):
         return position.einheit_anzeige
 
-    @admin.display(description='Verkaufspreis netto', ordering='einzelpreis')
+    @admin.display(description='VK netto', ordering='einzelpreis')
     def preis(self, position):
+        """Geltender Preis; „fest“, wo er eine Berechnung überschreibt."""
+        text = formate.geld_mit_waehrung(position.einzelpreis)
+        if (position.fester_preis is not None
+                and position.einkaufspreis is not None):
+            return f'{text} fest'
+        return text
+
+    @admin.display(description='VK netto', ordering='einzelpreis')
+    def preis_ohne_herkunft(self, position):
         return formate.geld_mit_waehrung(position.einzelpreis)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        # ``geltender_preis`` erhält als Readonly-Feld keinen Request.
+        if obj is not None:
+            obj.mit_herkunft = self.darf_einkaufspreise(request)
+        return super().get_form(request, obj, change, **kwargs)
+
+    @admin.display(description='Geltender Verkaufspreis')
+    def geltender_preis(self, position):
+        """Preis nach R-199, mit dem Recht an Einkaufspreisen auch seine
+        Herkunft."""
+        if position.pk is None:
+            return '-'
+        if position.einzelpreis is None:
+            return 'Kein Preis'
+        betrag = formate.euro(position.einzelpreis)
+        if not getattr(position, 'mit_herkunft', False):
+            return betrag
+        if position.fester_preis is not None:
+            berechnet = position.berechneter_preis
+            return (f'{betrag} fest' if berechnet is None else
+                    f'{betrag} fest, berechnet wären {formate.euro(berechnet)}')
+        if position.aufschlag is None:
+            return f'{betrag} (EK)'
+        return f'{betrag} (EK + {formate.prozent(position.aufschlag)})'
+
+    # ── Aktionen ──────────────────────────────────────────────────────────
+
+    def has_einkaufspreise_permission(self, request):
+        """Für ``permissions=['einkaufspreise']`` an der Aktion."""
+        return (self.has_change_permission(request)
+                and self.darf_einkaufspreise(request))
+
+    def _zwischenseite(self, request, *, titel, aktion, knopf, hinweise,
+                       form=None):
+        """Bestätigung einer Aktion. ``select_across`` geht mit, damit „Alle
+        auswählen“ über mehrere Seiten der gefilterten Liste gilt."""
+        return render(request, 'admin/faktura/katalog_aktion.html', {
+            **self.admin_site.each_context(request),
+            'title': titel, 'opts': self.opts, 'aktion': aktion,
+            'knopf': knopf, 'hinweise': hinweise, 'form': form,
+            'auswahl': request.POST.getlist(ACTION_CHECKBOX_NAME),
+            'select_across': request.POST.get('select_across', '0'),
+            'liste_url': request.get_full_path(),
+        })
+
+    def _aendern(self, request, positionen, meldung, **werte) -> int:
+        """Ändert die Positionen in einer Transaktion und schreibt je
+        Position einen Eintrag in den Verlauf."""
+        with transaction.atomic():
+            betroffen = list(positionen.select_for_update(of=('self',)))
+            Katalogposition.objects.filter(
+                pk__in=[p.pk for p in betroffen]).update(
+                **werte, aktualisiert_am=timezone.now())
+            if betroffen:
+                LogEntry.objects.log_actions(
+                    request.user.pk, betroffen, CHANGE, meldung)
+        return len(betroffen)
+
+    @admin.action(description='Aufschlag setzen',
+                  permissions=['einkaufspreise'])
+    def aufschlag_setzen(self, request, queryset):
+        """Setzt den Aufschlag an Positionen mit Einkaufspreis. Feste VK
+        bleiben."""
+        mit_ek = queryset.filter(einkaufspreis__isnull=False)
+        form = AufschlagSetzenForm(
+            request.POST if request.POST.get('bestaetigt') else None)
+        if form.is_valid():
+            aufschlag = form.cleaned_data['aufschlag']
+            anzahl = self._aendern(
+                request, mit_ek,
+                f'Aufschlag {formate.prozent(aufschlag)} gesetzt.',
+                aufschlag=aufschlag)
+            self.message_user(
+                request, f'Aufschlag {formate.prozent(aufschlag)} an '
+                         f'{_eintraege(anzahl)} gesetzt.', messages.SUCCESS)
+            return None
+        anzahl = mit_ek.count()
+        hinweise = [f'{_eintraege(anzahl)} mit Einkaufspreis']
+        if ohne := queryset.count() - anzahl:
+            hinweise.append(f'{_eintraege(ohne)} ohne Einkaufspreis, '
+                            f'unverändert')
+        if fest := mit_ek.filter(fester_preis__isnull=False).count():
+            hinweise.append(f'{_eintraege(fest)} mit festem VK, der weiter '
+                            f'gilt')
+        return self._zwischenseite(
+            request, titel='Aufschlag setzen', aktion='aufschlag_setzen',
+            knopf='Setzen', hinweise=hinweise, form=form)
+
+    @admin.action(description='Als entfallen markieren',
+                  permissions=['change'])
+    def als_entfallen_markieren(self, request, queryset):
+        """Setzt „Entfallen am“ auf heute, etwa für alle Artikel eines
+        weggefallenen Lieferanten. Ein bereits erreichtes Datum bleibt."""
+        heute = timezone.localdate()
+        offen = queryset.filter(Q(entfallen_am__isnull=True)
+                                | Q(entfallen_am__gt=heute))
+        if request.POST.get('bestaetigt'):
+            anzahl = self._aendern(request, offen, 'Als entfallen markiert.',
+                                   entfallen_am=heute)
+            self.message_user(
+                request, f'{_eintraege(anzahl)} als entfallen markiert.',
+                messages.SUCCESS)
+            return None
+        return self._zwischenseite(
+            request, titel='Als entfallen markieren',
+            aktion='als_entfallen_markieren', knopf='Markieren',
+            hinweise=[f'{_eintraege(offen.count())} ab heute nicht mehr '
+                      f'auswählbar'])
 
     @admin.display(description='Steuersatz', ordering='steuersatz')
     def satz(self, position):
@@ -832,7 +1121,8 @@ class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
         if not self.has_view_permission(request):
             raise PermissionDenied
         treffer, _ = self.get_search_results(
-            request, self.get_queryset(request), request.GET.get('term', ''))
+            request, self.get_queryset(request).auswaehlbar(),
+            request.GET.get('term', ''))
         try:
             seite = max(int(request.GET.get('page') or 1), 1)
         except ValueError:
@@ -870,3 +1160,7 @@ class KatalogpositionAdmin(Kopfleiste, ImportExportModelAdmin,
             'steuersatz': position.steuersatz,
             'fremdschluessel': position.fremdschluessel,
         })
+
+
+def _eintraege(anzahl: int) -> str:
+    return '1 Eintrag' if anzahl == 1 else f'{anzahl} Einträge'

@@ -20,6 +20,7 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db.models import Q
 from django.urls import reverse
 from unfold.widgets import (
     UnfoldAdminDecimalFieldWidget,
@@ -36,6 +37,7 @@ from .models import (
     Beleg,
     Belegposition,
     Katalogposition,
+    Kontakt,
     Textbaustein,
     TextbausteinVerwendung,
     Zahlungsart,
@@ -100,6 +102,20 @@ class KatalogpositionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         steuersatz_auswahl_eingrenzen(self)
         einheit_auswahl_eingrenzen(self)
+        if 'lieferant' in self.fields:
+            # Der gespeicherte bleibt gültig, auch wenn der Kontakt die Rolle
+            # inzwischen verloren hat.
+            self.fields['lieferant'].queryset = Kontakt.objects.filter(
+                Q(ist_lieferant=True) | Q(pk=self.instance.lieferant_id))
+
+
+class AufschlagSetzenForm(forms.Form):
+    """Zwischenseite der Aktion „Aufschlag setzen“ in der Katalogliste."""
+
+    aufschlag = forms.DecimalField(
+        label='Aufschlag (%)', min_value=Decimal('0'),
+        max_value=Decimal('1000'), max_digits=10, decimal_places=6,
+        widget=UnfoldAdminDecimalFieldWidget)
 
 
 def widget_am_eingabefeld(feld):

@@ -97,6 +97,15 @@ def menge_im_feld(wert) -> str:
     return str(_gekuerzt(wert))
 
 
+def einkaufspreis(wert) -> str:
+    """Einkaufspreis mit Währung: mindestens zwei, höchstens vier
+    Nachkommastellen (``0,0328 EUR``)."""
+    if wert is None:
+        return ''
+    stellen = max(2, _nachkommastellen(wert))
+    return f'{number_format(wert, decimal_pos=stellen)} {WAEHRUNG}'
+
+
 def prozent(wert) -> str:
     """Steuersatz als ``19 %`` beziehungsweise ``7,5 %``."""
     if wert is None:

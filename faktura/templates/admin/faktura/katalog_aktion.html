@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Bestätigung einer Aktion der Katalogliste
+   (``KatalogpositionAdmin._zwischenseite``). {% endcomment %}
+
+{% block content %}
+<div class="max-w-3xl">
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    {{ title }}
+  </div>
+
+  <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    {% for hinweis in hinweise %}<li>{{ hinweis }}</li>{% endfor %}
+  </ul>
+
+  <form method="post">{% csrf_token %}
+    {% for kennung in auswahl %}
+      <input type="hidden" name="_selected_action" value="{{ kennung }}">
+    {% endfor %}
+    <input type="hidden" name="action" value="{{ aktion }}">
+    <input type="hidden" name="select_across" value="{{ select_across }}">
+    <input type="hidden" name="index" value="0">
+    <input type="hidden" name="bestaetigt" value="ja">
+
+    {% if form %}
+      {% component "unfold/components/card.html" %}
+        {{ form.as_div }}
+      {% endcomponent %}
+    {% endif %}
+
+    <div class="flex gap-3 justify-end mt-6">
+      {% component "unfold/components/button.html" with href=liste_url variant="default" %}
+        Abbrechen
+      {% endcomponent %}
+
+      {% component "unfold/components/button.html" with submit=1 %}
+        {{ knopf }}
+      {% endcomponent %}
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -73,6 +73,11 @@ EINGESCHRAENKT = {'firma': ['view', 'change'], 'belegfassung': ['view'],
                   'steuersatz': ['view', 'add', 'change'],
                   'einheit': ['view', 'change']}
 
+#: Rechte aus ``VOLL``, die nur die Projektleitung erhält. Wie bei
+#: ``erfassung_rechte.NUR_LEITUNG`` geht es um Einkaufspreise und damit um
+#: die Spanne des Betriebs.
+NUR_LEITUNG = ['einkaufspreise_katalogposition']
+
 #: Ausgenommen von den Rechten der Lesegruppe.
 #
 # Die Firma mit Bankverbindung, Steuernummer und Handelsregister. Ein
@@ -110,7 +115,8 @@ class Command(BaseCommand):
     def handle(self, *args, **optionen):
         geaendert = False
 
-        auftraege = [(name, self._gewuenschte_rechte()) for name in ARBEITSGRUPPEN]
+        auftraege = [(name, self._gewuenschte_rechte(name))
+                     for name in ARBEITSGRUPPEN]
         auftraege.append((GRUPPE_DIENST, self._dienstrechte()))
         auftraege.append((gruppen.BELEGUEBERNAHME, set(Permission.objects.filter(
             content_type__app_label='faktura', codename='view_projekt'))))
@@ -166,8 +172,8 @@ class Command(BaseCommand):
             self.stdout.write(f'    {recht.codename}')
 
     @staticmethod
-    def _gewuenschte_rechte() -> set:
-        """Die Rechte als Set von Permission-Objekten.
+    def _gewuenschte_rechte(gruppe: str) -> set:
+        """Die Rechte einer Arbeitsgruppe als Set von Permission-Objekten.
 
         Über ``content_type__model``, weil ein Codename auch zu einem Modell
         einer anderen App passen kann.
@@ -175,6 +181,8 @@ class Command(BaseCommand):
         gesucht = Permission.objects.filter(
             content_type__app_label='faktura').exclude(
             codename__in=NICHT_VERWALTET)
+        if gruppe != gruppen.PROJEKTLEITUNG:
+            gesucht = gesucht.exclude(codename__in=NUR_LEITUNG)
 
         rechte = set(gesucht.filter(content_type__model__in=VOLL))
 

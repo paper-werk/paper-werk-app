@@ -126,6 +126,20 @@ VERKAUFSPREIS = Case(
 )
 
 
+#: Einkaufspreis und Aufschlag sehen und ändern. Gilt auch für die Herkunft
+#: des Verkaufspreises und die Vorgabe an der Firma.
+RECHT_EINKAUFSPREISE = 'faktura.einkaufspreise_katalogposition'
+
+
+class KatalogpositionQuerySet(models.QuerySet):
+
+    def auswaehlbar(self):
+        """Ohne entfallene. Ein künftiges ``entfallen_am`` sperrt noch
+        nicht."""
+        return self.filter(Q(entfallen_am__isnull=True)
+                           | Q(entfallen_am__gt=timezone.localdate()))
+
+
 class Katalogposition(models.Model):
     """Leistungskatalog: eigene Leistungen und Artikel der Lieferanten, für
     Belege und für die Leistungserfassung.
@@ -244,6 +258,8 @@ class Katalogposition(models.Model):
         help_text='Nur intern, durchsuchbar. Der Import ändert sie nicht.',
     )
 
+    objects = KatalogpositionQuerySet.as_manager()
+
     class Meta:
         verbose_name = 'Katalogposition'
         verbose_name_plural = 'Leistungskatalog'
@@ -317,6 +333,18 @@ class Katalogposition(models.Model):
             raise ValidationError({
                 'kontierbar': 'Noch nicht abgerechnete Leistung vorhanden. '
                               'Erst abrechnen oder „Entfallen am“ setzen.'})
+
+    @property
+    def ist_entfallen(self) -> bool:
+        return (self.entfallen_am is not None
+                and self.entfallen_am <= timezone.localdate())
+
+    @property
+    def berechneter_preis(self) -> Decimal | None:
+        """Verkaufspreis ohne den festen VK (R-199)."""
+        return verkaufspreis(fester_preis=None,
+                             einkaufspreis=self.einkaufspreis,
+                             aufschlag=self.aufschlag)
 
     @property
     def einheit_anzeige(self) -> str:

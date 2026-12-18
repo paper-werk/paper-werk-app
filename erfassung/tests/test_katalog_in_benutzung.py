@@ -2,11 +2,16 @@
 Preis bleiben, bis die Abrechnung sie nicht mehr braucht."""
 
 from datetime import date, time
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
 
+from erfassung import services
 from erfassung.models import Erfassungszeile
+from erfassung.ressourcen import LeistungWidget
 
 
 @pytest.fixture
@@ -60,3 +65,39 @@ def test_der_preis_bleibt_auch_nach_der_abrechnung(
     with pytest.raises(ValidationError) as fehler:
         _abwaehlen(zeitleistung)
     assert 'fester_preis' in fehler.value.error_dict
+
+
+class TestEntfallen:
+
+    @pytest.fixture(autouse=True)
+    def entfallen(self, zeitleistung):
+        type(zeitleistung).objects.filter(pk=zeitleistung.pk).update(
+            entfallen_am=timezone.localdate())
+
+    def _angeboten(self, client, adresse):
+        feld = client.get(adresse).context['adminform'].form.fields['leistung']
+        return set(feld.queryset)
+
+    def test_fehlt_in_der_erfassung(self, admin_client, zeitleistung,
+                                    mengenleistung):
+        adresse = reverse('admin:erfassung_erfassungszeile_add')
+        assert self._angeboten(admin_client, adresse) == {mengenleistung}
+
+    def test_bleibt_an_der_gespeicherten_zeile(self, admin_client, zeile,
+                                               zeitleistung):
+        adresse = reverse('admin:erfassung_erfassungszeile_change',
+                          args=[zeile.pk])
+        assert zeitleistung in self._angeboten(admin_client, adresse)
+
+    def test_fehlt_im_stundenimport(self, zeitleistung):
+        with pytest.raises(ValueError):
+            LeistungWidget().clean('Montage')
+
+    def test_bleibt_abrechenbar(self, zeile):
+        vorschau = services.abrechnungsvorschau(Erfassungszeile.objects.all())
+        assert vorschau.positionen[0].einzelpreis == Decimal('68.00')
+
+
+def test_gleichnamiger_artikel_stoert_den_stundenimport_nicht(zeitleistung):
+    type(zeitleistung).objects.create(bezeichnung='Montage', kontierbar=False)
+    assert LeistungWidget().clean('Montage') == zeitleistung
