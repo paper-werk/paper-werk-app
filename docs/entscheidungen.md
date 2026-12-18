@@ -278,6 +278,36 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   der Anwender ein, automatisch ausgebucht wird nichts
   (`faktura/models/zahlung.py`).
 
+## Leistungskatalog
+
+- Eigene Leistungen und Artikel der Lieferanten stehen in einer Tabelle
+  (`faktura/models/katalog.py`); ein Artikel hat einen `lieferant`. Verworfen:
+  eine eigene Artikeltabelle, weil Katalogsuche, Erfassung und Belege dann
+  zwei Quellen mit denselben Feldern hätten.
+- Schlüssel eines Artikels sind Lieferant, Artikelnummer und
+  Verpackungseinheit. Die Verpackungseinheit gehört dazu, weil Lieferanten
+  dieselbe Nummer je Packungsgröße mit eigenem Preis führen. Ein Preis je
+  Stück würde dort auf Cent gerundet und den Aufschlag verfälschen.
+- `einzelpreis` ist ein `GeneratedField` (R-199): fester VK, sonst
+  Einkaufspreis plus Aufschlag. PostgreSQL berechnet ihn, damit er nach
+  `bulk_create` und `update()` stimmt und sortierbar ist. Verworfen:
+  Berechnung in `save()`, weil der Import ohne `save()` schreibt; Neuberechnung
+  des festen VK beim Import, weil sie gepflegte Preise überschriebe.
+- Der Import übernimmt die ganze Datei oder nichts (`faktura/katalogimport.py`),
+  damit alle Preise eines Lieferanten aus derselben Liste stammen. Fehlende
+  Artikel erhalten `entfallen_am` statt gelöscht zu werden, weil erfasste
+  Leistung auf sie verweist. Der Import mit Lieferant schreibt mit
+  `bulk_create`; einzelne `save()` überschritten bei 5.000 Zeilen das
+  Zeitlimit von gunicorn (30 s).
+- Einkaufspreis und Aufschlag haben das eigene Recht
+  `einkaufspreise_katalogposition`, weil das Büro den Katalog pflegt, ohne die
+  Spanne des Betriebs zu sehen.
+- Belegpositionen tragen `lieferant` und `fremdschluessel` als Kopie. Beide
+  stehen nur in der Maske. PDF und E-Rechnung enthalten sie nicht, weil sie
+  dem Kunden den Einkauf offenlegen. Der heutige Stand im Katalog wird beim
+  Anzeigen über Lieferant und Artikelnummer gesucht; fehlt der Artikel, bleibt
+  der Beleg unverändert.
+
 ## Erfassung
 
 - Eine Fremdleistung ist ein Einkauf: centgenauer Zeilenbetrag

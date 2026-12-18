@@ -119,6 +119,9 @@ Rechte auswählbar.
 | Projekt anlegen | Projekt: ansehen, anlegen; Kontakt: ansehen |
 | Eingangsrechnung mit Fremdleistungen anlegen | Eingangsrechnung: ansehen, anlegen; Fremdleistung: anlegen; Kontakt: ansehen; Projekt: ansehen |
 | Eigene Firma ändern | Firma: ansehen, ändern |
+| Einkaufspreise und Aufschläge sehen und ändern | Leistungskatalog: ansehen, ändern; „Kann Einkaufspreise und Aufschläge sehen und ändern“ |
+| Eigene Leistungen importieren | Leistungskatalog: ansehen, ändern |
+| Artikel eines Lieferanten importieren | zusätzlich „Kann Einkaufspreise und Aufschläge sehen und ändern“ |
 
 ### Auswertungen
 

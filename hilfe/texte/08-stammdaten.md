@@ -89,34 +89,90 @@ neben den offenen Forderungen die Karte **Einbehalten**, wie in der
 
 ## Leistungskatalog {#katalogposition}
 
-Der Leistungskatalog enthält die Leistungen und Artikel, die in Belegen
-immer wieder vorkommen. Aus ihm füllt die Katalogsuche die Positionen, und
-die Erfassung bietet seine Leistungen für Arbeit ohne Auftrag an.
+Der Leistungskatalog enthält die eigenen Leistungen und die Artikel der
+Lieferanten. Aus ihm füllt die Katalogsuche die Positionen der Belege, und
+die Erfassung bietet seine Leistungen für Arbeit ohne Auftrag an. Ein Artikel
+hat einen Lieferanten, eine eigene Leistung keinen.
 
-**Die Liste** zeigt Artikelnummer, Bezeichnung, Fremdschlüssel, Einheit,
-Einzelpreis netto und Steuersatz. Filter nach Steuersatz, Erfassungsart
-und „In der Erfassung“. Kataloge kommen oft als Tabelle von
-außen: Über **Importieren** und **Exportieren** lassen sie sich einlesen,
-etwa für eine Preisrunde, und als Preisliste ausgeben.
+**Die Liste** zeigt eigene Nummer, Bezeichnung, Lieferant, Artikelnummer,
+Einheit, Einkaufspreis (EK), Aufschlag, Verkaufspreis (VK), Steuersatz und
+„Aktualisiert am“. EK und Aufschlag sieht nur, wer das Recht an
+Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Auswahl** zeigt
+auch entfallene Positionen, der Filter **Verkaufspreis** findet feste Preise
+und Positionen ohne Preis. Aktionen für markierte Zeilen: **Aufschlag
+setzen** und **Als entfallen markieren**.
 
 **Die Maske:**
 
-- **Artikelnummer**: freiwillig, aber eindeutig.
+- **Eigene Nummer**: freiwillig, aber eindeutig.
 - **Bezeichnung** und **Langtext**: der Langtext erscheint im Beleg unter
   der Bezeichnung und lässt sich dort noch ändern.
 - **Einheit**: Auswahl aus den Einheiten (siehe [Einheiten](#einheit)). Ihre
   Erfassungsart bestimmt, wie auf die Leistung erfasst wird.
-- **Einzelpreis netto**, **Steuersatz**.
+- **Lieferant** und **Artikelnummer des Lieferanten**: Beide werden in den
+  Beleg übernommen und stehen dort nur in der Maske, nicht im PDF und nicht
+  in der E-Rechnung. Die Artikelnummer ordnet Fremdleistungen der
+  Auftragsposition zu (siehe Fremdleistungen).
+- **Verpackungseinheit**: nur, wenn dieselbe Artikelnummer je Packung einen
+  eigenen Preis hat, etwa 200 und 800 Stück.
 - **In der Erfassung**: Die Leistung erscheint in der Leistungserfassung.
   Abwählen bei Positionen, die nur auf Angebote gehören, etwa
-  „Baustelleneinrichtung pauschal“.
-- **Fremdschlüssel**: freiwillig, die Artikel- oder Paketnummer, unter
-  der ein Lieferant diese Leistung berechnet. Er wird mit der Position in
-  den Beleg kopiert; dort ordnet er Fremdleistungen der Auftragsposition zu
-  (siehe Fremdleistungen).
+  „Baustelleneinrichtung pauschal“. Importierte Artikel sind abgewählt.
+  Solange nicht abgerechnete Leistung erfasst ist, lässt sich die Position
+  nicht abwählen.
+- **Entfallen am**: Ab diesem Tag fehlt die Position in Katalogsuche und
+  Erfassung. Bereits erfasste Leistung bleibt abrechenbar.
+- **Notizen**: nur intern, werden von der Suche gefunden.
+
+**Der Verkaufspreis** ist der **Feste VK**, wenn einer eingetragen ist. Sonst
+wird er aus **Einkaufspreis netto** und **Aufschlag (%)** berechnet, ohne
+Aufschlag ist er gleich dem Einkaufspreis. Ein neuer Einkaufspreis ändert
+einen festen VK nicht.
 
 Eine Preisänderung im Katalog wirkt nur auf neue Positionen. Bestehende
 Belege und Aufträge behalten ihren Preis.
+
+### Artikel importieren {#artikel-import}
+
+**Artikel importieren** über der Liste liest eine Excel- oder CSV-Datei ein.
+Unter der Maske stehen zwei Vorlagen mit den Spalten und einer Erklärung.
+
+1. **Lieferant** wählen. „Ohne, eigene Leistungen“ liest eigene Leistungen
+   ein. Den Lieferanten sieht nur, wer das Recht an Einkaufspreisen hat.
+2. Datei wählen. **Gültig ab** nimmt das Datum der Preisliste auf; eine
+   künftige Liste wird abgelehnt, weil die Preise sofort gelten.
+3. **Liste ist vollständig** ankreuzen, wenn Artikel entfallen sollen, die in
+   der Datei fehlen.
+4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
+   den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
+   geänderte zuerst.
+5. **Importieren** übernimmt alle Zeilen. Entfällt mehr als ein Fünftel der
+   Artikel, ist vorher ein Haken zu setzen.
+
+Ein vorhandener Artikel wird an Lieferant, Artikelnummer und
+Verpackungseinheit erkannt, eine eigene Leistung an der eigenen Nummer, ohne
+Nummer an der Bezeichnung. Enthält eine Zeile einen Fehler, wird nichts
+übernommen; die Vorschau nennt Zeile und Spalte.
+
+Spalten für Artikel eines Lieferanten:
+
+| Spalte | Inhalt |
+|---|---|
+| artikelnummer | Pflicht |
+| verpackungseinheit | nur bei eigenem Preis je Packung |
+| bezeichnung | Pflicht |
+| langtext | |
+| einheit | Pflicht, etwa „Stk“, „m“, „Rolle“ oder ein UN/ECE-Code |
+| einkaufspreis | Pflicht, netto je Einheit nach Abzug von Rabatten |
+| aufschlag | in Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, bei neuen Artikeln der Standardaufschlag aus [Eigene Firma](#firma) |
+| fester_vk | leer: ein vorhandener fester VK bleibt |
+
+Eigene Nummer, Steuersatz, „In der Erfassung“ und Notizen vorhandener Artikel
+ändert der Import nicht.
+
+**Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
+Preisliste. Die Spalte „geltender_vk“ enthält den Verkaufspreis, „fester_vk“
+nur einen festen.
 
 ## Textbausteine {#textbaustein}
 
@@ -222,6 +278,8 @@ Eintrag; „Hinzufügen“ verschwindet, sobald er angelegt ist.
 - **Pflichtangaben im Geschäftsbrief** (eingeklappt): Geschäftsführung,
   Registergericht und Handelsregister, bei Kapitalgesellschaften
   vorgeschrieben.
+- **Standardaufschlag (%)**: für importierte Artikel ohne eigenen Aufschlag.
+  Sichtbar mit dem Recht an Einkaufspreisen.
 - **Mahngebühren**: je Stufe ein Betrag in Euro ohne Umsatzsteuer. Er kommt
   in jede neue Mahnung dieser Stufe.
 - **Texte** (eingeklappt): der **Standard-Fußtext**, der gilt, wenn am

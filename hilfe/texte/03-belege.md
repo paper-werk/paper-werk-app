@@ -153,10 +153,20 @@ ihn finden Fremdleistungen ihre Auftragsposition (siehe Fremdleistungen).
 ### Aus dem Katalog
 
 Über jeder neuen Zeile steht die Katalogsuche. Tippen Sie einen Teil von
-Nummer, Bezeichnung oder Langtext; die Treffer kommen aus dem
-Leistungskatalog. Die Auswahl füllt Bezeichnung, Langtext, Einheit,
-Preis, Steuersatz und Fremdschlüssel. Alles bleibt danach änderbar und betrifft nur diesen
-Beleg, nicht den Katalog.
+Nummer, Bezeichnung, Langtext, Lieferant oder Artikelnummer; die Treffer
+kommen aus dem [Leistungskatalog](#katalogposition), eigene Leistungen zuerst.
+Unter jedem Treffer stehen Lieferant, Artikelnummer, Einheit und Preis, am
+Lieferschein ohne Preis. Die Auswahl füllt Bezeichnung, Langtext, Einheit,
+Preis, Steuersatz und Fremdschlüssel. Alles bleibt danach änderbar und betrifft
+nur diesen Beleg, nicht den Katalog.
+
+Nach dem Sichern stehen bei einem Artikel unter dem Langtext Lieferant und
+Artikelnummer, dahinter der heutige Stand im Katalog: Verkaufspreis,
+„entfallen am“ oder „im Katalog nicht gefunden“, mit dem Recht an
+Einkaufspreisen auch der Einkaufspreis. Die Zeile steht an allen Belegen, auch
+an Rechnungen, die aus einem Auftrag, einer Abnahme oder erfasster Leistung
+entstehen. Im PDF und in der E-Rechnung erscheint sie nicht. Wird am Angebot
+oder Auftrag der Fremdschlüssel geleert, entfällt auch der Lieferant.
 
 Eine gespeicherte Position hat keine Katalogsuche mehr. Soll eine andere
 Katalogposition an ihre Stelle, löschen Sie die Zeile und wählen neu.
