@@ -103,7 +103,7 @@ auch entfallene Positionen, der Filter **Verkaufspreis** findet manuelle
 Preise und Positionen ohne Preis.
 
 **Aktionen** gelten für die markierten Zeilen: **Aufschlag setzen**, **Als
-entfallen markieren** und **Ausgewählte Einträge löschen**. Das Kästchen im
+entfallen markieren** und **Überprüfen und löschen**. Das Kästchen im
 Tabellenkopf markiert die angezeigte Seite, danach nimmt **Alle …
 gefilterten Einträge auswählen** die übrigen Seiten dazu. Vor dem Ausführen
 zeigt eine Seite die gesetzten Filter und die betroffenen Einträge, höchstens
@@ -184,8 +184,7 @@ Auswahl; die Vorschau nennt sie.
 Einen Import macht man so rückgängig:
 
 - **Ganzen Katalog eines Lieferanten löschen**: in der Liste nach dem
-  Lieferanten filtern, alle gefilterten Einträge auswählen und **Ausgewählte
-  Einträge löschen** ausführen.
+  Lieferanten filtern, alle gefilterten Einträge auswählen und **Überprüfen und löschen** ausführen.
 - **Vorherige Einkaufspreise herstellen**: die vorherige Liste erneut
   importieren. Artikel, die nur in der falschen Liste standen, entfallen mit
   dem Haken aus Schritt 3.

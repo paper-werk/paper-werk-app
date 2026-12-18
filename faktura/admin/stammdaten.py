@@ -1267,7 +1267,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             hinweise=[f'{_eintraege(offen.count())} ab heute nicht mehr '
                       f'auswählbar'])
 
-    @admin.action(description='Ausgewählte Einträge löschen',
+    @admin.action(description='Überprüfen und löschen',
                   permissions=['delete'])
     def delete_selected(self, request, queryset):
         """Ersetzt Djangos Aktion. Positionen, auf die etwas mit ``PROTECT``
