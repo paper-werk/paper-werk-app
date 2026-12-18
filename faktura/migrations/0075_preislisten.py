@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Der bisherige Preis jeder Position wird ihr fester VK; die neue
+        # Der bisherige Preis jeder Position wird ihr manueller VK; die neue
         # Spalte ``einzelpreis`` ergibt daraus denselben Wert (R-199).
         migrations.RenameField('katalogposition', 'einzelpreis', 'fester_preis'),
         migrations.AlterModelOptions(
@@ -42,12 +42,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='katalogposition',
             name='aufschlag',
-            field=core.felder.ProzentFeld(blank=True, decimal_places=6, help_text='Auf den Einkaufspreis.', max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0'))], verbose_name='Aufschlag (%)'),
+            field=core.felder.ProzentFeld(blank=True, decimal_places=6, max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0'))], verbose_name='Aufschlag (%)'),
         ),
         migrations.AddField(
             model_name='katalogposition',
             name='einkaufspreis',
-            field=models.DecimalField(blank=True, decimal_places=4, help_text='Je Einheit, nach Abzug von Rabatten.', max_digits=14, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0'))], verbose_name='Einkaufspreis netto'),
+            field=models.DecimalField(blank=True, decimal_places=4, help_text='Je Einheit, abzüglich Rabatt.', max_digits=14, null=True, validators=[django.core.validators.MinValueValidator(Decimal('0'))], verbose_name='Einkaufspreis netto'),
         ),
         migrations.AddField(
             model_name='katalogposition',
@@ -57,32 +57,42 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='katalogposition',
             name='entfallen_am',
-            field=models.DateField(blank=True, help_text='Ab diesem Tag nicht mehr auswählbar. Erfasste Leistung bleibt abrechenbar.', null=True, verbose_name='Entfallen am'),
+            field=models.DateField(blank=True, help_text='Ab diesem Datum nicht mehr auswählbar.', null=True, verbose_name='Entfallen am'),
         ),
         migrations.AddField(
             model_name='katalogposition',
             name='notiz',
-            field=models.TextField(blank=True, default='', help_text='Nur intern, durchsuchbar. Der Import ändert sie nicht.', verbose_name='Notizen'),
+            field=models.TextField(blank=True, default='', verbose_name='Notizen'),
         ),
         migrations.AddField(
             model_name='katalogposition',
             name='verpackungseinheit',
-            field=models.CharField(blank=True, default='', help_text='Nur, wenn dieselbe Artikelnummer je Packung einen eigenen Preis hat.', max_length=50, verbose_name='Verpackungseinheit'),
+            field=models.CharField(blank=True, default='', help_text='Optional, unterscheidet Artikel mit gleicher Nummer.', max_length=50, verbose_name='Verpackungseinheit'),
         ),
         migrations.AlterField(
             model_name='katalogposition',
             name='fester_preis',
-            field=models.DecimalField(blank=True, db_comment='Vorrang vor einkaufspreis und aufschlag. NULL bedeutet berechnet.', decimal_places=2, help_text='Überschreibt die Berechnung. Leer: EK plus Aufschlag.', max_digits=12, null=True, verbose_name='Fester VK'),
+            field=models.DecimalField(blank=True, db_comment='Vorrang vor einkaufspreis und aufschlag. NULL bedeutet berechnet.', decimal_places=2, help_text='Ersetzt den berechneten VK (EK + Aufschlag).', max_digits=12, null=True, verbose_name='VK manuell'),
         ),
         migrations.AlterField(
             model_name='katalogposition',
             name='fremdschluessel',
-            field=models.CharField(blank=True, db_comment='Vorgabe für Belegposition.fremdschluessel. Mit lieferant und verpackungseinheit der Schlüssel eines Artikels.', db_index=True, default='', help_text='Nummer, unter der der Lieferant den Artikel oder die Leistung berechnet. Wird in die Belegposition übernommen.', max_length=50, verbose_name='Artikelnummer des Lieferanten'),
+            field=models.CharField(blank=True, db_comment='Vorgabe für Belegposition.fremdschluessel. Mit lieferant und verpackungseinheit der Schlüssel eines Artikels.', db_index=True, default='', max_length=50, verbose_name='Artikelnummer'),
         ),
         migrations.AlterField(
             model_name='katalogposition',
             name='nummer',
-            field=models.CharField(blank=True, db_comment='Freiwillig und eindeutig. NULL statt Leerstring, damit mehrere Positionen ohne Nummer nebeneinander bestehen.', help_text='Freiwillig. Wenn vergeben, dann eindeutig; sie dient dem Wiederfinden und dem Verweis im Angebot.', max_length=30, null=True, unique=True, verbose_name='Eigene Nummer'),
+            field=models.CharField(blank=True, db_comment='Freiwillig und eindeutig. NULL statt Leerstring, damit mehrere Positionen ohne Nummer nebeneinander bestehen.', help_text='Optional, muss eindeutig sein.', max_length=30, null=True, unique=True, verbose_name='Eigene Nummer'),
+        ),
+        migrations.AlterField(
+            model_name='katalogposition',
+            name='langtext',
+            field=models.TextField(blank=True, default='', verbose_name='Langtext'),
+        ),
+        migrations.AlterField(
+            model_name='katalogposition',
+            name='kontierbar',
+            field=models.BooleanField(db_comment='Erscheint diese Leistung in der Leistungserfassung? Vorgabe an; abgewählt wird bei reinen Angebotszeilen.', default=True, help_text='Auswählbar in der Leistungserfassung.', verbose_name='In der Erfassung'),
         ),
         migrations.AddConstraint(
             model_name='katalogposition',

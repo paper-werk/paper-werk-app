@@ -40,6 +40,14 @@ msgstr ""
 "Zu diesem Datensatz ist kein Verlauf vorhanden. Er wurde vermutlich nicht "
 "über diese Verwaltungsseiten angelegt."
 
+# Löschen in Listen. Django setzt den Namen des Modells ein; bei „Erfassung“
+# oder „Leistungskatalog“ entstünde „Ausgewählte Leistungskatalog löschen“.
+msgid "Delete selected %(verbose_name_plural)s"
+msgstr "Ausgewählte Einträge löschen"
+
+msgid "Successfully deleted %(count)d %(items)s."
+msgstr "Gelöschte Einträge: %(count)d"
+
 # ---------------------------------------------------------------------------
 # Unfold (django-unfold 0.108.0)
 #

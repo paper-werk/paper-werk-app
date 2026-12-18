@@ -153,8 +153,7 @@ class Katalogposition(models.Model):
     # Unique-Index nicht kollidieren.
     nummer = models.CharField(
         'Eigene Nummer', max_length=30, unique=True, null=True, blank=True,
-        help_text='Freiwillig. Wenn vergeben, dann eindeutig; sie dient dem '
-                  'Wiederfinden und dem Verweis im Angebot.',
+        help_text='Optional, muss eindeutig sein.',
         db_comment='Freiwillig und eindeutig. NULL statt Leerstring, damit '
                    'mehrere Positionen ohne Nummer nebeneinander bestehen.',
     )
@@ -168,10 +167,8 @@ class Katalogposition(models.Model):
         db_comment='Leer bei eigenen Leistungen.',
     )
     fremdschluessel = models.CharField(
-        'Artikelnummer des Lieferanten', max_length=50, blank=True,
-        default='', db_index=True,
-        help_text='Nummer, unter der der Lieferant den Artikel oder die '
-                  'Leistung berechnet. Wird in die Belegposition übernommen.',
+        'Artikelnummer', max_length=50, blank=True, default='',
+        db_index=True,
         db_comment='Vorgabe für Belegposition.fremdschluessel. Mit lieferant '
                    'und verpackungseinheit der Schlüssel eines Artikels.',
     )
@@ -179,15 +176,10 @@ class Katalogposition(models.Model):
     # kollidieren und derselbe Artikel sonst doppelt entstünde.
     verpackungseinheit = models.CharField(
         'Verpackungseinheit', max_length=50, blank=True, default='',
-        help_text='Nur, wenn dieselbe Artikelnummer je Packung einen eigenen '
-                  'Preis hat.',
+        help_text='Optional, unterscheidet Artikel mit gleicher Nummer.',
     )
     #: Ausführliche Leistungsbeschreibung unter der Bezeichnung.
-    langtext = models.TextField(
-        'Langtext', blank=True, default='',
-        help_text='Ausführliche Leistungsbeschreibung. Erscheint im Beleg '
-                  'unter der Bezeichnung und lässt sich dort noch ändern.',
-    )
+    langtext = models.TextField('Langtext', blank=True, default='')
     #: UN/ECE-Code (``einheit.py``); bestimmt auch die Erfassungsart.
     einheit = models.CharField(
         'Einheit', max_length=3, default=einheit_tabelle.VORGABE,
@@ -201,16 +193,15 @@ class Katalogposition(models.Model):
     einkaufspreis = models.DecimalField(
         'Einkaufspreis netto', max_digits=14, decimal_places=4,
         null=True, blank=True, validators=[MinValueValidator(Decimal('0'))],
-        help_text='Je Einheit, nach Abzug von Rabatten.',
+        help_text='Je Einheit, abzüglich Rabatt.',
     )
     aufschlag = ProzentFeld(
         'Aufschlag (%)', null=True, blank=True,
         validators=[MinValueValidator(Decimal('0'))],
-        help_text='Auf den Einkaufspreis.',
     )
     fester_preis = models.DecimalField(
-        'Fester VK', max_digits=12, decimal_places=2, null=True, blank=True,
-        help_text='Überschreibt die Berechnung. Leer: EK plus Aufschlag.',
+        'VK manuell', max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text='Ersetzt den berechneten VK (EK + Aufschlag).',
         db_comment='Vorrang vor einkaufspreis und aufschlag. NULL bedeutet '
                    'berechnet.',
     )
@@ -234,9 +225,7 @@ class Katalogposition(models.Model):
     # Angebotszeilen werden abgewählt.
     kontierbar = models.BooleanField(
         'In der Erfassung', default=True,
-        help_text='Erscheint in der Leistungserfassung. Abwählen für '
-                  'Positionen nur für Angebote, etwa „Baustelleneinrichtung '
-                  'pauschal“.',
+        help_text='Auswählbar in der Leistungserfassung.',
         db_comment='Erscheint diese Leistung in der Leistungserfassung? '
                    'Vorgabe an; abgewählt wird bei reinen Angebotszeilen.',
     )
@@ -245,18 +234,14 @@ class Katalogposition(models.Model):
 
     entfallen_am = models.DateField(
         'Entfallen am', null=True, blank=True,
-        help_text='Ab diesem Tag nicht mehr auswählbar. Erfasste Leistung '
-                  'bleibt abrechenbar.',
+        help_text='Ab diesem Datum nicht mehr auswählbar.',
     )
     aktualisiert_am = models.DateTimeField(
         'Aktualisiert am', null=True, blank=True, editable=False,
         db_comment='Letztes Speichern oder letzter Import, der den Artikel '
                    'enthielt, auch ohne Änderung.',
     )
-    notiz = models.TextField(
-        'Notizen', blank=True, default='',
-        help_text='Nur intern, durchsuchbar. Der Import ändert sie nicht.',
-    )
+    notiz = models.TextField('Notizen', blank=True, default='')
 
     objects = KatalogpositionQuerySet.as_manager()
 
@@ -357,7 +342,7 @@ class Katalogposition(models.Model):
 
     @property
     def berechneter_preis(self) -> Decimal | None:
-        """Verkaufspreis ohne den festen VK (R-199)."""
+        """Verkaufspreis ohne den manuellen VK (R-199)."""
         return verkaufspreis(fester_preis=None,
                              einkaufspreis=self.einkaufspreis,
                              aufschlag=self.aufschlag)

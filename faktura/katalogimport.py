@@ -35,7 +35,7 @@ from .models.katalog import verkaufspreis
 from .ressourcen import wahrheit
 
 #: Spaltennamen älterer Dateien.
-ALTE_SPALTEN = {'fremdschluessel': 'artikelnummer', 'einzelpreis': 'fester_vk'}
+ALTE_SPALTEN = {'fremdschluessel': 'artikelnummer', 'einzelpreis': 'vk_manuell'}
 
 #: Über diesem Anteil entfallender Artikel hebt die Vorschau die Zahl der
 #: wiedererkannten hervor, weil dann eher die falsche Datei oder der falsche
@@ -214,7 +214,7 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
     #: Gelesene Spalten, zugleich die Spalten der Vorschau.
     IMPORTSPALTEN: tuple[str, ...] = (
         'nummer', 'bezeichnung', 'langtext', 'einheit', 'artikelnummer',
-        'verpackungseinheit', 'fester_vk', 'geltender_vk', 'steuersatz',
+        'verpackungseinheit', 'vk_manuell', 'vk_aktuell', 'steuersatz',
         'kontierbar')
 
     nummer = fields.Field('nummer', 'nummer', NummerWidget())
@@ -225,12 +225,12 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
                                  TextWidget())
     verpackungseinheit = fields.Field('verpackungseinheit',
                                       'verpackungseinheit', TextWidget())
-    # Eine leere Zelle lässt den festen VK stehen.
-    fester_vk = fields.Field('fester_preis', 'fester_vk',
+    # Eine leere Zelle lässt den manuellen VK stehen.
+    vk_manuell = fields.Field('fester_preis', 'vk_manuell',
                              ZahlWidget(rechnen.CENT), saves_null_values=False)
-    #: Nur Ausgabe. Als ``fester_vk`` eingelesen machte ein Export berechnete
-    #: Preise zu festen.
-    geltender_vk = fields.Field(None, 'geltender_vk', ZahlWidget(rechnen.CENT),
+    #: Nur Ausgabe. Als ``vk_manuell`` eingelesen machte ein Export berechnete
+    #: Preise zu manuellen.
+    vk_aktuell = fields.Field(None, 'vk_aktuell', ZahlWidget(rechnen.CENT),
                                 readonly=True)
 
     class Meta:
@@ -239,8 +239,8 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         # ``get_instance``.
         import_id_fields = ('bezeichnung',)
         fields = ('nummer', 'bezeichnung', 'langtext', 'einheit', 'lieferant',
-                  'artikelnummer', 'verpackungseinheit', 'fester_vk',
-                  'geltender_vk', 'steuersatz', 'kontierbar')
+                  'artikelnummer', 'verpackungseinheit', 'vk_manuell',
+                  'vk_aktuell', 'steuersatz', 'kontierbar')
         export_order = fields
         skip_unchanged = True
         report_skipped = True
@@ -262,10 +262,10 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         Import erkennt ihn wieder (``einheit.code_zum_text``)."""
         return position.einheit_anzeige
 
-    def dehydrate_geltender_vk(self, position):
+    def dehydrate_vk_aktuell(self, position):
         """Nach R-199 gerechnet, weil die Vorschau den Wert vor dem Speichern
         braucht."""
-        return self.fields['geltender_vk'].widget.render(_preis(position))
+        return self.fields['vk_aktuell'].widget.render(_preis(position))
 
     def get_diff_class(self):
         return Zeilenvergleich
@@ -277,9 +277,9 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
             'einkaufspreis': lambda: formate.einkaufspreis(
                 position.einkaufspreis),
             'aufschlag': lambda: formate.prozent(position.aufschlag),
-            'fester_vk': lambda: formate.geld_mit_waehrung(
+            'vk_manuell': lambda: formate.geld_mit_waehrung(
                 position.fester_preis),
-            'geltender_vk': lambda: formate.geld_mit_waehrung(
+            'vk_aktuell': lambda: formate.geld_mit_waehrung(
                 _preis(position)),
             'steuersatz': lambda: formate.prozent(position.steuersatz),
             'kontierbar': lambda: 'ja' if position.kontierbar else 'nein',
@@ -536,8 +536,8 @@ class KatalogpositionResource(KatalogOhneEinkaufspreiseResource):
     MIT_EINKAUFSPREISEN = True
     IMPORTSPALTEN = (
         'nummer', 'bezeichnung', 'langtext', 'einheit', 'artikelnummer',
-        'verpackungseinheit', 'einkaufspreis', 'aufschlag', 'fester_vk',
-        'geltender_vk', 'steuersatz', 'kontierbar')
+        'verpackungseinheit', 'einkaufspreis', 'aufschlag', 'vk_manuell',
+        'vk_aktuell', 'steuersatz', 'kontierbar')
 
     # Eine leere Zelle lässt den vorhandenen Wert stehen.
     einkaufspreis = fields.Field('einkaufspreis', 'einkaufspreis',
@@ -549,7 +549,7 @@ class KatalogpositionResource(KatalogOhneEinkaufspreiseResource):
     class Meta(KatalogOhneEinkaufspreiseResource.Meta):
         fields = ('nummer', 'bezeichnung', 'langtext', 'einheit', 'lieferant',
                   'artikelnummer', 'verpackungseinheit', 'einkaufspreis',
-                  'aufschlag', 'fester_vk', 'geltender_vk', 'steuersatz',
+                  'aufschlag', 'vk_manuell', 'vk_aktuell', 'steuersatz',
                   'kontierbar')
         export_order = fields
 
@@ -574,7 +574,7 @@ class ArtikelResource(KatalogpositionResource):
                       'einkaufspreis')
     IMPORTSPALTEN = ('artikelnummer', 'verpackungseinheit', 'bezeichnung',
                      'langtext', 'einheit', 'einkaufspreis', 'aufschlag',
-                     'fester_vk', 'geltender_vk')
+                     'vk_manuell', 'vk_aktuell')
 
     class Meta(KatalogpositionResource.Meta):
         use_bulk = True
@@ -719,16 +719,16 @@ def _preis(position) -> Decimal | None:
 #: Spalte, Pflicht, Inhalt.
 VORLAGE_ARTIKEL = (
     ('artikelnummer', True, 'Nummer des Lieferanten'),
-    ('verpackungseinheit', False, 'Nur, wenn dieselbe Artikelnummer je '
-                                  'Packung einen eigenen Preis hat'),
+    ('verpackungseinheit', False, 'Unterscheidet Artikel mit gleicher '
+                                  'Nummer'),
     ('bezeichnung', True, 'Erscheint im Beleg'),
     ('langtext', False, 'Erscheint im Beleg unter der Bezeichnung'),
     ('einheit', True, 'Anzeige oder Code aus „Einheiten“, etwa „Stk“ oder „m“'),
-    ('einkaufspreis', True, 'Netto je Einheit, nach Abzug von Rabatten'),
+    ('einkaufspreis', True, 'Netto je Einheit, abzüglich Rabatt'),
     ('aufschlag', False, 'Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, '
                          'sonst Standardaufschlag'),
-    ('fester_vk', False, 'Fester Verkaufspreis netto. Leer: vorhandener '
-                         'fester VK, sonst EK plus Aufschlag'),
+    ('vk_manuell', False, 'Netto, ersetzt EK + Aufschlag. Leer: vorhandener '
+                         'manueller VK bleibt'),
 )
 VORLAGE_EIGENE = (
     ('nummer', False, 'Eigene Nummer. Ohne Nummer wird über die Bezeichnung '
@@ -736,7 +736,7 @@ VORLAGE_EIGENE = (
     ('bezeichnung', True, 'Erscheint im Beleg'),
     ('langtext', False, 'Erscheint im Beleg unter der Bezeichnung'),
     ('einheit', False, 'Anzeige oder Code aus „Einheiten“, etwa „Std“ oder „m²“'),
-    ('fester_vk', False, 'Verkaufspreis netto'),
+    ('vk_manuell', False, 'Verkaufspreis netto'),
     ('steuersatz', False, 'Prozent. Leer: Vorgabe'),
     ('kontierbar', False, 'ja oder nein: in der Erfassung wählbar'),
 )

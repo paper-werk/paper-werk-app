@@ -115,10 +115,10 @@ class TestNeueArtikel:
         assert artikel.einzelpreis == D('12.55')
         assert artikel.kontierbar is False
 
-    def test_aufschlag_und_fester_vk_aus_der_datei(self, firma, lieferant):
+    def test_aufschlag_und_vk_manuell_aus_der_datei(self, firma, lieferant):
         _ok(_einlesen(lieferant, ('1', 'A', 'Stk', 10, 0, None),
                       ('2', 'B', 'Stk', 10, 35, '19,90'),
-                      spalten=[*SPALTEN, 'aufschlag', 'fester_vk']))
+                      spalten=[*SPALTEN, 'aufschlag', 'vk_manuell']))
         eins, zwei = Katalogposition.objects.order_by('fremdschluessel')
         assert (eins.aufschlag, eins.einzelpreis) == (D('0'), D('10.00'))
         assert (zwei.aufschlag, zwei.einzelpreis) == (D('35'), D('19.90'))
@@ -160,10 +160,10 @@ class TestVorhandeneArtikel:
                 artikel.steuersatz, artikel.kontierbar) == (
                     D('33'), 'E-1', 'Regal 4', '7.00', True)
 
-    def test_fester_vk_bleibt_bei_leerer_zelle(self, lieferant):
+    def test_vk_manuell_bleibt_bei_leerer_zelle(self, lieferant):
         artikel = _artikel(lieferant, '1', fester_preis=D('99'))
         _ok(_einlesen(lieferant, ('1', 'A', 'Stk', 20, ''),
-                      spalten=[*SPALTEN, 'fester_vk']))
+                      spalten=[*SPALTEN, 'vk_manuell']))
         artikel.refresh_from_db()
         assert artikel.fester_preis == D('99')
 
@@ -357,7 +357,7 @@ class TestEigeneLeistungen:
         position = Katalogposition.objects.create(
             nummer='L-1', bezeichnung='Alt', fester_preis=D('50'))
         _ok(_eigene(('L-1', 'Neu', '55,00'),
-                    spalten=['nummer', 'bezeichnung', 'fester_vk']))
+                    spalten=['nummer', 'bezeichnung', 'vk_manuell']))
         position.refresh_from_db()
         assert Katalogposition.objects.count() == 1
         assert (position.bezeichnung, position.einzelpreis) == ('Neu',
@@ -367,7 +367,7 @@ class TestEigeneLeistungen:
         position = Katalogposition.objects.create(
             nummer='L-1', bezeichnung='Stunde', fester_preis=D('50'))
         _ok(_eigene(('', 'Stunde', '55'),
-                    spalten=['nummer', 'bezeichnung', 'fester_vk']))
+                    spalten=['nummer', 'bezeichnung', 'vk_manuell']))
         position.refresh_from_db()
         assert (position.nummer, position.einzelpreis) == ('L-1', D('55.00'))
 
@@ -376,19 +376,19 @@ class TestEigeneLeistungen:
             Katalogposition.objects.create(bezeichnung='Stunde',
                                            fester_preis=D('50'))
         assert _fehler(_eigene(('Stunde', '55'),
-                               spalten=['bezeichnung', 'fester_vk'])
+                               spalten=['bezeichnung', 'vk_manuell'])
                        ) == {2: {'bezeichnung'}}
 
     def test_artikel_bleiben_unberuehrt(self, lieferant):
         artikel = _artikel(lieferant, '1', bezeichnung='Stunde')
-        _ok(_eigene(('Stunde', '55'), spalten=['bezeichnung', 'fester_vk']))
+        _ok(_eigene(('Stunde', '55'), spalten=['bezeichnung', 'vk_manuell']))
         artikel.refresh_from_db()
         assert artikel.fester_preis is None
         assert Katalogposition.objects.count() == 2
 
     def test_zeile_mit_lieferant(self, lieferant):
         assert _fehler(_eigene(('A', '5', lieferant.name), spalten=[
-            'bezeichnung', 'fester_vk', 'lieferant'])) == {2: {'lieferant'}}
+            'bezeichnung', 'vk_manuell', 'lieferant'])) == {2: {'lieferant'}}
 
 
 @pytest.mark.parametrize('format_klasse', [base_formats.XLSX,
@@ -482,7 +482,7 @@ class TestMaske:
         assert vorschau.context['fehlerzeilen_gesamt'] == 3
 
     def test_inzwischen_geaenderter_katalog_uebernimmt_nichts(self, leitung):
-        spalten = ['nummer', 'bezeichnung', 'fester_vk']
+        spalten = ['nummer', 'bezeichnung', 'vk_manuell']
         vorschau = _hochladen(leitung, _datei(
             ('', 'Gut', '5'), ('', 'Stunde', '5'), spalten=spalten))
         for _ in range(2):
@@ -517,7 +517,7 @@ class TestOhneRechtAnEinkaufspreisen:
     def test_eigene_leistungen_gehen(self, buero):
         vorschau = _hochladen(buero, _datei(
             ('L-1', 'Stunde', '55'),
-            spalten=['nummer', 'bezeichnung', 'fester_vk']))
+            spalten=['nummer', 'bezeichnung', 'vk_manuell']))
         _bestaetigen(buero, vorschau)
         assert Katalogposition.objects.get().einzelpreis == D('55.00')
 
@@ -531,13 +531,13 @@ class TestOhneRechtAnEinkaufspreisen:
 
         # Auch nicht mit einem Lieferanten im zweiten Schritt.
         vorschau = _hochladen(buero, _datei(
-            ('A', '5'), spalten=['bezeichnung', 'fester_vk']))
+            ('A', '5'), spalten=['bezeichnung', 'vk_manuell']))
         _bestaetigen(buero, vorschau, lieferant=lieferant.pk)
         assert not Katalogposition.objects.exists()
 
     def test_datei_mit_aufschlag(self, buero):
         antwort = _hochladen(buero, _datei(
-            ('A', '5', 20), spalten=['bezeichnung', 'fester_vk',
+            ('A', '5', 20), spalten=['bezeichnung', 'vk_manuell',
                                      'aufschlag']))
         assert antwort.context['result'].has_errors()
 
@@ -552,7 +552,7 @@ class TestOhneRechtAnEinkaufspreisen:
             reverse('admin:faktura_katalogposition_export'), {
                 'format': '1', 'resource': '0',
                 **{f'{klasse}_{name}': 'on' for name in (
-                    'artikelnummer', 'einkaufspreis', 'geltender_vk')}})
+                    'artikelnummer', 'einkaufspreis', 'vk_aktuell')}})
         inhalt = antwort.content.decode()
         assert antwort['Content-Type'].startswith('text/csv')
         assert '92,55' in inhalt

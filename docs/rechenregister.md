@@ -410,7 +410,7 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
-| R-199 | Verkaufspreis | Die erste zutreffende Zeile: fester VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein fester VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
+| R-199 | Verkaufspreis | Die erste zutreffende Zeile: manueller VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein manueller VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
 
 ## Regeln für Änderungen
 

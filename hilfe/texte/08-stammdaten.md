@@ -98,23 +98,30 @@ hat einen Lieferanten, eine eigene Leistung keinen.
 Einheit, Einkaufspreis (EK), Aufschlag, Verkaufspreis (VK), Steuersatz und
 „Aktualisiert am“. EK und Aufschlag sieht nur, wer das Recht an
 Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Auswahl** zeigt
-auch entfallene Positionen, der Filter **Verkaufspreis** findet feste Preise
-und Positionen ohne Preis. Aktionen für markierte Zeilen: **Aufschlag
-setzen** und **Als entfallen markieren**.
+auch entfallene Positionen, der Filter **Verkaufspreis** findet manuelle
+Preise und Positionen ohne Preis.
+
+**Aktionen** gelten für die markierten Zeilen: **Aufschlag setzen**, **Als
+entfallen markieren** und **Ausgewählte Einträge löschen**. Das Kästchen im
+Tabellenkopf markiert die angezeigte Seite, danach nimmt **Alle …
+gefilterten Einträge auswählen** die übrigen Seiten dazu. Vor dem Ausführen
+zeigt eine Seite die gesetzten Filter und die betroffenen Einträge, höchstens
+1.000. Einträge mit erfasster Leistung werden nicht gelöscht. Belege bleiben
+beim Löschen unverändert.
 
 **Die Maske:**
 
-- **Eigene Nummer**: freiwillig, aber eindeutig.
+- **Eigene Nummer**: optional, muss eindeutig sein.
 - **Bezeichnung** und **Langtext**: der Langtext erscheint im Beleg unter
   der Bezeichnung und lässt sich dort noch ändern.
 - **Einheit**: Auswahl aus den Einheiten (siehe [Einheiten](#einheit)). Ihre
   Erfassungsart bestimmt, wie auf die Leistung erfasst wird.
-- **Lieferant** und **Artikelnummer des Lieferanten**: Beide werden in den
+- **Lieferant** und **Artikelnummer** (die des Lieferanten): Beide werden in den
   Beleg übernommen und stehen dort nur in der Maske, nicht im PDF und nicht
   in der E-Rechnung. Die Artikelnummer ordnet Fremdleistungen der
   Auftragsposition zu (siehe Fremdleistungen).
-- **Verpackungseinheit**: nur, wenn dieselbe Artikelnummer je Packung einen
-  eigenen Preis hat, etwa 200 und 800 Stück.
+- **Verpackungseinheit**: optional, unterscheidet Artikel mit gleicher
+  Artikelnummer, etwa Packungen zu 200 und 800 Stück mit eigenem Preis.
 - **In der Erfassung**: Die Leistung erscheint in der Leistungserfassung.
   Abwählen bei Positionen, die nur auf Angebote gehören, etwa
   „Baustelleneinrichtung pauschal“. Importierte Artikel sind abgewählt.
@@ -124,10 +131,10 @@ setzen** und **Als entfallen markieren**.
   Erfassung. Bereits erfasste Leistung bleibt abrechenbar.
 - **Notizen**: nur intern, werden von der Suche gefunden.
 
-**Der Verkaufspreis** ist der **Feste VK**, wenn einer eingetragen ist. Sonst
+**Der Verkaufspreis** ist **VK manuell**, wenn dort ein Preis steht. Sonst
 wird er aus **Einkaufspreis netto** und **Aufschlag (%)** berechnet, ohne
 Aufschlag ist er gleich dem Einkaufspreis. Ein neuer Einkaufspreis ändert
-einen festen VK nicht.
+einen manuellen VK nicht.
 
 Eine Preisänderung im Katalog wirkt nur auf neue Positionen. Bestehende
 Belege und Aufträge behalten ihren Preis.
@@ -161,21 +168,30 @@ Spalten für Artikel eines Lieferanten:
 | Spalte | Inhalt |
 |---|---|
 | artikelnummer | Pflicht |
-| verpackungseinheit | nur bei eigenem Preis je Packung |
+| verpackungseinheit | unterscheidet Artikel mit gleicher Nummer |
 | bezeichnung | Pflicht |
 | langtext | |
 | einheit | Pflicht, Anzeige oder Code aus [Einheiten](#einheit), etwa „Stk“ oder „m“ |
-| einkaufspreis | Pflicht, netto je Einheit nach Abzug von Rabatten |
+| einkaufspreis | Pflicht, netto je Einheit abzüglich Rabatt |
 | aufschlag | in Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, bei neuen Artikeln der Standardaufschlag aus [Eigene Firma](#firma) |
-| fester_vk | leer: ein vorhandener fester VK bleibt |
+| vk_manuell | ersetzt EK + Aufschlag. Leer: vorhandener manueller VK bleibt |
 
 Eigene Nummer, Steuersatz, „In der Erfassung“ und Notizen vorhandener Artikel
 ändert der Import nicht. Einheiten, die in der Datei vorkommen, stellt er zur
 Auswahl; die Vorschau nennt sie.
 
+Einen Import macht man so rückgängig:
+
+- **Ganzen Katalog eines Lieferanten löschen**: in der Liste nach dem
+  Lieferanten filtern, alle gefilterten Einträge auswählen und **Ausgewählte
+  Einträge löschen** ausführen.
+- **Vorherige Einkaufspreise herstellen**: die vorherige Liste erneut
+  importieren. Artikel, die nur in der falschen Liste standen, entfallen mit
+  dem Haken aus Schritt 3.
+
 **Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
-Preisliste. Die Spalte „geltender_vk“ enthält den Verkaufspreis, „fester_vk“
-nur einen festen.
+Preisliste. Die Spalte „vk_aktuell“ enthält den Verkaufspreis, „vk_manuell“
+nur einen manuell eingetragenen.
 
 ## Textbausteine {#textbaustein}
 

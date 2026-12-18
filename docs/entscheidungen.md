@@ -288,11 +288,11 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   Verpackungseinheit. Die Verpackungseinheit gehört dazu, weil Lieferanten
   dieselbe Nummer je Packungsgröße mit eigenem Preis führen. Ein Preis je
   Stück würde dort auf Cent gerundet und den Aufschlag verfälschen.
-- `einzelpreis` ist ein `GeneratedField` (R-199): fester VK, sonst
+- `einzelpreis` ist ein `GeneratedField` (R-199): manueller VK, sonst
   Einkaufspreis plus Aufschlag. PostgreSQL berechnet ihn, damit er nach
   `bulk_create` und `update()` stimmt und sortierbar ist. Verworfen:
   Berechnung in `save()`, weil der Import ohne `save()` schreibt; Neuberechnung
-  des festen VK beim Import, weil sie gepflegte Preise überschriebe.
+  des manuellen VK beim Import, weil sie gepflegte Preise überschriebe.
 - Der Import übernimmt die ganze Datei oder nichts (`faktura/katalogimport.py`),
   damit alle Preise eines Lieferanten aus derselben Liste stammen. Fehlende
   Artikel erhalten `entfallen_am` statt gelöscht zu werden, weil erfasste

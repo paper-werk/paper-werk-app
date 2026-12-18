@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import gruppen
-from faktura.models import Firma, Katalogposition, Kontakt
+from erfassung.models import Erfassungszeile
+from faktura.models import Firma, Katalogposition, Kontakt, Projekt
 
 LISTE = 'admin:faktura_katalogposition_changelist'
 
@@ -141,7 +142,7 @@ class TestListe:
 
         assert zeigt(lieferant=lieferant.pk) == {'Balken', 'Latte'}
         assert zeigt(lieferant='eigene') == {'Beratung'}
-        assert zeigt(preis='fest') == {'Latte'}
+        assert zeigt(preis='manuell') == {'Latte'}
         assert zeigt(preis='berechnet') == {'Balken'}
 
     def test_sucht_in_den_notizen(self, buero, artikel):
@@ -191,6 +192,42 @@ class TestAktionen:
                 select_across='1')
         offen = Katalogposition.objects.auswaehlbar()
         assert [p.bezeichnung for p in offen] == ['Beratung']
+
+
+class TestLoeschen:
+
+    def test_erst_bestaetigen_dann_nur_die_gefilterten(
+            self, leitung, artikel, lieferant):
+        angaben = {'select_across': '1'}
+        seite = _aktion(leitung, 'delete_selected', [artikel['berechnet']],
+                        f'?lieferant={lieferant.pk}', **angaben)
+        assert seite.context['filter'] == [f'Lieferant: {lieferant.name}']
+        assert {z[3] for z in seite.context['zeilen']} == {'Balken', 'Latte'}
+        assert Katalogposition.objects.count() == 3
+
+        _aktion(leitung, 'delete_selected', [artikel['berechnet']],
+                f'?lieferant={lieferant.pk}', bestaetigt='ja', **angaben)
+        assert [p.bezeichnung for p in Katalogposition.objects.all()] == [
+            'Beratung']
+        assert LogEntry.objects.count() == 2
+
+    def test_mit_erfasster_leistung_bleibt(
+            self, leitung, artikel, django_user_model):
+        kunde = Kontakt.anlegen(nummer='K-7001', name='Bauherr')
+        Erfassungszeile.objects.create(
+            projekt=Projekt.objects.create(nummer='P-1', bezeichnung='Umbau',
+                                           kunde=kunde),
+            leistung=artikel['eigen'], menge=D('1'),
+            benutzer=django_user_model.objects.first())
+        seite = _aktion(leitung, 'delete_selected', artikel.values())
+        assert {z[3] for z in seite.context['zeilen']} == {'Balken', 'Latte'}
+        _aktion(leitung, 'delete_selected', artikel.values(), bestaetigt='ja')
+        assert [p.bezeichnung for p in Katalogposition.objects.all()] == [
+            'Beratung']
+
+    def test_ohne_einkaufspreise_fuer_das_buero(self, buero, artikel):
+        seite = _aktion(buero, 'als_entfallen_markieren', artikel.values())
+        assert 'EK netto' not in seite.context['spalten']
 
 
 def test_die_katalogsuche_laesst_entfallene_aus(buero, artikel):
