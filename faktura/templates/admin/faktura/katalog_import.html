@@ -14,39 +14,39 @@
 
     {% with zahlen=result.uebersicht %}{% if zahlen %}
       <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
-        {{ zahlen.neu }} neu, {{ zahlen.geaendert }} geändert, {{ zahlen.unveraendert }} unverändert{% if zahlen.entfallen %}, {{ zahlen.entfallen|length }} entfallen{% endif %}
+        {{ zahlen.neu }} neu, {{ zahlen.geaendert }} geändert, {{ zahlen.unveraendert }} unverändert{% if zahlen.ausgeblendet %}, {{ zahlen.ausgeblendet|length }} ausgeblendet{% endif %}
       </div>
       <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
         {% if form.cleaned_data.lieferant %}<li>Lieferant: {{ form.cleaned_data.lieferant.name }}</li>{% endif %}
-        {% if zahlen.bisher %}<li{% if zahlen.viele_entfallen %} class="font-semibold text-orange-700 dark:text-orange-400"{% endif %}>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
+        {% if zahlen.bisher %}<li{% if zahlen.viele_ausgeblendet %} class="font-semibold text-orange-700 dark:text-orange-400"{% endif %}>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
         {% if zahlen.einheiten %}<li>Einheiten neu zur Auswahl: {{ zahlen.einheiten|join:", " }}</li>{% endif %}
         {% if zahlen.wiederholt %}<li>{{ zahlen.wiederholt }} gleiche Zeilen zusammengefasst</li>{% endif %}
         {% if zahlen.preis_null %}<li class="font-semibold text-orange-700 dark:text-orange-400">{{ zahlen.preis_null }} mit Einkaufspreis 0,00 EUR</li>{% endif %}
-        {% if zahlen.wieder_auswaehlbar %}<li>{{ zahlen.wieder_auswaehlbar }} entfallene wieder auswählbar</li>{% endif %}
+        {% if zahlen.wieder_eingeblendet %}<li>{{ zahlen.wieder_eingeblendet }} ausgeblendete wieder eingeblendet</li>{% endif %}
       </ul>
 
-      {# Gesperrt, bis das Löschen angehakt ist; der Server prüft es auch. #}
-      <div class="border border-base-200 flex flex-wrap gap-3 items-center mb-6 p-3 rounded-default shadow-xs dark:border-base-800" x-data="{ loeschen: false }">
-        {% if zahlen.entfallen %}
-          <label class="flex font-semibold gap-3 items-center text-red-700 dark:text-red-400">
-            {{ confirm_form.entfall_bestaetigt }}
-            <span>{{ zahlen.entfallen|length }} bestehende{{ zahlen.entfallen|length|pluralize:"n," }} Artikel löschen</span>
+      {# Gesperrt, bis das Ausblenden angehakt ist; der Server prüft es auch. #}
+      <div class="border border-base-200 flex flex-wrap gap-3 items-center mb-6 p-3 rounded-default shadow-xs dark:border-base-800" x-data="{ ausblenden: false }">
+        {% if zahlen.ausgeblendet %}
+          <label class="flex font-semibold gap-3 items-center text-orange-700 dark:text-orange-400">
+            {{ confirm_form.ausblenden_bestaetigt }}
+            <span>{{ zahlen.ausgeblendet|length }} bestehende{{ zahlen.ausgeblendet|length|pluralize:"n," }} Artikel ausblenden</span>
           </label>
         {% endif %}
         <div class="flex gap-3 ml-auto">
           {% url opts|admin_urlname:"import" as zurueck %}
           {% component "unfold/components/button.html" with href=zurueck variant="default" %}Andere Datei{% endcomponent %}
-          {% if zahlen.entfallen %}
-            {% component "unfold/components/button.html" with submit=1 class="disabled:cursor-not-allowed disabled:opacity-50" extra_attrs='x-bind:disabled="!loeschen"'|safe %}Importieren{% endcomponent %}
+          {% if zahlen.ausgeblendet %}
+            {% component "unfold/components/button.html" with submit=1 class="disabled:cursor-not-allowed disabled:opacity-50" extra_attrs='x-bind:disabled="!ausblenden"'|safe %}Importieren{% endcomponent %}
           {% else %}
             {% component "unfold/components/button.html" with submit=1 %}Importieren{% endcomponent %}
           {% endif %}
         </div>
       </div>
 
-      {% if zahlen.entfallen %}
+      {% if zahlen.ausgeblendet %}
         <h2 class="font-semibold mb-2 text-font-important-light dark:text-font-important-dark">
-          Artikel, die entfallen{% if zahlen.entfallen|length > zahlen.entfallen_werte|length %} ({{ zahlen.entfallen_werte|length }} von {{ zahlen.entfallen|length }} angezeigt){% endif %}
+          Artikel, die ausgeblendet werden{% if zahlen.ausgeblendet|length > zahlen.ausgeblendet_werte|length %} ({{ zahlen.ausgeblendet_werte|length }} von {{ zahlen.ausgeblendet|length }} angezeigt){% endif %}
         </h2>
         <div class="border border-base-200 mb-6 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800" style="max-height: 24rem">
           <table class="border-spacing-none border-separate w-full">
@@ -58,9 +58,9 @@
               </tr>
             </thead>
             <tbody>
-              {% for werte in zahlen.entfallen_werte %}
+              {% for werte in zahlen.ausgeblendet_werte %}
                 <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
-                  <td>{% include "unfold/helpers/label.html" with text="Entfällt" variant="danger" %}</td>
+                  <td>{% include "unfold/helpers/label.html" with text="Ausblenden" variant="warning" %}</td>
                   {% for wert in werte %}<td>{{ wert }}</td>{% endfor %}
                 </tr>
               {% endfor %}

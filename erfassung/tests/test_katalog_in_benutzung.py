@@ -67,12 +67,12 @@ def test_der_preis_bleibt_auch_nach_der_abrechnung(
     assert 'fester_preis' in fehler.value.error_dict
 
 
-class TestEntfallen:
+class TestAusblenden:
 
     @pytest.fixture(autouse=True)
-    def entfallen(self, zeitleistung):
+    def ausgeblendet(self, zeitleistung):
         type(zeitleistung).objects.filter(pk=zeitleistung.pk).update(
-            entfallen_am=timezone.localdate())
+            ausgeblendet_am=timezone.localdate())
 
     def _angeboten(self, client, adresse):
         feld = client.get(adresse).context['adminform'].form.fields['leistung']

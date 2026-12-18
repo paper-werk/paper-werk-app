@@ -846,19 +846,19 @@ class LieferantFilter(admin.SimpleListFilter):
         return queryset
 
 
-class EntfallenFilter(ArchiviertFilter):
+class AusgeblendetFilter(ArchiviertFilter):
     """Ohne Auswahl nur Einträge, die zur Wahl stehen."""
 
-    title = 'Auswahl'
-    parameter_name = 'auswahl'
-    laufend_beschriftung = 'Nur auswählbare'
-    erledigt_beschriftung = 'Nur entfallene'
+    title = 'Sichtbarkeit'
+    parameter_name = 'sichtbarkeit'
+    laufend_beschriftung = 'Nur sichtbare'
+    erledigt_beschriftung = 'Nur ausgeblendete'
 
     def queryset(self, request, queryset):
         if self.value() == 'alle':
             return queryset
         if self.value() == 'erledigt':
-            return queryset.filter(entfallen_am__lte=timezone.localdate())
+            return queryset.filter(ausgeblendet_am__lte=timezone.localdate())
         return queryset.auswaehlbar()
 
 
@@ -913,12 +913,12 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                     'aktualisiert']
     list_display_links = ['nr', 'bezeichnung']
     list_select_related = ['lieferant']
-    list_filter = [EntfallenFilter, LieferantFilter, PreisFilter,
+    list_filter = [AusgeblendetFilter, LieferantFilter, PreisFilter,
                    SteuersatzFilter, ErfassungsartFilter, 'kontierbar']
     search_fields = ['nummer', 'bezeichnung', 'langtext', 'fremdschluessel',
                      'lieferant__name', 'notiz']
     ordering = ['nummer', 'bezeichnung']
-    actions = ['aufschlag_setzen', 'als_entfallen_markieren',
+    actions = ['aufschlag_setzen', 'ausblenden', 'einblenden',
                'delete_selected']
     autocomplete_fields = ['lieferant']
     formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
@@ -930,20 +930,20 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                                   'verpackungseinheit']}),
         ('Preis', {'fields': ['einkaufspreis', 'aufschlag', 'fester_preis',
                               'geltender_preis']}),
-        ('Verwendung', {'fields': [('kontierbar', 'entfallen_am')]}),
+        ('Verwendung', {'fields': [('kontierbar', 'ausgeblendet_am')]}),
         ('Intern', {'fields': ['notiz', 'aktualisiert_am']}),
     ]
 
     def get_list_display(self, request):
-        """Ohne das Recht keine Einkaufsspalten; „Entfallen am“ nur, wenn die
-        Liste entfallene zeigt."""
+        """Ohne das Recht keine Einkaufsspalten; „Ausgeblendet ab“ nur, wenn
+        die Liste ausgeblendete zeigt."""
         spalten = list(super().get_list_display(request))
         if not self.darf_einkaufspreise(request):
             spalten = [s for s in spalten if s not in ('ek', 'aufschlag_text')]
             spalten[spalten.index('preis')] = 'preis_ohne_herkunft'
-        if request.GET.get(EntfallenFilter.parameter_name) in ('alle',
+        if request.GET.get(AusgeblendetFilter.parameter_name) in ('alle',
                                                               'erledigt'):
-            spalten.append('entfallen_am')
+            spalten.append('ausgeblendet_am')
         return spalten
 
     def get_list_filter(self, request):
@@ -1051,7 +1051,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         if not angaben.get('lieferant'):
             return {}
         return {name: angaben.get(name) for name in (
-            'lieferant', 'vollstaendig', 'entfall_bestaetigt')}
+            'lieferant', 'vollstaendig', 'ausblenden_bestaetigt')}
 
     def get_import_form_kwargs(self, request):
         return {**super().get_import_form_kwargs(request),
@@ -1122,17 +1122,17 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
 
     def generate_log_entries(self, result, request):
         super().generate_log_entries(result, request)
-        if entfallen := result.uebersicht.entfallen:
+        if ausgeblendet := result.uebersicht.ausgeblendet:
             LogEntry.objects.log_actions(
-                request.user.pk, entfallen, CHANGE,
-                'Im Import nicht enthalten, entfallen.')
+                request.user.pk, ausgeblendet, CHANGE,
+                'Im Import nicht enthalten, ausgeblendet.')
 
     def add_success_message(self, result, request):
         zahlen = result.uebersicht
         teile = [f'{zahlen.neu} neu', f'{zahlen.geaendert} geändert',
                  f'{zahlen.unveraendert} unverändert']
-        if zahlen.entfallen:
-            teile.append(f'{len(zahlen.entfallen)} entfallen')
+        if zahlen.ausgeblendet:
+            teile.append(f'{len(zahlen.ausgeblendet)} ausgeblendet')
         self.message_user(request, 'Importiert: ' + ', '.join(teile) + '.',
                           messages.SUCCESS)
 
@@ -1175,7 +1175,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             if name == 'bezeichnung':
                 spalten.append(('Bezeichnung', False,
                                 lambda p: p.bezeichnung))
-            elif name not in ('aktualisiert', 'entfallen_am'):
+            elif name not in ('aktualisiert', 'ausgeblendet_am'):
                 spalte = getattr(self, name)
                 spalten.append((
                     spalte.short_description,
@@ -1246,26 +1246,41 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             request, mit_ek, titel='Aufschlag setzen', aktion='aufschlag_setzen',
             knopf='Setzen', hinweise=hinweise, form=form)
 
-    @admin.action(description='Als entfallen markieren',
+    @admin.action(description='Ausblenden',
                   permissions=['change'])
-    def als_entfallen_markieren(self, request, queryset):
-        """Setzt „Entfallen am“ auf heute, etwa für alle Artikel eines
+    def ausblenden(self, request, queryset):
+        """Setzt „Ausgeblendet ab“ auf heute, etwa für alle Artikel eines
         weggefallenen Lieferanten. Ein bereits erreichtes Datum bleibt."""
         heute = timezone.localdate()
-        offen = queryset.filter(Q(entfallen_am__isnull=True)
-                                | Q(entfallen_am__gt=heute))
+        offen = queryset.filter(Q(ausgeblendet_am__isnull=True)
+                                | Q(ausgeblendet_am__gt=heute))
         if request.POST.get('bestaetigt'):
-            anzahl = self._aendern(request, offen, 'Als entfallen markiert.',
-                                   entfallen_am=heute)
+            anzahl = self._aendern(request, offen, 'Ausgeblendet.',
+                                   ausgeblendet_am=heute)
             self.message_user(
-                request, f'{_eintraege(anzahl)} als entfallen markiert.',
+                request, f'{_eintraege(anzahl)} ausgeblendet.',
                 messages.SUCCESS)
             return None
         return self._zwischenseite(
-            request, offen, titel='Als entfallen markieren',
-            aktion='als_entfallen_markieren', knopf='Markieren',
+            request, offen, titel='Ausblenden',
+            aktion='ausblenden', knopf='Ausblenden',
             hinweise=[f'{_eintraege(offen.count())} ab heute nicht mehr '
                       f'auswählbar'])
+
+    @admin.action(description='Einblenden', permissions=['change'])
+    def einblenden(self, request, queryset):
+        """Leert „Ausgeblendet ab“."""
+        betroffen = queryset.filter(ausgeblendet_am__isnull=False)
+        if request.POST.get('bestaetigt'):
+            anzahl = self._aendern(request, betroffen, 'Eingeblendet.',
+                                   ausgeblendet_am=None)
+            self.message_user(request, f'{_eintraege(anzahl)} eingeblendet.',
+                              messages.SUCCESS)
+            return None
+        return self._zwischenseite(
+            request, betroffen, titel='Einblenden', aktion='einblenden',
+            knopf='Einblenden',
+            hinweise=[f'{_eintraege(betroffen.count())} wieder auswählbar'])
 
     @admin.action(description='Überprüfen und löschen',
                   permissions=['delete'])
@@ -1291,7 +1306,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         hinweise = []
         if verwendet:
             hinweise.append(f'{_eintraege(len(verwendet))} mit erfasster '
-                            f'Leistung, nicht löschbar')
+                            f'Leistung, nur ausblendbar')
         return self._zwischenseite(
             request, frei, titel=f'{_eintraege(anzahl)} löschen',
             aktion='delete_selected', knopf='Löschen', hinweise=hinweise,

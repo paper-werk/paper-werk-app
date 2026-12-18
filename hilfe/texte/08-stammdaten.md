@@ -98,12 +98,14 @@ hat einen Lieferanten, eine eigene Leistung keinen.
 Artikelnummer (Art.-Nr.), Einheit, Einkaufspreis (EK) und Verkaufspreis (VK)
 netto in Euro, Aufschlag, Umsatzsteuersatz und das Datum der letzten
 Änderung. EK und Aufschlag sieht nur, wer das Recht an
-Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Auswahl** zeigt
-auch entfallene Positionen, der Filter **Verkaufspreis** findet manuelle
+Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Sichtbarkeit**
+zeigt auch ausgeblendete Positionen, der Filter **Verkaufspreis** findet manuelle
 Preise und Positionen ohne Preis.
 
-**Aktionen** gelten für die markierten Zeilen: **Aufschlag setzen**, **Als
-entfallen markieren** und **Überprüfen und löschen**. Das Kästchen im
+**Aktionen** gelten für die markierten Zeilen: **Aufschlag setzen**,
+**Ausblenden**, **Einblenden** und **Überprüfen und löschen**. Ausgeblendete
+Einträge bleiben gespeichert, fehlen aber in Liste, Katalogsuche und
+Erfassung, bis sie wieder eingeblendet werden. Löschen ist endgültig. Das Kästchen im
 Tabellenkopf markiert die angezeigte Seite, danach nimmt **Alle …
 gefilterten Einträge auswählen** die übrigen Seiten dazu. Vor dem Ausführen
 zeigt eine Seite die gesetzten Filter und die betroffenen Einträge, höchstens
@@ -128,7 +130,7 @@ beim Löschen unverändert.
   „Baustelleneinrichtung pauschal“. Importierte Artikel sind abgewählt.
   Solange nicht abgerechnete Leistung erfasst ist, lässt sich die Position
   nicht abwählen.
-- **Entfallen am**: Ab diesem Tag fehlt die Position in Katalogsuche und
+- **Ausgeblendet ab**: Ab diesem Tag fehlt die Position in Katalogsuche und
   Erfassung. Bereits erfasste Leistung bleibt abrechenbar.
 - **Notizen**: nur intern, werden von der Suche gefunden.
 
@@ -148,15 +150,16 @@ Leere Dateien mit den Spalten und einer Erklärung stehen unter „Weitere …�
 1. **Lieferant** wählen. „Ohne, eigene Leistungen“ liest eigene Leistungen
    ein. Den Lieferanten sieht nur, wer das Recht an Einkaufspreisen hat.
 2. Datei wählen.
-3. **Bestehende Artikel, die in dieser Datei nicht vorhanden sind, löschen**:
+3. **Bestehende Artikel, die in dieser Datei nicht vorhanden sind, ausblenden**:
    nur ankreuzen, wenn die Datei das ganze Sortiment des Lieferanten enthält.
-   Die Artikel erhalten „Entfallen am“ und fehlen danach in der Auswahl. Über
-   den Filter **Auswahl** bleiben sie auffindbar.
+   Die Artikel fehlen danach in der Auswahl. Über den Filter
+   **Sichtbarkeit** bleiben sie auffindbar. Stehen sie in einer späteren
+   Liste, blendet der Import sie wieder ein.
 4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
    den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
-   geänderte zuerst. Artikel, die entfallen, stehen darüber mit allen Werten.
-5. **Importieren** übernimmt alle Zeilen. Entfallen Artikel, ist der Knopf
-   gesperrt, bis „… bestehende Artikel löschen“ angehakt ist. Sollen sie
+   geänderte zuerst. Artikel, die ausgeblendet werden, stehen darüber mit allen Werten.
+5. **Importieren** übernimmt alle Zeilen. Werden Artikel ausgeblendet, ist der
+   Knopf gesperrt, bis „… bestehende Artikel ausblenden“ angehakt ist. Sollen sie
    bleiben, über **Andere Datei** zurück und den Haken aus Schritt 3 weglassen.
 
 Ein vorhandener Artikel wird an Lieferant, Artikelnummer und
@@ -186,8 +189,8 @@ Einen Import macht man so rückgängig:
 - **Ganzen Katalog eines Lieferanten löschen**: in der Liste nach dem
   Lieferanten filtern, alle gefilterten Einträge auswählen und **Überprüfen und löschen** ausführen.
 - **Vorherige Einkaufspreise herstellen**: die vorherige Liste erneut
-  importieren. Artikel, die nur in der falschen Liste standen, entfallen mit
-  dem Haken aus Schritt 3.
+  importieren. Artikel, die nur in der falschen Liste standen, werden mit
+  dem Haken aus Schritt 3 ausgeblendet.
 
 **Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
 Preisliste. Die Spalte „vk_aktuell“ enthält den Verkaufspreis, „vk_manuell“

@@ -200,8 +200,8 @@ class TestAnzeige:
         assert beleg.positionen.get().einzelpreis == D('92.55')
 
         heute = timezone.localdate()
-        Katalogposition.objects.update(entfallen_am=heute)
-        assert f'entfallen am {heute:%d.%m.%Y}' in _seite(leitung, beleg)
+        Katalogposition.objects.update(ausgeblendet_am=heute)
+        assert f'ausgeblendet ab {heute:%d.%m.%Y}' in _seite(leitung, beleg)
 
         Katalogposition.objects.all().delete()
         assert 'im Katalog nicht gefunden' in _seite(leitung, beleg)

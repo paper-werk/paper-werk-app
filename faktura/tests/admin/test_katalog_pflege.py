@@ -102,7 +102,7 @@ class TestRechtAnEinkaufspreisen:
              'steuersatz': '19.00', 'lieferant': position.lieferant_id,
              'fremdschluessel': '4711', 'verpackungseinheit': '',
              'langtext': '', 'notiz': '', 'fester_preis': '',
-             'entfallen_am': '',
+             'ausgeblendet_am': '',
              # Nicht in der Maske, darf nicht wirken.
              'einkaufspreis': '1', 'aufschlag': '1'})
         assert antwort.status_code == 302
@@ -129,19 +129,19 @@ class TestRechtAnEinkaufspreisen:
 
 class TestListe:
 
-    def test_entfallene_nur_auf_wunsch(self, buero, artikel):
+    def test_ausgeblendete_nur_auf_wunsch(self, buero, artikel):
         heute = timezone.localdate()
         Katalogposition.objects.filter(pk=artikel['berechnet'].pk).update(
-            entfallen_am=heute)
+            ausgeblendet_am=heute)
         # Ein künftiges Datum sperrt noch nicht.
         Katalogposition.objects.filter(pk=artikel['fest'].pk).update(
-            entfallen_am=heute + timedelta(days=1))
+            ausgeblendet_am=heute + timedelta(days=1))
 
         assert _bezeichnungen(buero.get(reverse(LISTE))) == {'Latte', 'Beratung'}
         assert _bezeichnungen(buero.get(reverse(LISTE), {
-            'auswahl': 'erledigt'})) == {'Balken'}
+            'sichtbarkeit': 'erledigt'})) == {'Balken'}
         assert len(_bezeichnungen(buero.get(reverse(LISTE), {
-            'auswahl': 'alle'}))) == 3
+            'sichtbarkeit': 'alle'}))) == 3
 
     def test_filter_nach_lieferant_und_preis(self, leitung, artikel, lieferant):
         def zeigt(**filter_):
@@ -178,23 +178,31 @@ class TestAktionen:
         assert artikel['eigen'].aufschlag is None
         assert LogEntry.objects.count() == 2
 
-    def test_als_entfallen_markieren(self, buero, artikel):
+    def test_ausblenden(self, buero, artikel):
         frueher = timezone.localdate() - timedelta(days=30)
         Katalogposition.objects.filter(pk=artikel['fest'].pk).update(
-            entfallen_am=frueher)
+            ausgeblendet_am=frueher)
 
-        _aktion(buero, 'als_entfallen_markieren', artikel.values(),
-                '?auswahl=alle', bestaetigt='ja')
+        _aktion(buero, 'ausblenden', artikel.values(),
+                '?sichtbarkeit=alle', bestaetigt='ja')
 
         for position in artikel.values():
             position.refresh_from_db()
-        assert artikel['berechnet'].entfallen_am == timezone.localdate()
-        assert artikel['fest'].entfallen_am == frueher
+        assert artikel['berechnet'].ausgeblendet_am == timezone.localdate()
+        assert artikel['fest'].ausgeblendet_am == frueher
+
+    def test_einblenden(self, buero, artikel):
+        gestern = timezone.localdate() - timedelta(days=1)
+        Katalogposition.objects.update(ausgeblendet_am=gestern)
+        _aktion(buero, 'einblenden', [artikel['fest']],
+                '?sichtbarkeit=erledigt', bestaetigt='ja')
+        offen = Katalogposition.objects.auswaehlbar()
+        assert [p.bezeichnung for p in offen] == ['Latte']
 
     def test_alle_der_gefilterten_liste(self, buero, artikel, lieferant):
         """„Alle auswählen“ trifft die gefilterte Liste, nicht nur die
         angekreuzten Zeilen und nicht den übrigen Katalog."""
-        _aktion(buero, 'als_entfallen_markieren', [artikel['berechnet']],
+        _aktion(buero, 'ausblenden', [artikel['berechnet']],
                 f'?lieferant={lieferant.pk}', bestaetigt='ja',
                 select_across='1')
         offen = Katalogposition.objects.auswaehlbar()
@@ -233,12 +241,12 @@ class TestLoeschen:
             'Beratung']
 
     def test_ohne_einkaufspreise_fuer_das_buero(self, buero, artikel):
-        seite = _aktion(buero, 'als_entfallen_markieren', artikel.values())
+        seite = _aktion(buero, 'ausblenden', artikel.values())
         assert '77,12' not in seite.content.decode()
 
 
-def test_die_katalogsuche_laesst_entfallene_aus(buero, artikel):
+def test_die_katalogsuche_laesst_ausgeblendete_aus(buero, artikel):
     Katalogposition.objects.filter(pk=artikel['berechnet'].pk).update(
-        entfallen_am=timezone.localdate())
+        ausgeblendet_am=timezone.localdate())
     daten = buero.get(reverse('admin:faktura_katalogposition_suche')).json()
     assert {e['titel'] for e in daten['results']} == {'Beratung', 'Latte'}

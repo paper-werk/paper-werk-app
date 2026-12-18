@@ -119,7 +119,7 @@ class FormularMixin:
         wählbar, sonst fehlte er beim nächsten Öffnen.
 
         * **Projekt:** nur laufende.
-        * **Leistung:** nur kontierbare, nicht entfallene Katalogpositionen.
+        * **Leistung:** nur kontierbare, nicht ausgeblendete Katalogpositionen.
         * **Auftragsposition:** Positionen festgeschriebener Aufträge
           laufender Projekte. Auf das gewählte Projekt engt
           erfassungsauswahl.js im Browser ein (``data-projekt``).

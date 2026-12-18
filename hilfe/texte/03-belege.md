@@ -162,7 +162,7 @@ nur diesen Beleg, nicht den Katalog.
 
 Nach dem Sichern stehen bei einem Artikel unter dem Langtext Lieferant und
 Artikelnummer, dahinter der heutige Stand im Katalog: Verkaufspreis,
-„entfallen am“ oder „im Katalog nicht gefunden“, mit dem Recht an
+„ausgeblendet ab“ oder „im Katalog nicht gefunden“, mit dem Recht an
 Einkaufspreisen auch der Einkaufspreis. Die Zeile steht an allen Belegen, auch
 an Rechnungen, die aus einem Auftrag, einer Abnahme oder erfasster Leistung
 entstehen. Im PDF und in der E-Rechnung erscheint sie nicht. Wird am Angebot

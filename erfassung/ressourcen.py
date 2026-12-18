@@ -72,7 +72,7 @@ class PersonWidget(widgets.ForeignKeyWidget):
 
 class LeistungWidget(widgets.ForeignKeyWidget):
     """Katalogleistung über die eigene Nummer, ohne Nummer über die
-    Bezeichnung. Entfallene zählen nicht. Passt eine Bezeichnung auf
+    Bezeichnung. Ausgeblendete zählen nicht. Passt eine Bezeichnung auf
     mehrere, gelten nur die kontierbaren, damit Artikel eines Lieferanten
     eine gleichnamige Leistung nicht mehrdeutig machen."""
 

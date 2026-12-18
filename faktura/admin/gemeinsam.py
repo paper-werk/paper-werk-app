@@ -441,8 +441,8 @@ class BelegpositionInline(unfold_admin.TabularInline):
 
     def _artikelstand(self, artikel) -> str:
         teile = [artikel.verpackungseinheit]
-        if artikel.ist_entfallen:
-            teile.append(f'entfallen am {artikel.entfallen_am:%d.%m.%Y}')
+        if artikel.ist_ausgeblendet:
+            teile.append(f'ausgeblendet ab {artikel.ausgeblendet_am:%d.%m.%Y}')
         if self._mit_einkaufspreis and artikel.einkaufspreis is not None:
             teile.append(f'EK {formate.einkaufspreis(artikel.einkaufspreis)}')
         if artikel.einzelpreis is not None:

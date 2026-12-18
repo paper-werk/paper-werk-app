@@ -1,5 +1,5 @@
 """„Artikel importieren“ (``katalogimport.py``): Abgleich mit und ohne
-Lieferant, Preise, Entfallen, Rechte und der Weg durch die Maske."""
+Lieferant, Preise, Ausblenden, Rechte und der Weg durch die Maske."""
 
 import io
 from datetime import timedelta
@@ -193,10 +193,10 @@ class TestVorhandeneArtikel:
             vorher = position.aktualisiert_am
             position.refresh_from_db()
             assert position.aktualisiert_am == vorher
-            assert position.entfallen_am is None
+            assert position.ausgeblendet_am is None
 
 
-class TestEntfallen:
+class TestAusblenden:
 
     @pytest.fixture
     def zehn(self, lieferant):
@@ -206,17 +206,17 @@ class TestEntfallen:
     def _zeilen(artikel):
         return [(a.fremdschluessel, a.bezeichnung, 'Stk', 10) for a in artikel]
 
-    def test_fehlende_entfallen_nur_bei_vollstaendiger_liste(self, lieferant,
+    def test_fehlende_ausblenden_nur_bei_vollstaendiger_liste(self, lieferant,
                                                              zehn):
         _ok(_einlesen(lieferant, *self._zeilen(zehn[1:])))
         assert Katalogposition.objects.auswaehlbar().count() == 10
 
         zahlen = _ok(_einlesen(lieferant, *self._zeilen(zehn[1:]),
-                               vollstaendig=True, entfall_bestaetigt=True))
+                               vollstaendig=True, ausblenden_bestaetigt=True))
         zehn[0].refresh_from_db()
-        assert zehn[0].entfallen_am == timezone.localdate()
-        assert zahlen.entfallen == [zehn[0]]
-        assert zehn[0].bezeichnung in zahlen.entfallen_werte[0]
+        assert zehn[0].ausgeblendet_am == timezone.localdate()
+        assert zahlen.ausgeblendet == [zehn[0]]
+        assert zehn[0].bezeichnung in zahlen.ausgeblendet_werte[0]
         assert (zahlen.wiedererkannt, zahlen.bisher) == (9, 10)
 
     def test_datum_erreicht_bleibt_kuenftiges_wird_ersetzt(self, lieferant,
@@ -225,42 +225,42 @@ class TestEntfallen:
         frueher, spaeter = heute - timedelta(days=9), heute + timedelta(days=9)
         for artikel, tag in ((zehn[0], frueher), (zehn[1], spaeter)):
             Katalogposition.objects.filter(pk=artikel.pk).update(
-                entfallen_am=tag)
+                ausgeblendet_am=tag)
         _ok(_einlesen(lieferant, *self._zeilen(zehn[2:]), vollstaendig=True,
-                      entfall_bestaetigt=True))
+                      ausblenden_bestaetigt=True))
         zehn[0].refresh_from_db()
         zehn[1].refresh_from_db()
-        assert (zehn[0].entfallen_am, zehn[1].entfallen_am) == (frueher, heute)
+        assert (zehn[0].ausgeblendet_am, zehn[1].ausgeblendet_am) == (frueher, heute)
 
     def test_wieder_enthalten_wird_auswaehlbar(self, lieferant, zehn):
         Katalogposition.objects.filter(pk=zehn[0].pk).update(
-            entfallen_am=timezone.localdate())
+            ausgeblendet_am=timezone.localdate())
         zahlen = _ok(_einlesen(lieferant, *self._zeilen(zehn)))
         zehn[0].refresh_from_db()
-        assert zehn[0].entfallen_am is None
-        assert (zahlen.geaendert, zahlen.wieder_auswaehlbar) == (1, 1)
+        assert zehn[0].ausgeblendet_am is None
+        assert (zahlen.geaendert, zahlen.wieder_eingeblendet) == (1, 1)
 
     def test_ohne_artikelnummer_bleibt(self, lieferant, zehn):
         ohne = _artikel(lieferant, '')
         _ok(_einlesen(lieferant, *self._zeilen(zehn), vollstaendig=True))
         ohne.refresh_from_db()
-        assert ohne.entfallen_am is None
+        assert ohne.ausgeblendet_am is None
 
     @pytest.mark.parametrize('fehlend, viele', [(1, False), (2, False),
                                                 (3, True)])
-    def test_loeschen_ist_zu_bestaetigen(self, lieferant, zehn, fehlend,
+    def test_ausblenden_ist_zu_bestaetigen(self, lieferant, zehn, fehlend,
                                          viele):
         zeilen = self._zeilen(zehn[fehlend:])
         vorschau = _einlesen(lieferant, *zeilen, vollstaendig=True,
                              dry_run=True)
-        assert _ok(vorschau).viele_entfallen is viele
+        assert _ok(vorschau).viele_ausgeblendet is viele
 
         ergebnis = _einlesen(lieferant, *zeilen, vollstaendig=True)
         assert ergebnis.has_errors()
         assert Katalogposition.objects.auswaehlbar().count() == 10
 
         _ok(_einlesen(lieferant, *zeilen, vollstaendig=True,
-                      entfall_bestaetigt=True))
+                      ausblenden_bestaetigt=True))
         assert Katalogposition.objects.auswaehlbar().count() == 10 - fehlend
 
 
@@ -408,7 +408,7 @@ def test_export_wieder_eingelesen_aendert_nichts(lieferant, firma,
                                ).import_data(format_.create_dataset(datei))
     zahlen = _ok(ergebnis)
     assert (zahlen.neu, zahlen.geaendert, zahlen.unveraendert,
-            zahlen.entfallen) == (0, 0, 3, [])
+            zahlen.ausgeblendet) == (0, 0, 3, [])
 
 
 # ── Maske ────────────────────────────────────────────────────────────────
@@ -440,7 +440,7 @@ class TestMaske:
             leitung, _datei(('1', 'Neuer Name', 'Stk', 11),
                             ('5', 'Neu', 'Stk', 7)),
             lieferant=lieferant.pk, vollstaendig='on')
-        assert vorschau.context['result'].uebersicht.entfallen
+        assert vorschau.context['result'].uebersicht.ausgeblendet
         zeilen = [' '.join(z.diff) for z in vorschau.context['result'].rows]
         assert '12,00 EUR' in zeilen[0] and '13,20 EUR' in zeilen[0]
         assert 'Stk' in zeilen[1] and '8,40 EUR' in zeilen[1]
@@ -454,11 +454,11 @@ class TestMaske:
             leitung, _datei(('1', 'Neuer Name', 'Stk', 11),
                             ('5', 'Neu', 'Stk', 7)),
             lieferant=lieferant.pk, vollstaendig='on')
-        antwort = _bestaetigen(leitung, vorschau, entfall_bestaetigt='on')
+        antwort = _bestaetigen(leitung, vorschau, ausblenden_bestaetigt='on')
         assert antwort.status_code == 200
         assert Katalogposition.objects.count() == 3
         alt[0].refresh_from_db()
-        assert alt[0].ist_entfallen
+        assert alt[0].ist_ausgeblendet
         assert set(LogEntry.objects.values_list('object_id', flat=True)) == {
             str(p.pk) for p in Katalogposition.objects.all()}
 

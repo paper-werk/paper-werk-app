@@ -37,10 +37,10 @@ from .ressourcen import wahrheit
 #: Spaltennamen älterer Dateien.
 ALTE_SPALTEN = {'fremdschluessel': 'artikelnummer', 'einzelpreis': 'vk_manuell'}
 
-#: Über diesem Anteil entfallender Artikel hebt die Vorschau die Zahl der
+#: Über diesem Anteil auszublendender Artikel hebt die Vorschau die Zahl der
 #: wiedererkannten hervor, weil dann eher die falsche Datei oder der falsche
 #: Lieferant gewählt ist.
-VIELE_ENTFALLEN_AB = Decimal('0.2')
+VIELE_AUSGEBLENDET_AB = Decimal('0.2')
 
 
 class ImportAbgelehnt(ValueError):
@@ -150,7 +150,7 @@ class Uebersicht:
     neu: int = 0
     geaendert: int = 0
     unveraendert: int = 0
-    wieder_auswaehlbar: int = 0
+    wieder_eingeblendet: int = 0
     #: Auswählbare Artikel des Lieferanten vor dem Import; ``None`` ohne
     #: Lieferant.
     bisher: int | None = None
@@ -159,18 +159,18 @@ class Uebersicht:
     wiederholt: int = 0
     #: Zeilen mit Einkaufspreis 0, in Preislisten oft „auf Anfrage“.
     preis_null: int = 0
-    entfallen: list[Katalogposition] = field(default_factory=list)
-    #: Werte der entfallenden Artikel in den Spalten der Vorschau, dahinter
+    ausgeblendet: list[Katalogposition] = field(default_factory=list)
+    #: Werte der auszublendenden Artikel in den Spalten der Vorschau, dahinter
     #: die Notizen; höchstens ``VORSCHAUZEILEN``.
-    entfallen_werte: list[list[str]] = field(default_factory=list)
+    ausgeblendet_werte: list[list[str]] = field(default_factory=list)
     #: Anzeigetexte der Einheiten, die der Import zur Auswahl stellt.
     einheiten: list[str] = field(default_factory=list)
 
     @property
-    def viele_entfallen(self) -> bool:
+    def viele_ausgeblendet(self) -> bool:
         """Hinweis auf eine falsche Datei oder den falschen Lieferanten."""
-        return bool(self.entfallen) and (
-            len(self.entfallen) > VIELE_ENTFALLEN_AB * self.bisher)
+        return bool(self.ausgeblendet) and (
+            len(self.ausgeblendet) > VIELE_AUSGEBLENDET_AB * self.bisher)
 
 
 class Zeilenvergleich:
@@ -561,7 +561,7 @@ class ArtikelResource(KatalogpositionResource):
 
     Eigene Nummer, Steuersatz, „In der Erfassung“ und Notizen bleiben an
     vorhandenen Artikeln unverändert. Mit ``vollstaendig`` erhalten Artikel,
-    deren Schlüssel in der Datei fehlt, „Entfallen am“. Positionen des
+    deren Schlüssel in der Datei fehlt, „Ausgeblendet ab“. Positionen des
     Lieferanten ohne Artikelnummer haben keinen Schlüssel und bleiben
     unberührt.
 
@@ -581,11 +581,11 @@ class ArtikelResource(KatalogpositionResource):
         store_instance = True
 
     def __init__(self, *, lieferant, vollstaendig=False,
-                 entfall_bestaetigt=False, **kwargs):
+                 ausblenden_bestaetigt=False, **kwargs):
         super().__init__(**kwargs)
         self.lieferant = lieferant
         self.vollstaendig = vollstaendig
-        self.entfall_bestaetigt = entfall_bestaetigt
+        self.ausblenden_bestaetigt = ausblenden_bestaetigt
         self._steuersatz_vorgabe = steuersatz_tabelle.vorgabe()
         self._neu: list[tuple] = []
 
@@ -595,7 +595,7 @@ class ArtikelResource(KatalogpositionResource):
             for p in Katalogposition.objects.filter(lieferant=self.lieferant)
             .exclude(fremdschluessel='').select_for_update().order_by('pk')}
         self._auswaehlbar = {schluessel for schluessel, p
-                             in self._artikel.items() if not p.ist_entfallen}
+                             in self._artikel.items() if not p.ist_ausgeblendet}
 
     def _lieferant_pruefen(self, text: str) -> None:
         """Maßgeblich ist die Auswahl in der Maske."""
@@ -637,7 +637,7 @@ class ArtikelResource(KatalogpositionResource):
 
     def get_bulk_update_fields(self):
         return ['bezeichnung', 'langtext', 'einheit', 'einkaufspreis',
-                'aufschlag', 'fester_preis', 'entfallen_am', 'aktualisiert_am']
+                'aufschlag', 'fester_preis', 'ausgeblendet_am', 'aktualisiert_am']
 
     def validate_instance(self, instance, import_validation_errors=None,
                           validate_unique=True):
@@ -660,11 +660,11 @@ class ArtikelResource(KatalogpositionResource):
         super()._nach_den_feldern(position, row)
         if not position.einkaufspreis:
             self.uebersicht.preis_null += 1
-        if position.ist_entfallen:
-            position.entfallen_am = None
+        if position.ist_ausgeblendet:
+            position.ausgeblendet_am = None
 
     def skip_row(self, instance, original, row, import_validation_errors=None):
-        if original.entfallen_am != instance.entfallen_am:
+        if original.ausgeblendet_am != instance.ausgeblendet_am:
             return False
         return super().skip_row(instance, original, row,
                                 import_validation_errors)
@@ -673,8 +673,8 @@ class ArtikelResource(KatalogpositionResource):
         super().after_import_row(row, row_result, **kwargs)
         if row_result.is_new():
             self._neu.append((row_result, row_result.instance))
-        if row_result.is_update() and row_result.original.ist_entfallen:
-            self.uebersicht.wieder_auswaehlbar += 1
+        if row_result.is_update() and row_result.original.ist_ausgeblendet:
+            self.uebersicht.wieder_eingeblendet += 1
 
     def after_import(self, dataset, result, **kwargs):
         super().after_import(dataset, result, **kwargs)
@@ -690,18 +690,18 @@ class ArtikelResource(KatalogpositionResource):
         uebersicht.wiedererkannt = len(self._auswaehlbar) - len(fehlend)
         if not self.vollstaendig:
             return
-        uebersicht.entfallen = [self._artikel[s] for s in sorted(fehlend)]
-        uebersicht.entfallen_werte = [
+        uebersicht.ausgeblendet = [self._artikel[s] for s in sorted(fehlend)]
+        uebersicht.ausgeblendet_werte = [
             [*self.vorschau_werte(p), p.notiz]
-            for p in uebersicht.entfallen[:VORSCHAUZEILEN]]
-        if (uebersicht.entfallen and not self.entfall_bestaetigt
+            for p in uebersicht.ausgeblendet[:VORSCHAUZEILEN]]
+        if (uebersicht.ausgeblendet and not self.ausblenden_bestaetigt
                 and not kwargs.get('dry_run')):
             raise ImportAbgelehnt(
                 f'{len(fehlend)} von {uebersicht.bisher} Artikeln würden '
-                f'gelöscht. Löschen bestätigen.')
+                f'ausgeblendet. Ausblenden bestätigen.')
         Katalogposition.objects.filter(
-            pk__in=[p.pk for p in uebersicht.entfallen]).update(
-            entfallen_am=timezone.localdate())
+            pk__in=[p.pk for p in uebersicht.ausgeblendet]).update(
+            ausgeblendet_am=timezone.localdate())
 
 
 def _leer(wert) -> bool:

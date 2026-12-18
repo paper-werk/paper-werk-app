@@ -134,10 +134,10 @@ RECHT_EINKAUFSPREISE = 'faktura.einkaufspreise_katalogposition'
 class KatalogpositionQuerySet(models.QuerySet):
 
     def auswaehlbar(self):
-        """Ohne entfallene. Ein künftiges ``entfallen_am`` sperrt noch
+        """Ohne ausgeblendete. Ein künftiges ``ausgeblendet_am`` sperrt noch
         nicht."""
-        return self.filter(Q(entfallen_am__isnull=True)
-                           | Q(entfallen_am__gt=timezone.localdate()))
+        return self.filter(Q(ausgeblendet_am__isnull=True)
+                           | Q(ausgeblendet_am__gt=timezone.localdate()))
 
 
 class Katalogposition(models.Model):
@@ -232,8 +232,8 @@ class Katalogposition(models.Model):
 
     # ── Pflege ────────────────────────────────────────────────────────────
 
-    entfallen_am = models.DateField(
-        'Entfallen am', null=True, blank=True,
+    ausgeblendet_am = models.DateField(
+        'Ausgeblendet ab', null=True, blank=True,
         help_text='Ab diesem Datum nicht mehr auswählbar.',
     )
     aktualisiert_am = models.DateTimeField(
@@ -317,7 +317,7 @@ class Katalogposition(models.Model):
                 pk=self.pk, kontierbar=True).exists()):
             raise ValidationError({
                 'kontierbar': 'Noch nicht abgerechnete Leistung vorhanden. '
-                              'Erst abrechnen oder „Entfallen am“ setzen.'})
+                              'Erst abrechnen oder die Position ausblenden.'})
 
     @property
     def artikel(self) -> str:
@@ -336,9 +336,9 @@ class Katalogposition(models.Model):
         return ' · '.join(filter(None, [str(self), self.artikel]))
 
     @property
-    def ist_entfallen(self) -> bool:
-        return (self.entfallen_am is not None
-                and self.entfallen_am <= timezone.localdate())
+    def ist_ausgeblendet(self) -> bool:
+        return (self.ausgeblendet_am is not None
+                and self.ausgeblendet_am <= timezone.localdate())
 
     @property
     def berechneter_preis(self) -> Decimal | None:

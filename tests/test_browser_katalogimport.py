@@ -11,7 +11,7 @@ from tests.browserhilfen import _anmelden
 
 
 @pytest.mark.django_db(transaction=True)
-def test_importieren_erst_nach_bestaetigtem_loeschen(live_server, page,
+def test_importieren_erst_nach_bestaetigtem_ausblenden(live_server, page,
                                                      chefin):
     lieferant = Kontakt.anlegen(nummer='K-7', name='Baustoffe Beispiel GmbH',
                                 ist_lieferant=True)
@@ -35,7 +35,7 @@ def test_importieren_erst_nach_bestaetigtem_loeschen(live_server, page,
     page.get_by_role('button', name='Vorschau').click()
 
     importieren = page.get_by_role('button', name='Importieren')
-    haken = page.locator('[name=entfall_bestaetigt]')
+    haken = page.locator('[name=ausblenden_bestaetigt]')
     expect(importieren).to_be_disabled()
     haken.check()
     expect(importieren).to_be_enabled()

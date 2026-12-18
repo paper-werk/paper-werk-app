@@ -295,7 +295,7 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   des manuellen VK beim Import, weil sie gepflegte Preise überschriebe.
 - Der Import übernimmt die ganze Datei oder nichts (`faktura/katalogimport.py`),
   damit alle Preise eines Lieferanten aus derselben Liste stammen. Fehlende
-  Artikel erhalten `entfallen_am` statt gelöscht zu werden, weil erfasste
+  Artikel erhalten `ausgeblendet_am` statt gelöscht zu werden, weil erfasste
   Leistung auf sie verweist. Der Import mit Lieferant schreibt mit
   `bulk_create`; einzelne `save()` überschritten bei 5.000 Zeilen das
   Zeitlimit von gunicorn (30 s).

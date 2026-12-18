@@ -120,7 +120,7 @@ class KatalogImportForm(ImportForm):
         empty_label='Ohne, eigene Leistungen', widget=UnfoldAdminSelectWidget)
     vollstaendig = forms.BooleanField(
         label='Bestehende Artikel, die in dieser Datei nicht vorhanden sind, '
-              'löschen',
+              'ausblenden',
         required=False, widget=UnfoldBooleanWidget)
 
     field_order = ['lieferant', 'import_file', 'format', 'vollstaendig']
@@ -153,9 +153,9 @@ class KatalogImportBestaetigung(ConfirmImportForm):
         widget=forms.HiddenInput)
     vollstaendig = forms.BooleanField(required=False,
                                       widget=forms.HiddenInput)
-    entfall_bestaetigt = forms.BooleanField(
+    ausblenden_bestaetigt = forms.BooleanField(
         required=False, widget=UnfoldBooleanWidget(
-            {'x-model': 'loeschen', 'required': True}))
+            {'x-model': 'ausblenden', 'required': True}))
 
     def __init__(self, *args, mit_lieferant: bool, **kwargs):
         super().__init__(*args, **kwargs)
