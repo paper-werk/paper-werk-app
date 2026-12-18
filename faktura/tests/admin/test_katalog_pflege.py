@@ -197,4 +197,4 @@ def test_die_katalogsuche_laesst_entfallene_aus(buero, artikel):
     Katalogposition.objects.filter(pk=artikel['berechnet'].pk).update(
         entfallen_am=timezone.localdate())
     daten = buero.get(reverse('admin:faktura_katalogposition_suche')).json()
-    assert {e['text'] for e in daten['results']} == {'Beratung', 'Latte'}
+    assert {e['titel'] for e in daten['results']} == {'Beratung', 'Latte'}

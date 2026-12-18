@@ -120,6 +120,8 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
             zeilenart=position.zeilenart,
             zuschlag_prozent=position.zuschlag_prozent,
             zuschlag_auf=position.zuschlag_auf,
+            fremdschluessel=position.fremdschluessel,
+            lieferant=position.lieferant,
             auftragsposition=position,
             leistung_von=abnahme.leistungsbeginn,
             leistung_bis=abnahme.leistungsende,

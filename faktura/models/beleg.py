@@ -197,12 +197,13 @@ class Zeilenart(models.TextChoices):
         if art in cls.ohne_betrag():
             return ('menge', 'einheit', 'einzelpreis', 'steuersatz',
                     'optional', 'leistung_von', 'leistung_bis',
-                    'fremdschluessel', *zuschlag)
+                    'fremdschluessel', 'lieferant', *zuschlag)
         if art == cls.ZUSCHLAG:
             # Menge 1 und der berechnete Betrag als Preis
             # (services.zuschlaege); der Steuersatz gilt für den Zuschlag.
             # Optional zulässig, etwa "Samstag 50 %" im Angebot.
-            return ('menge', 'einheit', 'einzelpreis', 'fremdschluessel')
+            return ('menge', 'einheit', 'einzelpreis', 'fremdschluessel',
+                    'lieferant')
         return zuschlag
 
 
@@ -1151,8 +1152,8 @@ class Belegposition(ErhoehtElternversion):
 
     #: Kopie aus dem Katalog wie Preis und Einheit, danach frei änderbar.
     #: Grundlage der Zuordnung von Fremdleistungen
-    #: (``erfassung.services.zuordnung``); in der Maske nur an Angebot und
-    #: Auftrag.
+    #: (``erfassung.services.zuordnung``); änderbar nur an Angebot und
+    #: Auftrag, angezeigt an jeder Rechnung (``artikel``).
     fremdschluessel = models.CharField(
         'Fremdschlüssel', max_length=50, blank=True, default='',
         help_text='Artikel- oder Paketnummer des Lieferanten. Fremdleistungen '
@@ -1279,6 +1280,13 @@ class Belegposition(ErhoehtElternversion):
             raise PreisFehlt(
                 f'Position {self} braucht Einzelpreis und Steuersatz.')
 
+    @property
+    def artikel(self) -> str:
+        """Lieferant und Artikelnummer, nur für die Maske."""
+        return ' '.join(filter(None, [
+            self.lieferant.name if self.lieferant_id else '',
+            self.fremdschluessel]))
+
     def save(self, *args, **kwargs):
         typ = self._pruefe_aenderbarkeit() if self.beleg_id else None
         if self.zeilenart in Zeilenart.ohne_betrag():
@@ -1299,6 +1307,10 @@ class Belegposition(ErhoehtElternversion):
             self.zuschlag_auf = ''
         if typ is not None:
             self.ohne_preis_nach_belegart(typ)
+        if self.zeilenart != Zeilenart.LEISTUNG:
+            # Steht nicht im Formular, das die übrigen Felder ohne Bedeutung
+            # sperrt.
+            self.lieferant = None
         self.zuschlag_auf = (self.zuschlag_auf or '').strip()
         self.position = str(self.position).strip()
         self.sortierung = sortierschluessel(self.position)

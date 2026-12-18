@@ -246,8 +246,8 @@ class KatalogsucheWidget(UnfoldAdminSelectWidget):
     Das HTML enthält nur die gewählte Position, weil hunderte Leistungen in
     einem Dutzend Zeilen tausende ``<option>`` ergäben, durchsuchbar nur über
     den Namensanfang. Gesucht wird über ``KatalogpositionAdmin.suche``, wie
-    in der Katalogliste (Nummer, Bezeichnung, Langtext, Fremdschlüssel);
-    die Oberfläche richtet katalog_suche.js ein.
+    in der Katalogliste (``search_fields``); die Oberfläche richtet
+    katalog_suche.js ein.
 
     Validiert wird gegen den ganzen Katalog (``queryset`` am Feld); das
     Widget begrenzt nur die Ausgabe.
@@ -258,8 +258,9 @@ class KatalogsucheWidget(UnfoldAdminSelectWidget):
         # mit "abc" auf den Primärschlüssel eine Exception auslöst.
         gewaehlt = [v for v in value if v and str(v).isdigit()]
         self.choices = [('', '')] + [
-            (p.pk, str(p))
-            for p in Katalogposition.objects.filter(pk__in=gewaehlt)
+            (p.pk, p.auswahltext)
+            for p in Katalogposition.objects.filter(
+                pk__in=gewaehlt).select_related('lieferant')
         ]
         return super().optgroups(name, value, attrs)
 
@@ -533,6 +534,10 @@ class BelegpositionForm(forms.ModelForm):
             'admin:faktura_katalogposition_daten')
         katalogfeld.attrs['data-katalog-suche'] = reverse(
             'admin:faktura_katalogposition_suche')
+        # Der Lieferschein hat kein Preisfeld und zeigt auch in der Suche
+        # keine Preise.
+        if 'einzelpreis' in self.fields:
+            katalogfeld.attrs['data-katalog-mit-preis'] = ''
         # Bezeichnung und Preis werden erst in clean() verlangt, nach der
         # Katalogübernahme. Der Lieferschein hat kein Preisfeld.
         for name in ('bezeichnung', 'einzelpreis'):
@@ -628,6 +633,7 @@ class BelegpositionForm(forms.ModelForm):
                 # Katalog, geändert die Eingabe.
                 if name not in self.changed_data:
                     daten[name] = getattr(katalog, name)
+        self._artikel_uebernehmen(katalog, daten)
 
         # Leer bedeutet automatische Vergabe durch das Formset, das alle
         # Zeilen kennt.
@@ -663,6 +669,19 @@ class BelegpositionForm(forms.ModelForm):
                     'Angeben oder eine Katalogposition auswählen.',
                 )
         return daten
+
+    def _artikel_uebernehmen(self, katalog, daten) -> None:
+        """Lieferant und Artikelnummer direkt an der Instanz, weil die Maske
+        kein Feld für den Lieferanten hat und die Rechnung keines für die
+        Artikelnummer. Eine geleerte Artikelnummer entfernt auch den
+        Lieferanten."""
+        if katalog:
+            self.instance.lieferant = katalog.lieferant
+            if 'fremdschluessel' not in self.fields:
+                self.instance.fremdschluessel = katalog.fremdschluessel
+        if 'fremdschluessel' in self.fields and not daten.get(
+                'fremdschluessel'):
+            self.instance.lieferant = None
 
 
 class RegiepositionForm(BelegpositionForm):

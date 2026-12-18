@@ -1222,12 +1222,14 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         von Select2. Djangos Autocomplete-Endpunkt setzt einen ForeignKey am
         Beleg voraus, den es nicht gibt, weil Katalogwerte kopiert werden.
 
-        Ohne Preis, weil der Lieferschein dieselbe Auswahl nutzt.
+        Eigene Leistungen stehen vor den Artikeln der Lieferanten. Den Preis
+        blendet katalog_suche.js am Lieferschein aus.
         """
         if not self.has_view_permission(request):
             raise PermissionDenied
         treffer, _ = self.get_search_results(
-            request, self.get_queryset(request).auswaehlbar(),
+            request, self.get_queryset(request).auswaehlbar().select_related(
+                'lieferant'),
             request.GET.get('term', ''))
         try:
             seite = max(int(request.GET.get('page') or 1), 1)
@@ -1236,11 +1238,17 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         je_seite = self.SUCHTREFFER_JE_SEITE
         # Ein Treffer mehr als angezeigt, damit ohne COUNT feststeht, ob es
         # weitere gibt.
-        ausschnitt = list(treffer.order_by(*self.ordering)[
+        ausschnitt = list(treffer.order_by(
+            Case(When(lieferant__isnull=True, then=Value(0)),
+                 default=Value(1)), *self.ordering, 'pk')[
             (seite - 1) * je_seite:seite * je_seite + 1])
         return JsonResponse({
-            'results': [{'id': p.pk, 'text': str(p)}
-                        for p in ausschnitt[:je_seite]],
+            'results': [{
+                'id': p.pk, 'text': p.auswahltext, 'titel': str(p),
+                'artikel': p.artikel, 'einheit': p.einheit_anzeige,
+                'preis': formate.geld_mit_waehrung(p.einzelpreis)
+                         or 'ohne Preis',
+            } for p in ausschnitt[:je_seite]],
             'pagination': {'more': len(ausschnitt) > je_seite},
         })
 

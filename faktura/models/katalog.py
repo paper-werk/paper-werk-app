@@ -335,6 +335,22 @@ class Katalogposition(models.Model):
                               'Erst abrechnen oder „Entfallen am“ setzen.'})
 
     @property
+    def artikel(self) -> str:
+        """Lieferant, Artikelnummer und Packung; leer bei eigenen
+        Leistungen."""
+        if not self.lieferant_id:
+            return ''
+        return ' '.join(filter(None, [
+            self.lieferant.name, self.fremdschluessel,
+            self.verpackungseinheit]))
+
+    @property
+    def auswahltext(self) -> str:
+        """Text in der Katalogsuche, mit dem Artikel, weil sich Packungen
+        nur darin unterscheiden."""
+        return ' · '.join(filter(None, [str(self), self.artikel]))
+
+    @property
     def ist_entfallen(self) -> bool:
         return (self.entfallen_am is not None
                 and self.entfallen_am <= timezone.localdate())
