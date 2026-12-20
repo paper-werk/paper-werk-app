@@ -330,6 +330,13 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   neue Klasse einführt. Die Datei nennt alle fünf Layer in der Reihenfolge von
   Unfold (`stile/eingang.css`, `core/static/core/css/paperwerk.css`,
   `tests/test_stilklassen.py`).
+- PDF-Seiten als Bild rendert `pypdfium2` (PDFium). Zusatz-Apps können keine
+  eigenen Pakete mitbringen, das Image entsteht aus der `uv.lock` des Kerns;
+  deshalb steht die Bibliothek im Kern. Verworfen: PyMuPDF (AGPL oder
+  kommerziell, bindet Zusatz-Apps unter anderer Lizenz), pdf2image und
+  Ghostscript (Systempakete im Image), ein Paketmechanismus für Zusatz-Apps
+  (viel Aufwand in Image und Installation für eine allgemein nützliche
+  Bibliothek) (#215).
 
 ## Oberfläche
 

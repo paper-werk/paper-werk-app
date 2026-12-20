@@ -57,6 +57,11 @@ dependencies = [
     # PDF. Erweiterungen toc, attr_list, tables gehören zum Paket.
     "markdown>=3.8",
     "django-axes>=8.0",
+    # Rendert PDF-Seiten als Bild (PDFium, die Engine von Chrome), etwa für
+    # Zusatz-Apps, die auf gescannten Formularen Kreuze in festen Spalten
+    # prüfen. Wheels bringen die Bibliothek mit, auch für aarch64; das
+    # Dockerfile braucht kein Systempaket. Abwägung in docs/entscheidungen.md.
+    "pypdfium2>=5",
 ]
 
 [dependency-groups]
