@@ -120,6 +120,11 @@ ERWARTET = [
                 "format_list_bulleted",
                 "admin:faktura_katalogposition_changelist",
             ),
+            (
+                "Kalkulationsvorlagen",
+                "calculate",
+                "admin:faktura_kalkulationsvorlage_changelist",
+            ),
             ("Textbausteine", "notes", "admin:faktura_textbaustein_changelist"),
             ("Kostensätze", "payments", "admin:erfassung_kostensatz_changelist"),
             ("Einheiten", "straighten", "admin:faktura_einheit_changelist"),

@@ -117,6 +117,22 @@ class KalkulationszeileBasis(ErhoehtElternversion):
     def __str__(self) -> str:
         return self.bezeichnung
 
+    @property
+    def bezug_anzeige(self) -> str:
+        """„je Stk“ mit der Einheit der Position, sonst der Text der
+        Auswahl."""
+        einheit = self.kopf.einheit_anzeige
+        if self.bezug == Bezug.EINHEIT and einheit:
+            return f'je {einheit}'
+        return self.get_bezug_display()
+
+    @property
+    def geltender_zuschlag(self) -> Decimal:
+        """Eigener Zuschlag, sonst der des Abschnitts."""
+        if self.zuschlag is None:
+            return self.kopf.zuschlag(self.abschnitt)
+        return self.zuschlag
+
 
 class Kalkulationsvorlage(KalkulationBasis):
     name = models.CharField('Name', max_length=100, unique=True)
@@ -136,6 +152,10 @@ class Kalkulationsvorlage(KalkulationBasis):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def einheit_anzeige(self) -> str:
+        return einheit_tabelle.anzeige(self.einheit)
+
 
 class Vorlagenzeile(KalkulationszeileBasis):
     version_eltern = ('vorlage',)
@@ -148,6 +168,10 @@ class Vorlagenzeile(KalkulationszeileBasis):
         verbose_name = 'Zeile der Kalkulationsvorlage'
         verbose_name_plural = 'Zeilen der Kalkulationsvorlage'
         ordering = ['reihenfolge', 'pk']
+
+    @property
+    def kopf(self) -> Kalkulationsvorlage:
+        return self.vorlage
 
 
 class Positionskalkulation(KalkulationBasis):
@@ -182,7 +206,11 @@ class Positionskalkulation(KalkulationBasis):
         ]
 
     def __str__(self) -> str:
-        return f'Kalkulation {self.position}'
+        return str(self.position)
+
+    @property
+    def einheit_anzeige(self) -> str:
+        return self.position.einheit_anzeige
 
     def clean(self):
         super().clean()
@@ -213,6 +241,10 @@ class Kalkulationszeile(KalkulationszeileBasis):
         verbose_name = 'Kalkulationszeile'
         verbose_name_plural = 'Kalkulationszeilen'
         ordering = ['reihenfolge', 'pk']
+
+    @property
+    def kopf(self) -> Positionskalkulation:
+        return self.kalkulation
 
     def save(self, *args, **kwargs):
         self.kalkulation.position._pruefe_aenderbarkeit()

@@ -1,8 +1,8 @@
 """Kalkulation einer Position: Rechenregeln R-200 bis R-205, Übernahme des
 Einheitspreises, Vorlagen und Kopien.
 
-``berechnen`` ist die einzige Stelle der Rechenregeln und liest keine
-Datenbank, damit die Maske ungespeicherte Eingaben mit denselben Regeln
+``kalkulation_berechnen`` ist die einzige Stelle der Rechenregeln und liest
+keine Datenbank, damit die Maske ungespeicherte Eingaben mit denselben Regeln
 rechnet.
 """
 
@@ -24,6 +24,8 @@ from ..models import (
     Kalkulationszeile,
     Katalogposition,
     Positionskalkulation,
+    Vorlagenzeile,
+    Zeilenart,
 )
 from ..models.kalkulation import (
     MIT_KALKULATION,
@@ -72,6 +74,12 @@ class Kalkulationswerte:
         Preis der Position nicht auf 0 setzt."""
         return rechnen.auf_cent(self.summe) if self.zeilen else None
 
+    def abweichung(self, einzelpreis: Decimal) -> Decimal:
+        """Preis der Position minus kalkulierter Preis (R-205); 0 ohne
+        Zeilen."""
+        preis = self.einheitspreis
+        return Decimal('0.00') if preis is None else einzelpreis - preis
+
 
 def zeilenwerte(zeile: KalkulationszeileBasis, *, zuschlag: Decimal,
                 kalkulierte_menge: Decimal) -> Zeilenwerte:
@@ -89,9 +97,9 @@ def zeilenwerte(zeile: KalkulationszeileBasis, *, zuschlag: Decimal,
                        betrag=rechnen.auf_stufe(betrag, BETRAG))
 
 
-def berechnen(kopf: KalkulationBasis,
-              zeilen: Iterable[KalkulationszeileBasis],
-              kalkulierte_menge: Decimal) -> Kalkulationswerte:
+def kalkulation_berechnen(
+        kopf: KalkulationBasis, zeilen: Iterable[KalkulationszeileBasis],
+        kalkulierte_menge: Decimal) -> Kalkulationswerte:
     """Beträge und Summen (R-200 bis R-204), ohne Datenbankzugriff.
 
     Summiert werden die gerundeten Beträge (R-203), damit die angezeigten
@@ -109,16 +117,15 @@ def berechnen(kopf: KalkulationBasis,
 
 
 def kalkulationswerte(kalkulation: Positionskalkulation) -> Kalkulationswerte:
-    """``berechnen`` für die gespeicherte Kalkulation."""
-    return berechnen(kalkulation, kalkulation.zeilen.all(), kalkulation.menge)
+    """``kalkulation_berechnen`` für die gespeicherte Kalkulation."""
+    return kalkulation_berechnen(
+        kalkulation, kalkulation.zeilen.all(), kalkulation.menge)
 
 
-def abweichung(kalkulation: Positionskalkulation) -> Decimal:
-    """Preis der Position minus kalkulierter Preis (R-205); 0 ohne Zeilen."""
-    preis = kalkulationswerte(kalkulation).einheitspreis
-    if preis is None:
-        return Decimal('0.00')
-    return kalkulation.position.einzelpreis - preis
+def kalkulationsabweichung(kalkulation: Positionskalkulation) -> Decimal:
+    """R-205 für die gespeicherte Kalkulation."""
+    return kalkulationswerte(kalkulation).abweichung(
+        kalkulation.position.einzelpreis)
 
 
 def kalkulationsmenge(position: Belegposition) -> Decimal:
@@ -127,30 +134,32 @@ def kalkulationsmenge(position: Belegposition) -> Decimal:
     return position.menge if position.menge > 0 else Decimal('1')
 
 
-def kalkulation_anlegen(position: Belegposition) -> Positionskalkulation:
-    """Leere Kalkulation mit den Vorgaben; eine vorhandene bleibt.
+def aufschlag_vorgabe() -> Decimal:
+    """Standardaufschlag der Firma, Vorgabe für Material und
+    Fremdleistung."""
+    firma = Firma.objects.first()
+    return (firma.aufschlag_vorgabe if firma else None) or Decimal('0')
+
+
+def neue_kalkulation(position: Belegposition) -> Positionskalkulation:
+    """Ungespeicherte Kalkulation mit den Vorgaben für Menge und Zuschläge.
 
     :raises FalscherStatus: an Titel, Text, Zuschlag und Belegarten ohne
         Kalkulation
     """
-    from ..models import Zeilenart
-
     if (position.zeilenart != Zeilenart.LEISTUNG
             or position.beleg.typ not in MIT_KALKULATION):
         raise FalscherStatus('Kalkulieren lassen sich nur Leistungen in '
                              'Angebot und Auftrag.')
-    firma = Firma.objects.first()
-    aufschlag = (firma.aufschlag_vorgabe if firma else None) or Decimal('0')
-    kalkulation, _ = Positionskalkulation.objects.get_or_create(
-        position=position, defaults={
-            'menge': kalkulationsmenge(position),
-            'zuschlag_material': aufschlag,
-            'zuschlag_fremdleistung': aufschlag})
-    return kalkulation
+    aufschlag = aufschlag_vorgabe()
+    return Positionskalkulation(
+        position=position, menge=kalkulationsmenge(position),
+        zuschlag_material=aufschlag, zuschlag_fremdleistung=aufschlag)
 
 
 @transaction.atomic
-def preis_uebernehmen(kalkulation: Positionskalkulation) -> Decimal | None:
+def kalkulationspreis_uebernehmen(
+        kalkulation: Positionskalkulation) -> Decimal | None:
     """Schreibt den Einheitspreis (R-204) in die Position und rechnet die
     Zuschläge des Belegs nach. Ohne Zeilen bleibt der Preis; Rückgabe ist
     der geschriebene Preis.
@@ -200,16 +209,47 @@ def zeile_aus_katalog(artikel: Katalogposition, abschnitt: str) -> dict:
     }
 
 
-def _zeilen_kopieren(quelle, ziel: Positionskalkulation) -> None:
-    """Kopiert Zuschläge und Zeilen aus Vorlage oder Kalkulation."""
+def _zeilen_kopieren(quelle, ziel) -> None:
+    """Kopiert Zuschläge und Zeilen zwischen Vorlage und Kalkulation."""
     for name in ZUSCHLAGSFELDER:
         setattr(ziel, name, getattr(quelle, name))
     ziel.save()
-    Kalkulationszeile.objects.bulk_create([
-        Kalkulationszeile(
-            kalkulation=ziel,
-            **{name: getattr(zeile, name) for name in ZEILENFELDER})
+    modell, kopf = (
+        (Vorlagenzeile, 'vorlage') if isinstance(ziel, Kalkulationsvorlage)
+        else (Kalkulationszeile, 'kalkulation'))
+    modell.objects.bulk_create([
+        modell(**{kopf: ziel},
+               **{name: getattr(zeile, name) for name in ZEILENFELDER})
         for zeile in quelle.zeilen.select_related('katalogposition')])
+
+
+@transaction.atomic
+def vorlage_anlegen(kalkulation: Positionskalkulation) -> Kalkulationsvorlage:
+    """Vorlage mit Zuschlägen und Zeilen der Kalkulation.
+
+    Name ist die Bezeichnung der Position, bei Gleichheit mit laufender
+    Nummer. Zeilen mit Bezug „gesamt“ behalten ihre Menge; sie gilt für die
+    kalkulierte Menge und ist beim Übernehmen anzupassen.
+
+    :raises FalscherStatus: wenn die Kalkulation keine Zeilen hat
+    """
+    if not kalkulation.zeilen.exists():
+        raise FalscherStatus('Die Kalkulation hat keine Zeilen.')
+    position = kalkulation.position
+    vorlage = Kalkulationsvorlage(
+        name=_freier_name(position.bezeichnung), einheit=position.einheit)
+    _zeilen_kopieren(kalkulation, vorlage)
+    return vorlage
+
+
+def _freier_name(wunsch: str) -> str:
+    laenge = Kalkulationsvorlage._meta.get_field('name').max_length
+    name, nummer = wunsch[:laenge], 1
+    while Kalkulationsvorlage.objects.filter(name=name).exists():
+        nummer += 1
+        zusatz = f' ({nummer})'
+        name = wunsch[:laenge - len(zusatz)] + zusatz
+    return name
 
 
 @transaction.atomic
@@ -224,7 +264,7 @@ def vorlage_uebernehmen(kalkulation: Positionskalkulation,
         raise FalscherStatus('Die Kalkulation hat schon Zeilen.')
     kalkulation.vorlage_name = vorlage.name
     _zeilen_kopieren(vorlage, kalkulation)
-    preis_uebernehmen(kalkulation)
+    kalkulationspreis_uebernehmen(kalkulation)
 
 
 def kalkulationen_kopieren(original: Beleg, kopie: Beleg) -> int:

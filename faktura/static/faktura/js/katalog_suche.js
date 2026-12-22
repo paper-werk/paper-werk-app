@@ -38,6 +38,8 @@ django.jQuery(function ($) {
                 return;
             }
             const mitPreis = 'katalogMitPreis' in this.dataset;
+            /* Kalkulation: Preis, den die Zeile übernimmt. */
+            const mitEinkauf = 'katalogEinkauf' in this.dataset;
             $(this).select2({
                 templateResult: function (treffer) {
                     return trefferzeile(treffer, mitPreis);
@@ -47,7 +49,11 @@ django.jQuery(function ($) {
                     dataType: 'json',
                     delay: 250,
                     data: function (angaben) {
-                        return {term: angaben.term, page: angaben.page};
+                        const abfrage = {term: angaben.term, page: angaben.page};
+                        if (mitEinkauf) {
+                            abfrage.einkauf = 1;
+                        }
+                        return abfrage;
                     },
                 },
                 allowClear: true,

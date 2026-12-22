@@ -575,3 +575,163 @@ td.pw-ohne-bedeutung > * {
 .zusatzzeile-feld.pw-ohne-bedeutung {
     display: none;
 }
+
+/* ── Zeilen der Kalkulation ─────────────────────────────────────────────
+ *
+ * Aufbau wie die Positionen (.positionszeile), ohne Spalte "Pos."; Suche und
+ * Bemerkung beginnen deshalb in der ersten Spalte mit deren Abstand. */
+tr.form-row-zusatzzeile > td.pw-zusatzinhalt:first-child {
+    padding-left: 0.75rem;
+}
+
+/* Neben dem Griff zum Verschieben, bündig mit der Bezeichnung. */
+table[data-ordering-field] tr.form-row-zusatzzeile > td.pw-zusatzinhalt:first-child {
+    padding-left: 2.75rem;
+}
+
+/* Ohne Label, der Platzhalter bezeichnet das Feld. */
+.form-row-zweite-zeile .field-bemerkung {
+    flex: 1 1 100%;
+}
+
+.form-row-zweite-zeile .field-bemerkung > .pw-zusatzbeschriftung {
+    display: none;
+}
+
+.form-row-zweite-zeile .field-bemerkung input {
+    max-width: none;
+}
+
+tr.form-row.positionszeile > td.field-bezug      { width: 6.5rem; }
+tr.form-row.positionszeile > td.field-verschnitt { width: 5.5rem; }
+tr.form-row.positionszeile > td.field-preis      { width: 7.5rem; }
+tr.form-row.positionszeile > td.field-zuschlag   { width: 5.5rem; }
+
+tr.form-row.positionszeile > td.field-betrag {
+    width: 7rem;
+    padding-left: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-preis, .field-zuschlag, .field-betrag) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-preis, .field-zuschlag, .field-betrag) > div {
+    justify-content: flex-end;
+}
+
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-preis, .field-zuschlag) input {
+    text-align: right;
+}
+
+tr.form-row.positionszeile > td.field-preis input {
+    min-width: 6.5rem;
+}
+
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-zuschlag) input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-zuschlag) input[type="number"]::-webkit-inner-spin-button,
+tr.form-row.positionszeile > td:is(.field-verschnitt, .field-zuschlag) input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+table:has(tr.positionszeile) > thead th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) {
+    text-align: right;
+}
+
+table:has(tr.positionszeile) > thead th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) > span {
+    justify-content: flex-end;
+}
+
+/* Ergebnis einer Rechnung; der Tooltip zeigt sie, ein Klick öffnet sie. */
+input.pw-mit-ansatz:not(:focus) {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+}
+
+.pw-feldfehler {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    text-align: left;
+    color: var(--color-red-600);
+}
+
+.dark .pw-feldfehler {
+    color: var(--color-red-500);
+}
+
+/* Beträge, die der Server nicht neu rechnen konnte. */
+.pw-veraltet {
+    opacity: 0.4;
+}
+
+/* Link zur Kalkulation an der Position, rechts unter dem Betrag. */
+.form-row-zweite-zeile .field-kalkulationsverweis {
+    /* Umbricht im Rest der Zeile; zwei Zeilen sind nicht höher als ein
+     * Feld. */
+    flex: 1 1 8rem;
+    line-height: 1rem;
+    align-self: center;
+    text-align: right;
+}
+
+.form-row-zweite-zeile .field-kalkulationsverweis > .pw-zusatzbeschriftung {
+    display: none;
+}
+
+.form-row-zweite-zeile .field-kalkulationsverweis .readonly {
+    max-width: none;
+    padding: 0;
+    font-size: 0.75rem;
+}
+
+/* Kopf der Kalkulation: Menge und Zuschläge in einer Zeile, das Label über
+ * dem Feld. Unfolds Label links nimmt je Feld 14rem und verdeckt bei vier
+ * Feldern in einer Zeile das nächste. */
+@media (width >= 64rem) {
+    .pw-kopfzeile .field-row > .field-line {
+        flex: 1 1 0;
+        min-width: 0;
+        flex-direction: column;
+        align-items: stretch;
+        border-bottom-width: 0;
+    }
+
+    .pw-kopfzeile .field-row > .field-line > div:first-child {
+        width: auto;
+        min-width: 0;
+        height: auto;
+        line-height: 1.25rem;
+        margin-bottom: 0.25rem;
+        white-space: nowrap;
+    }
+}
+
+/* Ergebnis der Kalkulation in der Leiste zum Sichern, neben den Knöpfen;
+ * "Löschen" steht links davon am Rand. */
+.pw-ergebnis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    align-items: baseline;
+    justify-content: flex-end;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (width >= 64rem) {
+    .pw-ergebnis {
+        margin-right: 1rem;
+    }
+
+    #submit-row div:has(+ .pw-ergebnis) {
+        order: 1;
+    }
+}

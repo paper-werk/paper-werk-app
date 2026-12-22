@@ -16,7 +16,7 @@ Die Felder einer Zusatzzeile, eingebunden aus ``paperwerk_zusatzzeile.html``.
                         <span class="pw-zusatzbeschriftung">{{ field.field.label|capfirst|ohne_bt }}{% with bt=field.field.label|nur_bt %}{% if bt %} <span class="pw-bt-neben">{{ bt }}</span>{% endif %}{% endwith %}</span>
 
                         {% if field.is_readonly %}
-                            {% include "unfold/helpers/field_readonly_value.html" %}
+                            {% include "unfold/helpers/field_readonly_value.html" with value=field|lesewert %}
                         {% else %}
                             {{ field.field }}
 

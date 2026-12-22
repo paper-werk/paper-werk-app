@@ -1,0 +1,8 @@
+{# Summe eines Abschnitts unter seiner Tabelle, laufend gerechnet von kalkulation.js. #}
+{% load faktura_extras %}
+{% if werte.einheitspreis %}
+  <div class="flex gap-3 justify-end mt-2 px-3 text-sm" style="font-variant-numeric: tabular-nums">
+    <span class="text-font-subtle-light dark:text-font-subtle-dark">Summe {{ inline_admin_formset.opts.verbose_name_plural }}{% if position.einheit_anzeige %} je {{ position.einheit_anzeige }}{% endif %}</span>
+    <span class="font-semibold text-font-important-light dark:text-font-important-dark" {% with schluessel="summe_"|add:inline_admin_formset.opts.abschnitt %}data-wert="{{ schluessel }}">{{ werte|eintrag:schluessel }}{% endwith %}</span>
+  </div>
+{% endif %}

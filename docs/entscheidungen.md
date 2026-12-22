@@ -338,6 +338,11 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
 - Mengen und Preise nehmen einen Rechenansatz an (`core/rechenansatz.py`).
   Bezüge auf andere Zeilen sind nicht möglich. Verworfen: ein freies
   Tabellenblatt, weil Zuschläge und Stunden darin nicht auswertbar wären.
+- Beträge während der Eingabe rechnet ein Endpunkt mit den Formularen der Maske
+  (`KalkulationAdminBasis.ansicht_rechnen`). Eine Kalkulation entsteht erst beim
+  ersten Sichern, damit ein Aufruf keine leeren Datensätze hinterlässt.
+- Eine Vorlage hat keine kalkulierte Menge. Ihre Zeilen mit Bezug „gesamt“ sind
+  Ansätze, die beim Übernehmen unverändert bleiben.
 - Kalkulationen enthalten Einkaufspreise und Zuschläge. Die Rechte daran hat
   nur die Projektleitung (`faktura_rechte.MODELLE_NUR_LEITUNG`). Sie stehen
   weder im PDF noch in E-Rechnung oder Schnittstelle.

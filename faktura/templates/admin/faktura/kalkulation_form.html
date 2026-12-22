@@ -1,0 +1,9 @@
+{% extends "admin/change_form.html" %}
+{% comment %} Seite der Kalkulation (faktura/admin/kalkulation.py). Die
+   Kopfleiste zeigt den Beleg, weil die Kalkulation zu ihm gehört und keine
+   eigene Liste hat. {% endcomment %}
+
+{% block header %}{% with original=beleg opts=beleg_opts %}{{ block.super }}{% endwith %}{% endblock %}
+
+{# Ohne "hinzufügen": angelegt wird an der Position. #}
+{% block nav-global-side %}{% endblock %}

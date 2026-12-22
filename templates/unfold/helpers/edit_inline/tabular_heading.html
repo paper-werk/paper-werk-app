@@ -7,7 +7,7 @@ Unfolds Template (django-unfold 0.104.1) mit zwei Änderungen, beide mit
    sonst gegenüber den Zellen um eine Spalte verschoben wären.
 2. Die BT-Nummer steht klein unter dem Label, das Pflichtsternchen direkt
    dahinter, auch an Spalten, die erst ``clean()`` verlangt
-   (``pflichtspalten`` am Inline). Die Köpfe umbrechen nur an der BT-Nummer
+   (``pflichtspalten`` am Inline), nicht in der Leseansicht. Die Köpfe umbrechen nur an der BT-Nummer
    (``whitespace-nowrap``); "Einzelpreis netto (BT-146)" in einer Zeile
    machte die Tabelle bei 1366 px Fensterbreite zu breit.
 
@@ -15,6 +15,7 @@ Begründung des Orts und Hinweis zur Pflege in tabular_group.html.
 {% endcomment %}
 {% load i18n faktura_extras %}
 
+{% firstof inline_admin_formset.has_change_permission inline_admin_formset.has_add_permission as bearbeitbar %}
 <thead class="hidden relative lg:table-header-group">
     <tr>
         {% for field in inline_admin_formset.fields %}
@@ -25,7 +26,7 @@ Begründung des Orts und Hinweis zur Pflege in tabular_group.html.
                         <span class="flex flex-row items-center">
                             {# PAPER-WERK (2): Sternchen direkt hinter der Beschriftung, BT-Nummer als zweite Zeile darunter. #}
                             <span>
-                                {{ field.label|capfirst|ohne_bt }}{% if field.required or field.name in inline_admin_formset.opts.pflichtspalten|default:"" %}<span class="text-red-600 dark:text-red-500">*</span>{% endif %}{% with bt=field.label|nur_bt %}{% if bt %}<span class="pw-bt">{{ bt }}</span>{% endif %}{% endwith %}
+                                {{ field.label|capfirst|ohne_bt }}{% if field.required or bearbeitbar and field.name in inline_admin_formset.opts.pflichtspalten|default:"" %}<span class="text-red-600 dark:text-red-500">*</span>{% endif %}{% with bt=field.label|nur_bt %}{% if bt %}<span class="pw-bt">{{ bt }}</span>{% endif %}{% endwith %}
                             </span>
 
                             {% if field.help_text %}

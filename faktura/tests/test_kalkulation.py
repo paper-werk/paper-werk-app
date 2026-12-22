@@ -89,7 +89,7 @@ SPARREN = [
     (SPARREN, '15', '240', '17.2518', '17.25', '4140.00'),
 ])
 def test_beispiele(zeilen, material, menge, summe, preis, netto):
-    werte = services.berechnen(
+    werte = services.kalkulation_berechnen(
         _kopf(material=material), [z for z, _ in zeilen], D(menge))
 
     assert [w.betrag for w in werte.zeilen] == [D(b) for _, b in zeilen]
@@ -100,7 +100,7 @@ def test_beispiele(zeilen, material, menge, summe, preis, netto):
 
 
 def test_summen_je_abschnitt():
-    werte = services.berechnen(_kopf(), [z for z, _ in A], D('20'))
+    werte = services.kalkulation_berechnen(_kopf(), [z for z, _ in A], D('20'))
 
     assert werte.je_abschnitt == {
         M: D('3.4050'), L: D('36.7800'), F: D('0')}
@@ -115,7 +115,7 @@ def test_summen_je_abschnitt():
     (_zeile(M, E, '0,5', '0,0001', zuschlag='0'), '0.5', '0.0001', '0.0001'),
 ])
 def test_rundungsgrenzen(zeile, menge, preis, betrag):
-    werte = services.berechnen(_kopf(material='0'), [zeile], D('1')).zeilen[0]
+    werte = services.kalkulation_berechnen(_kopf(material='0'), [zeile], D('1')).zeilen[0]
 
     assert (werte.menge, werte.preis, werte.betrag) == (
         D(menge), D(preis), D(betrag))
@@ -125,7 +125,7 @@ def test_betrag_wird_einmal_nach_der_division_gerundet():
     """10 × 0,3333 ÷ 7 = 0,47614…; mit gerundetem Zwischenwert je Stück
     (0,0476 × 10) käme 0,4760 heraus."""
     zeile = _zeile(M, G, '10', '0,3333', zuschlag='0')
-    assert services.berechnen(
+    assert services.kalkulation_berechnen(
         _kopf(), [zeile], D('7')).zeilen[0].betrag == D('0.4761')
 
 
@@ -133,7 +133,7 @@ def test_betrag_wird_einmal_nach_der_division_gerundet():
     ('0', '25.0000'), (None, '30.0000'), ('10', '27.5000')])
 def test_zuschlag_der_zeile_vor_dem_des_abschnitts(zuschlag, betrag):
     zeile = _zeile(M, E, '2', '12,50', zuschlag=zuschlag)
-    assert services.berechnen(
+    assert services.kalkulation_berechnen(
         _kopf(), [zeile], D('1')).zeilen[0].betrag == D(betrag)
 
 
@@ -164,12 +164,18 @@ def _speichern(kalkulation, zeilen):
                 'zuschlag', 'bezeichnung')})
 
 
+def _anlegen(position):
+    kalkulation = services.neue_kalkulation(position)
+    kalkulation.save()
+    return kalkulation
+
+
 @pytest.fixture
 def kalkulation(position):
     """Beispiel A, übernommen in die Position."""
-    neu = services.kalkulation_anlegen(position)
+    neu = _anlegen(position)
     _speichern(neu, A)
-    services.preis_uebernehmen(neu)
+    services.kalkulationspreis_uebernehmen(neu)
     return neu
 
 
@@ -180,24 +186,22 @@ def _preis(position):
 @pytest.mark.django_db
 class TestPreisDerPosition:
     def test_vorgaben(self, position):
-        neu = services.kalkulation_anlegen(position)
+        neu = _anlegen(position)
 
         assert neu.menge == 20
         assert (neu.zuschlag_material, neu.zuschlag_lohn,
                 neu.zuschlag_fremdleistung) == (20, 0, 20)
-        # Ein zweiter Aufruf liefert dieselbe.
-        assert services.kalkulation_anlegen(position) == neu
 
     def test_uebernommen_wird_der_einheitspreis(self, position, kalkulation):
         assert _preis(position) == D('40.19')
-        assert services.abweichung(kalkulation) == 0
+        assert services.kalkulationsabweichung(kalkulation) == 0
 
     def test_ohne_zeilen_bleibt_der_preis(self, position):
-        neu = services.kalkulation_anlegen(position)
+        neu = _anlegen(position)
 
-        assert services.preis_uebernehmen(neu) is None
+        assert services.kalkulationspreis_uebernehmen(neu) is None
         assert _preis(position) == D('15.00')
-        assert services.abweichung(neu) == 0
+        assert services.kalkulationsabweichung(neu) == 0
 
     def test_abweichung_nach_aenderung_von_hand(self, position, kalkulation):
         position.refresh_from_db()
@@ -205,8 +209,8 @@ class TestPreisDerPosition:
         position.save()
         kalkulation = Positionskalkulation.objects.get()
 
-        assert services.abweichung(kalkulation) == D('0.81')
-        services.preis_uebernehmen(kalkulation)
+        assert services.kalkulationsabweichung(kalkulation) == D('0.81')
+        services.kalkulationspreis_uebernehmen(kalkulation)
         assert _preis(position) == D('40.19')
 
     def test_geaenderte_menge_aendert_den_preis_nicht(
@@ -219,7 +223,7 @@ class TestPreisDerPosition:
         kalkulation = Positionskalkulation.objects.get()
         kalkulation.menge = D('25')
         kalkulation.save()
-        services.preis_uebernehmen(kalkulation)
+        services.kalkulationspreis_uebernehmen(kalkulation)
         # 2,7000 + (6,00 + 8,10 + 735,60) ÷ 25, je Zeile gerundet.
         assert _preis(position) == D('32.69')
 
@@ -235,23 +239,23 @@ class TestPreisDerPosition:
             einzelpreis=D('0'), zuschlag_prozent=D('3'))
         assert _preis(nebenkosten) == D('108.00')
 
-        kalkulation = services.kalkulation_anlegen(sparren)
+        kalkulation = _anlegen(sparren)
         kalkulation.zuschlag_material = D('15')
         kalkulation.save()
         _speichern(kalkulation, SPARREN)
-        services.preis_uebernehmen(kalkulation)
+        services.kalkulationspreis_uebernehmen(kalkulation)
 
         assert zuschlagsbasis(beleg.positionen.all(), '') == D('4140.00')
         assert _preis(nebenkosten) == D('124.20')
 
     def test_zu_grosser_preis(self, position):
-        neu = services.kalkulation_anlegen(position)
+        neu = _anlegen(position)
         Kalkulationszeile.objects.create(
             kalkulation=neu, abschnitt=M, bezeichnung='zu viel',
             menge=D('1000000'), preis=D('1000000'))
 
         with pytest.raises(UngueltigerBetrag):
-            services.preis_uebernehmen(neu)
+            services.kalkulationspreis_uebernehmen(neu)
         assert _preis(position) == D('15.00')
 
 
@@ -266,7 +270,7 @@ class TestGrenzen:
             zuschlag_prozent=(D('3') if zeilenart == Zeilenart.ZUSCHLAG
                               else None))
         with pytest.raises(FalscherStatus):
-            services.kalkulation_anlegen(andere)
+            _anlegen(andere)
 
     @pytest.mark.parametrize('typ', [
         BelegTyp.RECHNUNG, BelegTyp.LIEFERSCHEIN, BelegTyp.REGIEBERICHT])
@@ -276,7 +280,7 @@ class TestGrenzen:
             beleg=beleg, bezeichnung='Leistung', menge=D('1'),
             einzelpreis=D('10'), steuersatz='19.00')
         with pytest.raises(FalscherStatus):
-            services.kalkulation_anlegen(position)
+            _anlegen(position)
 
     def test_festgeschrieben_gesperrt_wieder_offen_aenderbar(
             self, position, kalkulation):
@@ -297,7 +301,7 @@ class TestGrenzen:
         option = services.position_hinzufuegen(
             beleg=position.beleg, bezeichnung='Option', menge=D('0'),
             einzelpreis=D('10'), steuersatz='19.00', optional=True)
-        assert services.kalkulation_anlegen(option).menge == 1
+        assert _anlegen(option).menge == 1
 
     def test_kalkulierte_menge_nie_null(self, kalkulation):
         with pytest.raises(IntegrityError), transaction.atomic():
@@ -326,7 +330,7 @@ def vorlage(db):
 @pytest.mark.django_db
 class TestVorlageUndKopie:
     def test_vorlage_wird_kopiert(self, position, vorlage):
-        neu = services.kalkulation_anlegen(position)
+        neu = _anlegen(position)
         services.vorlage_uebernehmen(neu, vorlage)
 
         # 2,4 × 12,50 + 4 × 60 ÷ 20 = 30,00 + 12,00.
@@ -359,7 +363,7 @@ class TestVorlageUndKopie:
         assert kopie.menge == 20
         assert kopie.position.einzelpreis == D('41.00')
         assert services.kalkulationswerte(kopie).einheitspreis == D('40.19')
-        assert services.abweichung(kopie) == D('0.81')
+        assert services.kalkulationsabweichung(kopie) == D('0.81')
         assert kopie.zeilen.first().menge_ansatz == '0,15*0,15*5'
 
         kopie.zeilen.all().delete()

@@ -9,8 +9,6 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
 from django.db import models
-from django.http import HttpResponse
-from django.shortcuts import redirect
 from django.urls import path, reverse
 from django.utils import timezone
 from unfold import admin as unfold_admin
@@ -44,6 +42,7 @@ from .gemeinsam import (
     AktionNachDemSichern,
     BelegpositionInline,
     KundeBelegFilter,
+    antwort_auf,
 )
 from .spalten import SpaltenMixin
 from .uebernahme import UebernahmeMixin
@@ -112,17 +111,7 @@ class BelegAdmin(
     rechnungsart = None
 
     def _antwort_auf(self, request, ziel):
-        """Redirect nach einer Detailaktion.
-
-        Aus einem Bestätigungsdialog (htmx) mit ``HX-Redirect``, weil htmx
-        sonst nur den Dialog ersetzt.
-        """
-        if request.headers.get('HX-Request'):
-            antwort = HttpResponse(status=204)
-            antwort['HX-Redirect'] = ziel
-            return antwort
-
-        return redirect(ziel)
+        return antwort_auf(request, ziel)
 
     def _zurueck_zum_beleg(self, request, object_id):
         """Redirect auf den Beleg der Aktion, wo ihre Meldungen erscheinen.

@@ -80,10 +80,37 @@ Felder außerhalb von Tabellen, etwa im Belegkopf, haben immer einen Rahmen.
   auf 9.500,00“). Zeilenart, Prozentsatz und Bezugsbereich („auf“) stehen in
   der zweiten Zeile der Position, die beiden letzten nur beim Zuschlag
   (`zeilenart.js`).
+- Leistungen in Angebot und Auftrag haben in der zweiten Zeile den Link zur
+  Kalkulation. Er nennt den kalkulierten Preis, eine Abweichung vom Preis der
+  Position und eine abweichende kalkulierte Menge. Er bricht im Rest der
+  Zeile um und vergrößert die Position nicht. Ohne Leserecht an
+  `Positionskalkulation` entfällt er.
 - Eine Position hat keine eigene Titelzeile. Leere Zusatzzeilen: eine, wenn
   der Beleg bereits Positionen hat, sonst drei.
 - Bei 1366 und 1280 px Breite passt die Tabelle ohne horizontales Scrollen,
   auch beim Auftrag mit der zusätzlichen Spalte „Abgerechnet“.
+
+## Kalkulation
+
+Eigene Seite je Position (`PositionskalkulationAdmin`), erreichbar über den
+Link an der Position.
+
+- Kopf: Position, kalkulierte Menge, ein Zuschlag je Abschnitt, bei leerer
+  Kalkulation die Auswahl der Vorlage. Die Kopfleiste nennt den Beleg.
+- Je Abschnitt (Material, Löhne, Fremdleistung) eine Tabelle nach den Regeln
+  unter [Tabellen mit Eingabefeldern](#tabellen-mit-eingabefeldern). Spalten:
+  Bezeichnung, Menge, Einheit, Bezug, Verschnitt, Preis, Zuschlag, Betrag.
+  Menge, Einheit und Bezug stehen nebeneinander, damit sie sich als
+  „0,1125 m² je Stk“ lesen.
+- Menge und Preis zeigen das Ergebnis eines Rechenansatzes, bei Fokus den
+  Ansatz selbst. Felder mit Ansatz sind gepunktet unterstrichen. Enter
+  rechnet und setzt den Fokus in das nächste Feld.
+- Summen je Abschnitt, Einheitspreis, Gesamtpreis und Abweichung stehen in der
+  fixierten Leiste neben „Sichern“, damit sie bei langen Kalkulationen
+  sichtbar bleiben.
+- Beträge rechnet der Server mit denselben Formularen und Regeln wie beim
+  Sichern. Schlägt die Anfrage fehl, sind sie ausgegraut.
+  Unvollständige Zeilen zählen nicht zur Summe; die Leiste nennt ihre Zahl.
 
 ## Belegkopf
 
@@ -142,6 +169,11 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
   zeigen den Langtext mit der Mindesthöhe von 2 rem.
 - **Schaltfläche zum Einblenden des Leistungszeitraums.** Die Datumsfelder
   sind immer sichtbar.
+- **Kalkulation als Dialog über dem Beleg.** Drei Tabellen mit acht Spalten
+  brauchen die volle Breite, und der Beleg dahinter kann ungesicherte
+  Änderungen haben. Der Link sichert ihn deshalb zuerst.
+- **Rechnen im Browser.** Parser, Rundung und Reihenfolge der Zuschläge lägen
+  doppelt vor und könnten vom gespeicherten Ergebnis abweichen.
 
 ## Implementierung
 
@@ -158,6 +190,8 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
 | Treffer der Katalogsuche | `faktura/static/faktura/js/katalog_suche.js` |
 | Feldpaare im Belegkopf | `faktura/admin/belegarten.py`, `faktura/admin/formular.py` |
 | Zeilenarten in der Maske | `faktura/static/faktura/js/zeilenart.js` |
+| Kalkulation: Seite, Rechen-Endpunkt, Link an der Position | `faktura/admin/kalkulation.py`, `faktura/kalkulationsformulare.py` |
+| Kalkulation: Rechenansatz im Feld, laufende Beträge | `faktura/static/faktura/js/kalkulation.js` |
 | Positionsnummern | `faktura/positionsnummer.py`, `faktura/static/faktura/js/positionsnummer.js` |
 
 ## Tests
@@ -177,6 +211,10 @@ gerenderten DOM:
   - `TestKatalogsucheNurAnNeuenZeilen`, auch beim Lieferschein.
   - `TestWerteInDerMaske`: Menge, Preis, Steuersatz und Summe ändern sich
     beim Speichern ohne Eingabe nicht.
+- `tests/test_browser_kalkulation.py`: Rechenansatz im Feld, Fehler während der
+  Eingabe, Verschieben, Katalogübernahme, Weg vom Beleg und zurück.
+- `faktura/tests/admin/test_kalkulation.py`: Seite, Rechen-Endpunkt, Link,
+  Rechte, Sperre am festgeschriebenen Beleg, Vorlagen.
 - `tests/test_stilklassen.py`: Jede `pw-`-Klasse ist im eigenen CSS
   definiert.
 - `faktura/tests/admin/test_artikel_im_beleg.py`: Artikelzeile je Belegart,

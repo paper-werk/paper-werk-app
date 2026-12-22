@@ -423,9 +423,9 @@ gerechnet wurde; sie folgt einer späteren Änderung der Position nicht.
 | R-200 | Ansatzmenge einer Zeile | Menge × (1 + Verschnitt / 100), auf sechs Nachkommastellen | `zeilenwerte` | `+` |
 | R-201 | Preis mit Zuschlag | Preis × (1 + Zuschlag / 100), auf vier Nachkommastellen. Zuschlag der Zeile, ohne Angabe der des Abschnitts; **0 an der Zeile gilt als Angabe** | `zeilenwerte` | `+` |
 | R-202 | Betrag je Einheit der Position | R-200 × R-201, bei Bezug „gesamt“ geteilt durch die kalkulierte Menge; auf vier Nachkommastellen, **einmal nach der Division** | `zeilenwerte` | `+` |
-| R-203 | Summe der Kalkulation | Summe der gerundeten R-202, je Abschnitt und über alle | `berechnen` | `+` |
-| R-204 | Einheitspreis aus der Kalkulation | R-203 auf Cent. Beim Sichern der Kalkulation in `Belegposition.einzelpreis`, danach R-180. **Ohne Zeilen kein Schreiben** | `Kalkulationswerte.einheitspreis`, `preis_uebernehmen` | `+` |
-| R-205 | Abweichung vom Preis der Position | `Belegposition.einzelpreis` − R-204, nur Anzeige; ohne Zeilen 0 | `abweichung` | `+` |
+| R-203 | Summe der Kalkulation | Summe der gerundeten R-202, je Abschnitt und über alle | `kalkulation_berechnen` | `+` |
+| R-204 | Einheitspreis aus der Kalkulation | R-203 auf Cent. Beim Sichern der Kalkulation in `Belegposition.einzelpreis`, danach R-180. **Ohne Zeilen kein Schreiben** | `Kalkulationswerte.einheitspreis`, `kalkulationspreis_uebernehmen` | `+` |
+| R-205 | Abweichung vom Preis der Position | `Belegposition.einzelpreis` − R-204, nur Anzeige; ohne Zeilen 0 | `kalkulationsabweichung` | `+` |
 
 Ein Rechenansatz in Menge oder Preis (`core/rechenansatz.py`) wird mit Brüchen gerechnet und einmal
 gerundet: `1/3*6` ist 2.

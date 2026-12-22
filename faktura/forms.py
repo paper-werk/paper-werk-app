@@ -92,6 +92,19 @@ def einheit_auswahl_eingrenzen(form):
     )
 
 
+def einheit_aus_dem_katalog_zulassen(form):
+    """Ergänzt die gesendete Einheit, wenn eine Katalogposition sie trägt.
+    Die Übernahme aus dem Katalog im Browser bietet sie ebenso an, auch wenn
+    sie nicht zur Auswahl steht."""
+    feld = form.fields.get('einheit')
+    if feld is None or not form.is_bound:
+        return
+    code = form.data.get(form.add_prefix('einheit'))
+    if (code and not feld.valid_value(code)
+            and Katalogposition.objects.filter(einheit=code).exists()):
+        feld.choices = [*feld.choices, (code, einheit_tabelle.anzeige(code))]
+
+
 class KatalogpositionForm(forms.ModelForm):
     """Formular des Katalogs, eigenes Formular für die Auswahl von
     Steuersatz und Einheit."""
@@ -563,20 +576,7 @@ class BelegpositionForm(forms.ModelForm):
         # bleibt.
         steuersatz_auswahl_eingrenzen(self, kurz=True)
         einheit_auswahl_eingrenzen(self)
-        self._einheit_aus_dem_katalog_zulassen()
-
-    def _einheit_aus_dem_katalog_zulassen(self) -> None:
-        """Ergänzt die gesendete Einheit, wenn eine Katalogposition sie trägt.
-        katalog_uebernehmen.js bietet sie ebenso an, auch wenn sie nicht zur
-        Auswahl steht."""
-        feld = self.fields.get('einheit')
-        if feld is None or not self.is_bound:
-            return
-        code = self.data.get(self.add_prefix('einheit'))
-        if (code and not feld.valid_value(code)
-                and Katalogposition.objects.filter(einheit=code).exists()):
-            feld.choices = [*feld.choices,
-                            (code, einheit_tabelle.anzeige(code))]
+        einheit_aus_dem_katalog_zulassen(self)
 
     #: Readonly-Spalten des Admins (``BelegpositionInline``), nicht in
     #: ``fields``; auch sie blendet zeilenart.js aus.

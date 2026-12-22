@@ -10,6 +10,7 @@ from django.contrib import admin
 from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
 from django.db.models import Q
 from django.forms import Script
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html, format_html_join
@@ -287,6 +288,17 @@ class KundeBelegFilter(DropdownFilter):
             return queryset
         return queryset.filter(
             Q(kunde_id=self.value()) | Q(projekt__kunde_id=self.value()))
+
+
+def antwort_auf(request, ziel: str):
+    """Redirect nach einer Detailaktion.
+
+    Aus einem Bestätigungsdialog (htmx) mit ``HX-Redirect``, weil htmx sonst
+    nur den Dialog ersetzt.
+    """
+    if request.headers.get('HX-Request'):
+        return HttpResponse(status=204, headers={'HX-Redirect': ziel})
+    return redirect(ziel)
 
 
 def adresse_im_admin(beleg) -> str:

@@ -8,7 +8,8 @@ Zwei Zellen: Die erste (``pw-rueckgrat``) steht leer unter "Pos.", der
 Inhalt beginnt in der zweiten unter der Bezeichnung. Die Ausrichtung ergibt
 sich aus der Tabelle, beim Bearbeiten wie im Readonly-Modus. Verworfen: ein
 padding-left, weil die Pos.-Spalte ohne Eingabefelder schmaler ist
-(``docs/belegansicht.md``).
+(``docs/belegansicht.md``). Ein Inline ohne Spalte für die Nummer setzt
+``ohne_nummernspalte``; die erste Zelle entfällt.
 
 Die Katalogsuche steht nur über neuen Zeilen; an gespeicherten Positionen
 blendet faktura_admin.css sie aus. Eine gespeicherte Position wird ersetzt,
@@ -35,7 +36,7 @@ den Spaltenköpfen.
 {% endcomment %}
 {% load faktura_extras %}
 <tr class="form-row-zusatzzeile form-row-{{ art }}-zeile">
-    <td class="pw-rueckgrat"></td>
+    {% if not inline_admin_formset.opts.ohne_nummernspalte %}<td class="pw-rueckgrat"></td>{% endif %}
     {% if art == "zweite" %}
         {# Langtext und Zuschlag in der Spalte der Bezeichnung, damit Langtext und Bezeichnung gleich breit sind; der Zeitraum rechts daneben. #}
         <td class="pw-zusatzinhalt pw-textspalte">

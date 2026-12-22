@@ -18,6 +18,7 @@ register = template.Library()
 
 register.filter('geld', formate.geld)
 register.filter('menge', formate.menge)
+register.filter('menge_im_feld', formate.menge_im_feld)
 register.filter('prozent', formate.prozent)
 
 
@@ -65,7 +66,20 @@ _LESEFORMAT = {
     'zuschlag_prozent': formate.menge,
     # Gespeichert ist der UN/ECE-Code, angezeigt wird der Text wie im PDF.
     'einheit': einheit_tabelle.anzeige,
+    # Zeilen der Kalkulation.
+    'preis': formate.einkaufspreis_zahl,
+    'verschnitt': formate.menge,
+    'zuschlag': formate.menge,
+    'bezug': str,
 }
+
+#: Felder, die in der Leseansicht ein anderes Attribut zeigen: der Zuschlag
+#: der Zeile den geltenden, der Bezug die Einheit der Position.
+_LESEATTRIBUT = {'bezug': 'bezug_anzeige', 'zuschlag': 'geltender_zuschlag'}
+
+#: Modelle, deren Zeilen die Formate gelten. Das Template gilt für jedes
+#: Tabular Inline.
+_MIT_LESEFORMAT = ('belegposition', 'kalkulationszeile', 'vorlagenzeile')
 
 
 #: Wert von ``lesewert`` für ein Feld ohne Bedeutung; nicht leer, weil
@@ -81,8 +95,16 @@ def _ohne_bedeutung(feld, name) -> bool:
 
 
 @register.filter
+def eintrag(werte: dict, schluessel: str):
+    """Eintrag eines Dictionarys, dessen Schlüssel erst im Template
+    entsteht."""
+    return werte.get(schluessel, '')
+
+
+@register.filter
 def lesewert(feld) -> str:
-    """Anzeigewert eines Readonly-Feldes einer Belegposition.
+    """Anzeigewert eines Readonly-Feldes einer Belegposition oder
+    Kalkulationszeile.
 
     Leer bedeutet: Unfold zeigt den Standardwert von Django
     (``field_readonly_value.html`` verwendet ``value`` nur, wenn er nicht
@@ -94,14 +116,14 @@ def lesewert(feld) -> str:
     name = feld.field.get('name') if isinstance(feld.field, dict) else None
     if _ohne_bedeutung(feld, name):
         return OHNE_BEDEUTUNG
-    formatieren = _LESEFORMAT.get(name)
     objekt = getattr(feld.form, 'instance', None)
-    # Das Template gilt für jedes Tabular Inline; nur Belegpositionen sind
-    # gemeint.
-    if (formatieren is None or objekt is None or objekt.pk is None
-            or objekt._meta.model_name != 'belegposition'):
+    if (objekt is None or objekt.pk is None
+            or objekt._meta.model_name not in _MIT_LESEFORMAT):
         return ''
-    wert = getattr(objekt, name, None)
+    formatieren = _LESEFORMAT.get(name)
+    if formatieren is None:
+        return ''
+    wert = getattr(objekt, _LESEATTRIBUT.get(name, name), None)
     return formatieren(wert) if wert not in (None, '') else ''
 
 
