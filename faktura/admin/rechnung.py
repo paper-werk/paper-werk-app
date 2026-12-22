@@ -48,6 +48,15 @@ from .gemeinsam import (
 from .regie import RegieInRechnungMixin
 
 
+def _einbehalten_anzeige(zuordnung) -> str:
+    if not zuordnung.einbehalten:
+        return '–'
+    text = formate.geld_mit_waehrung(zuordnung.einbehalten)
+    if zuordnung.einbehalten_bis:
+        text += f' bis {zuordnung.einbehalten_bis:%d.%m.%Y}'
+    return text
+
+
 @admin.register(Rechnung)
 class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
     typ = BelegTyp.RECHNUNG
@@ -532,8 +541,7 @@ class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
               formate.geld_mit_waehrung(z.betrag),
               formate.geld_mit_waehrung(z.skonto) if z.skonto else '–',
               formate.geld_mit_waehrung(z.kuerzung) if z.kuerzung else '–',
-              (formate.geld_mit_waehrung(z.einbehalten)
-               if z.einbehalten else '–'),
+              _einbehalten_anzeige(z),
               z.zahlung.get_zahlungsart_display(),
               z.zahlung.verwendungszweck or '')
              for z in zuordnungen))
@@ -597,10 +605,13 @@ class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
         # der Sicherheitseinbehalt des Projekts (R-190).
         mit_einbehalt = rechnung.rechnungsart in (Rechnungsart.SCHLUSS,
                                                   Rechnungsart.TEILSCHLUSS)
+        abgenommen_am = (rechnung.abnahme.abgenommen_am
+                         if rechnung.abnahme_id else None)
 
         if 'anwenden' in request.POST:
             formular = ZahlungForm(request.POST, mit_kuerzung=mit_kuerzung,
-                                   mit_einbehalt=mit_einbehalt)
+                                   mit_einbehalt=mit_einbehalt,
+                                   abgenommen_am=abgenommen_am)
             if formular.is_valid():
                 try:
                     services.zahlung_verbuchen(
@@ -612,6 +623,8 @@ class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
                             'kuerzung', Decimal('0.00')),
                         einbehalten=formular.cleaned_data.get(
                             'einbehalten', Decimal('0.00')),
+                        einbehalten_bis=formular.cleaned_data.get(
+                            'einbehalten_bis'),
                         zahlungsart=formular.cleaned_data['zahlungsart'],
                         verwendungszweck=formular.cleaned_data[
                             'verwendungszweck'],
@@ -641,7 +654,8 @@ class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
                 'kuerzung': Decimal('0.00'),
                 'einbehalten': Decimal('0.00'),
                 'verwendungszweck': rechnung.nummer or '',
-            }, mit_kuerzung=mit_kuerzung, mit_einbehalt=mit_einbehalt)
+            }, mit_kuerzung=mit_kuerzung, mit_einbehalt=mit_einbehalt,
+                abgenommen_am=abgenommen_am)
 
         return render(
             request,
@@ -819,7 +833,8 @@ class SchlussrechnungAdmin(RechnungAdmin):
 
     @property
     def actions_detail(self):
-        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte.
+        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte und
+        "Auszahlung vermerken" nach "Zahlung vermerken".
 
         Eingefügt nach Name, weil die Liste der Elternklasse registrierte
         Belegaktionen enthält (``RechnungAdmin.actions_detail``) und ein fester
@@ -827,6 +842,8 @@ class SchlussrechnungAdmin(RechnungAdmin):
         """
         basis = list(super().actions_detail)
         basis.insert(basis.index('detail_akte') + 1, 'detail_abschlaege')
+        punkte = basis[-1]['items']
+        punkte.insert(punkte.index('detail_zahlung') + 1, 'detail_auszahlung')
         return basis
 
     @unfold_action(
@@ -851,6 +868,36 @@ class SchlussrechnungAdmin(RechnungAdmin):
                 'der Zahlungen.',
                 level=messages.SUCCESS if neu else messages.INFO)
         return self._zurueck_zum_beleg(request, object_id)
+
+    @unfold_action(
+        description='Auszahlung vermerken',
+        icon='lock_open',
+        permissions=['auszahlung'],
+        url_path='auszahlung',
+    )  # type: ignore
+    def detail_auszahlung(self, request, object_id):
+        """Führt zur Auszahlung des Einbehalts mit der frühesten Frist."""
+        beleg = self._beleg_oder_none(object_id)
+        zuordnung = self._einbehalte(beleg).first() if beleg else None
+        if zuordnung is None:
+            return self._zurueck_zum_beleg(request, object_id)
+        return redirect('admin:faktura_zahlungszuordnung_auszahlen',
+                        zuordnung.pk)
+
+    @staticmethod
+    def _einbehalte(beleg):
+        return beleg.zahlungszuordnungen.filter(
+            einbehalten__gt=0).order_by('einbehalten_bis', 'pk')
+
+    def has_auszahlung_permission(self, request, object_id=None):
+        if not request.user.has_perms(['faktura.add_zahlung',
+                                       'faktura.change_zahlungszuordnung']):
+            return False
+        beleg = self._beleg_oder_none(object_id)
+        if beleg is None:
+            return True
+        return (beleg.status == BelegStatus.FESTGESCHRIEBEN
+                and self._einbehalte(beleg).exists())
 
     def has_abschlaege_permission(self, request, object_id=None):
         if not super().has_change_permission(request):

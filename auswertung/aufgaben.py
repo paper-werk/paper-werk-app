@@ -70,6 +70,9 @@ def aufgaben(request, *, uebersicht, posten, alt_ueber_90) -> list[Aufgabe]:
 
     liste.extend(_ueberfaellige(darf, posten.ueberfaellig))
 
+    if darf('faktura.view_zahlung'):
+        liste.extend(_freie_einbehalte())
+
     if alt_ueber_90 > 0:
         liste.append(Aufgabe(
             schwere='gelb',
@@ -145,6 +148,26 @@ def _liegende_entwuerfe():
         return None
     summe = faktura_services.summe_ueber(entwuerfe)
     return summe.anzahl, summe.brutto, timezone.localtime(aeltester).date()
+
+
+def _freie_einbehalte() -> list[Aufgabe]:
+    """Einbehalte mit abgelaufener Frist als eine Aufgabe (R-217)."""
+    freie = [e for e in faktura_services.einbehalte() if e.ist_frei]
+    if not freie:
+        return []
+    aeltester = freie[0]
+    anzahl = len(freie)
+    return [Aufgabe(
+        schwere='gelb',
+        titel='Einbehalt frei' if anzahl == 1 else f'{anzahl} Einbehalte frei',
+        text=(f'{"" if anzahl == 1 else "Der älteste: "}'
+              f'{aeltester.beleg.nummer} an '
+              f'{aeltester.beleg.empfaenger_kurz}, vereinbart bis '
+              f'{date_format(aeltester.bis, "SHORT_DATE_FORMAT")}'),
+        groesse=euro(sum((e.betrag for e in freie), Decimal('0.00'))),
+        knopf='Auszahlung anfordern',
+        url=reverse('einbehalte'),
+    )]
 
 
 def _ueberfaellige(darf, ueberfaellig) -> list[Aufgabe]:

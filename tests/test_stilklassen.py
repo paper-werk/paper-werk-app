@@ -21,6 +21,8 @@ from django.conf import settings
 VORLAGEN = [
     'auswertung/templates/admin/controlling.html',
     'auswertung/templates/admin/nachkalkulation.html',
+    'auswertung/templates/admin/einbehalte.html',
+    'faktura/templates/admin/faktura/einbehalt_auszahlen.html',
     'templates/admin/index.html',
     'auswertung/templates/admin/liegengeblieben.html',
     'auswertung/templates/admin/faktura/projektakte.html',

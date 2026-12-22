@@ -15,6 +15,7 @@ Unfold sie nur in einem ModelAdmin austauscht.
 
 import json
 import re
+from datetime import date
 from decimal import Decimal
 
 from django import forms
@@ -973,6 +974,13 @@ class ZahlungForm(forms.Form):
                   'Mängelansprüche. Wird nicht gemahnt und bleibt '
                   'Forderung.',
     )
+    einbehalten_bis = forms.DateField(
+        label='Einbehalten bis',
+        required=False,
+        widget=UnfoldAdminSingleDateWidget,
+        help_text='Ende der Frist laut Vertrag. Danach steht der Einbehalt '
+                  'auf der Startseite.',
+    )
     zahlungsart = forms.ChoiceField(
         label='Art',
         choices=Zahlungsart,
@@ -989,12 +997,17 @@ class ZahlungForm(forms.Form):
     )
 
     def __init__(self, *args, mit_kuerzung: bool = False,
-                 mit_einbehalt: bool = False, **kwargs):
+                 mit_einbehalt: bool = False,
+                 abgenommen_am: date | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         if not mit_kuerzung:
             del self.fields['kuerzung']
         if not mit_einbehalt:
             del self.fields['einbehalten']
+            del self.fields['einbehalten_bis']
+        elif abgenommen_am:
+            self.fields['einbehalten_bis'].help_text += (
+                f' Abnahme war am {abgenommen_am:%d.%m.%Y}.')
 
     def clean_skonto(self):
         """Leeres Feld ergibt 0 (kein ``None``)."""
@@ -1005,3 +1018,14 @@ class ZahlungForm(forms.Form):
 
     def clean_einbehalten(self):
         return self.cleaned_data.get('einbehalten') or Decimal('0.00')
+
+
+class AuszahlungForm(ZahlungForm):
+    """Zwischenseite „Auszahlung vermerken" für einen Einbehalt."""
+
+    skonto = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['betrag'].help_text = (
+            'Ausgezahlter Betrag. Ein Rest bleibt einbehalten.')

@@ -3,7 +3,8 @@ Einbehalten an der Zuordnung auf eine Schlussrechnung (R-144).
 
 Referenzfall: Sicherheitseinbehalt 5 % vom Brutto der Abschläge, frei mit
 der Schlussrechnung; Mängeleinbehalt 3 % auf die Schlussrechnung, nicht
-gemahnt bis zur Auszahlung.
+gemahnt bis zur Auszahlung, mit dem Ende der Frist (R-217) und der Auszahlung
+in einem Schritt (R-218).
 """
 
 from datetime import date
@@ -11,6 +12,7 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from faktura import services
 from faktura.forms import ZahlungForm
@@ -92,6 +94,12 @@ class TestSicherheitseinbehalt:
         assert services.offener_betrag(abschlag) == Decimal('0.00')
         assert _stand(projekt).abschlaege == Decimal('238.00')
 
+    def test_je_projekt_summiert(self, projekt, abschlag):
+        stand, = services.sicherheitseinbehalte()
+
+        assert (stand.projekt, stand.betrag, stand.anzahl) == (
+            projekt, _stand(projekt).abschlaege, 1)
+
     def test_die_schlussrechnung_fordert_ihn_zurueck(self, projekt, auftrag,
                                                      abschlag):
         schluss = _schluss(auftrag)
@@ -152,6 +160,129 @@ class TestEinbehaltAnDerSchlussrechnung:
         assert services.einbehalten(belege) == _stand(projekt)
 
 
+    # -- Frist (R-217) -----------------------------------------------------
+
+    @pytest.mark.parametrize(('stichtag', 'tage', 'frei'), [
+        (date(2030, 2, 28), -1, False),
+        (date(2030, 3, 1), 0, False),
+        (date(2030, 3, 2), 1, True),
+    ])
+    def test_frei_ab_dem_tag_nach_der_frist(self, zahlung, stichtag, tage,
+                                            frei):
+        _frist(zahlung, date(2030, 3, 1))
+
+        einbehalt, = services.einbehalte(stichtag)
+
+        assert (einbehalt.tage, einbehalt.ist_frei) == (tage, frei)
+        assert einbehalt.betrag == Decimal('357.00')
+
+    def test_ohne_frist_nie_frei(self, zahlung):
+        einbehalt, = services.einbehalte(date(2099, 1, 1))
+
+        assert (einbehalt.tage, einbehalt.ist_frei) == (None, False)
+
+    def test_die_kennzahl_nennt_den_freien_teil(self, projekt, zahlung,
+                                                monkeypatch):
+        _frist(zahlung, date(2030, 3, 1))
+        monkeypatch.setattr(timezone, 'localdate', lambda: date(2030, 3, 1))
+        assert _stand(projekt).frei == Decimal('0.00')
+
+        monkeypatch.setattr(timezone, 'localdate', lambda: date(2030, 3, 2))
+        assert _stand(projekt).frei == Decimal('357.00')
+        assert _stand(projekt).gesamt == Decimal('357.00')
+
+    def test_frist_nicht_vor_dem_zahlungseingang(self, zahlung):
+        zuordnung = zahlung.zuordnungen.get()
+        zuordnung.einbehalten_bis = date(2020, 3, 1)
+
+        with pytest.raises(ValidationError) as fehler:
+            zuordnung.full_clean()
+        assert 'einbehalten_bis' in fehler.value.message_dict
+
+    def test_ohne_einbehalt_keine_frist(self, zahlung):
+        zuordnung = _frist(zahlung, date(2030, 3, 1))
+        zuordnung.einbehalten = Decimal('0.00')
+        zuordnung.save()
+
+        zuordnung.refresh_from_db()
+        assert zuordnung.einbehalten_bis is None
+
+    # -- Auszahlung (R-218) ------------------------------------------------
+
+    def test_auszahlung_in_einem_schritt(self, projekt, schluss, zahlung):
+        _frist(zahlung, date(2030, 3, 1))
+
+        neu = _auszahlen(zahlung, '357.00')
+
+        assert (neu.betrag, neu.rest) == (Decimal('357.00'), Decimal('0.00'))
+        assert neu.zuordnungen.get().beleg == schluss
+        assert _stand(projekt).gesamt == Decimal('0.00')
+        assert services.offener_betrag(schluss) == Decimal('0.00')
+        assert services.einbehalte() == []
+
+    def test_ein_teil_bleibt_einbehalten(self, projekt, schluss, zahlung):
+        _frist(zahlung, date(2030, 3, 1))
+
+        _auszahlen(zahlung, '300.00')
+
+        einbehalt, = services.einbehalte()
+        assert (einbehalt.betrag, einbehalt.bis) == (Decimal('57.00'),
+                                                     date(2030, 3, 1))
+        assert services.offener_betrag(schluss) == Decimal('0.00')
+
+    def test_nicht_mehr_als_einbehalten(self, projekt, zahlung):
+        with pytest.raises(services.UngueltigerBetrag):
+            _auszahlen(zahlung, '357.01')
+
+        assert _stand(projekt).schlussrechnungen == Decimal('357.00')
+        assert Zahlung.objects.filter(betrag=Decimal('357.01')).count() == 0
+
+    def test_nach_einer_korrektur_nur_was_noch_gefordert_ist(
+            self, projekt, schluss, zahlung):
+        """119,00 Nachlass auf 357,00 Einbehalt: 238,00 sind auszuzahlen,
+        danach ist nichts mehr einbehalten."""
+        korrektur = services.rechnungskorrektur_erstellen(
+            beleg_id=schluss.pk, betrag_netto=Decimal('100.00'),
+            grund='Mangel')
+        services.beleg_festschreiben(beleg_id=korrektur.pk)
+
+        with pytest.raises(services.UngueltigerBetrag):
+            _auszahlen(zahlung, '357.00')
+        _auszahlen(zahlung, '238.00')
+
+        assert _stand(projekt).gesamt == Decimal('0.00')
+        assert services.offener_betrag(schluss) == Decimal('0.00')
+
+    def test_eine_zeile_nur_mit_einbehalt_entfaellt(self, kunde, schluss):
+        """Zahlungsmaske: 7.021,00 und der Einbehalt in zwei Zahlungen."""
+        services.zahlung_verbuchen(beleg_id=schluss.pk, datum=EINGANG,
+                                   betrag=Decimal('7021.00'))
+        zweite = Zahlung.objects.create(datum=EINGANG, betrag=Decimal('5.00'),
+                                        kunde=kunde)
+        Zahlungszuordnung.objects.create(
+            zahlung=zweite, beleg=schluss, betrag=Decimal('0.00'),
+            einbehalten=Decimal('357.00'))
+
+        _auszahlen(zweite, '357.00')
+
+        assert not zweite.zuordnungen.exists()
+        assert services.offener_betrag(schluss) == Decimal('0.00')
+
+
+def _frist(zahlung, bis):
+    zuordnung = zahlung.zuordnungen.get()
+    zuordnung.einbehalten_bis = bis
+    zuordnung.full_clean()
+    zuordnung.save()
+    return zuordnung
+
+
+def _auszahlen(zahlung, betrag):
+    return services.einbehalt_auszahlen(
+        zuordnung_id=zahlung.zuordnungen.get().pk, datum=date(2030, 4, 2),
+        betrag=Decimal(betrag))
+
+
 class TestNurAnDerSchlussrechnung:
 
     def test_nicht_am_abschlag(self, abschlag):
@@ -166,6 +297,7 @@ class TestNurAnDerSchlussrechnung:
         assert 'einbehalten' in fehler.value.message_dict
 
     def test_das_formular_hat_das_feld_nur_an_der_schlussrechnung(self):
-        assert 'einbehalten' in ZahlungForm(mit_einbehalt=True).fields
-        assert 'einbehalten' not in ZahlungForm().fields
+        felder = {'einbehalten', 'einbehalten_bis'}
+        assert felder <= set(ZahlungForm(mit_einbehalt=True).fields)
+        assert not felder & set(ZahlungForm().fields)
 

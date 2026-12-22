@@ -79,8 +79,9 @@ Akte. Darunter, für wer die Zahlen sehen darf, die Kennzahlen:
 - **Einbehalten**: was der Kunde einbehält und erst später zahlt, brutto,
   nur wenn etwas einbehalten ist. Das ist der Sicherheitseinbehalt der
   Abschläge bis zur Schlussrechnung und der Einbehalt an Zahlungen auf
-  Schlussrechnungen (siehe [Einbehalt](#einbehalt)). Er zählt nicht zu den
-  offenen Posten und wird nicht gemahnt.
+  Schlussrechnungen (siehe [Einbehalte](#einbehalte)), dazu der Teil, dessen
+  Frist abgelaufen ist. Er zählt nicht zu den offenen Posten und wird nicht
+  gemahnt.
 - **Effektiver Stundensatz**: Erlös je geleisteter Stunde, mit dem Faktor
   auf den Kostensatz; nur, wenn Stunden erfasst sind.
 

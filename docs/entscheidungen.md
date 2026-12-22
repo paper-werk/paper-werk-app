@@ -286,6 +286,16 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
 - Zahlungseingänge sind `Zahlung` und `Zahlungszuordnung` (n:m). Skonto trägt
   der Anwender ein, automatisch ausgebucht wird nichts
   (`faktura/models/zahlung.py`).
+- Der Einbehalt an einer Schlussrechnung trägt das Ende seiner Frist
+  (`Zahlungszuordnung.einbehalten_bis`). Danach erscheint er unter „Zu
+  erledigen“ und auf der Seite „Einbehalte“ (`auswertung/einbehalte.py`),
+  bleibt aber getrennt von den offenen Forderungen, weil deren Fälligkeit aus
+  dem Rechnungsdatum folgt und der Einbehalt sonst als seit Jahren überfällig
+  gälte. Das Datum trägt der Anwender ein; die Zwischenseite nennt dazu das
+  Datum der Abnahme. Verworfen: die Frist aus Abnahme und Vertragsart
+  berechnen, weil Dauer und Beginn im Vertrag stehen. Der Brief an den Kunden
+  ist die Versandmaske der Rechnung mit eigenem Text. Verworfen: eine eigene
+  Belegart, weil das Schreiben keine neue Forderung begründet.
 
 ## Leistungskatalog
 

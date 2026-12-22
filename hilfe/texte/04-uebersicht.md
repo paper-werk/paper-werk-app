@@ -19,6 +19,7 @@ und führt mit einem Knopf dorthin, wo es erledigt wird:
 | Eintrag | Bedeutung | Knopf |
 |---|---|---|
 | Rechnungen über der Frist, je Rechnungsart | Fällig und nicht bezahlt; genannt wird die älteste | Mahnen oder Zahlung vermerken |
+| Einbehalt frei | Die Frist eines Einbehalts an einer Schlussrechnung ist abgelaufen | Auszahlung anfordern |
 | Leistung liegt länger als 90 Tage | Erfasste Stunden oder zugekaufte Leistung, die auf keiner Rechnung steht | Abrechnen |
 | Projekt über dem Auftrag | Geleistet wurde mehr als beauftragt | Zur Projektakte |
 | Kostensatz fehlt | Stunden einer Person ohne Kostensatz; das Ergebnis ist dann unvollständig | Kostensätze pflegen |

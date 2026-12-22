@@ -278,13 +278,34 @@ die volle Leistung ab.
 **Einbehalt auf die Schlussrechnung.** Behält der Kunde von der
 Schlussrechnung einen vereinbarten Betrag ein, etwa für Mängelansprüche bis
 zum Ende der Gewährleistung, tragen Sie ihn beim Vermerken der Zahlung unter
-**Einbehalten** ein. Das Feld gibt es nur an Schluss- und
-Teilschlussrechnungen. Der Betrag wird nicht gemahnt und bleibt Forderung;
-Projekt- und Kundenakte zeigen ihn unter „Einbehalten“. Zahlt der Kunde ihn
-aus oder löst eine Bürgschaft ihn ab, setzen Sie **Einbehalten** an der
-Zahlung auf 0, schreiben in die **Notiz** daneben, was geschehen ist, und
-ordnen die neue Zahlung der Schlussrechnung zu, wie beim
-[Zurücknehmen einer Kürzung](#kuerzung-zuruecknehmen).
+**Einbehalten** ein, das Ende der Frist laut Vertrag unter **Einbehalten
+bis**. Die Felder gibt es nur an Schluss- und Teilschlussrechnungen. Der
+Betrag wird nicht gemahnt und bleibt Forderung; Projekt- und Kundenakte
+zeigen ihn unter „Einbehalten“, alle zusammen die Seite
+[Einbehalte](#einbehalte).
+
+## Einbehalte {#einbehalte}
+
+Die Seite zeigt alle einbehaltenen Beträge, brutto. Oben stehen drei Summen:
+
+- **Frei**: an Schlussrechnungen, Frist abgelaufen, noch nicht ausgezahlt.
+- **Laufend**: an Schlussrechnungen, die Frist läuft noch oder ist nicht
+  eingetragen.
+- **Mit der Schlussrechnung**: Sicherheitseinbehalt der Abschläge. Ihn
+  fordert die Schlussrechnung des Projekts.
+
+Darunter stehen die Einbehalte an Schlussrechnungen, die früheste Frist
+zuerst. Fehlt die Frist, führt **Datum eintragen** zur Zahlung, dort steht
+sie in der Zeile der Rechnung unter „Einbehalten bis“. Ist die Frist
+abgelaufen, steht der Einbehalt auch auf der [Startseite](#startseite).
+
+**Kunden anschreiben** öffnet die Versandmaske der Rechnung mit einem Text,
+der Betrag, Frist und Konto nennt. Der Text ist vor dem Versenden änderbar.
+
+**Auszahlung vermerken** erfasst die Zahlung und mindert den Einbehalt um den
+Betrag. Zahlt der Kunde weniger, bleibt der Rest einbehalten. Dasselbe gilt,
+wenn eine Bürgschaft den Einbehalt ablöst. An der Rechnung steht der Punkt
+unter „Weitere …“.
 
 ## Schlussrechnungen {#schlussrechnung}
 
@@ -359,7 +380,8 @@ bisher Gezahltes und den offenen Betrag. Die Felder:
 - **Skonto**: nur, wenn der Kunde Skonto abgezogen hat; der Betrag in
   Euro, nicht der Prozentsatz.
 - **Gekürzt**: nur an Abschlagsrechnungen, siehe dort.
-- **Einbehalten**: nur an Schluss- und Teilschlussrechnungen, siehe
+- **Einbehalten** und **Einbehalten bis**: nur an Schluss- und
+  Teilschlussrechnungen, siehe
   [Einbehalt auf die Schlussrechnung](#einbehalt).
 - **Art**: Überweisung, Lastschrift, Bar, Karte oder Verrechnung.
 - **Verwendungszweck**: wie auf dem Auszug; leer bedeutet die
@@ -385,9 +407,9 @@ zugeordnet sind, also Geld auf dem Konto, das zu keiner Rechnung gehört.
   **Verwendungszweck**, **Referenz** (eindeutige Kennung aus dem
   Kontoauszug) und eine **Notiz**,
 - unter „Zuordnung Rechnungen“ je Rechnung eine Zeile mit **Beleg**,
-  **Betrag**, **Skonto**, **Gekürzt**, **Einbehalten** und **Notiz**. Zur
-  Wahl stehen nur
-  Rechnungen, auf denen etwas offen ist.
+  **Betrag**, **Skonto**, **Gekürzt**, **Einbehalten**, **Einbehalten
+  bis** und **Notiz**. Zur Wahl stehen nur Rechnungen, auf denen etwas
+  offen ist.
 
 Was nach dem Verteilen übrig bleibt, zeigt die Spalte „Rest“.
 

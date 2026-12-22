@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Zwischenseite zum Einbehalt an einer Schlussrechnung
+   (ZahlungszuordnungAdmin.ansicht_auszahlen), aufgebaut wie zahlung.html.
+   {% endcomment %}
+
+{% block content %}
+  <div class="max-w-3xl">
+    <div class="font-semibold mb-6 text-2xl text-font-important-light dark:text-font-important-dark">
+      Auszahlung vermerken
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="zurueck" value="{{ zurueck }}">
+
+      {% component "unfold/components/card.html" with title="Einbehalt" %}
+        <div class="gap-4 grid grid-cols-1 mb-6 md:grid-cols-3">
+          <div>
+            <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Rechnung</div>
+            <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ rechnung }}</div>
+            <div class="mt-1 text-font-subtle-light text-xs dark:text-font-subtle-dark">{{ rechnung.empfaenger_kurz }}</div>
+          </div>
+          <div>
+            <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Einbehalten</div>
+            <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ zuordnung.einbehalten|geld }}&nbsp;&euro;</div>
+          </div>
+          <div>
+            <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Einbehalten bis</div>
+            <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ zuordnung.einbehalten_bis|date:"d.m.Y"|default:"–" }}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-6">
+          {{ form.as_div }}
+        </div>
+      {% endcomponent %}
+
+      <div class="flex gap-3 justify-end mt-6">
+        {% component "unfold/components/button.html" with href=zurueck variant="default" %}
+          Abbrechen
+        {% endcomponent %}
+        {% component "unfold/components/button.html" with submit=1 %}
+          Auszahlung vermerken
+        {% endcomponent %}
+      </div>
+    </form>
+  </div>
+{% endblock %}
