@@ -32,6 +32,8 @@ class BelegpositionSerializer(serializers.ModelSerializer):
     wird. Wer selbst nachrechnet, käme sonst auf einen anderen Betrag.
     """
 
+    #: ``einzelpreis``, ``steuersatz`` und ``summe`` sind ``null`` an
+    #: Belegarten ohne Preise (Lieferschein).
     steuersatz = serializers.SerializerMethodField()
     summe = serializers.SerializerMethodField()
     #: Anzeigetext wie im PDF; der UN/ECE-Code in ``einheit_code``.
@@ -45,10 +47,14 @@ class BelegpositionSerializer(serializers.ModelSerializer):
             'einzelpreis', 'steuersatz', 'summe',
         ]
 
-    def get_steuersatz(self, position: Belegposition) -> str:
+    def get_steuersatz(self, position: Belegposition) -> str | None:
+        if not position.steuersatz:
+            return None
         return steuersatz_tabelle.anzeige(position.steuersatz)
 
-    def get_summe(self, position: Belegposition) -> str:
+    def get_summe(self, position: Belegposition) -> str | None:
+        if position.einzelpreis is None:
+            return None
         return str(services.positionssumme(
             menge=position.menge, einzelpreis=position.einzelpreis,
         ))

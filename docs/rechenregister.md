@@ -34,7 +34,7 @@ vergleicht beide.
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
-| R-001 | Positionsnetto | Menge mal Einzelpreis, **kaufmännisch** auf Cent (ROUND_HALF_UP) | `services.positionssumme` | `+` |
+| R-001 | Positionsnetto | Menge mal Einzelpreis, **kaufmännisch** auf Cent (ROUND_HALF_UP). Positionen ohne Preis (Belegarten ohne Beträge, etwa der Lieferschein) haben kein Positionsnetto und zählen in keine Summe | `services.positionssumme` | `+` |
 | R-002 | Netto je Steuersatz | Summe der Positionsnetti des jeweiligen Satzes, **ohne optionale Positionen** (R-178) | `services.belegsummen` | `+` |
 | R-003 | Steuer je Satz | Nettosumme des Satzes mal Satz durch 100, kaufmännisch auf Cent: **je Satz, nicht je Position**. Wählbar sind 19, 7, 0 und die gesenkten 16 und 5; ein Satz außerhalb der Liste wird trotzdem gerechnet | `services.belegsummen` | `+` |
 | R-004 | Netto gesamt | Summe über alle Satzanteile | `services.belegsummen` | `+` |

@@ -301,11 +301,13 @@ Alle Änderungen an einer Abnahme stehen im Verlauf.
 Der Lieferschein weist nach, was geliefert wurde, ohne Preise. Wer ihn beim
 Kunden vorlegt, sieht keine Kalkulation.
 
-Er entsteht aus einem festgeschriebenen Auftrag („Weitere …“,
-„Lieferschein erzeugen“) oder in der Liste mit „+“. Die Positionen haben
-nur Pos., Bezeichnung, Menge und Einheit. Das **Lieferdatum** belegt später
-das Leistungsdatum der Rechnung.
+Er entsteht aus einem festgeschriebenen Auftrag oder einer
+festgeschriebenen Rechnung („Weitere …“, „Lieferschein erzeugen“) oder in
+der Liste mit „+“. Die Positionen haben nur Pos., Bezeichnung, Menge und
+Einheit; Zuschläge und abgesetzte Abschläge entfallen. Aus der Rechnung
+kommt deren Leistungsdatum als **Lieferdatum**, Kopf- und Fußtext bleiben
+leer.
 
 Versendet wird wie jeder Beleg mit **Versenden**; danach ist er gesperrt
-und lässt sich nicht wieder öffnen. Aus ihm erzeugt „Weitere …“,
-**Rechnung erzeugen** die Rechnung.
+und lässt sich nicht wieder öffnen. Die Rechnung entsteht aus dem Auftrag,
+weil der Lieferschein keine Preise hat.

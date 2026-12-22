@@ -60,8 +60,8 @@ class TestLieferscheinAnlegen:
     def test_ausgeblendete_felder_kommen_trotzdem_aus_den_stammdaten(
         self, buero, kunde
     ):
-        """Ausgeblendete Felder füllt der Server aus den Stammdaten, weil aus
-        dem Lieferschein eine Rechnung werden kann."""
+        """Ausgeblendete Felder füllt der Server aus den Stammdaten, wie an
+        jeder Belegart."""
         kunde.ust_id = 'DE111222333'
         kunde.zahlungsziel_tage = 30
         kunde.save()

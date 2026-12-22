@@ -282,21 +282,6 @@ class AuftragAdmin(BelegAdmin):
     def action_in_lieferschein(self, request, queryset):
         self._umwandeln(request, queryset, BelegTyp.LIEFERSCHEIN, 'Lieferschein')
 
-    @unfold_action(
-        description='Lieferschein erzeugen',
-        icon='local_shipping',
-        permissions=['nachgelagert'],
-        url_path='in-lieferschein',
-        dialog={
-            'title': 'Lieferschein aus diesem Auftrag erzeugen?',
-            'description': 'Positionen werden ohne Preise kopiert',
-            'form_submit_text': 'Lieferschein erzeugen',
-        }, # type: ignore
-    )
-    def detail_in_lieferschein(self, request, form, object_id):
-        return self._umwandeln_als_detailaktion(
-            request, object_id, BelegTyp.LIEFERSCHEIN, 'Lieferschein')
-
 
 @admin.register(Lieferschein)
 class LieferscheinAdmin(BelegAdmin):
@@ -308,23 +293,20 @@ class LieferscheinAdmin(BelegAdmin):
 
     actions_detail = [
         'detail_versenden', 'detail_pdf',
-        weitere('detail_erneut_versenden', 'detail_in_rechnung',
-                'detail_anschrift'),
+        weitere('detail_erneut_versenden', 'detail_anschrift'),
     ]
 
-    #: Das Lieferdatum belegt das Leistungsdatum der Rechnung. Ohne
-    #: Bis-Datum, weil an einem Tag geliefert wird.
+    #: Ohne Bis-Datum, weil an einem Tag geliefert wird.
     LEISTUNGSFELDER = {
         'leistungsdatum': (
             'Lieferdatum',
-            'Der Tag der Lieferung. Er belegt später das Leistungsdatum '
-            'der Rechnung.',
+            'Der Tag der Lieferung.',
         ),
         'leistungsdatum_bis': ('Lieferung bis', ''),
     }
     list_display = ['bezeichnung', 'empfaenger_zeile', 'belegdatum',
                     'dokument', 'schloss']
-    actions = ['action_festschreiben', 'action_in_rechnung']
+    actions = ['action_festschreiben']
 
     fieldsets = [
         ('Info', {

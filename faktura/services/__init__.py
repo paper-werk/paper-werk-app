@@ -66,6 +66,7 @@ from .anlegen import (
     stammdaten_uebernehmen,
     stammdatenwerte,
     titel_ergaenzen,
+    umwandelbar,
     zuschlaege_ergaenzen,
 )
 from .archivierung import (
@@ -227,6 +228,7 @@ __all__ = [
     'archivierung_vermerken',
     'auftragseingang_je_monat', 'beleg_anlegen', 'beleg_archivieren',
     'beleg_festschreiben', 'beleg_umwandeln', 'beleg_versenden',
+    'umwandelbar',
     'beleg_wiedereroeffnen', 'belegarchiv_pruefen', 'belegsummen', 'bruttosummen',
     'AndereAnschrift', 'andere_anschrift', 'anschrift_uebernehmen',
     'berechneter_wert', 'empfaenger_abweichungen', 'erechnung_neu_ausstellen',
