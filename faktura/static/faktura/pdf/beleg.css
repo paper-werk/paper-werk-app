@@ -294,6 +294,27 @@ table.positionen tr {
     break-inside: avoid;
 }
 
+/* Unterschrift im Regiebericht: Linie über der Beschriftung, darüber Platz
+ * zum Schreiben. */
+table.unterschrift {
+    width: 100%;
+    margin-top: 20mm;
+    border-collapse: collapse;
+    table-layout: fixed;
+    break-inside: avoid;
+    font-size: 9pt;
+}
+
+table.unterschrift td {
+    border-top: 0.2mm solid #333;
+    padding-top: 1mm;
+}
+
+table.unterschrift td.abstand {
+    width: 10mm;
+    border-top: none;
+}
+
 /* ==================================================== Spaltenbreiten
  *
  * Die Breiten der Positionstabelle stehen hier; das Template
@@ -361,6 +382,7 @@ table.positionen .steuer,
 table.positionen .summe { white-space: nowrap; }
 
 .pos      { width: 8.0mm; }
+.datum    { width: 21.0mm; }   /* Regiebericht; ein Zeitraum bricht um */
 .menge    { width: 16.5mm; text-align: right; }
 .einheit  { width: 11.8mm; }
 .preis    { width: 18.0mm; text-align: right; }

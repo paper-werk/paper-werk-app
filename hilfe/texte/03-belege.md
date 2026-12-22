@@ -1,6 +1,6 @@
 # Belege: was für alle gilt
 
-Angebot, Auftrag, Lieferschein, Rechnung in allen Arten, Stornorechnung,
+Angebot, Auftrag, Lieferschein, Regiebericht, Rechnung in allen Arten, Stornorechnung,
 Rechnungskorrektur und Mahnung sind Belege. Sie teilen Aufbau, Zustände
 und die meisten Knöpfe. Dieses Kapitel beschreibt das Gemeinsame; was
 eine Belegart anders macht, steht bei ihr.
@@ -31,6 +31,7 @@ Die Nummer entsteht beim Festschreiben, lückenlos je Jahr und Kreis:
 | Angebot | AN-2026-0001 | Angebote |
 | Auftrag | AU-2026-0001 | Aufträge und Nachträge |
 | Lieferschein | LS-2026-0001 | Lieferscheine |
+| Regiebericht | RB-2026-0001 | Regieberichte |
 | Rechnung | RE-2026-0001 | Rechnungen, Abschlags-, Schluss-, Teilschluss- und Stornorechnungen, Rechnungskorrekturen |
 | Mahnung | MA-2026-0001 | Mahnungen |
 
@@ -49,7 +50,7 @@ fragen Sie den Administrator.
 Solange ein Auftrag wieder offen ist, kann niemand Stunden auf ihn
 kontieren. Schreiben Sie ihn bald wieder fest.
 
-Rechnungen, Lieferscheine und Mahnungen lassen sich nicht wieder öffnen.
+Rechnungen, Lieferscheine, Regieberichte und Mahnungen lassen sich nicht wieder öffnen.
 Eine falsche Rechnung korrigieren Sie über „Stornieren und neu schreiben“
 oder einen Nachlass, siehe [Stornorechnungen](#stornorechnung) und
 [Rechnungskorrekturen](#rechnungskorrektur).
@@ -96,7 +97,8 @@ gehören die Werte dem Beleg: Eine spätere Adressänderung beim Kunden
   gilt das Ende des Zeitraums darunter.
 - **Leistung von / bis**: der Zeitraum, in dem geleistet wurde. Am Angebot
   und Auftrag heißen die Felder „Ausführung ab / bis“ und sind ein
-  geplanter Termin ohne steuerliche Bedeutung; am Lieferschein steht das
+  geplanter Termin ohne steuerliche Bedeutung; am Regiebericht nennen sie
+  den Zeitraum des Berichts; am Lieferschein steht das
   „Lieferdatum“, an der Abschlagsrechnung „Leistungsstand ab“ und
   „Stichtag“.
 - **Zahlungsziel (Tage)**: daraus wird beim Festschreiben das Datum

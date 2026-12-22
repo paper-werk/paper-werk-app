@@ -41,6 +41,8 @@ BAUSTEINE = [
      'folgende Bestellung:'),
     ('Lieferschein Einleitung', BelegTyp.LIEFERSCHEIN,
      'wir liefern Ihnen die nachstehend aufgeführten Positionen.'),
+    ('Regiebericht Einleitung', BelegTyp.REGIEBERICHT,
+     'folgende Arbeiten haben wir auf Stundenlohn ausgeführt:'),
     # Einer je Mahnstufe, von ``mahnung_erstellen`` in den Kopftext gesetzt
     # (``MAHNEINLEITUNG``).
     ('Zahlungserinnerung Einleitung', BelegTyp.MAHNUNG,
@@ -83,8 +85,8 @@ GRUSSFORMEL = 'Grußformel'
 # Rechnung über 595 EUR"). ``{beleg}`` ergibt "Rechnung" am Entwurf und
 # "Rechnung RE-2026-0098" am festgeschriebenen Beleg.
 #
-# Nur Platzhalter, die zur Belegart passen: Der Lieferschein hat kein
-# ``{betrag}``, weil er nur die Lieferung nachweist.
+# Nur Platzhalter, die zur Belegart passen: Lieferschein und
+# Regiebericht haben kein ``{betrag}``, weil sie keine Preise enthalten.
 ANSCHREIBEN = [
     ('Angebot', BelegTyp.ANGEBOT,
      'Sehr geehrte Damen und Herren,\n\n'
@@ -104,6 +106,13 @@ ANSCHREIBEN = [
      'Sehr geehrte Damen und Herren,\n\n'
      'im Anhang erhalten Sie den {beleg} zu den erbrachten '
      'Leistungen.\n\n'
+     'Mit freundlichen Grüßen\n{firma}'),
+    ('Regiebericht', BelegTyp.REGIEBERICHT,
+     'Sehr geehrte Damen und Herren,\n\n'
+     'im Anhang erhalten Sie den {beleg} mit den ausgeführten Stunden und '
+     'dem Material.\n\n'
+     'Bitte prüfen Sie die Angaben und senden Sie uns ein unterschriebenes '
+     'Exemplar zurück.\n\n'
      'Mit freundlichen Grüßen\n{firma}'),
     ('Rechnung', BelegTyp.RECHNUNG,
      'Sehr geehrte Damen und Herren,\n\n'

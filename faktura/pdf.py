@@ -68,7 +68,8 @@ logging.getLogger('fontTools').setLevel(logging.ERROR)
 #   v13 Umlage nach Steuer und Sicherheitseinbehalt unter dem Brutto,
 #       Gesamt ist der Zahlbetrag
 #   v14 Zusammenstellung der Titelsummen im Angebot vor dem Summenblock
-VORLAGENVERSION = 'v14'
+#   v15 Regiebericht mit Datum je Position und Feld für die Unterschrift
+VORLAGENVERSION = 'v15'
 
 #: Spalte "Pos.": bis vier Zeichen bestimmt die Überschrift die Breite
 #: (beleg.css). Darüber je Zeichen 1,6 mm plus 2,4 mm Padding, höchstens
@@ -128,7 +129,7 @@ def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
     # Titelsumme nach der letzten Zeile des Titels, Rechenweg unter dem
     # Zuschlag, als Attribut der Zeile, damit das Template eine Schleife
     # hat (R-180, R-181).
-    # Belegarten ohne Preise (Lieferschein) haben keine Titelsummen.
+    # Belegarten ohne Preise (Lieferschein, Regiebericht) haben keine Titelsummen.
     mit_betrag = positionen if beleg.ist_wertbeleg else []
     nach = services.titelsummen(mit_betrag)
     for i, position in enumerate(positionen):
@@ -142,6 +143,8 @@ def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
         'firma': firma,
         'positionen': positionen,
         'pos_breite': pos_breite(positionen),
+        # Spalte Datum im Regiebericht.
+        'mit_datum': any(p.leistung_von or p.leistung_bis for p in positionen),
         'abzuege': abzuege,
         'kumuliert': kumuliert is not None,
         'summen': summen,

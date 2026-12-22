@@ -1,0 +1,56 @@
+{% extends "faktura/pdf/basis.html" %}
+{% load faktura_extras %}
+{% comment %} Regiebericht: Stunden und Material ohne Preise, mit Datum je
+   Position und Feld für die Unterschrift des Auftraggebers. Ohne Block
+   "summen". {% endcomment %}
+
+{% block nummernbezeichnung %}Berichtsnummer{% endblock %}
+{% block leistungsbezeichnung %}Ausf&uuml;hrung{% endblock %}
+
+{% block positionen %}
+  <table class="positionen">
+    <thead>
+      <tr>
+        <th class="pos" style="width: {{ pos_breite }}">Pos.</th>
+        {% if mit_datum %}<th class="datum">Datum</th>{% endif %}
+        <th class="bezeichnung">Bezeichnung</th>
+        <th class="menge">Menge</th>
+        <th class="einheit">Einheit</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for position in positionen %}
+        <tr{% if position.langtext %} class="mit-langtext"{% endif %}>
+          <td class="pos">{{ position.position }}</td>
+          {% if mit_datum %}
+            <td class="datum">{% if position.leistung_von and position.leistung_bis and position.leistung_von != position.leistung_bis %}{{ position.leistung_von|date:"d.m.Y" }} &ndash; {{ position.leistung_bis|date:"d.m.Y" }}{% else %}{% firstof position.leistung_von|date:"d.m.Y" position.leistung_bis|date:"d.m.Y" %}{% endif %}</td>
+          {% endif %}
+          <td class="bezeichnung">{{ position.bezeichnung }}</td>
+          {% comment %} Menge 0 bedeutet im Entwurf: noch nicht angegeben. {% endcomment %}
+          <td class="menge">{% if position.menge %}{{ position.menge|menge }}{% endif %}</td>
+          <td class="einheit">{% if position.menge %}{{ position.einheit_anzeige }}{% endif %}</td>
+        </tr>
+        {% if position.langtext %}
+          <tr class="langtextzeile">
+            <td class="pos"></td>
+            {% if mit_datum %}<td class="datum"></td>{% endif %}
+            <td class="langtext" colspan="3">{{ position.langtext|linebreaksbr }}</td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
+
+{% block summen %}{% endblock %}
+
+{% block schlusstext %}
+  {{ block.super }}
+  <table class="unterschrift">
+    <tr>
+      <td>Ort, Datum</td>
+      <td class="abstand"></td>
+      <td>Unterschrift Auftraggeber</td>
+    </tr>
+  </table>
+{% endblock %}

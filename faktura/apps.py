@@ -56,7 +56,7 @@ class FakturaConfig(AppConfig):
         ereignisse.registrieren()
 
         # Abschnitt Vorhaben in der Reihenfolge des Ablaufs: Projekt,
-        # Angebot, Auftrag, Lieferschein.
+        # Angebot, Auftrag, Lieferschein, Regiebericht.
         erweiterungen.menue(
             "Projekte",
             collapsible=True,
@@ -94,6 +94,14 @@ class FakturaConfig(AppConfig):
                     "link": reverse_lazy("admin:faktura_lieferschein_changelist"),
                     "permission": lambda r: r.user.has_perm(
                         "faktura.view_lieferschein"
+                    ),
+                },
+                {
+                    "title": "Regieberichte",
+                    "icon": "engineering",
+                    "link": reverse_lazy("admin:faktura_regiebericht_changelist"),
+                    "permission": lambda r: r.user.has_perm(
+                        "faktura.view_regiebericht"
                     ),
                 },
             ],

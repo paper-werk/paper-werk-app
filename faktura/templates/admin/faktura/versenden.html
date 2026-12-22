@@ -24,12 +24,12 @@
         <p class="mb-3 text-font-default-light text-sm dark:text-font-default-dark">
           Betrifft
           <strong class="text-font-important-light dark:text-font-important-dark">{{ beleg }}</strong>
-          an {{ beleg.empfaenger_kurz }} &uuml;ber {{ summe }}&nbsp;EUR.
+          an {{ beleg.empfaenger_kurz }}{% if beleg.ist_wertbeleg %} &uuml;ber {{ summe }}&nbsp;EUR{% endif %}.
         </p>
 
         {% if ist_entwurf %}
           <p class="text-font-default-light text-sm dark:text-font-default-dark">
-            <strong class="text-font-important-light dark:text-font-important-dark">Der Beleg wird festgeschrieben</strong>{% if beleg.nummer %}, das PDF neu erzeugt{% else %}: Er bekommt seine Nummer, das PDF wird eingefroren{% endif %}. Ändern nur nach „Wieder öffnen“. Gilt für alle Wege unten.
+            <strong class="text-font-important-light dark:text-font-important-dark">Der Beleg wird festgeschrieben</strong>{% if beleg.nummer %}, das PDF neu erzeugt{% else %}: Er bekommt seine Nummer, das PDF wird eingefroren{% endif %}. {% if entsperrbar %}Ändern nur nach „Wieder öffnen“.{% else %}Danach lässt er sich nicht mehr ändern.{% endif %} Gilt für alle Wege unten.
           </p>
         {% elif beleg.versendet_am %}
           {% comment %} Ein erneuter Versand überschreibt versendet_am nicht, weil

@@ -1,5 +1,5 @@
-"""Admins für Angebot, Auftrag, Lieferschein, Storno, Rechnungskorrektur und
-Mahnung, je ein Menüpunkt. Die Rechnungen stehen in ``rechnung.py``.
+"""Admins für Angebot, Auftrag, Lieferschein, Regiebericht, Storno,
+Rechnungskorrektur und Mahnung, je ein Menüpunkt. Die Rechnungen stehen in ``rechnung.py``.
 
 Jede Klasse erbt von ``BelegAdmin`` und setzt nur Spalten, Buttons und
 Feldbeschriftungen ihrer Art.
@@ -28,6 +28,7 @@ from ..models import (
     Lieferschein,
     Mahnung,
     Rechnungskorrektur,
+    Regiebericht,
     Stornorechnung,
 )
 from .beleg import BelegAdmin
@@ -36,6 +37,7 @@ from .gemeinsam import (
     BelegpositionInline,
     LieferpositionInline,
     MahnpositionInline,
+    RegiepositionInline,
     verweis_auf,
 )
 
@@ -283,6 +285,51 @@ class AuftragAdmin(BelegAdmin):
         self._umwandeln(request, queryset, BelegTyp.LIEFERSCHEIN, 'Lieferschein')
 
 
+def fieldsets_ohne_preise(*termine) -> list:
+    """Fieldsets einer Belegart ohne Preise und Steuer; ``termine`` sind die
+    Zeilen des Abschnitts Termine."""
+    return [
+        ('Info', {
+            'fields': [('projekt', 'kunde'), 'betreff'],
+            'description': DESCRIPTION_TEXT,
+        }),
+        ('Empfänger', {'fields': ['empfaenger']}),
+        ('Termine', {'fields': termine}),
+        ('Texte', {
+            'fields': ['kopftext', 'fusstext'],
+            'classes': ['collapse'],
+        }),
+        ('Status', {'fields': ['status', 'nummer', 'vorgaenger',
+                               ('festgeschrieben_am', 'festgeschrieben_von'),
+                               'dokumentnachweis', 'archivverweis']}),
+    ]
+
+
+def add_fieldsets_ohne_preise(*termine) -> list:
+    """Wie ``fieldsets_ohne_preise``, zum Anlegen.
+
+    Eigene Fieldsets, sonst erschienen Felder der E-Rechnung, die nach dem
+    Speichern fehlen. ``stammdaten_uebernehmen()`` füllt sie trotzdem.
+    """
+    return [
+        (None, {
+            'fields': [('projekt', 'kunde'), 'betreff'],
+            'description': DESCRIPTION_TEXT,
+        }),
+        ('Empfänger', {
+            'fields': ['empfaenger'],
+            'description': 'Wird beim Auswählen des Kunden gefüllt, falls es '
+                           'leer ist, und erscheint zeilengetreu im '
+                           'Anschriftfeld.',
+        }),
+        ('Termine', {'fields': termine}),
+        ('Texte', {
+            'fields': ['kopftext', 'fusstext'],
+            'classes': ['collapse'],
+        }),
+    ]
+
+
 @admin.register(Lieferschein)
 class LieferscheinAdmin(BelegAdmin):
     """Lieferschein ohne Preise und Steuer in Liste und Formular, weil er
@@ -308,42 +355,44 @@ class LieferscheinAdmin(BelegAdmin):
                     'dokument', 'schloss']
     actions = ['action_festschreiben']
 
-    fieldsets = [
-        ('Info', {
-            'fields': [('projekt', 'kunde'), 'betreff'],
-            'description': DESCRIPTION_TEXT,
-        }),
-        ('Empfänger', {'fields': ['empfaenger']}),
-        ('Termine', {'fields': [('belegdatum', 'leistungsdatum')]}),
-        ('Texte', {
-            'fields': ['kopftext', 'fusstext'],
-            'classes': ['collapse'],
-        }),
-        ('Status', {'fields': ['status', 'nummer', 'vorgaenger',
-                               ('festgeschrieben_am', 'festgeschrieben_von'),
-                               'dokumentnachweis', 'archivverweis']}),
+    fieldsets = fieldsets_ohne_preise(
+        ('belegdatum', 'leistungsdatum'))
+    add_fieldsets = add_fieldsets_ohne_preise(
+        ('belegdatum', 'leistungsdatum'))
+
+
+@admin.register(Regiebericht)
+class RegieberichtAdmin(BelegAdmin):
+    """Regiebericht: Stunden und Material mit Datum je Position, ohne Preise
+    und Steuer."""
+
+    typ = BelegTyp.REGIEBERICHT
+    inlines = [RegiepositionInline]
+
+    actions_detail = [
+        'detail_versenden', 'detail_pdf',
+        weitere('detail_erneut_versenden', 'detail_anschrift'),
     ]
 
-    #: Eigene Fieldsets auch zum Anlegen, sonst erschienen Felder der
-    #: E-Rechnung, die nach dem Speichern fehlen. ``stammdaten_uebernehmen()``
-    #: füllt sie trotzdem, weil eine daraus entstehende Rechnung sie braucht.
-    add_fieldsets = [
-        (None, {
-            'fields': [('projekt', 'kunde'), 'betreff'],
-            'description': DESCRIPTION_TEXT,
-        }),
-        ('Empfänger', {
-            'fields': ['empfaenger'],
-            'description': 'Wird beim Auswählen des Kunden gefüllt, falls es '
-                           'leer ist, und erscheint zeilengetreu im '
-                           'Anschriftfeld.',
-        }),
-        ('Termine', {'fields': [('belegdatum', 'leistungsdatum')]}),
-        ('Texte', {
-            'fields': ['kopftext', 'fusstext'],
-            'classes': ['collapse'],
-        }),
-    ]
+    LEISTUNGSFELDER = {
+        'leistungsdatum': (
+            'Ausführung ab',
+            'Zeitraum des ganzen Berichts. Das Datum der einzelnen Leistung '
+            'steht an der Position.',
+        ),
+        'leistungsdatum_bis': ('Ausführung bis', ''),
+    }
+    #: Mit Projekt, weil die Rechnung aus den Berichten eines Projekts
+    #: entsteht.
+    list_display = ['bezeichnung', 'projekt_zeile', 'empfaenger_zeile',
+                    'belegdatum', 'dokument', 'schloss']
+    list_select_related = ['projekt']
+    actions = ['action_festschreiben']
+
+    fieldsets = fieldsets_ohne_preise(
+        'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'))
+    add_fieldsets = add_fieldsets_ohne_preise(
+        'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'))
 
 
 @admin.register(Stornorechnung)

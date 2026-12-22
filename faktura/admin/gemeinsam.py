@@ -23,6 +23,7 @@ from ..facturx import BT_POSITION, mit_bt
 from ..forms import (
     BelegpositionForm,
     BelegpositionFormSet,
+    RegiepositionForm,
 )
 from ..models import (
     STEUERFREI,
@@ -361,6 +362,8 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: Ob die Spalten ihre BT-Nummer zeigen; gesetzt von
     #: ``FormularMixin.get_inline_instances``, nur bei Steuerbelegen.
     mit_bt_nummern = False
+    #: Ob der Zeitraum je Position erscheint; bei Steuerbelegen immer.
+    mit_zeitraum = False
     #: Ob die Checkbox "Optional" und der Fremdschlüssel erscheinen; ebenso
     #: gesetzt, nur an Angebot und Auftrag (``BelegTyp.mit_optionen``). Der
     #: Fremdschlüssel ordnet Fremdleistungen Auftragspositionen zu.
@@ -412,8 +415,9 @@ class BelegpositionInline(unfold_admin.TabularInline):
         felder = super().get_fields(request, obj)
         if obj is not None and not obj.ist_aenderbar:
             felder = [f for f in felder if f not in ('katalog', 'zeilenart')]
-        # Der Zeitraum je Position (BT-134/135) gehört nur zur Rechnung.
-        if not self.mit_bt_nummern:
+        # Der Zeitraum je Position (BT-134/135) gehört nur zu Rechnung und
+        # Regiebericht.
+        if not (self.mit_bt_nummern or self.mit_zeitraum):
             felder = [f for f in felder
                       if f not in ('leistung_von', 'leistung_bis')]
         if not self.mit_optionen:
@@ -473,6 +477,19 @@ class LieferpositionInline(BelegpositionInline):
 
     fields = ['katalog', 'position', 'bezeichnung', 'menge', 'einheit']
     zweite_zeile_felder = []
+
+
+class RegiepositionInline(BelegpositionInline):
+    """Tätigkeiten und Material eines Regieberichts, ohne Preis und Steuersatz
+    wie ``LieferpositionInline``. Das Datum als Spalte, weil neben Menge und
+    Einheit Platz ist."""
+
+    form = RegiepositionForm
+    mit_zeitraum = True
+    fields = ['katalog', 'position', 'bezeichnung', 'langtext', 'menge',
+              'einheit', 'leistung_von', 'leistung_bis']
+    zweite_zeile_felder = ['langtext']
+    SPALTENKOEPFE = {'leistung_von': 'Datum', 'leistung_bis': 'bis'}
 
 
 class MahnpositionInline(BelegpositionInline):

@@ -311,3 +311,18 @@ leer.
 Versendet wird wie jeder Beleg mit **Versenden**; danach ist er gesperrt
 und lässt sich nicht wieder öffnen. Die Rechnung entsteht aus dem Auftrag,
 weil der Lieferschein keine Preise hat.
+
+## Regieberichte {#regiebericht}
+
+Der Regiebericht weist Arbeiten auf Stundenlohn mit Stunden und Material nach,
+ohne Preise. Er entsteht in der Liste mit „+“ zu einem Projekt.
+
+Je Tätigkeit und je Material steht eine Position. Unter der Position steht der
+Langtext, etwa für Namen und Stunden je Person. **Datum** ist der Tag der
+Leistung; dauert sie länger, steht der letzte Tag unter **bis**. Im PDF erscheint das Datum in einer eigenen Spalte,
+unten steht ein Feld für die Unterschrift des Auftraggebers.
+
+Ist eine Menge noch nicht bekannt, bleibt das Feld im Entwurf leer. Zum
+Versenden müssen alle Mengen eingetragen sein. Danach ist der Bericht gesperrt
+und lässt sich nicht wieder öffnen; Ergänzungen kommen in einen neuen
+Regiebericht.

@@ -26,7 +26,7 @@
         <p class="mb-3 text-font-default-light text-sm dark:text-font-default-dark">
           Betrifft
           <strong class="text-font-important-light dark:text-font-important-dark">{{ beleg }}</strong>
-          {% if beleg.empfaenger_kurz %}an {{ beleg.empfaenger_kurz }} {% endif %}&uuml;ber {{ summe }}&nbsp;EUR.
+          {% if beleg.empfaenger_kurz %}an {{ beleg.empfaenger_kurz }}{% endif %}{% if beleg.ist_wertbeleg %} &uuml;ber {{ summe }}&nbsp;EUR{% endif %}.
         </p>
 
         <p class="mb-3 text-font-default-light text-sm dark:text-font-default-dark">

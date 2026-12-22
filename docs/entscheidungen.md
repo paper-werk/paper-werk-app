@@ -39,7 +39,7 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   gebräuchliche Codes kürzen, weil eine eingehende E-Rechnung jeden Code
   tragen darf.
 - **Die Anschrift eines neuen Belegs folgt der Belegart**: Angebot und Auftrag
-  die Postanschrift, Lieferschein die Lieferanschrift, sonst die
+  die Postanschrift, ebenso der Regiebericht, Lieferschein die Lieferanschrift, sonst die
   Rechnungsanschrift (`services.VERWENDUNG_JE_BELEGART`). Umwandeln kopiert
   den Empfänger unverändert; bei Abweichung vom Kontakt erscheint ein Hinweis,
   ersetzt wird nur auf Klick (`services.anschrift_uebernehmen`), weil ein
@@ -51,6 +51,14 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   speichern, weil 0,00 ein Preis ist und in Folgebelege kopiert würde. Er
   entsteht aus Angebot, Auftrag oder Rechnung; eine Rechnung entsteht nicht
   aus ihm, sondern aus dem Auftrag (`services.UMWANDLUNGEN`).
+- **Der Regiebericht ist eine eigene Belegart ohne Preise**
+  (`BelegTyp.REGIEBERICHT`). Er weist Leistungen auf Stundenlohn mit Stunden
+  und Material nach; seine Positionen sind `Belegposition` mit dem Datum der
+  Leistung in `leistung_von` und `leistung_bis`. Im Entwurf darf die Menge
+  fehlen, weil Materialangaben von der Baustelle nicht immer eindeutig sind;
+  gespeichert wird sie als 0, das Festschreiben lehnt 0 ab
+  (`BelegTyp.mit_offener_menge`). Verworfen: `menge` nullable, weil jede
+  Berechnung über Positionen den leeren Wert behandeln müsste.
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).
@@ -93,8 +101,8 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
 - Festschreiben behält ein im Entwurf gesetztes Belegdatum
   (`services.beleg_festschreiben`).
 - **Wiedereröffnen** führt Angebot und Auftrag zurück in den Entwurf; die
-  Nummer bleibt, einen dritten Zustand gibt es nicht. Lieferscheine lassen
-  sich nicht wiedereröffnen. Die Änderung steht in `geaendert_am` und
+  Nummer bleibt, einen dritten Zustand gibt es nicht. Lieferscheine und
+  Regieberichte lassen sich nicht wiedereröffnen. Die Änderung steht in `geaendert_am` und
   `geaendert_von` (`BelegTyp.entsperrbar`, `services.beleg_wiedereroeffnen`).
   PDF und XML werden vom Beleg gelöst, damit „PDF anzeigen“ den Entwurf
   zeigt; das Festschreiben erzeugt sie neu.

@@ -103,7 +103,7 @@ Rechte auswählbar.
 
 | Aufgabe | Mindestrechte |
 |---|---|
-| Angebot, Auftrag, Lieferschein, Abschlags- oder Schlussrechnung erstellen | Die jeweilige Belegart: ansehen, anlegen; Position: anlegen; Kontakt: ansehen |
+| Angebot, Auftrag, Lieferschein, Regiebericht, Abschlags- oder Schlussrechnung erstellen | Die jeweilige Belegart: ansehen, anlegen; Position: anlegen; Kontakt: ansehen |
 | Beleg versenden, Auftrag festschreiben | Die jeweilige Belegart: ändern |
 | Angebot versenden oder festschreiben | Angebot: ändern; „Kann Angebote festschreiben“ |
 | Angebot wieder öffnen | „Kann Angebote festschreiben“ |

@@ -424,6 +424,16 @@ tr.form-row.positionszeile > td.field-einheit     { width: 5.5rem; }
 tr.form-row.positionszeile > td.field-einzelpreis { width: 7rem; }
 tr.form-row.positionszeile > td.field-steuersatz  { width: 6.5rem; }
 
+/* Datum als Spalte im Regiebericht. Unfold setzt min-w-56 am Wrapper und
+ * min-w-52 am Feld; damit wäre die Bezeichnung schmaler als beide
+ * Datumsspalten zusammen. */
+tr.form-row.positionszeile > td:is(.field-leistung_von, .field-leistung_bis) { width: 9.5rem; }
+
+tr.form-row.positionszeile > td:is(.field-leistung_von, .field-leistung_bis) :is(div, input) {
+    min-width: 0;
+    max-width: 9.5rem;
+}
+
 /* min-width auch für die Menge. Regression: Im Auftrag mit Spalte
  * "Abgerechnet" erschien bei 1366 px "40.000" als "40.0". */
 tr.form-row.positionszeile > td.field-menge input {

@@ -40,7 +40,7 @@ Ohne Technik: was das System tut und auf welcher Grundlage._
 
 - **Unternehmen**: [FIRMA, Rechtsform, Sitz]
 - **Zweck des Systems**: Erstellen von Angeboten, Aufträgen, Lieferscheinen,
-  Rechnungen, Stornorechnungen, Rechnungskorrekturen und Mahnungen.
+  Regieberichten, Rechnungen, Stornorechnungen, Rechnungskorrekturen und Mahnungen.
   [Anpassen, falls Belegarten hinzukommen oder entfallen.]
 - **Einordnung**: Das System ist ein Vorsystem der Buchführung. Die
   Buchführung erfolgt durch [STEUERBERATER] in DATEV; übergeben wird [WAS,

@@ -28,6 +28,7 @@ from ..models import (
     BelegTyp,
     Firma,
     Rechnungsart,
+    Zeilenart,
 )
 from .abschlaege import ABSETZENDE, veraltete_abschlagsreste
 from .archivierung import _archivierung_anstossen
@@ -38,6 +39,7 @@ from .fehler import (
     FalscherStatus,
     KeineERechnung,
     LeistungsdatumFehlt,
+    MengeFehlt,
     MengeUeberschritten,
     UngueltigerBetrag,
     UnzulaessigerSteuersatz,
@@ -59,6 +61,7 @@ NUMMERNKREIS: dict[str, str] = {
     BelegTyp.ANGEBOT: 'angebot',
     BelegTyp.AUFTRAG: 'auftrag',
     BelegTyp.LIEFERSCHEIN: 'lieferschein',
+    BelegTyp.REGIEBERICHT: 'regiebericht',
     BelegTyp.RECHNUNG: 'rechnung',
     BelegTyp.STORNO: 'rechnung',
     BelegTyp.GUTSCHRIFT: 'rechnung',
@@ -69,6 +72,7 @@ PRAEFIX: dict[str, str] = {
     BelegTyp.ANGEBOT: 'AN',
     BelegTyp.AUFTRAG: 'AU',
     BelegTyp.LIEFERSCHEIN: 'LS',
+    BelegTyp.REGIEBERICHT: 'RB',
     BelegTyp.RECHNUNG: 'RE',
     BelegTyp.STORNO: 'RE',
     BelegTyp.GUTSCHRIFT: 'RE',
@@ -317,6 +321,15 @@ def beleg_festschreiben(
 
     if not beleg.positionen.exists():
         raise BelegOhnePositionen('Ein Beleg ohne Positionen kann nicht festgeschrieben werden.')
+
+    if beleg.typ in BelegTyp.mit_offener_menge():
+        ohne_menge = list(
+            beleg.positionen.filter(zeilenart=Zeilenart.LEISTUNG, menge__lte=0)
+            .values_list('position', flat=True))
+        if ohne_menge:
+            raise MengeFehlt(
+                f'Menge fehlt bei Position {", ".join(ohne_menge)}. Bitte '
+                f'vor dem Festschreiben eintragen.')
 
     # Zuschläge neu berechnen, damit kein veralteter Betrag festgeschrieben
     # wird (R-180).

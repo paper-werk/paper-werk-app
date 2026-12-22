@@ -108,6 +108,7 @@ Kopie jedes festgeschriebenen PDFs in einem Dokumentensystem
 | `NEXTCLOUD_PFAD_ANGEBOT` | leer | Vorlage für Angebote; leer gilt `NEXTCLOUD_PFAD`. |
 | `NEXTCLOUD_PFAD_AUFTRAGSBESTAETIGUNG` | leer | Vorlage für Auftragsbestätigungen. |
 | `NEXTCLOUD_PFAD_LIEFERSCHEIN` | leer | Vorlage für Lieferscheine. |
+| `NEXTCLOUD_PFAD_REGIEBERICHT` | leer | Vorlage für Regieberichte. |
 | `NEXTCLOUD_PFAD_RECHNUNG` | leer | Vorlage für Rechnungen, Stornorechnungen, Rechnungskorrekturen und Mahnungen. |
 | `NEXTCLOUD_PFAD_ARBEITSZEITNACHWEIS` | leer | Vorlage für Monatslisten der Arbeitszeit. |
 | `NEXTCLOUD_TIMEOUT` | `20` | Timeout je WebDAV-Request in Sekunden. |

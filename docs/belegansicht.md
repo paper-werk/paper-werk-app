@@ -1,7 +1,7 @@
 # Belegansicht
 
 Gestaltung der Belegmaske im Admin für alle Belegarten (Angebot, Auftrag,
-Lieferschein, Rechnung, Stornorechnung, Rechnungskorrektur, Mahnung) und die
+Lieferschein, Regiebericht, Rechnung, Stornorechnung, Rechnungskorrektur, Mahnung) und die
 zugehörigen Regeln im PDF. Änderungen am Layout bitte vorher in einem Issue
 abstimmen; die unter [Tests](#tests) genannten Browsertests messen die hier
 beschriebenen Eigenschaften.
