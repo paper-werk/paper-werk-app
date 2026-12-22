@@ -297,6 +297,21 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   ist die Versandmaske der Rechnung mit eigenem Text. Verworfen: eine eigene
   Belegart, weil das Schreiben keine neue Forderung begründet.
 
+## Offene Angebote
+
+- Ob ein Angebot angenommen ist, folgt aus dem Auftrag oder der Rechnung, die
+  daraus entsteht. Eingetragen wird nur, was sich daraus nicht ergibt: Absage
+  mit Grund, Wiedervorlage, Notiz (`Angebotsverfolgung`). Die eigene Tabelle
+  hält den festgeschriebenen Beleg unverändert. Verworfen: ein Statusfeld am
+  Angebot, weil es dem Folgebeleg widersprechen kann.
+- Ohne Eintrag gilt ein Angebot nach 180 Tagen als nicht beauftragt
+  (`services.angebote`). Sonst wüchse die Liste mit jedem Angebot, auf das
+  niemand antwortet, und die Trefferquote stiege mit fehlender Pflege.
+- 14 Tage bis zum Nachfassen und 180 Tage bis zum Ablauf sind festgelegt. Für
+  das einzelne Angebot gibt es die Wiedervorlage.
+- Die Trefferquote steht nach Anzahl und nach Betrag nebeneinander, weil viele
+  kleine Aufträge die eine Zahl heben und die andere nicht.
+
 ## Leistungskatalog
 
 - Eigene Leistungen und Artikel der Lieferanten stehen in einer Tabelle

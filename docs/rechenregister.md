@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 179 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 195 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -328,6 +328,16 @@ fasst Positionen gleicher Bezeichnung und Einheit zusammen.
 | R-216 | Abweichung der Stunden | (Gebraucht − geplant) / geplant × 100 aus den Minuten, auf ganze Prozent. Beide Seiten nur über Positionen mit geplanten Stunden | `Leistung.abweichung` | `+` |
 
 Geprüft in `auswertung/tests/test_nachkalkulation.py`.
+
+**Offene Angebote** (`faktura/services/angebote.py`). Betrag eines Angebots ist sein Netto
+(R-002) ohne optionale Positionen.
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-219 | Stand eines ausgegebenen Angebots | Die erste zutreffende Bedingung: Auftrag oder Rechnung aus dem Angebot, nicht storniert: angenommen. Eingetragenes Ergebnis: dieses. Projekt abgeschlossen oder Belegdatum bzw. spätere Wiedervorlage mehr als 180 Tage vor dem Stichtag: nicht beauftragt. Sonst offen. Nachzufassen ist ab der Wiedervorlage, ohne sie ab dem 14. Tag nach dem Belegdatum | `mit_angebotsstand`, `OffenesAngebot.nachfassen_am` | `+` |
+| R-220 | Trefferquote | Angenommen / (angenommen + nicht beauftragt) × 100 auf ganze Prozent, nach Anzahl und nach Netto. Angebote mit Belegdatum im Zeitraum, heutiger Stand, ohne offene und ersetzte | `angebotserfolg`, `Angebotserfolg.quote`, `Angebotserfolg.quote_netto` | `+` |
+
+Geprüft in `faktura/tests/test_angebotsverfolgung.py`.
 
 ## L. Abnahme, Teilschlussrechnung und Absetzen von Abschlägen
 

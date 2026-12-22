@@ -29,6 +29,7 @@ class AuswertungConfig(AppConfig):
         from core import erweiterungen
 
         from . import (
+            angebote,
             auftragsakte,
             controllingseite,
             dashboard,
@@ -59,6 +60,16 @@ class AuswertungConfig(AppConfig):
                 'permission': lambda r: r.user.has_perm(
                     nachkalkulation.RECHT),
                 'rang': 30,
+            },
+        ])
+
+        erweiterungen.menue('Projekte', collapsible=True, eintraege=[
+            {
+                'title': 'Offene Angebote',
+                'icon': 'phone_in_talk',
+                'link': reverse_lazy('offene_angebote'),
+                'permission': lambda r: r.user.has_perm(angebote.RECHT),
+                'rang': 10,
             },
         ])
 
@@ -112,6 +123,9 @@ class AuswertungConfig(AppConfig):
             path('admin/controlling/',
                  admin.site.admin_view(controllingseite.controllingseite),
                  name='controlling'),
+            path('admin/offene-angebote/',
+                 admin.site.admin_view(angebote.offene_angebote),
+                 name='offene_angebote'),
             path('admin/einbehalte/',
                  admin.site.admin_view(einbehalte.einbehalte),
                  name='einbehalte'),

@@ -14,6 +14,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``zahlungen``      offene Posten, Zahlungseingang
 ``projekte``       Projekt aus Text auflösen, Projektakte, Projektstände
 ``auswertung``     Umsatzverlauf, Auftragseingang, Umsatz je Kunde
+``angebote``       offene Angebote, Ergebnis und Trefferquote
 ``zuschlaege``     Titelsummen und Zuschläge aus der Positionsnummer
 ``kumuliert``      kumulierte Darstellung der Abschlagsrechnung
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
@@ -45,6 +46,17 @@ from .abzuege import (
     fehlende_umlage,
     umlage_ergaenzen,
     zahlbetrag,
+)
+from .angebote import (
+    ABLAUF_NACH_TAGEN,
+    NACHFASSEN_AB_TAGEN,
+    Angebotserfolg,
+    Angebotsstand,
+    OffenesAngebot,
+    angebotserfolg,
+    angebotsstand_eintragen,
+    mit_angebotsstand,
+    offene_angebote,
 )
 from .anlagen import (
     anlage_dateiname,
@@ -178,6 +190,7 @@ from .summen import (
     belegsummen,
     bruttosummen,
     leistungssummen,
+    nettosummen,
     positionssumme,
     summe_ueber,
     umsatzsummen,
@@ -293,5 +306,8 @@ __all__ = [
     'kalkulationsabweichung', 'kalkulationsmenge',
     'kalkulationspreis_uebernehmen', 'kalkulationswerte', 'neue_kalkulation',
     'Sollwerte', 'sollwerte',
+    'ABLAUF_NACH_TAGEN', 'NACHFASSEN_AB_TAGEN', 'Angebotserfolg',
+    'Angebotsstand', 'OffenesAngebot', 'angebotserfolg',
+    'angebotsstand_eintragen', 'mit_angebotsstand', 'nettosummen', 'offene_angebote',
     'vorlage_anlegen', 'vorlage_uebernehmen', 'zeile_aus_katalog',
 ]
