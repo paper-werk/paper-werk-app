@@ -406,10 +406,11 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 
 ## N. Leistungskatalog
 
-`faktura/models/katalog.py`
+`faktura/models/katalog.py`, `faktura/preislisten.py`
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
+| R-210 | Einkaufspreis aus dem Listenpreis | Beim Einlesen einer Preisliste, wenn die Zeile einen Listenpreis und keinen Einkaufspreis nennt: Listenpreis × (1 − Rabatt / 100), auf vier Nachkommastellen. Rabatt der Rabattgruppe am Lieferanten, sonst der Eintrag ohne Rabattgruppe, sonst 0 | `preislisten.einkaufspreis`, `katalogimport.ArtikelResource` | `+` |
 | R-199 | Verkaufspreis | Die erste zutreffende Zeile: manueller VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein manueller VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
 
 ## O. Kalkulation

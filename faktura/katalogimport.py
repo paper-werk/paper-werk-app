@@ -15,6 +15,7 @@ import io
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
@@ -27,11 +28,12 @@ from openpyxl.utils import get_column_letter
 
 from core import rechnen
 
-from . import formate
+from . import formate, preislisten
 from .models import STEUERFREI, Einheit, Firma, Katalogposition, Steuersatz
 from .models import einheit as einheit_tabelle
 from .models import steuersatz as steuersatz_tabelle
 from .models.katalog import verkaufspreis
+from .preislisten import EINKAUFSPREIS_STUFE, ImportAbgelehnt
 from .ressourcen import wahrheit
 
 #: Spaltennamen älterer Dateien.
@@ -41,10 +43,6 @@ ALTE_SPALTEN = {'fremdschluessel': 'artikelnummer', 'einzelpreis': 'vk_manuell'}
 #: wiedererkannten hervor, weil dann eher die falsche Datei oder der falsche
 #: Lieferant gewählt ist.
 VIELE_AUSGEBLENDET_AB = Decimal('0.2')
-
-
-class ImportAbgelehnt(ValueError):
-    """Die Datei als Ganzes ist nicht einlesbar."""
 
 
 # ── Zellen ───────────────────────────────────────────────────────────────
@@ -144,6 +142,16 @@ def vorschau_zeilen(result) -> list:
 
 
 @dataclass
+class Rabattgruppe:
+    """Rabatt, mit dem aus Listenpreisen Einkaufspreise wurden."""
+
+    name: str
+    #: ``None`` ohne hinterlegten Rabatt; es gilt der Listenpreis.
+    rabatt: Decimal | None
+    artikel: int = 0
+
+
+@dataclass
 class Uebersicht:
     """Zahlen über der Vorschau und in der Meldung nach dem Import."""
 
@@ -165,6 +173,39 @@ class Uebersicht:
     ausgeblendet_werte: list[list[str]] = field(default_factory=list)
     #: Anzeigetexte der Einheiten, die der Import zur Auswahl stellt.
     einheiten: list[str] = field(default_factory=list)
+    #: Name des Preislistenformats; leer bei den Spalten der Vorlage.
+    format: str = ''
+    gueltig_ab: date | None = None
+    gueltig_bis: date | None = None
+    #: Rabattgruppen der Zeilen mit Listenpreis, nach Name.
+    rabattgruppen: dict[str, Rabattgruppe] = field(default_factory=dict)
+
+    @property
+    def noch_nicht_gueltig(self) -> bool:
+        return bool(self.gueltig_ab) and self.gueltig_ab > timezone.localdate()
+
+    @property
+    def abgelaufen(self) -> bool:
+        return (bool(self.gueltig_bis)
+                and self.gueltig_bis < timezone.localdate())
+
+    @property
+    def mit_rabatt(self) -> list[Rabattgruppe]:
+        return [g for _, g in sorted(self.rabattgruppen.items())
+                if g.rabatt is not None]
+
+    @property
+    def ohne_rabatt(self) -> list[Rabattgruppe]:
+        return [g for _, g in sorted(self.rabattgruppen.items())
+                if g.rabatt is None]
+
+    @property
+    def gruppen_ohne_rabatt(self) -> str:
+        return ', '.join(g.name for g in self.ohne_rabatt if g.name)
+
+    @property
+    def artikel_ohne_rabatt(self) -> int:
+        return sum(g.artikel for g in self.ohne_rabatt)
 
     @property
     def viele_ausgeblendet(self) -> bool:
@@ -252,6 +293,8 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         self._einheiten: dict[str, str] = {}
         #: Schlüssel oder Position je Zeile, für doppelte Zeilen.
         self._gelesen: dict[object, int] = {}
+        #: Zeilen der Originaldatei, wenn ein Preislistenformat sie nennt.
+        self._zeilennummern: list[int] = []
         self._unveraendert: list[int] = []
         self._fehler: dict[str, str] = {}
 
@@ -306,20 +349,19 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
     def _datei_vorbereiten(self, dataset) -> None:
         """Vereinheitlicht die Spaltennamen, entfernt Leerzeilen und prüft
         die Spalten."""
-        spalten = [re.sub(r'\s+', '_', str(kopf or '').strip().lower())
-                   for kopf in dataset.headers or []]
-        spalten = [ALTE_SPALTEN.get(name, name) for name in spalten]
-        for name in sorted({*self.fields, 'einkaufspreis', 'aufschlag'}):
+        spalten = _spaltennamen(dataset)
+        for name in sorted({*self.fields, 'einkaufspreis', 'aufschlag',
+                            'listenpreis', 'rabattgruppe'}):
             if spalten.count(name) > 1:
                 raise ImportAbgelehnt(f'Spalte „{name}“ ist mehrfach '
                                       f'vorhanden.')
-        fehlend = [name for name in self.PFLICHTSPALTEN if name not in spalten]
-        if fehlend:
+        if fehlend := self._fehlende_spalten(spalten):
             raise ImportAbgelehnt('Spalte fehlt: ' + ', '.join(fehlend))
 
         # Zeile 1 enthält die Spaltennamen.
+        nummern = self._zeilennummern or range(2, len(dataset) + 2)
         zeilen = {}
-        for nummer, werte in enumerate(dataset, 2):
+        for nummer, werte in zip(nummern, dataset, strict=True):
             if all(_leer(wert) for wert in werte):
                 continue
             # Vollständig gleiche Zeilen kommen in Preislisten vor und
@@ -339,6 +381,9 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
                 if name in spalten for wert in dataset[name]):
             raise ImportAbgelehnt('Die Datei enthält Einkaufspreise oder '
                                   'Aufschläge. Dafür fehlt das Recht.')
+
+    def _fehlende_spalten(self, spalten) -> list[str]:
+        return [name for name in self.PFLICHTSPALTEN if name not in spalten]
 
     def _bestand_laden(self) -> None:
         """Gesperrt bis zum Ende der Transaktion, damit zwei Importe
@@ -541,7 +586,7 @@ class KatalogpositionResource(KatalogOhneEinkaufspreiseResource):
 
     # Eine leere Zelle lässt den vorhandenen Wert stehen.
     einkaufspreis = fields.Field('einkaufspreis', 'einkaufspreis',
-                                 ZahlWidget(Decimal('0.0001')),
+                                 ZahlWidget(EINKAUFSPREIS_STUFE),
                                  saves_null_values=False)
     aufschlag = fields.Field('aufschlag', 'aufschlag', AufschlagWidget(),
                              saves_null_values=False)
@@ -588,6 +633,33 @@ class ArtikelResource(KatalogpositionResource):
         self.ausblenden_bestaetigt = ausblenden_bestaetigt
         self._steuersatz_vorgabe = steuersatz_tabelle.vorgabe()
         self._neu: list[tuple] = []
+        self._rabatte = {r.rabattgruppe: r.rabatt
+                         for r in lieferant.rabatte.all()}
+
+    def _datei_vorbereiten(self, dataset) -> None:
+        """Übersetzt die Originaldatei nach dem Format am Lieferanten. Eine
+        Datei mit den Spalten der Vorlage gilt unabhängig davon."""
+        if (self.lieferant.preislistenformat
+                and self._fehlende_spalten(_spaltennamen(dataset))):
+            name, liste = preislisten.lesen(self.lieferant.preislistenformat,
+                                            dataset)
+            dataset.wipe()
+            dataset.headers = preislisten.SPALTEN
+            for zeile in liste.zeilen:
+                dataset.append([getattr(zeile, spalte)
+                                for spalte in preislisten.SPALTEN])
+            self._zeilennummern = [zeile.nummer for zeile in liste.zeilen]
+            self.uebersicht.format = name
+            self.uebersicht.gueltig_ab = liste.gueltig_ab
+            self.uebersicht.gueltig_bis = liste.gueltig_bis
+        super()._datei_vorbereiten(dataset)
+
+    def _fehlende_spalten(self, spalten) -> list[str]:
+        """„listenpreis“ ersetzt „einkaufspreis“."""
+        fehlend = super()._fehlende_spalten(spalten)
+        if 'listenpreis' in spalten and 'einkaufspreis' in fehlend:
+            fehlend.remove('einkaufspreis')
+        return fehlend
 
     def _bestand_laden(self) -> None:
         self._artikel = {
@@ -602,6 +674,27 @@ class ArtikelResource(KatalogpositionResource):
         if text and text not in (self.lieferant.name, self.lieferant.nummer):
             self._fehler['lieferant'] = (
                 f'„{text}“ ist nicht der gewählte Lieferant.')
+
+    def before_import_row(self, row, **kwargs):
+        super().before_import_row(row, **kwargs)
+        if (_leer(row.get('einkaufspreis'))
+                and not _leer(row.get('listenpreis'))):
+            self._rabatt_abziehen(row)
+
+    def _rabatt_abziehen(self, row) -> None:
+        """Setzt den Einkaufspreis aus Listenpreis und Rabatt (R-210)."""
+        try:
+            listenpreis = ZahlWidget(EINKAUFSPREIS_STUFE).clean(
+                row['listenpreis'])
+        except ValueError as e:
+            self._fehler['listenpreis'] = str(e)
+            return
+        gruppe = TextWidget().clean(row.get('rabattgruppe')) or ''
+        rabatt = self._rabatte.get(gruppe, self._rabatte.get(''))
+        self.uebersicht.rabattgruppen.setdefault(
+            gruppe, Rabattgruppe(gruppe, rabatt)).artikel += 1
+        row['einkaufspreis'] = preislisten.einkaufspreis(
+            listenpreis, rabatt or Decimal(0))
 
     def get_instance(self, instance_loader, row):
         artikelnummer = self._text('artikelnummer', row)
@@ -655,7 +748,8 @@ class ArtikelResource(KatalogpositionResource):
 
     def _nach_den_feldern(self, position, row) -> None:
         if _leer(row.get('einkaufspreis')):
-            self._fehler['einkaufspreis'] = 'Einkaufspreis fehlt.'
+            if 'listenpreis' not in self._fehler:
+                self._fehler['einkaufspreis'] = 'Einkaufspreis fehlt.'
             return
         super()._nach_den_feldern(position, row)
         if not position.einkaufspreis:
@@ -704,6 +798,13 @@ class ArtikelResource(KatalogpositionResource):
             ausgeblendet_am=timezone.localdate())
 
 
+def _spaltennamen(dataset) -> list[str]:
+    """Kopfzeile in der Schreibweise der Vorlage."""
+    namen = [re.sub(r'\s+', '_', str(kopf or '').strip().lower())
+             for kopf in dataset.headers or []]
+    return [ALTE_SPALTEN.get(name, name) for name in namen]
+
+
 def _leer(wert) -> bool:
     return wert is None or not str(wert).strip()
 
@@ -724,7 +825,11 @@ VORLAGE_ARTIKEL = (
     ('bezeichnung', True, 'Erscheint im Beleg'),
     ('langtext', False, 'Erscheint im Beleg unter der Bezeichnung'),
     ('einheit', True, 'Anzeige oder Code aus „Einheiten“, etwa „Stk“ oder „m“'),
-    ('einkaufspreis', True, 'Netto je Einheit, abzüglich Rabatt'),
+    ('einkaufspreis', True, 'Netto je Einheit, abzüglich Rabatt. Leer, wenn '
+                            '„listenpreis“ gefüllt ist'),
+    ('listenpreis', False, 'Netto je Einheit, vor Rabatt. Der Rabatt steht am '
+                           'Lieferanten'),
+    ('rabattgruppe', False, 'Wie am Lieferanten eingetragen'),
     ('aufschlag', False, 'Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, '
                          'sonst Standardaufschlag'),
     ('vk_manuell', False, 'Netto, ersetzt EK + Aufschlag. Leer: vorhandener '

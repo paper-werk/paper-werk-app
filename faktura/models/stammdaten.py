@@ -358,6 +358,15 @@ class Kontakt(MitVersion):
                   'Rückfragen und Bestellungen.',
     )
 
+    #: Schlüssel aus ``core.erweiterungen.preislistenformate()``. Keine
+    #: ``choices``, weil die Formate aus Zusätzen kommen und die Migration
+    #: sonst von den installierten abhinge.
+    preislistenformat = models.CharField(
+        'Format der Preisliste', max_length=50, blank=True, default='',
+        help_text='Für „Artikel importieren“ mit der Originaldatei des '
+                  'Lieferanten.',
+    )
+
     #: Anderer Kunde als Rechnungsempfänger (Hausverwaltung, Konzernmutter,
     #: Versicherung). Personen sind ``Ansprechpartner``.
     rechnungsempfaenger = models.ForeignKey(

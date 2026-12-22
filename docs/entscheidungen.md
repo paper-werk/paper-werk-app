@@ -308,6 +308,20 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   Leistung auf sie verweist. Der Import mit Lieferant schreibt mit
   `bulk_create`; einzelne `save()` überschritten bei 5.000 Zeilen das
   Zeitlimit von gunicorn (30 s).
+- Listenpreis und Rabattgruppe werden nur beim Import gelesen und nicht
+  gespeichert. Der Rabatt steht je Rabattgruppe am Lieferanten
+  (`Lieferantenrabatt`, R-210), damit die nächste Liste ihn wieder verwendet.
+  Verworfen: Listenpreis am Artikel mit laufend berechnetem Einkaufspreis,
+  weil Einkaufspreise ohne Listenpreis dann ein zweiter Fall in R-199 wären.
+- Originaldateien einzelner Lieferanten lesen Zusätze über
+  `core.erweiterungen.preislistenformat()`; gewählt wird das Format am
+  Kontakt. Der Kern enthält kein Format, weil die Dateien nur Kunden des
+  Lieferanten vorliegen. Verworfen: eine Spaltenzuordnung in der Oberfläche.
+  Sie kann weder Bezeichnungen aus mehreren Spalten zusammensetzen noch eine
+  fehlende Einheit ergänzen.
+- Eine Liste mit künftigem „gültig ab“ löst einen Hinweis in der Vorschau aus
+  und keinen Abbruch, weil Angebote für das nächste Jahr schon mit den neuen
+  Preisen gerechnet werden.
 - Einkaufspreis und Aufschlag haben das eigene Recht
   `einkaufspreise_katalogposition`, weil das Büro den Katalog pflegt, ohne die
   Spanne des Betriebs zu sehen.

@@ -507,7 +507,8 @@ class TestMaske:
             blatt = openpyxl.load_workbook(io.BytesIO(antwort.content)).active
             spalten = {zelle.value for zelle in blatt[1]}
             assert set(klasse.PFLICHTSPALTEN) <= spalten
-            assert spalten <= set(klasse.IMPORTSPALTEN)
+            assert spalten <= {*klasse.IMPORTSPALTEN, 'listenpreis',
+                               'rabattgruppe'}
         assert leitung.get(reverse('admin:faktura_katalogposition_vorlage',
                                    args=['x'])).status_code == 404
 

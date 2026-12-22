@@ -40,6 +40,7 @@ from ..forms import (
     KatalogImportBestaetigung,
     KatalogImportForm,
     KatalogpositionForm,
+    KontaktForm,
     KontaktwegFormSet,
     MengeWidget,
     ProzentWidget,
@@ -65,6 +66,7 @@ from ..models import (
     Kontakt,
     Kontaktweg,
     Leistungsart,
+    Lieferantenrabatt,
     Projekt,
     Steuersatz,
     Textbaustein,
@@ -216,6 +218,16 @@ class PersonenkontaktInline(unfold_admin.TabularInline):
     verbose_name_plural = 'Kontaktdaten dieser Person'
 
 
+class LieferantenrabattInline(unfold_admin.TabularInline):
+    """Rabatte auf Listenpreise je Rabattgruppe, nur an Lieferanten und nur
+    für Benutzer mit Rechten an ``Lieferantenrabatt``."""
+
+    model = Lieferantenrabatt
+    extra = 0
+    fields = ['rabattgruppe', 'rabatt']
+    formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
+
+
 class AnsprechpartnerInline(unfold_admin.TabularInline):
     """Ansprechpartner des Kunden als Übersicht.
 
@@ -264,6 +276,7 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
     resource_classes = [KontaktResource]
     import_form_class = ImportForm
     export_form_class = SelectableFieldsExportForm
+    form = KontaktForm
     formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
 
     inlines = [AdresseInline, KundenkontaktInline, AnsprechpartnerInline]
@@ -311,6 +324,21 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
         }),
     ]
     autocomplete_fields = ['rechnungsempfaenger']
+
+    def get_inlines(self, request, obj):
+        inlines = super().get_inlines(request, obj)
+        if obj is not None and obj.ist_lieferant:
+            return [*inlines, LieferantenrabattInline]
+        return inlines
+
+    def get_fieldsets(self, request, obj=None):
+        """Mit „Preisliste“ an Lieferanten, sofern ein Format installiert
+        oder gewählt ist."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or not obj.ist_lieferant or not (
+                obj.preislistenformat or erweiterungen.preislistenformate()):
+            return fieldsets
+        return [*fieldsets, ('Preisliste', {'fields': ['preislistenformat']})]
 
     @unfold_action(
         description='Akte',
@@ -984,7 +1012,8 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
 
     @admin.display(description='Einheit', ordering='einheit')
     def einheit_text(self, position):
-        return position.einheit_anzeige
+        """Mit geschütztem Leerzeichen, damit „100 Stk“ nicht umbricht."""
+        return position.einheit_anzeige.replace(' ', '\xa0')
 
     @display(description='VK €', ordering='einzelpreis',
              formatting='price')
