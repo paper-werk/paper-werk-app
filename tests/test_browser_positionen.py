@@ -729,6 +729,10 @@ class TestWerteInDerMaske:
         expect(zeile.locator('td.field-steuersatz')).to_have_text('19 %')
         expect(page.locator('tr.form-row').first.locator(
             'td.field-menge')).to_have_text('40')
+        # Regression: zeilensumme.js ersetzte den Betrag des Servers durch
+        # "-", weil die Leseansicht keine Felder hat.
+        expect(zeile.locator('td.field-zeilensumme')).to_have_text(
+            '1.450,00 EUR')
 
 
 @pytest.mark.django_db(transaction=True)
