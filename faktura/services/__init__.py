@@ -121,6 +121,7 @@ from .festschreiben import (
 from .kalkulation import (
     ZUSCHLAGSFELDER,
     Kalkulationswerte,
+    Sollwerte,
     Zeilenwerte,
     aufschlag_vorgabe,
     kalkulation_berechnen,
@@ -130,6 +131,7 @@ from .kalkulation import (
     kalkulationspreis_uebernehmen,
     kalkulationswerte,
     neue_kalkulation,
+    sollwerte,
     vorlage_anlegen,
     vorlage_uebernehmen,
     zeile_aus_katalog,
@@ -285,5 +287,6 @@ __all__ = [
     'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',
     'kalkulationsabweichung', 'kalkulationsmenge',
     'kalkulationspreis_uebernehmen', 'kalkulationswerte', 'neue_kalkulation',
+    'Sollwerte', 'sollwerte',
     'vorlage_anlegen', 'vorlage_uebernehmen', 'zeile_aus_katalog',
 ]

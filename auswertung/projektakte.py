@@ -90,7 +90,8 @@ def akte(request, pk):
             f'?projekt__id__exact={pk}'),
         # Zuordnung der Leistung, dieselbe Tabelle wie in Auftrags- und
         # Rechnungsakte, hier mit der Zeile "noch nicht zugeordnet".
-        'zuordnung': zuordnung.fuer_projekt(projekt),
+        'zuordnung': zuordnung.fuer_projekt(
+            projekt, mit_plan=request.user.has_perm(zuordnung.RECHT_PLAN)),
         'zuordnung_titel': 'Leistungen',
         'ohne_titel': 'Noch nicht zugeordnet',
         # Jede Zahl verlinkt auf die zugrunde liegenden Belege.

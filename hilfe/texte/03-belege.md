@@ -217,6 +217,9 @@ Zeilen und Zuschläge einer
 Aus dem Angebot geht die Kalkulation in den Auftrag mit, beim Duplizieren in
 die Kopie. An festgeschriebenen Belegen ist sie nur zu lesen.
 
+Die [Auftragsakte](#auftragsakte) stellt die Stunden und den Einkauf aus der
+Kalkulation dem gegenüber, was erfasst und eingekauft ist.
+
 ### Nummern der Positionen
 
 Neue Zeilen bekommen ihre Nummer vorgeschlagen: hinter 10, 20, 30 folgt 40;
