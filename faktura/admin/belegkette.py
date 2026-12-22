@@ -360,10 +360,36 @@ class BelegketteMixin:
         return self._umwandeln_als_detailaktion(
             request, object_id, BelegTyp.RECHNUNG, 'Rechnung')
 
+    @unfold_action(
+        description='Lieferschein erzeugen',
+        icon='local_shipping',
+        permissions=['lieferbar'],
+        url_path='in-lieferschein',
+        dialog={
+            'title': 'Lieferschein aus diesem Beleg erzeugen?',
+            'description': 'Positionen werden ohne Preise kopiert',
+            'form_submit_text': 'Lieferschein erzeugen',
+        }, # type: ignore
+    )
+    def detail_in_lieferschein(self, request, form, object_id):
+        """Umwandlung in einen Lieferschein; sichtbar, wo sie in
+        ``actions_detail`` steht."""
+        return self._umwandeln_als_detailaktion(
+            request, object_id, BelegTyp.LIEFERSCHEIN, 'Lieferschein')
+
+    def has_lieferbar_permission(self, request, object_id=None):
+        """Wie ``has_nachgelagert_permission``, nicht am Abschlag
+        (``services.umwandelbar``)."""
+        if not self.has_nachgelagert_permission(request, object_id):
+            return False
+        beleg = self._beleg_oder_none(object_id)
+        return beleg is None or services.umwandelbar(
+            beleg, BelegTyp.LIEFERSCHEIN)
+
     @admin.action(description='Rechnung daraus erzeugen',
                   permissions=['nachgelagert'])
     def action_in_rechnung(self, request, queryset):
-        """Für Angebot, Auftrag und Lieferschein; sichtbar, wo sie in
+        """Für Angebot und Auftrag; sichtbar, wo sie in
         ``actions`` steht."""
         self._umwandeln(request, queryset, BelegTyp.RECHNUNG, 'Rechnung')
 

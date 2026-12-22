@@ -319,7 +319,7 @@ Aus einem festgeschriebenen Beleg entsteht der nächste:
 | Angebot | Rechnung erzeugen | Rechnung, ohne Auftrag dazwischen |
 | Auftrag | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
 | Auftrag | Rechnung erzeugen | Rechnung |
-| Lieferschein | Rechnung erzeugen | Rechnung |
+| Rechnung, Schlussrechnung, Teilschlussrechnung | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
 | Abnahme | Rechnung erzeugen (vorn) | Schluss- oder Teilschlussrechnung |
 
 Der neue Beleg ist ein Entwurf und öffnet sich gleich. Er übernimmt

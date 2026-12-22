@@ -45,6 +45,12 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   ersetzt wird nur auf Klick (`services.anschrift_uebernehmen`), weil ein
   automatischer Austausch am Beleg nicht erkennbar wäre. Verworfen: Auswahl
   der Anschrift in der Belegmaske, um die Maske nicht zu erweitern.
+- **Der Lieferschein hat keine Preise**, auch nicht in der Datenbank:
+  `einzelpreis` und `steuersatz` sind an seinen Positionen leer
+  (`Belegposition.ohne_preis_nach_belegart`). Verworfen: 0,00 und 0 %
+  speichern, weil 0,00 ein Preis ist und in Folgebelege kopiert würde. Er
+  entsteht aus Angebot, Auftrag oder Rechnung; eine Rechnung entsteht nicht
+  aus ihm, sondern aus dem Auftrag (`services.UMWANDLUNGEN`).
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).

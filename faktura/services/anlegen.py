@@ -82,9 +82,28 @@ VERWENDUNG_JE_BELEGART = {
     BelegTyp.LIEFERSCHEIN: Adressverwendung.LIEFERUNG,
 }
 
+#: Erlaubte Umwandlungen je Belegart. Aus einem Lieferschein entsteht keine
+#: Rechnung, weil er keine Preise hat; sie kommt aus dem Auftrag.
+UMWANDLUNGEN = {
+    BelegTyp.ANGEBOT: (BelegTyp.AUFTRAG, BelegTyp.LIEFERSCHEIN,
+                       BelegTyp.RECHNUNG),
+    BelegTyp.AUFTRAG: (BelegTyp.LIEFERSCHEIN, BelegTyp.RECHNUNG),
+    BelegTyp.RECHNUNG: (BelegTyp.LIEFERSCHEIN,),
+}
+
 #: Belegarten, die durch Umwandeln entstehen.
-ZIELE_DER_UMWANDLUNG = (BelegTyp.AUFTRAG, BelegTyp.LIEFERSCHEIN,
-                        BelegTyp.RECHNUNG)
+ZIELE_DER_UMWANDLUNG = tuple(dict.fromkeys(
+    ziel for ziele in UMWANDLUNGEN.values() for ziel in ziele))
+
+
+def umwandelbar(beleg: Beleg, neuer_typ: str) -> bool:
+    """Ob die Belegart in ``neuer_typ`` umgewandelt werden kann, ohne Prüfung
+    des Status. Ein Abschlag nicht, weil er eine Anzahlung ist und keine
+    Lieferung abrechnet."""
+    if (beleg.typ == BelegTyp.RECHNUNG
+            and beleg.rechnungsart not in Rechnungsart.endgueltige()):
+        return False
+    return neuer_typ in UMWANDLUNGEN.get(beleg.typ, ())
 
 
 def verwendung_fuer(typ: str) -> str:
@@ -195,8 +214,9 @@ def empfaenger_abweichungen(beleg: Beleg) -> list[str]:
 
 
 def position_hinzufuegen(
-    *, beleg: Beleg, bezeichnung: str, menge: Decimal, einzelpreis: Decimal,
-    steuersatz: str, einheit: str = einheit_tabelle.VORGABE,
+    *, beleg: Beleg, bezeichnung: str, menge: Decimal,
+    einzelpreis: Decimal | None = None, steuersatz: str = '',
+    einheit: str = einheit_tabelle.VORGABE,
     position: str | int | None = None,
     langtext: str = '', auftragsposition=None,
     ist_abzug: bool = False, leistung_von=None, leistung_bis=None,
@@ -208,6 +228,9 @@ def position_hinzufuegen(
     """Fügt eine Position an. Ohne Nummer bei ganzen Zahlen die höchste plus
     10, damit Positionen dazwischen passen; sonst die nächste nach
     ``positionsnummer.naechste_nummern``.
+
+    ``einzelpreis`` und ``steuersatz`` sind an Wertbelegen Pflicht, sonst
+    ``PreisFehlt``; an Belegarten ohne Preise werden sie nicht gespeichert.
 
     ``optional`` nur an Angebot und Auftrag. Die Menge wird hier nicht
     validiert; im Formular verlangt ``Belegposition.clean`` mindestens
@@ -458,9 +481,14 @@ def anschrift_uebernehmen(*, beleg_id: int) -> AndereAnschrift:
 
 
 def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
-    """Wandelt um (Angebot, Auftrag, Rechnung): kopiert, ändert den Typ und
-    setzt den Vorgänger."""
+    """Wandelt um (``UMWANDLUNGEN``): kopiert, ändert den Typ und setzt den
+    Vorgänger."""
     original = Beleg.objects.get(pk=beleg_id)
+
+    if not umwandelbar(original, neuer_typ):
+        raise FalscherStatus(
+            f'Aus {original} entsteht kein Beleg der Art '
+            f'"{BelegTyp(neuer_typ).label}".')
 
     if original.status != BelegStatus.FESTGESCHRIEBEN:
         raise FalscherStatus(
@@ -468,9 +496,21 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
             f'den Status "{original.get_status_display()}".'
         )
 
-    return _beleg_kopieren(
+    kopie = _beleg_kopieren(
         original, typ=neuer_typ, vorgaenger=original, betreff=original.betreff
     )
+    if original.typ == BelegTyp.RECHNUNG:
+        # Lieferdatum ist das Leistungsdatum der Rechnung, bei einem Zeitraum
+        # dessen Ende. Kopf- und Fußtext sprechen von Rechnung und Zahlung.
+        kopie.leistungsdatum = (original.steuerliches_leistungsdatum
+                                or original.leistungsdatum_bis
+                                or original.leistungsdatum)
+        kopie.leistungsdatum_bis = None
+        kopie.steuerliches_leistungsdatum = None
+        kopie.kopftext = ''
+        kopie.fusstext = ''
+        kopie.save()
+    return kopie
 
 
 @dataclass(frozen=True)
@@ -574,11 +614,20 @@ def _beleg_kopieren(
     **Optionale Positionen** nur in Belegarten mit optionalen Positionen
     (Angebot, Auftrag). Rechnung und Lieferschein enthalten nur Erbrachtes;
     eine abgerufene Option wird wie jede Leistung abgerechnet.
+
+    **Belegarten ohne Preise** erhalten keine Zuschläge, Abzugs- und
+    Restzeilen, weil diese nur einen Betrag enthalten, und an den übrigen
+    Positionen weder Preis noch Steuersatz
+    (``Belegposition.ohne_preis_nach_belegart``).
     """
     if positionen is None:
         positionen = original.positionen.all()
     if typ not in BelegTyp.mit_optionen():
         positionen = [p for p in positionen if not p.optional]
+    if typ not in BelegTyp.wertbelege():
+        positionen = [p for p in positionen
+                      if p.zeilenart != Zeilenart.ZUSCHLAG
+                      and not p.ist_abzug and not p.ist_abschlagsrest]
     if typ == BelegTyp.RECHNUNG and rechnungsart is None:
         rechnungsart = Rechnungsart.NORMAL
 
@@ -619,7 +668,7 @@ def _beleg_kopieren(
             einbehalt_text=original.einbehalt_text)
         kopie.refresh_from_db()
 
-    Belegposition.objects.bulk_create([
+    kopien = [
         Belegposition(
             beleg=kopie,
             position=p.position,
@@ -632,7 +681,8 @@ def _beleg_kopieren(
             einheit=p.einheit,
             # Beim Storno negativ, weil die Stornorechnung die Rechnung
             # aufhebt.
-            einzelpreis=p.einzelpreis * vorzeichen,
+            einzelpreis=(None if p.einzelpreis is None
+                         else p.einzelpreis * vorzeichen),
             steuersatz=p.steuersatz,
             # Der Fremdschlüssel für die Zuordnung von Fremdleistungen zur
             # Auftragsposition.
@@ -660,7 +710,10 @@ def _beleg_kopieren(
             auftragsposition=p.auftragsposition if mit_auftragsbezug else None,
         )
         for p in positionen
-    ])
+    ]
+    for position in kopien:
+        position.ohne_preis_nach_belegart(typ)
+    Belegposition.objects.bulk_create(kopien)
     # In der Rechnung bezieht sich der Zuschlag auf ihre Positionen, ohne
     # die nicht übernommenen optionalen.
     zuschlaege_nachrechnen(kopie)

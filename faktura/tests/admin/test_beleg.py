@@ -339,20 +339,21 @@ class TestAktionenImAenderungsprotokoll:
 
 
 class TestAktionenStehenWoSieHingehoeren:
-    """Die Aktion "in Rechnung umwandeln" erscheint nur an Angebot, Auftrag
-    und Lieferschein.
+    """Die Aktion "in Rechnung umwandeln" erscheint nur an Angebot und
+    Auftrag.
 
     Die Methode liegt in der Basisklasse und wird von allen Belegarten
     geerbt; die Einschränkung beruht allein auf ``actions``.
     """
 
-    @pytest.mark.parametrize('modell', [Angebot, Auftrag, Lieferschein])
+    @pytest.mark.parametrize('modell', [Angebot, Auftrag])
     def test_wo_eine_rechnung_daraus_werden_kann(self, modell):
         assert 'action_in_rechnung' in admin.site._registry[modell].actions
 
-    @pytest.mark.parametrize('modell', [Rechnung, Stornorechnung, Mahnung])
+    @pytest.mark.parametrize('modell', [Lieferschein, Rechnung, Stornorechnung,
+                                        Mahnung])
     def test_und_wo_nicht(self, modell):
-        """Rechnung und Mahnung haben die geerbte Aktion nicht."""
+        """Die geerbte Aktion ist hier nicht eingetragen."""
         assert 'action_in_rechnung' not in (admin.site._registry[modell].actions or [])
 
 

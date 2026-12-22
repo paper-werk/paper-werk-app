@@ -74,6 +74,9 @@ def _summen(positionen) -> Belegsummen:
         # und in POSITIONSNETTO, an keiner weiteren Stelle.
         if position.optional:
             continue
+        # Belegarten ohne Preise (Lieferschein); ihre Summe ist 0.
+        if position.einzelpreis is None:
+            continue
         satz = position.steuersatz_dezimal
         betrag = positionssumme(menge=position.menge, einzelpreis=position.einzelpreis)
         netto_je_satz[satz] = netto_je_satz.get(satz, Decimal('0.00')) + betrag
@@ -135,7 +138,7 @@ def bruttosummen(belege) -> dict[int, Decimal]:
 
     Dieselbe Berechnung wie ``belegsummen``: Netto je (Beleg, Steuersatz)
     als ``POSITIONSNETTO`` gruppiert, die Steuer je Gruppe auf den Cent.
-    Belege ohne Positionen fehlen im Ergebnis; ihr Brutto ist 0.
+    Belege ohne Positionen oder ohne Preise fehlen im Ergebnis; ihr Brutto ist 0.
 
     Für Abfragen über viele Belege ("welche sind offen?"), weil bei zehn
     Jahren Daten allein das Instanziieren der Objekte über eine Sekunde
@@ -143,7 +146,7 @@ def bruttosummen(belege) -> dict[int, Decimal]:
     """
     gruppen = (
         Belegposition.objects
-        .filter(beleg__in=belege)
+        .filter(beleg__in=belege, einzelpreis__isnull=False)
         .values_list('beleg_id', 'steuersatz')
         .annotate(netto=Sum(POSITIONSNETTO))
     )

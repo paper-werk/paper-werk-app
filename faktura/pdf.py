@@ -128,7 +128,9 @@ def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
     # Titelsumme nach der letzten Zeile des Titels, Rechenweg unter dem
     # Zuschlag, als Attribut der Zeile, damit das Template eine Schleife
     # hat (R-180, R-181).
-    nach = services.titelsummen(positionen)
+    # Belegarten ohne Preise (Lieferschein) haben keine Titelsummen.
+    mit_betrag = positionen if beleg.ist_wertbeleg else []
+    nach = services.titelsummen(mit_betrag)
     for i, position in enumerate(positionen):
         position.titelabschluesse = nach.get(i, [])
         if position.zeilenart == Zeilenart.ZUSCHLAG:
@@ -146,7 +148,7 @@ def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
         # Titelsummen der obersten Ebene (R-198); angezeigt nur im Angebot,
         # für alle berechnet, damit eine Installation sie per Override
         # auch in anderen Belegarten zeigen kann (docs/anpassung.md).
-        'zusammenstellung': services.zusammenstellung(positionen),
+        'zusammenstellung': services.zusammenstellung(mit_betrag),
         # Umlage nach Steuer und Einbehalt unter dem Brutto (R-189 bis
         # R-191).
         'abzuege_nach_steuer': services.abzuege_nach_steuer(beleg),

@@ -180,6 +180,7 @@ class RechnungAdmin(BelegAdmin):
             weitere('detail_zahlung',
                     *erweiterungen.belegaktionen(self.typ),
                     'detail_erneut_versenden', 'detail_mahnen',
+                    'detail_in_lieferschein',
                     'detail_nachlass', 'detail_erechnung_neu',
                     'detail_korrigieren', 'detail_duplizieren',
                     'detail_anschrift'),

@@ -1081,13 +1081,19 @@ class Belegposition(ErhoehtElternversion):
                    'Erfassungsart in faktura_einheit. Leer bei Titel, Text '
                    'und Zuschlag.',
     )
-    einzelpreis = models.DecimalField('Einzelpreis netto', max_digits=12, decimal_places=2)
+    #: Leer an Belegarten ohne Preise (``ohne_preis_nach_belegart``), sonst
+    #: Pflicht. Leer statt 0, weil 0,00 ein Preis ist.
+    einzelpreis = models.DecimalField(
+        'Einzelpreis netto', max_digits=12, decimal_places=2,
+        null=True, blank=True)
     #: Wertkopie aus der Tabelle ``Steuersatz`` (``models/steuersatz.py``).
     #: Ohne ``choices``, weil Djangos System-Check Callable-``choices`` beim
     #: Start auswertet, vor jeder Migration. Die Auswahl setzt das Formular
-    #: (``forms.steuersatz_auswahl_eingrenzen``).
+    #: (``forms.steuersatz_auswahl_eingrenzen``). Leer nur zusammen mit dem
+    #: Einzelpreis.
     steuersatz = models.CharField(
         'Steuersatz', max_length=5, default=steuersatz_tabelle.vorgabe,
+        blank=True,
     )
     #: Zeitraum der Position (BT-134/135), bei der Übernahme aus den Tagen
     #: der erfassten Tätigkeiten vorbelegt, änderbar. Nur bei Rechnungen in
@@ -1208,6 +1214,14 @@ class Belegposition(ErhoehtElternversion):
             models.UniqueConstraint(
                 fields=['beleg', 'position'], name='eindeutige_position_je_beleg'
             ),
+            models.CheckConstraint(
+                condition=(models.Q(einzelpreis__isnull=True, steuersatz='')
+                           | (models.Q(einzelpreis__isnull=False)
+                              & ~models.Q(steuersatz=''))),
+                name='position_preis_mit_steuersatz',
+                violation_error_message='Einzelpreis und Steuersatz sind '
+                                        'beide anzugeben.',
+            ),
         ]
 
     #: ``auftragsposition_id`` beim Laden aus der Datenbank (``from_db``),
@@ -1224,9 +1238,22 @@ class Belegposition(ErhoehtElternversion):
     def __str__(self) -> str:
         return f'{self.position}. {self.bezeichnung}'
 
+    def ohne_preis_nach_belegart(self, typ: str) -> None:
+        """Leert Preis und Steuersatz an Belegarten ohne Preise
+        (``BelegTyp.wertbelege``) und verlangt beide an allen übrigen.
+
+        Einzige Stelle dieser Regel; ``save()`` wendet sie an, bei
+        ``bulk_create`` der Aufrufer.
+        """
+        if typ not in BelegTyp.wertbelege():
+            self.einzelpreis = None
+            self.steuersatz = ''
+        elif self.einzelpreis is None or not self.steuersatz:
+            raise PreisFehlt(
+                f'Position {self} braucht Einzelpreis und Steuersatz.')
+
     def save(self, *args, **kwargs):
-        if self.beleg_id:
-            self._pruefe_aenderbarkeit()
+        typ = self._pruefe_aenderbarkeit() if self.beleg_id else None
         if self.zeilenart in Zeilenart.ohne_betrag():
             # Ohne Menge und Preis, damit die Zeile ohne Sonderfall aus jeder
             # Summe fällt.
@@ -1243,6 +1270,8 @@ class Belegposition(ErhoehtElternversion):
         else:
             self.zuschlag_prozent = None
             self.zuschlag_auf = ''
+        if typ is not None:
+            self.ohne_preis_nach_belegart(typ)
         self.zuschlag_auf = (self.zuschlag_auf or '').strip()
         self.position = str(self.position).strip()
         self.sortierung = sortierschluessel(self.position)
@@ -1354,8 +1383,9 @@ class Belegposition(ErhoehtElternversion):
     def steuersatz_dezimal(self) -> Decimal:
         return Decimal(self.steuersatz)
 
-    def _pruefe_aenderbarkeit(self):
-        """Liest den Belegstatus aus der Datenbank.
+    def _pruefe_aenderbarkeit(self) -> str | None:
+        """Liest den Belegstatus aus der Datenbank; Rückgabe ist die
+        Belegart, ``None`` ohne gespeicherten Beleg.
 
         ``self.beleg`` genügt nicht, weil ``beleg.positionen.all()`` die
         Elterninstanz aus dem Speicher setzt, deren Status nach einem
@@ -1366,8 +1396,10 @@ class Belegposition(ErhoehtElternversion):
             .values('status', 'typ')
             .first()
         )
-        if zustand is None or zustand['status'] == BelegStatus.ENTWURF:
-            return
+        if zustand is None:
+            return None
+        if zustand['status'] == BelegStatus.ENTWURF:
+            return zustand['typ']
 
         ausweg = (
             ' Für eine Änderung den Beleg wieder öffnen.'
@@ -1377,6 +1409,10 @@ class Belegposition(ErhoehtElternversion):
             f'Beleg {self.beleg_id} ist festgeschrieben; '
             f'Positionen sind gesperrt.{ausweg}'
         )
+
+
+class PreisFehlt(FachlicherFehler):
+    """Position eines Wertbelegs ohne Einzelpreis oder Steuersatz."""
 
 
 class BelegNichtAenderbar(FachlicherFehler):

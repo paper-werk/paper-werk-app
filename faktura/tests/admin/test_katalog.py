@@ -168,7 +168,7 @@ class TestLeistungskatalog:
         self, buero, kunde, katalog
     ):
         """Der Lieferschein speichert auch bei Katalogauswahl keinen Preis,
-        weil die Nullpreis-Regel nach der Übernahme greift."""
+        weil ``Belegposition.save()`` ihn nach der Übernahme leert."""
         buero.post(
             reverse('admin:faktura_lieferschein_add'),
             {
@@ -190,8 +190,8 @@ class TestLeistungskatalog:
         beleg = Beleg.objects.filter(typ=BelegTyp.LIEFERSCHEIN).latest('pk')
         position = beleg.positionen.get()
         assert position.bezeichnung == 'Beratungsstunde'
-        assert position.einzelpreis == Decimal('0.00')
-        assert position.steuersatz == '0.00'
+        assert position.einzelpreis is None
+        assert position.steuersatz == ''
 
     def test_katalogdienst_liefert_den_preis_als_zeichenkette(
         self, buero, katalog

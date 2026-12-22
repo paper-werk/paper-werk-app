@@ -468,28 +468,11 @@ class SchlusspositionInline(BelegpositionInline):
 
 
 class LieferpositionInline(BelegpositionInline):
-    """Positionen ohne Preis, gespeichert mit Preis null und 0 %."""
+    """Positionen ohne Preis und Steuersatz; ``Belegposition.save()`` leert
+    beide, auch nach einer Übernahme aus dem Katalog."""
 
     fields = ['katalog', 'position', 'bezeichnung', 'menge', 'einheit']
     zweite_zeile_felder = []
-
-    def get_formset(self, request, obj=None, **kwargs):
-        formset = super().get_formset(request, obj, **kwargs)
-        grundform = formset.form
-
-        class MitNullpreis(grundform):  # type: ignore[misc]
-            def clean(self):
-                super().clean()
-                self.cleaned_data['einzelpreis'] = Decimal('0.00')
-                self.cleaned_data['steuersatz'] = STEUERFREI
-                # Auch an der Instanz, weil construct_instance() nur Felder des
-                # Formulars übernimmt und Preis und Steuersatz fehlen.
-                self.instance.einzelpreis = Decimal('0.00')
-                self.instance.steuersatz = STEUERFREI
-                return self.cleaned_data
-
-        formset.form = MitNullpreis
-        return formset
 
 
 class MahnpositionInline(BelegpositionInline):
@@ -519,7 +502,8 @@ class MahnpositionInline(BelegpositionInline):
         class AlsForderung(grundform):  # type: ignore[misc]
             def clean(self):
                 super().clean()
-                # Auch an der Instanz, siehe ``LieferpositionInline``.
+                # Auch an der Instanz, weil construct_instance() nur Felder des
+                # Formulars übernimmt.
                 self.instance.menge = Decimal('1')
                 self.instance.einheit = ''
                 self.instance.steuersatz = STEUERFREI
