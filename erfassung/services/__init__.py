@@ -13,6 +13,7 @@ Importiert wird über ``erfassung.services``.
 
 from ..models import Erfassungszeile
 from .abrechnen import (
+    GRUND_AUFWAND,
     GRUND_EINHEIT_ABWEICHEND,
     GRUND_NICHT_ABRECHENBAR,
     GRUND_OHNE_AUFTRAGSPOSITION,
@@ -103,7 +104,7 @@ from .zuordnung import (
 )
 
 __all__ = [
-    'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',
+    'GRUND_AUFWAND', 'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',
     'GRUND_OHNE_AUFTRAGSPOSITION', 'GRUND_OHNE_UMFANG', 'GRUND_OHNE_WERT',
     'GRUND_SCHON_ABGERECHNET', 'NOCH_NICHT_ABGERECHNET', 'VIERTELSTUNDE',
     'Abrechnungsposition', 'Altersklasse', 'Auftragsgruppe', 'Ausschluss',

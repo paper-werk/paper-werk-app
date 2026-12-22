@@ -85,9 +85,10 @@ vergleicht beide.
 | R-033 | Erfasste Zeit einer Auswahl | Summe der Minuten, **ohne Aufrundung** | `services.zeitsumme` | `+` |
 | R-034 | Zeit des Nachweises | Summe der Minuten der Auswahl | `services.zeitaufstellung` | `+` |
 | R-035 | Nicht berechnete Zeit | Summe der Minuten der nicht abrechenbaren Zeilen, **getrennt ausgewiesen, nicht abgezogen** | `services.zeitaufstellung` | `+` |
+| R-213 | Zeit im Preis | Summe der Minuten abrechenbarer Zeilen auf Positionen, die nicht in Stunden abgerechnet werden; Teil von R-034, **getrennt ausgewiesen**. Im Nachweis zur Rechnung entfällt diese Zeit | `services.zeitaufstellung` | `+` |
 | R-036 | Mengen des Nachweises | Je Einheit getrennt summiert: km und Stück werden nie verschmolzen | `services.zeitaufstellung` | `+` |
 | R-037 | Aufgerundete Stunden | Minuten **aufgerundet auf die Viertelstunde**, ganzzahlig gerechnet | `services.aufgerundete_stunden` | `+` |
-| R-038 | Menge je Rechnungsposition | Bei Zeit: R-037 auf die **Summe der Gruppe**, nicht je Zeile. Sonst: Summe der Mengen. Mit `entwuerfe_zaehlen` gilt eine Zeile auf einem Rechnungsentwurf als offen | `services.abrechnungsvorschau` | `+` |
+| R-038 | Menge je Rechnungsposition | Bei Zeit: R-037 auf die **Summe der Gruppe**, nicht je Zeile. Sonst: Summe der Mengen; Zeit auf diesen Positionen ist Aufwand und geht nicht ein. Mit `entwuerfe_zaehlen` gilt eine Zeile auf einem Rechnungsentwurf als offen | `services.abrechnungsvorschau` | `+` |
 | R-039 | Summe einer Abrechnungsposition | Menge mal Einzelpreis aus dem Katalog, über R-001 | `Abrechnungsposition.summe` | `+` |
 | R-040 | Summe einer Fremdposition | Menge mal Einzelpreis, über R-001. Einzelpreis: der der Auftragsposition, wenn eine gewählt ist und die Einheit passt (gleicher UN/ECE-Code); sonst der Einkaufspreis auf Cent. Trifft das den Einkauf (R-041) nicht auf den Cent, wird die Gruppe **eine Pauschale über R-041** | `services._fremdpositionen`, `Fremdposition.summe` | `+` |
 | R-041 | Einkauf einer Fremdposition | Summe der Zeilenbeträge (R-156) ihrer Zeilen | `Fremdposition.einkauf` | `+` |
@@ -106,7 +107,7 @@ vergleicht beide.
 | --- | --- | --- | --- | --- |
 | R-050 | Offene Leistung je Projekt | Über dieselbe Vorschau wie die Rechnung (R-038/R-043), mit `entwuerfe_zaehlen`: **nicht** als SQL-Summe, sonst wiche sie von der Abrechnung ab | `services.offene_leistung_je_projekt` | `+` |
 | R-051 | Offene Leistung gesamt | Summe über alle Projekte | `services.offene_leistung_gesamt` | `+` |
-| R-052 | Personalkosten je Projekt | Je Zeile: Dauer mal dem Kostensatz, **der an ihrem Tag galt**. Echte Zeit, nicht aufgerundet. Nicht abrechenbare Zeit zählt mit. Gerundet erst am Schluss je Projekt | `services.personalkosten_je_projekt` | `+` |
+| R-052 | Personalkosten je Projekt | Je Zeile: Dauer mal dem Kostensatz, **der an ihrem Tag galt**. Echte Zeit, nicht aufgerundet. Nicht abrechenbare Zeit und Aufwand zählen mit. Gerundet erst am Schluss je Projekt | `services.personalkosten_je_projekt` | `+` |
 | R-053 | Personen ohne Kostensatz | Wer gebucht hat, ohne dass ein Satz hinterlegt ist: der Vorbehalt über allen Ergebnissen | `services.personalkosten_je_projekt` | `+` |
 | R-054 | Unbewertete Minuten | Die Zeit, die deshalb fehlt | `services.personalkosten_je_projekt` | `+` |
 | R-055 | Fremdkosten je Projekt | Summe der Zeilenbeträge (R-156); **alle** Positionen, auch nicht weiterberechenbare | `services.fremdkosten_je_projekt` | `+` |
@@ -117,10 +118,10 @@ vergleicht beide.
 | R-060 | Erfasste Zeit je Monat | Minuten je Monat nach Erfassungsdatum; fehlende Monate mit null | `services.aufwand_je_monat` | `+` |
 | R-061 | Stunden für das Diagramm | Minuten durch 60 als Fließkommazahl, zwei Stellen | `Monatsstunden.stunden` | `+` |
 | R-062 | Aufwand je Person | Minuten und Zeilenzahl je Person, wahlweise auf einen Auftrag eingeengt | `services.aufwand_je_person` | `+` |
-| R-063 | Aufwand je Leistung | Minuten bei Zeitleistungen, Menge bei allem anderen | `services.aufwand_je_leistung` | `+` |
-| R-064 | Auslastung: drei Töpfe | Abgerechnet, offen, nicht abrechenbar: in **einer** Abfrage, damit die Summe der Töpfe die Gesamtzeit ergibt. "Abgerechnet" ist `NOCH_NICHT_ABGERECHNET`, negiert | `services.auslastung_je_person` | `+` |
-| R-065 | Erfasste Zeit einer Person | Summe der drei Töpfe | `Auslastung.minuten_gesamt` | `+` |
-| R-066 | Verkaufbare Zeit | Abgerechnet plus offen | `Auslastung.minuten_verkaufbar` | `~` |
+| R-063 | Aufwand je Leistung | Minuten; dazu die Menge, außer bei Zeitleistungen | `services.aufwand_je_leistung` | `+` |
+| R-064 | Auslastung: vier Töpfe | Abgerechnet, offen, auf Pauschalen und Mengen, nicht abrechenbar: in **einer** Abfrage, damit die Summe der Töpfe die Gesamtzeit ergibt. Abgerechnet und offen ist nur Zeit auf Positionen in Stunden. "Abgerechnet" ist `NOCH_NICHT_ABGERECHNET`, negiert | `services.auslastung_je_person` | `+` |
+| R-065 | Erfasste Zeit einer Person | Summe der vier Töpfe | `Auslastung.minuten_gesamt` | `+` |
+| R-066 | Verkaufbare Zeit | Alle Töpfe außer „nicht abrechenbar“ | `Auslastung.minuten_verkaufbar` | `+` |
 | R-067 | Produktive Quote | Verkaufbare durch gesamte Zeit in Prozent; **unbestimmt** ohne erfasste Zeit | `Auslastung.quote` | `+` |
 | R-068 | Offene Leistung nach Alter | Je Projekt der belastbare Gesamtbetrag (R-050), **anteilig** auf die Altersfächer verteilt nach den ungerundeten Zeilenwerten; das letzte Fach bekommt den Rest, damit die Summe exakt aufgeht | `services.offene_leistung_nach_alter` | `+` |
 | R-069 | Fachzuordnung | In welches Altersfach eine Zeile nach ihrem Alter in Tagen fällt | `services._fachnummer` | `~` |
@@ -300,7 +301,7 @@ in Projekt-, Auftrags- und Rechnungsakte.
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
-| R-158 | Erfasster Umfang je Auftragsposition und Zustand | Minuten der Zeitzeilen; Mengenzeilen je Einheit, **Mengen in HUR als Minuten** (sonst stünde eine Mengenzeile mit 0:00 da). Getrennt nach offen / auf Entwurf / abgerechnet / nicht abrechenbar; "ohne Auftragsposition" als eigene Zeile (nicht im Auftrag) | `zuordnung.Umfang`, `zuordnung._zeiten_eintragen` | `+` |
+| R-158 | Erfasster Umfang je Auftragsposition und Zustand | Minuten und Mengen je Einheit, **Mengen in HUR als Minuten** (sonst stünde eine Mengenzeile mit 0:00 da). Getrennt nach offen / auf Entwurf / abgerechnet / Aufwand / nicht abrechenbar; Aufwand ist die Zeit auf Positionen, die nicht in Stunden abgerechnet werden; "ohne Auftragsposition" als eigene Zeile (nicht im Auftrag) | `zuordnung.Umfang`, `zuordnung._zeiten_eintragen` | `+` |
 | R-159 | Zeiten je Person | Dieselben Minuten je Person, die längste zuerst; über alle Zeilen für die Rechnungsakte | `Zuordnungszeile.personen`, `Zuordnung.personen` | `+` |
 | R-160 | Fremdleistung je Auftragsposition und Zustand | Summe der Zeilenbeträge (R-156) je Zustand | `zuordnung._fremd_eintragen` | `+` |
 | R-161 | Noch offen je Auftragsposition | Offene Stunden über die Vorschau (R-050, Entwürfe zählen als offen) plus offene Fremdleistung im Einkauf | `Zuordnungszeile.offen_gesamt` | `+` |

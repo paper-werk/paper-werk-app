@@ -55,29 +55,3 @@
 #id_menge {
     max-width: 9rem;
 }
-
-/* Hinweis zur Pauschale unter Von und Bis, klein wie ein Hilfetext, ohne
- * Trennlinie. Als Readonly-Feld in eigener Zeile, damit Unfold ihn je
- * Leistungsart ein- und ausblendet (FormularMixin.hinweis_pauschale).
- * Readonly-Felder erhalten keine Klasse "field-<name>", daher eine eigene
- * am Text. */
-.field-line:has(.pw-hinweis) {
-    min-height: 0;
-    padding-top: 0;
-}
-
-.field-line:has(.pw-hinweis) > :first-child {
-    height: auto;
-}
-
-.pw-hinweis {
-    font-size: 0.75rem;
-    line-height: 1.625;
-}
-
-/* Die Linie hängt an der Zeile (siehe oben), auf schmalen Bildschirmen an
- * den Feldern; beide entfallen, solange der Hinweis darunter steht. */
-.form-row:has(> .field-von):has(+ .form-row > .field-line:not([style*="none"]) .pw-hinweis),
-.form-row:has(> .field-von):has(+ .form-row > .field-line:not([style*="none"]) .pw-hinweis) > .field-line {
-    border-bottom-color: transparent;
-}

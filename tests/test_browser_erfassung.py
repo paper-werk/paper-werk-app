@@ -181,8 +181,7 @@ class TestAuftragspositionDerFremdleistung:
 @pytest.mark.django_db(transaction=True)
 class TestErfassungsmaske:
     """Erfassungsmaske: Von und Bis teilen die Breite eines Felds, "Bis"
-    endet bündig mit den anderen, der Hinweis zur Pauschale steht klein
-    darunter."""
+    endet bündig mit den anderen."""
 
     def test_von_bis_auf_der_breite_eines_feldes(self, live_server, page,
                                                  chefin):
@@ -199,14 +198,11 @@ class TestErfassungsmaske:
         datum = kasten('#id_datum')
         von = kasten('#id_von')
         bis = kasten('#id_bis')
-        hinweis = kasten('.pw-hinweis')
         rechts = datum['x'] + datum['width']
         assert abs(von['x'] - datum['x']) <= 1
         assert abs(von['y'] - bis['y']) <= 1
         assert abs(bis['x'] + bis['width'] - rechts) <= 1
         assert von['x'] + von['width'] < bis['x']
-        assert hinweis['y'] > von['y'] + von['height']
-        assert abs(hinweis['x'] - datum['x']) <= 1
 
     def test_das_uhrzeitfeld_des_browsers(self, live_server, page, chefin):
         """Eingegebene Uhrzeit wird als HH:MM gesendet."""
@@ -257,10 +253,10 @@ class TestAuswahlMitSuche:
         expect(treffer.filter(has_text='Labor Nord')).to_have_count(0)
         treffer.filter(has_text='Labor Süd').click()
 
-        # Alpine hat das native change erhalten: Position ohne Art gilt als
-        # Menge, die Katalogleistung entfällt.
+        # Alpine hat das native change erhalten: Zeit und Menge erscheinen,
+        # die Katalogleistung entfällt.
         expect(page.locator('#id_menge')).to_be_visible()
-        expect(page.locator('#id_von')).to_be_hidden()
+        expect(page.locator('#id_von')).to_be_visible()
         expect(page.locator('.field-leistung')).to_be_hidden()
 
     def test_schnell_getippte_zeichen_gehen_nicht_verloren(

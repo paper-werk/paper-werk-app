@@ -80,5 +80,7 @@ einem Block:
 
 Wer zusätzlich die Kostensätze sehen darf, findet unten die
 **Zeitaufteilung**: je Person, wie sich die erfasste Zeit auf
-„Abgerechnet“, „Erbracht, noch offen“ und „Nicht abrechenbar“ verteilt.
-Der Prozentwert ist der verkaufbare Anteil.
+„Abgerechnet“, „Erbracht, noch offen“, „Auf Pauschalen und Mengen“ und
+„Nicht abrechenbar“ verteilt. „Abgerechnet“ und „Erbracht, noch offen“
+zählen nur Zeit auf Positionen in Std. Der Prozentwert ist der verkaufbare
+Anteil, also alles außer „Nicht abrechenbar“.

@@ -300,10 +300,11 @@ immer über alle.
 - **Anzeige**: so steht die Einheit in Maske und PDF, etwa „Std“ oder „h“.
   Eine Änderung gilt für alle Positionen mit dieser Einheit. Bereits
   festgeschriebene PDFs bleiben unverändert.
-- **Erfassungsart**: bestimmt die Leistungserfassung auf Positionen mit
-  dieser Einheit. **Zeit**: Von und Bis, nur bei der Stunde. **Menge**: eine
-  Zahl. **Pauschale**: Menge 1, Von und Bis sind möglich. Sobald Positionen
-  die Einheit verwenden, ist die Erfassungsart fest.
+- **Erfassungsart**: bestimmt, was auf Positionen mit dieser Einheit
+  abgerechnet wird. **Zeit**: Von und Bis, nur bei der Stunde. **Menge** und
+  **Pauschale**: die Menge; Von und Bis lassen sich zusätzlich erfassen.
+  Pauschalen werden im Leistungsnachweis nicht zusammengezählt. Sobald
+  Positionen die Einheit verwenden, ist die Erfassungsart fest.
 - **Zur Auswahl**: Ohne Haken fehlt die Einheit in der Auswahl neuer
   Positionen. Bestehende Positionen behalten sie.
 

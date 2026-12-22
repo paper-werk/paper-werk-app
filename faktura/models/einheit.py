@@ -27,8 +27,9 @@ from django.db import models
 
 
 class Leistungsart(models.TextChoices):
-    """Erfassungsart einer Einheit; bestimmt die Erfassungsmaske: zwei
-    Uhrzeiten, eine Zahl oder Menge 1 mit möglichen Uhrzeiten."""
+    """Erfassungsart einer Einheit; bestimmt, was abgerechnet wird: die Zeit
+    oder die Menge. Eine Pauschale wird nach Menge abgerechnet, in Summen
+    über mehrere Leistungen aber nicht addiert."""
 
     ZEIT = 'zeit', 'Zeit (von/bis)'
     MENGE = 'menge', 'Menge'
@@ -171,9 +172,10 @@ class Einheit(models.Model):
     erfassungsart = models.CharField(
         'Erfassungsart', max_length=10, choices=Leistungsart,
         default=Leistungsart.MENGE,
-        help_text='Zeit: Erfassung mit Von und Bis. Menge: mit einer Zahl. '
-                  'Pauschale: Menge 1, Von und Bis möglich. Nicht änderbar, '
-                  'solange Positionen die Einheit verwenden.',
+        help_text='Zeit: abgerechnet werden Von und Bis. Menge und '
+                  'Pauschale: abgerechnet wird die Menge, Von und Bis sind '
+                  'Aufwand. Nicht änderbar, solange Positionen die Einheit '
+                  'verwenden.',
     )
     zur_auswahl = models.BooleanField(
         'Zur Auswahl', default=False,

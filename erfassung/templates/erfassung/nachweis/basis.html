@@ -88,7 +88,7 @@
           <td class="dauer">{% if zeile.ist_zeitleistung or not a.beleg %}{{ zeile.dauer_anzeige }}{% endif %}</td>
           <td class="umfang">{{ zeile.umfang }}</td>
           <td class="leistung">{{ zeile.leistungsbezeichnung }}</td>
-          <td class="bezeichnung">{{ zeile.beschreibung }}{% if not zeile.abrechenbar %}<span class="vermerk">ohne Berechnung</span>{% endif %}</td>
+          <td class="bezeichnung">{{ zeile.beschreibung }}{% if not zeile.abrechenbar %}<span class="vermerk">ohne Berechnung</span>{% elif zeile.zeit_ist_aufwand and not a.beleg %}<span class="vermerk">Zeit im Preis enthalten</span>{% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -103,6 +103,10 @@
     {% if a.hat_unberechnetes %}
       <tr class="ohne-berechnung">
         <th>davon ohne Berechnung</th><td>{{ a.summe_ohne_berechnung }}</td></tr>
+    {% endif %}
+    {% if a.minuten_im_preis %}
+      <tr>
+        <th>davon im Preis enthalten</th><td>{{ a.summe_im_preis }}</td></tr>
     {% endif %}
     {% for m in a.mengen %}
       <tr><th>{{ m.einheit }}</th><td>{{ m.menge|menge }}</td></tr>

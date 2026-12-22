@@ -860,11 +860,8 @@ class TestWeitererfassen:
 
 @pytest.mark.django_db
 class TestNurDiePassendenFelder:
-    """Die Maske zeigt nur die Felder der gewählten Leistungsart.
-
-    Eine Anfahrt hat kein "von", eine Pauschale keine Menge (Uhrzeiten nimmt
-    sie als Aufwand für das Controlling). Sonst lehnte erst ``clean()`` nach
-    dem Speichern eine falsche Angabe ab.
+    """Die Maske zeigt die Felder zur gewählten Position: Von und Bis immer,
+    die Menge nur, wenn nicht in Stunden abgerechnet wird.
     """
 
     def test_die_auswahlliste_sagt_die_art_gleich_mit(
@@ -885,12 +882,10 @@ class TestNurDiePassendenFelder:
         """
         seite = als_mitarbeiter.get(reverse(ANLEGEN)).content.decode()
 
-        beide = '(auftragsposition || leistung)'
-        zeit = (f'{beide} &amp;&amp; [&#x27;zeit&#x27;, &#x27;pauschale&#x27;]'
-                f'.includes(erfassungsart())')
-        assert seite.count(f'x-show="{zeit}"') == 2  # von und bis
-        assert (f'x-show="{beide} &amp;&amp; erfassungsart() == '
-                '&#x27;menge&#x27;"') in seite
+        beide = 'auftragsposition || leistung'
+        assert seite.count(f'x-show="{beide}"') == 2  # von und bis
+        assert (f'x-show="({beide}) &amp;&amp; erfassungsart() != '
+                '&#x27;zeit&#x27;"') in seite
 
     def test_erst_das_vorhaben_dann_die_position(self, als_mitarbeiter,
                                                  zeitleistung):

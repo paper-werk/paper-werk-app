@@ -303,7 +303,7 @@ class Katalogposition(models.Model):
             return
         if self.pk is None:
             return
-        erfasst = self.erfassung.filter(abrechenbar=True)
+        erfasst = self.erfassung.abzurechnen()
         # Auch bereits abgerechnete, weil ein Storno sie wieder öffnen kann.
         if preis is None and erfasst.exists():
             raise ValidationError({

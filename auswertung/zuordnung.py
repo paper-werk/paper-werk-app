@@ -9,11 +9,13 @@ Je Zeile eine Auftragsposition, dazu eine Zeile für Leistung ohne
 Auftragsposition; in der Projektakte zeigt sie, was noch nicht zugeordnet
 ist.
 
-Die Zustände einer Zeit oder Fremdleistung (``Stand``):
+Die Zustände einer Leistung oder Fremdleistung (``Stand``):
 
 * **offen:** auf keiner Rechnung,
 * **auf Entwurf:** auf einem Rechnungsentwurf, also reserviert,
 * **abgerechnet:** auf einer festgeschriebenen (oder stornierten) Rechnung,
+* **Aufwand:** Zeit auf einer Position, die nach Menge oder pauschal
+  abgerechnet wird (``Erfassungszeile.zeit_ist_aufwand``),
 * **nicht abrechenbar:** Kulanz, eigener Fehler; Kosten ohne Erlös.
 
 Mit ``mit_plan`` steht neben dem Erfassten der geplante Aufwand aus der
@@ -24,7 +26,7 @@ Euro laufen über ``abrechnungsvorschau``, damit sie mit der späteren
 Rechnung übereinstimmen (Viertelstunde je Gruppe, R-038).
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -50,16 +52,18 @@ NULL = Decimal('0.00')
 OFFEN = 'offen'
 ENTWURF = 'entwurf'
 ABGERECHNET = 'abgerechnet'
+AUFWAND = 'aufwand'
 NICHT_ABRECHENBAR = 'nicht_abrechenbar'
-ZUSTAENDE = (OFFEN, ENTWURF, ABGERECHNET, NICHT_ABRECHENBAR)
+ZUSTAENDE = (OFFEN, ENTWURF, ABGERECHNET, AUFWAND, NICHT_ABRECHENBAR)
 
 #: Geplante Stunden sind Teil der Kalkulation und nur mit ihr sichtbar.
 RECHT_PLAN = 'faktura.view_positionskalkulation'
 
 
 def _zustand(abrechenbar: bool, belegstatus: str | None) -> str:
-    """Einer der vier Zustände; "nicht abrechenbar" hat Vorrang, wie in
-    ``Erfassungszeile.zustand``."""
+    """Zustand dessen, was abgerechnet wird; "nicht abrechenbar" hat Vorrang,
+    wie in ``Erfassungszeile.zustand``. Aufwand ordnet ``_zeiten_eintragen``
+    zu."""
     if not abrechenbar:
         return NICHT_ABRECHENBAR
     if belegstatus is None:
@@ -89,10 +93,9 @@ class Umfang:
         """Umfang einer Gruppe von Erfassungszeilen gleicher Grundlage."""
         if art == Leistungsart.ZEIT:
             return cls(minuten=minuten or 0)
-        # Stunden auf einer Pauschale sind Aufwand ohne Menge
-        # (Erfassungszeile._pauschale_angleichen) und zählen als Zeit. Ohne
-        # beides stammt die Zeile aus Altdaten und zählt als eine Pauschale.
-        zeit = cls(minuten=minuten or 0) if art == Leistungsart.PAUSCHALE else cls()
+        # Eine Pauschale ohne Menge und ohne Zeit stammt aus Altdaten und
+        # zählt einmal.
+        zeit = cls(minuten=minuten or 0)
         if art == Leistungsart.PAUSCHALE and not menge and not minuten:
             menge = Decimal(zeilen)
         menge = Decimal(menge or 0)
@@ -122,11 +125,13 @@ class Umfang:
 
 @dataclass
 class Stand:
-    """Wert aufgeteilt nach den vier Zuständen."""
+    """Wert aufgeteilt nach ``ZUSTAENDE``; Aufwand gibt es nur an eigener
+    Leistung."""
 
     offen: Decimal | int = 0
     entwurf: Decimal | int = 0
     abgerechnet: Decimal | int = 0
+    aufwand: Decimal | int = 0
     nicht_abrechenbar: Decimal | int = 0
 
     def dazu(self, zustand: str, wert) -> None:
@@ -135,7 +140,7 @@ class Stand:
     @property
     def gesamt(self):
         return (self.offen + self.entwurf + self.abgerechnet
-                + self.nicht_abrechenbar)
+                + self.aufwand + self.nicht_abrechenbar)
 
 
 @dataclass
@@ -205,6 +210,7 @@ class Zuordnungszeile:
             ('offen', self.umfang.offen, self.zeiten_offen_url),
             ('auf Entwurf', self.umfang.entwurf, ''),
             ('abgerechnet', self.umfang.abgerechnet, ''),
+            ('Aufwand', self.umfang.aufwand, ''),
             ('nicht abrechenbar', self.umfang.nicht_abrechenbar, ''),
         ]
         return [{'titel': t, 'umfang': m, 'url': u}
@@ -313,7 +319,7 @@ class Zuordnung:
 
 
 def _leer(start) -> Stand:
-    return Stand(start, start, start, start)
+    return Stand(*(start for _ in ZUSTAENDE))
 
 
 def _summe(staende, start=0) -> Stand:
@@ -451,7 +457,7 @@ def _zeiten_eintragen(zeiten, zeile_zu, alle) -> None:
     from django.contrib.auth import get_user_model
 
     # Die Einheit gehört zur Gruppierung, weil ihre Erfassungsart bestimmt,
-    # ob eine Zeile Minuten oder eine Menge enthält.
+    # ob die Zeit abgerechnet wird oder Aufwand ist.
     gruppen = list(
         zeiten.values('auftragsposition_id', 'benutzer_id', 'abrechenbar',
                       'abgerechnet_in__beleg__status',
@@ -477,9 +483,16 @@ def _zeiten_eintragen(zeiten, zeile_zu, alle) -> None:
         umfang = Umfang.aus(art=art, minuten=gruppe['minuten'],
                             menge=gruppe['menge'], einheit=einheit,
                             zeilen=gruppe['anzahl'])
+        abzurechnen = umfang
+        if art != Leistungsart.ZEIT and gruppe['abrechenbar']:
+            # Offen oder abgerechnet ist dort nur die Menge.
+            aufwand = Umfang(minuten=gruppe['minuten'] or 0)
+            zeile.umfang.dazu(AUFWAND, aufwand)
+            abzurechnen = replace(umfang,
+                                  minuten=umfang.minuten - aufwand.minuten)
         zeile.umfang.dazu(
             _zustand(gruppe['abrechenbar'],
-                     gruppe['abgerechnet_in__beleg__status']), umfang)
+                     gruppe['abgerechnet_in__beleg__status']), abzurechnen)
         zeile.zeilen += gruppe['anzahl']
         name = namen.get(gruppe['benutzer_id'], '?')
         zeile.umfang_je_person[name] = (
@@ -511,8 +524,8 @@ def _offen_bewerten(zeiten, zeile_zu) -> None:
     Entwürfe zählen als offen (``entwuerfe_zaehlen``), wie im Controlling.
     """
     offene = list(
-        zeiten.filter(erfassung_services.NOCH_NICHT_ABGERECHNET,
-                      abrechenbar=True)
+        zeiten.abzurechnen()
+        .filter(erfassung_services.NOCH_NICHT_ABGERECHNET)
         .select_related('leistung', 'auftragsposition', 'projekt',
                         'abgerechnet_in__beleg'))
     je_projekt: dict[int, list] = {}
