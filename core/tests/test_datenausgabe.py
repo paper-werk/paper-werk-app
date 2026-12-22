@@ -86,8 +86,9 @@ class TestVollstaendigkeit:
                     include_auto_created=True):
                 if modell._meta.proxy:
                     continue
-                assert {f.attname for f in modell._meta.concrete_fields} <= (
-                    ausgegeben[modell]), modell
+                fehlt = ({f.attname for f in modell._meta.concrete_fields}
+                         - ausgegeben[modell])
+                assert not fehlt, modell
 
     def test_leere_datenbank_laeuft_durch(self):
         archiv, bericht = _ausgeben()
@@ -105,6 +106,16 @@ class TestVollstaendigkeit:
         for konto in get_user_model().objects.all():
             assert konto.password.encode() not in inhalt
         assert 'password' not in _zeilen(archiv, 'core/user')[0]
+
+    @pytest.mark.parametrize(('modell', 'feld'), [
+        (Ereignisregel, 'token'), (get_user_model(), 'password')])
+    def test_zugangsdaten_ohne_eigene_regel(self, monkeypatch, modell, feld):
+        """Zusätze registrieren keine Regel; ihre Tokens und Passwörter
+        dürfen trotzdem nicht in die Datei."""
+        monkeypatch.setattr(erweiterungen, '_AUSGABEREGELN', {})
+        spalten = {s.name for s in Tabelle(modell).spalten}
+        assert feld not in spalten
+        assert 'id' in spalten
 
     def test_jede_spalte_ist_beschrieben(self):
         archiv, bericht = _ausgeben()

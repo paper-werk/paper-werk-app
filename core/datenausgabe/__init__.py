@@ -4,7 +4,8 @@ Beschreibung der Spalten und Prüfsummen.
 Ausgegeben werden alle Modelle der fachlichen Apps
 (``erweiterungen.fachliche_app``) und der Zusätze mit allen Spalten. Ein neues
 Modell oder Feld ist damit ohne weiteren Eintrag enthalten; Ausnahmen und
-Ergänzungen registriert die App als ``erweiterungen.Ausgaberegel``. Von
+Ergänzungen registriert die App als ``erweiterungen.Ausgaberegel``. Felder mit
+Zugangsdaten erkennt ``tabellen.GEHEIM`` am Namen und lässt sie weg. Von
 ``core`` geht nur die Liste der Benutzer mit, ohne Passwörter und
 API-Schlüssel.
 """

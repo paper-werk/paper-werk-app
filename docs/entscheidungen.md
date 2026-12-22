@@ -471,7 +471,9 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   und der Zusätze gehen mit allen Feldern als CSV in ein ZIP, dazu die
   Dokumente und Prüfsummen. Die Tabellen entstehen aus den Modellen, damit ein
   neues Feld nicht vergessen wird; Zeitraum und berechnete Beträge
-  registriert die App als `Ausgaberegel`. Verworfen: von Hand gepflegte
+  registriert die App als `Ausgaberegel`. Felder mit Zugangsdaten entfallen
+  nach ihrem Namen (`GEHEIM`), weil Zusätze ohne eigene Regel mitgehen; ein
+  Feld mit Token oder Passwort muss deshalb so heißen. Verworfen: von Hand gepflegte
   Spaltenlisten (veralten unbemerkt), Excel statt CSV (an Zeilenzahl und
   Programm gebunden) und eine Beschreibungsdatei `index.xml` für
   Prüfprogramme, solange kein Betrieb sie braucht. Die Seite begrenzt den

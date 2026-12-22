@@ -22,6 +22,12 @@ from core import erweiterungen
 #: vorhandene steht neben dem Fremdschlüssel.
 LESBAR = ('nummer', 'username')
 
+#: Bestandteile von Feldnamen, die Zugangsdaten bezeichnen. Diese Felder gehen
+#: nie in die Ausgabe, auch nicht über ``Ausgaberegel.nur``, weil Zusätze ohne
+#: eigene Regel ausgegeben werden.
+GEHEIM = {'passwort', 'password', 'kennwort', 'token', 'secret', 'geheimnis',
+          'pin', 'hash', 'apikey'}
+
 #: Präfix der Modelle von django-simple-history.
 HISTORIE = 'Historical'
 
@@ -57,6 +63,10 @@ def _beschreibung(feld) -> str:
 def _art(feld) -> str:
     return next((art for klasse, art in ARTEN if isinstance(feld, klasse)),
                 'Text')
+
+
+def _ist_geheim(feld) -> bool:
+    return not GEHEIM.isdisjoint(feld.name.lower().split('_'))
 
 
 def _spalten(feld) -> Iterator[Spalte]:
@@ -111,6 +121,7 @@ class Tabelle:
         spalten = [
             spalte for feld in self.meta.concrete_fields
             if feld.name not in ohne and (not nur or feld.name in nur)
+            and not _ist_geheim(feld)
             for spalte in _spalten(feld)]
         return [replace(s, art='Zahl') if s.name in self.regel.zahlen else s
                 for s in spalten]
