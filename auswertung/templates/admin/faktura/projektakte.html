@@ -284,6 +284,13 @@
   {# ---- Belege ---- #}
   <div class="mb-6">
     {% component "unfold/components/card.html" with title="Belege" %}
+      {% if offene_regie %}
+        <p class="mb-4 text-sm">
+          Regie ohne Rechnung:
+          <a href="{{ offene_regie.url }}" class="text-primary-600 hover:underline dark:text-primary-500">
+            {{ offene_regie.anzahl }} Position{{ offene_regie.anzahl|pluralize:"en" }}{% if offene_regie.stunden %}, {{ offene_regie.stunden|menge }}&nbsp;Std{% endif %}</a>
+        </p>
+      {% endif %}
       {% if belege %}
         <div class="overflow-x-auto">
           <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">

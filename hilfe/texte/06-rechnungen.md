@@ -57,6 +57,7 @@ Festschreiben sind Leistungsdatum und Empfängeranschrift.
 | PDF anzeigen | vorn | immer | PDF mit E-Rechnung im neuen Reiter |
 | Zahlung vermerken | Weitere … | festgeschrieben, etwas offen | Zahlungseingang erfassen |
 | Erbrachte Leistungen hinzufügen | Weitere … | Entwurf mit Projekt | Erfasste Stunden und Zukauf übernehmen |
+| Regieleistungen hinzufügen | Weitere … | Entwurf mit Projekt, offene Regieleistungen vorhanden | Positionen aus Regieberichten übernehmen |
 | Erneut versenden | Weitere … | nach dem Versand | Noch einmal schicken oder herunterladen |
 | Mahnung erzeugen | Weitere … | festgeschrieben, etwas offen | Mahnung der nächsten Stufe als Entwurf |
 | Nachlass gewähren | Weitere … | festgeschrieben, nicht am Abschlag | Rechnungskorrektur über einen Betrag |
@@ -85,6 +86,28 @@ zur Auswahl, wenn sie einer Auftragsposition mit passender Einheit
 zugeordnet sind. Die übrigen nennt ein Kasten über der Auswahl; wie Sie
 sie zuordnen, steht unter
 [Fremdleistungen in Abschlag und Schlussrechnung](#fremdleistung-zuordnen).
+
+### Regieleistungen hinzufügen {#regie-berechnen}
+
+Am Entwurf einer gewöhnlichen Rechnung zeigt dieser Knopf die Positionen aller
+versendeten Regieberichte des Projekts, die auf keiner Rechnung stehen. Alle
+sind ausgewählt.
+
+- **Stundensatz**: gilt für alle Positionen in Stunden. Zur Auswahl stehen die
+  eigenen Leistungen des Leistungskatalogs mit der Einheit Std. Gelten
+  verschiedene Sätze, übernehmen Sie in mehreren Durchgängen.
+- **Preis netto**: je Position in anderen Einheiten. Stammt die Position aus dem
+  Artikel eines Lieferanten, steht dessen Verkaufspreis schon im Feld. Ohne
+  Eingabe steht die Position mit 0,00 € auf der Rechnung, und die Rechnung
+  nennt sie beim Öffnen als „Ohne Preis“.
+
+Jede Position nennt im Langtext Nummer und Tag des Regieberichts. Ist der
+Leistungszeitraum der Rechnung leer, wird er aus den Tagen der Positionen
+gesetzt. Wird die Position oder der Entwurf gelöscht, ist die Regieleistung
+wieder offen. Nach „Stornieren und neu schreiben“ gehört sie zur Neufassung.
+
+Abschlags-, Teilschluss- und Schlussrechnung haben den Knopf nicht, weil sie den
+Auftrag abrechnen.
 
 ### E-Rechnung neu ausstellen
 

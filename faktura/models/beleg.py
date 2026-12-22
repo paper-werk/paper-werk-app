@@ -1225,6 +1225,28 @@ class Belegposition(ErhoehtElternversion):
                   'nicht abgesetzt wird. Wird beim Absetzen errechnet.',
     )
 
+    #: Nur an Regiepositionen: die Rechnungsposition, die sie berechnet
+    #: (``services.regie``), wie ``Erfassungszeile.abgerechnet_in``. Wird die
+    #: Rechnungsposition gelöscht, ist die Regieposition wieder offen.
+    #: Geschrieben über ``QuerySet.update()``, weil der Regiebericht
+    #: festgeschrieben ist.
+    regie_berechnet_in = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True, blank=True, editable=False,
+        related_name='regiepositionen',
+        verbose_name='Berechnet in',
+        db_comment='Zeigt von der Position eines Regieberichts auf die '
+                   'Rechnungsposition.',
+    )
+    #: Nur an Regiepositionen: nimmt sie aus den offenen Regieleistungen,
+    #: etwa Kleinmaterial. Nach dem Festschreiben änderbar, weil es nicht im
+    #: PDF steht.
+    nicht_berechnen = models.BooleanField(
+        'Wird nicht berechnet', default=False, editable=False,
+        db_comment='Nur an Positionen eines Regieberichts.',
+    )
+
     class Meta:
         verbose_name = 'Position'
         verbose_name_plural = 'Positionen'

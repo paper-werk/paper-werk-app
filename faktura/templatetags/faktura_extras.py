@@ -116,6 +116,9 @@ def hat_lesewert(feld) -> bool:
         return False
     if objekt is None or name is None:
         return bool(feld.contents)
+    if not hasattr(objekt, name):
+        # Methode des Inlines ohne Feld am Modell, etwa ``verweise``.
+        return bool(getattr(feld.model_admin, name)(objekt))
     wert = getattr(objekt, name, None)
     # "is False", weil 0 == False gilt und 0 ein Wert ist.
     return wert is not False and wert not in (None, '')

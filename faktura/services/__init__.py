@@ -17,6 +17,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``zuschlaege``     Titelsummen und Zuschläge aus der Positionsnummer
 ``kumuliert``      kumulierte Darstellung der Abschlagsrechnung
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
+``regie``          Abrechnung von Regieberichten
 
 Importiert wird über ``faktura.services``.
 """
@@ -98,6 +99,7 @@ from .fehler import (
     LeistungsdatumFehlt,
     MengeFehlt,
     MengeUeberschritten,
+    StundensatzFehlt,
     UngueltigerBetrag,
     UnzulaessigerSteuersatz,
     VersandFehlgeschlagen,
@@ -137,6 +139,17 @@ from .projekte import (
     projekt_aufloesen,
     projektakte,
     projektstaende,
+)
+from .regie import (
+    Regiestand,
+    berechnung_ausnehmen,
+    ist_stunde,
+    katalogartikel,
+    nimmt_regie_auf,
+    offene_regiepositionen,
+    regie_uebernehmen,
+    regiepositionen,
+    stundensaetze,
 )
 from .summen import (
     POSITIONSNETTO,
@@ -248,4 +261,7 @@ __all__ = [
     'stammdaten_uebernehmen', 'stammdatenwerte', 'summe_ueber',
     'umsatz_je_kunde', 'versand_geht_hinaus', 'versandformat',
     'zahlung_verbuchen',
+    'Regiestand', 'StundensatzFehlt', 'berechnung_ausnehmen', 'ist_stunde',
+    'katalogartikel', 'nimmt_regie_auf', 'offene_regiepositionen',
+    'regie_uebernehmen', 'regiepositionen', 'stundensaetze',
 ]

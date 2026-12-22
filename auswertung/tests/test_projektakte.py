@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from erfassung import services as erfassung_services
 from erfassung.models import Eingangsrechnung, Fremdleistung, Kostensatz
+from faktura import services
 from faktura.models import (
     Beleg,
     Belegposition,
@@ -747,3 +748,28 @@ class TestJederVerweisFuehrtIrgendwohin:
             antwort = mit_allen_rechten.get(ziel)
             assert antwort.status_code < 400, (
                 f'{ziel} antwortet mit {antwort.status_code}')
+
+
+def test_offene_regie(buero, kunde):
+    """Regie ohne Rechnung steht mit Zahl und Stunden in der Akte, bis sie
+    berechnet oder ausgenommen ist."""
+    projekt = Projekt.objects.create(
+        nummer='2026-090', bezeichnung='Regie', kunde=kunde)
+    bericht = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.REGIEBERICHT)
+    for menge, einheit in (('2.5', 'HUR'), ('4', 'HUR'), ('10', 'MTK')):
+        services.position_hinzufuegen(
+            beleg=bericht, bezeichnung=f'{menge} {einheit}',
+            menge=Decimal(menge), einheit=einheit)
+    adresse = reverse('projektakte', args=[projekt.pk])
+    assert buero.get(adresse).context['offene_regie'] is None
+
+    services.beleg_festschreiben(beleg_id=bericht.pk)
+    offen = buero.get(adresse).context['offene_regie']
+    assert (offen['anzahl'], offen['stunden']) == (3, Decimal('6.5'))
+    assert buero.get(offen['url']).context['cl'].result_count == 1
+
+    services.berechnung_ausnehmen(
+        beleg_id=bericht.pk,
+        position_ids=[p.pk for p in bericht.positionen.all()])
+    assert buero.get(adresse).context['offene_regie'] is None

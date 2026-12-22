@@ -559,17 +559,17 @@ tr.form-row.positionszeile > td.delete :hover > .material-symbols-outlined {
     min-width: 0;
 }
 
-/* Lieferant, Artikelnummer und Stand im Katalog, klein unter dem Langtext;
- * nur in der Maske, nicht im PDF. */
-.form-row-zweite-zeile .pw-textspalte .field-artikel {
+/* Lieferant, Artikelnummer und Stand im Katalog sowie Verweise auf andere
+ * Belege, klein unter dem Langtext; nur in der Maske, nicht im PDF. */
+.form-row-zweite-zeile .pw-textspalte :is(.field-artikel, .field-verweise) {
     flex: 1 1 100%;
 }
 
-.form-row-zweite-zeile .field-artikel > .pw-zusatzbeschriftung {
+.form-row-zweite-zeile :is(.field-artikel, .field-verweise) > .pw-zusatzbeschriftung {
     display: none;
 }
 
-.form-row-zweite-zeile .field-artikel .readonly {
+.form-row-zweite-zeile :is(.field-artikel, .field-verweise) .readonly {
     color: var(--color-base-500);
     font-size: 0.75rem;
     max-width: none;

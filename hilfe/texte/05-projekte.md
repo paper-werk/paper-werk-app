@@ -114,7 +114,8 @@ Darunter die Abschnitte:
   dort „8 Std ohne Kostensatz“; diese Stunden zählen mit 0 € als eigene
   Arbeit.
 - **Belege**: alle Belege des Projekts mit Datum, Art, Nummer, Betreff,
-  Status und Betrag; ein Klick öffnet den Beleg.
+  Status und Betrag; ein Klick öffnet den Beleg. Darüber steht „Regie ohne
+  Rechnung“ mit Zahl und Stunden, wenn Regieleistungen offen sind.
 - **Erfasste Leistung**: je Person und je Leistung, mit „Alle Zeilen
   ansehen“ in die Erfassungsliste.
 - **Zugekaufte Leistung**: Positionen aus Eingangsrechnungen und ob sie
@@ -326,3 +327,21 @@ Ist eine Menge noch nicht bekannt, bleibt das Feld im Entwurf leer. Zum
 Versenden müssen alle Mengen eingetragen sein. Danach ist der Bericht gesperrt
 und lässt sich nicht wieder öffnen; Ergänzungen kommen in einen neuen
 Regiebericht.
+
+### Abrechnung der Regieberichte
+
+Berechnet werden Regieleistungen am Rechnungsentwurf des Projekts, siehe
+[Regieleistungen hinzufügen](#regie-berechnen). Die Spalte **Abrechnung** der
+Liste zeigt den Stand:
+
+| Stand | Bedeutung |
+|---|---|
+| offen | keine Position steht auf einer Rechnung |
+| teilweise berechnet | einzelne Positionen stehen auf einer Rechnung, andere sind offen |
+| berechnet | alle zu berechnenden Positionen stehen auf einer Rechnung, auch auf einem Entwurf |
+| wird nicht berechnet | alle Positionen sind von der Berechnung ausgenommen |
+
+Die Zahl neben „Regieberichte“ in der Seitenleiste zählt Berichte mit offenen
+Positionen. **Abrechnung** am versendeten Bericht zeigt den Stand je Position.
+Mit **Nicht berechnen** nehmen Sie eine Position aus der Auswahl, etwa
+Kleinmaterial; im Bericht und im PDF bleibt sie stehen.

@@ -1,0 +1,98 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Offene Regiepositionen eines Projekts, aufgerufen vom
+   Rechnungsentwurf (faktura/admin/regie.py). Stunden bekommen den gewählten
+   Stundensatz, alle übrigen Positionen den Preis ihrer Zeile. {% endcomment %}
+
+{% block content %}
+<div class="max-w-5xl">
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    Regieleistungen hinzufügen
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Projekt:
+    <strong class="font-medium text-font-important-light dark:text-font-important-dark">{{ beleg.projekt }}</strong>
+  </p>
+
+  {% for fehler in form.non_field_errors %}
+    <p class="mb-4 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>
+  {% endfor %}
+
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="stand" value="{{ form.aktueller_stand }}">
+
+    {% component "unfold/components/card.html" %}
+      {% if form.mit_stunden %}
+        <div class="max-w-lg mb-6">
+          {% if form.saetze %}
+            <label class="block font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark" for="{{ form.satz.id_for_label }}">Stundensatz</label>
+            {{ form.satz }}
+            {% for fehler in form.satz.errors %}
+              <p class="mt-2 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>
+            {% endfor %}
+          {% else %}
+            <p class="text-sm">
+              Kein Stundensatz im Leistungskatalog.
+              {% if darf_katalog %}<a class="text-primary-600 dark:text-primary-500" href="{% url 'admin:faktura_katalogposition_add' %}">Leistung mit Einheit Std anlegen</a>{% endif %}
+            </p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light text-left dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="pb-2 pr-2 w-8"><input type="checkbox" data-alle checked aria-label="Alle auswählen" class="border-base-300 rounded-sm dark:border-base-600"></th>
+              <th class="font-medium pb-2 pr-4">Datum</th>
+              <th class="font-medium pb-2 pr-4">Bezeichnung</th>
+              <th class="font-medium pb-2 pr-4">Regiebericht</th>
+              <th class="font-medium pb-2 pr-4 text-right">Menge</th>
+              <th class="font-medium pb-2 text-right">Preis netto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for zeile in form.zeilen %}
+              <tr class="border-b border-base-200 dark:border-base-800">
+                <td class="py-2 pr-2"><input type="checkbox" name="{{ zeile.nehmen.html_name }}" id="{{ zeile.nehmen.id_for_label }}" data-zeile {% if zeile.nehmen.value %}checked{% endif %} class="border-base-300 rounded-sm dark:border-base-600"></td>
+                <td class="py-2 pr-4 whitespace-nowrap">{{ zeile.position.leistung_von|date:"d.m.Y" }}{% if zeile.position.leistung_bis and zeile.position.leistung_bis != zeile.position.leistung_von %} bis {{ zeile.position.leistung_bis|date:"d.m.Y" }}{% endif %}</td>
+                <td class="py-2 pr-4"><label for="{{ zeile.nehmen.id_for_label }}">{{ zeile.position.bezeichnung }}</label></td>
+                <td class="py-2 pr-4 whitespace-nowrap">{{ zeile.position.beleg.nummer }}</td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap">{{ zeile.position.menge|menge }}&nbsp;{{ zeile.position.einheit_anzeige }}</td>
+                <td class="py-1 text-right">
+                  {% if zeile.preis %}
+                    <div class="inline-block w-32">{{ zeile.preis }}</div>
+                    {% for fehler in zeile.preis.errors %}<p class="text-red-600 text-xs dark:text-red-500">{{ fehler }}</p>{% endfor %}
+                  {% else %}
+                    <span class="text-font-subtle-light dark:text-font-subtle-dark">Stundensatz</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endcomponent %}
+
+    <div class="flex gap-3 justify-end mt-6">
+      {% component "unfold/components/button.html" with href=zurueck variant="default" %}Abbrechen{% endcomponent %}
+      {% component "unfold/components/button.html" with submit=1 %}Übernehmen{% endcomponent %}
+    </div>
+  </form>
+</div>
+<script>
+  (function () {
+    const alle = document.querySelector('[data-alle]');
+    const zeilen = Array.from(document.querySelectorAll('[data-zeile]'));
+    function nachziehen() {
+      const gesetzt = zeilen.filter((z) => z.checked).length;
+      alle.checked = gesetzt === zeilen.length;
+      alle.indeterminate = gesetzt > 0 && gesetzt < zeilen.length;
+    }
+    alle.addEventListener('change', () => zeilen.forEach((z) => { z.checked = alle.checked; }));
+    zeilen.forEach((z) => z.addEventListener('change', nachziehen));
+    nachziehen();
+  })();
+</script>
+{% endblock %}
