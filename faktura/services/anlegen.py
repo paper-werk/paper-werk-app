@@ -80,6 +80,7 @@ VERWENDUNG_JE_BELEGART = {
     BelegTyp.ANGEBOT: Adressverwendung.POST,
     BelegTyp.AUFTRAG: Adressverwendung.POST,
     BelegTyp.LIEFERSCHEIN: Adressverwendung.LIEFERUNG,
+    BelegTyp.REGIEBERICHT: Adressverwendung.POST,
 }
 
 #: Erlaubte Umwandlungen je Belegart. Aus einem Lieferschein entsteht keine
@@ -234,7 +235,7 @@ def position_hinzufuegen(
 
     ``optional`` nur an Angebot und Auftrag. Die Menge wird hier nicht
     validiert; im Formular verlangt ``Belegposition.clean`` mindestens
-    0,001, an einer optionalen Position auch 0.
+    0,001, an einer optionalen Position und im Regiebericht auch 0.
 
     ``zeilenart``: Titel und Text ohne Menge und Preis, der Zuschlag mit
     ``zuschlag_prozent`` und ``zuschlag_auf``; sein Betrag wird berechnet,

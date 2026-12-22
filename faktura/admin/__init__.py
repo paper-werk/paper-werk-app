@@ -18,6 +18,7 @@ from .belegarten import (
     LieferscheinAdmin,
     MahnungAdmin,
     RechnungskorrekturAdmin,
+    RegieberichtAdmin,
     StornorechnungAdmin,
 )
 from .gemeinsam import (
@@ -77,6 +78,7 @@ __all__ = [
     'ProjektAdmin',
     'RechnungAdmin',
     'RechnungskorrekturAdmin',
+    'RegieberichtAdmin',
     'SchlussrechnungAdmin',
     'StornorechnungAdmin',
     'SteuersatzAdmin',

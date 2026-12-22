@@ -57,6 +57,7 @@ def _angebotene(person, beleg) -> set[str]:
     (BelegTyp.ANGEBOT, {}),
     (BelegTyp.AUFTRAG, {}),
     (BelegTyp.LIEFERSCHEIN, {}),
+    (BelegTyp.REGIEBERICHT, {}),
     (BelegTyp.RECHNUNG, {}),
     # Ein Abschlag braucht den Zeitraum, auf den er sich bezieht.
     (BelegTyp.RECHNUNG, {'rechnungsart': Rechnungsart.ABSCHLAG,

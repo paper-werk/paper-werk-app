@@ -57,6 +57,8 @@ class BelegTyp(models.TextChoices):
     #: Auftragsbestätigung ist seine Ausgabe als PDF.
     AUFTRAG = 'auftrag', 'Auftrag'
     LIEFERSCHEIN = 'lieferschein', 'Lieferschein'
+    #: Nachweis von Leistungen auf Stundenlohn mit Stunden und Material.
+    REGIEBERICHT = 'regiebericht', 'Regiebericht'
     RECHNUNG = 'rechnung', 'Rechnung'
     STORNO = 'storno', 'Stornorechnung'
     GUTSCHRIFT = 'gutschrift', 'Rechnungskorrektur'
@@ -64,8 +66,8 @@ class BelegTyp(models.TextChoices):
 
     @classmethod
     def wertbelege(cls) -> set[str]:
-        """Belegarten mit Preisen und Steuer: alle außer dem Lieferschein, der
-        nur die Lieferung nachweist."""
+        """Belegarten mit Preisen und Steuer: alle außer Lieferschein und
+        Regiebericht, die nur Lieferung und Leistung nachweisen."""
         return {cls.ANGEBOT, cls.AUFTRAG, cls.RECHNUNG,
                 cls.STORNO, cls.GUTSCHRIFT, cls.MAHNUNG}
 
@@ -74,6 +76,12 @@ class BelegTyp(models.TextChoices):
         """Belegarten mit optionalen Positionen. Eine Rechnung enthält nur
         erbrachte Leistungen, ein Lieferschein keine Preise."""
         return {cls.ANGEBOT, cls.AUFTRAG}
+
+    @classmethod
+    def mit_offener_menge(cls) -> set[str]:
+        """Belegarten, deren Entwurf Positionen ohne Menge (0) enthalten darf,
+        etwa Material mit unklarer Angabe. Das Festschreiben verlangt sie."""
+        return {cls.REGIEBERICHT}
 
     @classmethod
     def steuerbelege(cls) -> set[str]:
@@ -95,8 +103,8 @@ class BelegTyp(models.TextChoices):
         """Belegarten, die sich nach dem Festschreiben wieder öffnen lassen.
 
         Angebot und Auftrag sind Antrag und Vertrag, keine Buchungsbelege.
-        Der Lieferschein bleibt gesperrt, weil das Leistungsdatum der
-        Rechnung auf ihm beruht. Siehe ``services.beleg_wiedereroeffnen``.
+        Lieferschein und Regiebericht bleiben gesperrt, weil sie Lieferung
+        und Leistung gegenüber dem Kunden nachweisen. Siehe ``services.beleg_wiedereroeffnen``.
         """
         return {cls.ANGEBOT, cls.AUFTRAG}
 
@@ -110,8 +118,8 @@ class BelegTyp(models.TextChoices):
         Festschreiben, Archiv-Upload, Prüfung durch ``belegarchiv_pruefen``
         und der Button zum Versenden.
         """
-        return {cls.ANGEBOT, cls.LIEFERSCHEIN, cls.RECHNUNG, cls.STORNO,
-                cls.GUTSCHRIFT, cls.MAHNUNG}
+        return {cls.ANGEBOT, cls.LIEFERSCHEIN, cls.REGIEBERICHT, cls.RECHNUNG,
+                cls.STORNO, cls.GUTSCHRIFT, cls.MAHNUNG}
 
 
 class Rechnungsart(models.TextChoices):
@@ -292,6 +300,7 @@ class Beleg(MitVersion):
     #   Rechnung, Storno, Korrektur  Leistungsdatum, Pflicht nach
     #                                § 14 Abs. 4 Nr. 6 UStG
     #   Lieferschein                 Lieferdatum
+    #   Regiebericht                 Ausführungszeitraum
     #   Angebot, Auftrag             geplanter Ausführungszeitraum
     #   Mahnung                      ohne Bedeutung, ausgeblendet
     #
@@ -1066,7 +1075,8 @@ class Belegposition(ErhoehtElternversion):
         help_text='Ausführliche Beschreibung unter der Bezeichnung. Kommt '
                   'aus dem Katalog und ist hier frei änderbar.',
     )
-    #: Mindestens 0,001, an einer optionalen Position auch 0 (``clean``).
+    #: Mindestens 0,001, an einer optionalen Position und im Entwurf eines
+    #: Regieberichts auch 0 (``clean``, ``BelegTyp.mit_offener_menge``).
     menge = MengenFeld(
         'Menge', default=Decimal('1.000'),
         validators=[MinValueValidator(Decimal('0'))],
@@ -1096,8 +1106,8 @@ class Belegposition(ErhoehtElternversion):
         blank=True,
     )
     #: Zeitraum der Position (BT-134/135), bei der Übernahme aus den Tagen
-    #: der erfassten Tätigkeiten vorbelegt, änderbar. Nur bei Rechnungen in
-    #: der Maske. In die E-Rechnung geht nur dieser Zeitraum, nie das
+    #: der erfassten Tätigkeiten vorbelegt, änderbar. Nur bei Rechnungen
+    #: und Regieberichten in der Maske. In die E-Rechnung geht nur dieser Zeitraum, nie das
     #: Tätigkeitsdatum.
     leistung_von = models.DateField('Leistung von', null=True, blank=True)
     leistung_bis = models.DateField('Leistung bis', null=True, blank=True)
@@ -1224,6 +1234,15 @@ class Belegposition(ErhoehtElternversion):
             ),
         ]
 
+    #: Gesetzt von ``RegiepositionForm``, weil die Belegart eines neuen Belegs
+    #: im Admin erst nach der Validierung feststeht (``UebernahmeMixin``).
+    offene_menge_erlaubt = False
+
+    def _menge_darf_fehlen(self) -> bool:
+        return self.offene_menge_erlaubt or (
+            self.beleg_id is not None
+            and self.beleg.typ in BelegTyp.mit_offener_menge())
+
     #: ``auftragsposition_id`` beim Laden aus der Datenbank (``from_db``),
     #: für ``clean``; ``None`` bei einer neuen Position.
     _geladene_auftragsposition_id = None
@@ -1299,7 +1318,8 @@ class Belegposition(ErhoehtElternversion):
                                         'in Prozent.'})
         if self.zeilenart in Zeilenart.ohne_betrag():
             return
-        if self.menge is not None and self.menge <= 0 and not self.optional:
+        if (self.menge is not None and self.menge <= 0 and not self.optional
+                and not (self.menge == 0 and self._menge_darf_fehlen())):
             raise ValidationError({
                 'menge': 'Mindestens 0,001; nur eine optionale Position '
                          'darf die Menge 0 haben.'})
@@ -1485,6 +1505,15 @@ class Lieferschein(Beleg):
         proxy = True
         verbose_name = 'Lieferschein'
         verbose_name_plural = 'Lieferscheine'
+
+
+class Regiebericht(Beleg):
+    objects = TypManager(BelegTyp.REGIEBERICHT)
+
+    class Meta:
+        proxy = True
+        verbose_name = 'Regiebericht'
+        verbose_name_plural = 'Regieberichte'
 
 
 class Rechnung(Beleg):

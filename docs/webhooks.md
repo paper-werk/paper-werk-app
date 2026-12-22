@@ -31,8 +31,8 @@ lassen sich Funktionen ergänzen, ohne Paper-Werk zu ändern.
 ## Ereignismodell
 
 Es gibt ein Ereignis `beleg` mit einer Aktion. Filter einer Regel sind
-Aktion und Belegtyp (`BelegTyp`: Angebot, Auftrag, Lieferschein, Rechnung,
-Mahnung …).
+Aktion und Belegtyp (`BelegTyp`: Angebot, Auftrag, Lieferschein,
+Regiebericht, Rechnung, Mahnung …).
 
 | Aktion | Auslöser | Meldestelle |
 | --- | --- | --- |

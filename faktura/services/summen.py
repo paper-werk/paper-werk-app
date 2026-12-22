@@ -123,7 +123,7 @@ class Belegmengensumme:
     """Netto, Steuer und Brutto über eine Menge von Belegen."""
 
     anzahl: int
-    #: Belege ohne Wert (Lieferscheine).
+    #: Belege ohne Wert (Lieferscheine, Regieberichte).
     ohne_wert: int
     netto: Decimal
     steuer: Decimal
@@ -164,7 +164,8 @@ def summe_ueber(belege, *, als_umsatz: bool = False) -> Belegmengensumme:
 
     Gruppiert nach (Beleg, Steuersatz) und je Gruppe gerundet wie
     ``belegsummen``, damit die Summe auf den Cent zur Liste passt.
-    Lieferscheine zählen getrennt, weil sie keinen Wert haben.
+    Lieferscheine und Regieberichte zählen getrennt, weil sie keinen Wert
+    haben.
     ``als_umsatz`` lässt die Restzeilen nicht bezahlter Abschläge aus, wie
     ``umsatzsummen`` (R-174).
     """

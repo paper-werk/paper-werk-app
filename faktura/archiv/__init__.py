@@ -61,6 +61,7 @@ DOKUMENTTYPEN = {
     # Bezeichnung wie auf dem Beleg.
     BelegTyp.AUFTRAG: 'Auftragsbestätigung',
     BelegTyp.LIEFERSCHEIN: 'Lieferschein',
+    BelegTyp.REGIEBERICHT: 'Regiebericht',
     BelegTyp.RECHNUNG: 'Rechnung',
     BelegTyp.STORNO: 'Rechnung',
     BelegTyp.GUTSCHRIFT: 'Rechnung',

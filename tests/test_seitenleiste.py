@@ -36,6 +36,11 @@ ERWARTET = [
                 "local_shipping",
                 "admin:faktura_lieferschein_changelist",
             ),
+            (
+                "Regieberichte",
+                "engineering",
+                "admin:faktura_regiebericht_changelist",
+            ),
         ],
     ),
     (

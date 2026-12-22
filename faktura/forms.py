@@ -449,6 +449,10 @@ class BelegpositionForm(forms.ModelForm):
         for name in ('bezeichnung', 'einzelpreis'):
             if name in self.fields:
                 self.fields[name].required = False
+        # Am Modell nur für Belegarten ohne Preise leer; deren Formulare haben
+        # das Feld nicht.
+        if 'steuersatz' in self.fields:
+            self.fields['steuersatz'].required = True
         # Den Initialwert (nächste Nummer nach der höchsten,
         # faktura/positionsnummer.py) setzt das Formset, in einer im Browser
         # angefügten Zeile positionsnummer.js; sonst stünde überall der
@@ -569,6 +573,27 @@ class BelegpositionForm(forms.ModelForm):
                     name,
                     'Angeben oder eine Katalogposition auswählen.',
                 )
+        return daten
+
+
+class RegiepositionForm(BelegpositionForm):
+    """Position eines Regieberichts. Eine leere Menge wird als 0 gespeichert
+    und wieder leer angezeigt (``BelegTyp.mit_offener_menge``)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.offene_menge_erlaubt = True
+        if 'menge' in self.fields:
+            self.fields['menge'].required = False
+            # Eine neue Zeile ohne den Default 1, damit eine fehlende Angabe
+            # nicht als Menge 1 gespeichert wird.
+            if self.instance.pk is None or not self.instance.menge:
+                self.initial['menge'] = None
+
+    def clean(self):
+        daten = super().clean()
+        if 'menge' not in self.errors and daten.get('menge') is None:
+            daten['menge'] = Decimal('0')
         return daten
 
 

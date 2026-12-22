@@ -34,7 +34,7 @@ vergleicht beide.
 
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
-| R-001 | Positionsnetto | Menge mal Einzelpreis, **kaufmännisch** auf Cent (ROUND_HALF_UP). Positionen ohne Preis (Belegarten ohne Beträge, etwa der Lieferschein) haben kein Positionsnetto und zählen in keine Summe | `services.positionssumme` | `+` |
+| R-001 | Positionsnetto | Menge mal Einzelpreis, **kaufmännisch** auf Cent (ROUND_HALF_UP). Positionen ohne Preis (Belegarten ohne Beträge, Lieferschein und Regiebericht) haben kein Positionsnetto und zählen in keine Summe | `services.positionssumme` | `+` |
 | R-002 | Netto je Steuersatz | Summe der Positionsnetti des jeweiligen Satzes, **ohne optionale Positionen** (R-178) | `services.belegsummen` | `+` |
 | R-003 | Steuer je Satz | Nettosumme des Satzes mal Satz durch 100, kaufmännisch auf Cent: **je Satz, nicht je Position**. Wählbar sind 19, 7, 0 und die gesenkten 16 und 5; ein Satz außerhalb der Liste wird trotzdem gerechnet | `services.belegsummen` | `+` |
 | R-004 | Netto gesamt | Summe über alle Satzanteile | `services.belegsummen` | `+` |
@@ -47,9 +47,9 @@ vergleicht beide.
 | R-157 | Mengenüberschreitung | Je Auftragsposition: R-008 plus die Mengen dieser Rechnung mit Bezug auf sie, minus beauftragt; gemeldet, wenn größer null. Nur `normal` und `schluss`. **Nie an einer optionalen Auftragsposition** (R-178): beauftragt ist dort der Preis, nicht die Menge. Ein Hinweis, festgeschrieben wird mit Bestätigung | `services.mengenueberschreitungen` | `+` |
 | R-012 | Abschlagsnummer | Der wievielte Abschlag des Vorhabens, nach Belegdatum. Die Neufassung eines stornierten Abschlags trägt dessen Nummer | `Beleg.abschlagsnummer` | `+` |
 | R-013 | Nachtragsnummer | Der wievielte Nachtrag zu diesem Auftrag | `Beleg.nachtragsnummer` | `+` |
-| R-014 | Summe über eine Belegmenge, netto | In SQL: Positionsnetto gerundet, gruppiert nach Beleg und Satz, dann summiert; Lieferscheine bleiben draußen | `services.summe_ueber` | `+` |
+| R-014 | Summe über eine Belegmenge, netto | In SQL: Positionsnetto gerundet, gruppiert nach Beleg und Satz, dann summiert; Lieferscheine und Regieberichte bleiben draußen | `services.summe_ueber` | `+` |
 | R-015 | Summe über eine Belegmenge, Steuer | Je Gruppe (Beleg, Satz) aus der Nettosumme, kaufmännisch | `services.summe_ueber` | `+` |
-| R-016 | Wertbelege und wertlose Belege | Zahl der Belege mit Preisen gegen Lieferscheine | `services.summe_ueber` | `~` |
+| R-016 | Wertbelege und wertlose Belege | Zahl der Belege mit Preisen gegen Lieferscheine und Regieberichte | `services.summe_ueber` | `~` |
 | R-178 | Optionale Position | Angeboten, nicht Teil der Summe: zählt in **keine** Summe, an zwei Stellen und nur dort ausgenommen, `_summen` (Python, also R-002 bis R-005 und der Auftragswert) und `POSITIONSNETTO` (SQL, also R-014, R-173 und alles darüber). Dazu eine dritte, eigene Summe: das Entgelt der Abnahme (R-170). Ihr eigenes Positionsnetto (R-001) bleibt und steht im PDF in Klammern, bei Menge 0 gar nicht. Nur an Angebot und Auftrag; Menge 0 erlaubt. Eine abgerufene Option zählt über die Rechnungsposition, die auf sie zeigt, wie jede Leistung | `services.belegsummen`, `services.POSITIONSNETTO` | `+` |
 | R-173 | Brutto je Beleg einer Menge | In SQL wie R-014/R-015, aber je Beleg statt summiert: Netto je (Beleg, Satz), Steuer je Gruppe kaufmännisch, beides addiert. Ein Beleg ohne Positionen fehlt im Ergebnis. Muss je Beleg auf den Cent R-005 ergeben; R-149 rechnet seit dem Lasttest damit | `services.bruttosummen` | `+` |
 

@@ -486,6 +486,7 @@ NEXTCLOUD_PFAD_JE_DOKUMENTTYP = {
         ('Angebot', 'NEXTCLOUD_PFAD_ANGEBOT'),
         ('Auftragsbestätigung', 'NEXTCLOUD_PFAD_AUFTRAGSBESTAETIGUNG'),
         ('Lieferschein', 'NEXTCLOUD_PFAD_LIEFERSCHEIN'),
+        ('Regiebericht', 'NEXTCLOUD_PFAD_REGIEBERICHT'),
         ('Rechnung', 'NEXTCLOUD_PFAD_RECHNUNG'),
         ('Arbeitszeitnachweis', 'NEXTCLOUD_PFAD_ARBEITSZEITNACHWEIS'),
     )

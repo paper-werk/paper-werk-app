@@ -32,19 +32,19 @@ def test_legt_alle_bausteine_an(firma):
     Textbaustein.objects.all().delete()
     neu = standardtexte.anlegen(firma)
 
-    assert neu == 20
-    assert Textbaustein.objects.count() == 20
-    # Zwölf für den Beleg, acht Anschreiben für den Versand.
+    assert neu == 22
+    assert Textbaustein.objects.count() == 22
+    # Dreizehn für den Beleg, neun Anschreiben für den Versand.
     assert Textbaustein.objects.filter(
-        verwendung=TextbausteinVerwendung.BELEGTEXT).count() == 12
+        verwendung=TextbausteinVerwendung.BELEGTEXT).count() == 13
     assert Textbaustein.objects.filter(
-        verwendung=TextbausteinVerwendung.MAIL).count() == 8
+        verwendung=TextbausteinVerwendung.MAIL).count() == 9
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('belegart', [
     BelegTyp.ANGEBOT, BelegTyp.AUFTRAG, BelegTyp.LIEFERSCHEIN,
-    BelegTyp.RECHNUNG,
+    BelegTyp.REGIEBERICHT, BelegTyp.RECHNUNG,
 ])
 def test_jede_belegart_hat_eine_einleitung(firma, belegart):
     """Jede Belegart hat eine eigene Einleitung.
@@ -108,7 +108,7 @@ def test_zweiter_lauf_aendert_nichts(firma):
     neu = standardtexte.anlegen(firma)
 
     assert neu == 0
-    assert Textbaustein.objects.count() == 20
+    assert Textbaustein.objects.count() == 22
     assert Textbaustein.objects.get(name='Anrede').text == 'Guten Tag,'
 
 
@@ -121,9 +121,9 @@ def test_befehl_laeuft_auf_leerer_anlage(capsys):
 
     call_command('faktura_textbausteine')
 
-    assert Textbaustein.objects.count() == 20
+    assert Textbaustein.objects.count() == 22
     ausgabe = capsys.readouterr().out
-    assert '20' in ausgabe
+    assert '22' in ausgabe
     # Ohne Firma gibt der Befehl den Hinweis zur Grußformel aus.
     assert 'Grußformel' in ausgabe
 
@@ -161,7 +161,7 @@ def test_die_anschreiben_tragen_ihre_platzhalter(firma):
 
     anschreiben = Textbaustein.objects.filter(
         verwendung=TextbausteinVerwendung.MAIL)
-    assert anschreiben.count() == 8
+    assert anschreiben.count() == 9
 
     erlaubt = set(MAIL_PLATZHALTER)
     for baustein in anschreiben:

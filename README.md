@@ -1,7 +1,7 @@
 # paper-werk-app
 
 Projektabrechnung von Paper-Werk: Angebote, Aufträge, Lieferscheine,
-Rechnungen und Mahnungen, dazu Projekte, Leistungserfassung und Controlling.
+Regieberichte, Rechnungen und Mahnungen, dazu Projekte, Leistungserfassung und Controlling.
 Geschrieben für Betriebe in Deutschland, deshalb mit deutscher Fachsprache in
 Oberfläche und Code.
 
@@ -157,7 +157,7 @@ In einem Aufruf mit allen Eigenschaften:
 | Korrespondent | Kunde, wird bei Bedarf angelegt |
 | Rechnungsnummer, Projektnummer, Fällig am, Gesamtbetrag | Custom Fields |
 
-Den Gesamtbetrag erhalten nur Belege mit Preisen, ein Lieferschein nicht.
+Den Gesamtbetrag erhalten nur Belege mit Preisen, Lieferschein und Regiebericht nicht.
 
 ```bash
 PAPERLESS_URL=http://paperless:8000          # Adresse aus Sicht des Servers

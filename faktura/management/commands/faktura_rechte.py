@@ -45,7 +45,7 @@ VOLL = [
     'katalogposition',
     'textbaustein',
     'beleg', 'belegposition',
-    'angebot', 'auftrag', 'lieferschein',
+    'angebot', 'auftrag', 'lieferschein', 'regiebericht',
     'rechnung', 'abschlagsrechnung', 'schlussrechnung', 'teilschlussrechnung',
     # Abnahmen, aus denen die Schlussrechnung entsteht.
     'abnahme',

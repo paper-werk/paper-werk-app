@@ -27,6 +27,7 @@ Je Dokumenttyp gilt eine eigene Vorlage, wenn sie gesetzt ist, sonst
 | `NEXTCLOUD_PFAD_ANGEBOT` | Angebot | Angebot |
 | `NEXTCLOUD_PFAD_AUFTRAGSBESTAETIGUNG` | Auftragsbestätigung | Auftrag |
 | `NEXTCLOUD_PFAD_LIEFERSCHEIN` | Lieferschein | Lieferschein |
+| `NEXTCLOUD_PFAD_REGIEBERICHT` | Regiebericht | Regiebericht |
 | `NEXTCLOUD_PFAD_RECHNUNG` | Rechnung | Rechnung, Stornorechnung, Rechnungskorrektur, Mahnung |
 | `NEXTCLOUD_PFAD_ARBEITSZEITNACHWEIS` | Arbeitszeitnachweis | Monatsliste der Arbeitszeit |
 

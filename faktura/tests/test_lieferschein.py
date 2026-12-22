@@ -209,3 +209,26 @@ def test_migration_leert_nur_lieferscheine(kunde):
     migration.null_setzen(apps, None)
     liefer.refresh_from_db()
     assert (liefer.einzelpreis, liefer.steuersatz) == (Decimal('0.00'), '0.00')
+
+
+class TestSteuersatzInDerMaske:
+
+    def test_wertbeleg_verlangt_den_steuersatz(self, verwaltung, kunde):
+        """Regression: Seit ``steuersatz`` leer sein darf, war das Formularfeld
+        optional; der Fehler kam vom Constraint und stand nicht am Feld."""
+        zeile = {'id': '', 'beleg': '', 'katalog': '', 'position': '10',
+                 'zeilenart': 'leistung', 'bezeichnung': 'Balken',
+                 'menge': '1', 'einheit': 'C62', 'einzelpreis': '5.00',
+                 'steuersatz': ''}
+        antwort = verwaltung.post(reverse('admin:faktura_angebot_add'), {
+            'kunde': kunde.pk, 'projekt': '', 'betreff': 'Dach',
+            'empfaenger': 'Muster GmbH', 'zahlungsziel_tage': '14',
+            'positionen-TOTAL_FORMS': '1', 'positionen-INITIAL_FORMS': '0',
+            'positionen-MIN_NUM_FORMS': '0',
+            'positionen-MAX_NUM_FORMS': '1000',
+            **{f'positionen-0-{k}': v for k, v in zeile.items()}})
+
+        assert antwort.status_code == 200
+        formset = antwort.context['inline_admin_formsets'][0].formset
+        assert 'steuersatz' in formset.forms[0].errors
+        assert not Beleg.objects.exists()
