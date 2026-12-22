@@ -153,6 +153,31 @@ class TestMaske:
         assert not Belegposition.objects.exists()
 
 
+class TestVersandseite:
+
+    @pytest.mark.parametrize('typ, entsperrbar, mit_betrag', [
+        (BelegTyp.REGIEBERICHT, False, False),
+        (BelegTyp.LIEFERSCHEIN, False, False),
+        (BelegTyp.RECHNUNG, False, True),
+        (BelegTyp.ANGEBOT, True, True),
+    ])
+    def test_betrag_und_wiedereroeffnen_nach_belegart(
+            self, verwaltung, projekt, typ, entsperrbar, mit_betrag):
+        beleg = services.beleg_anlegen(projekt=projekt, typ=typ)
+        services.position_hinzufuegen(
+            beleg=beleg, bezeichnung='Balken', menge=Decimal('1'),
+            einzelpreis=Decimal('100.00'), steuersatz='19.00')
+        name = proxy_fuer(typ, beleg.rechnungsart)._meta.model_name
+
+        antwort = verwaltung.get(
+            f'/admin/faktura/{name}/{beleg.pk}/versenden/')
+        inhalt = antwort.content.decode()
+
+        assert antwort.context['entsperrbar'] is entsperrbar
+        assert ('&nbsp;EUR' in inhalt) is mit_betrag
+        assert ('Wieder öffnen' in inhalt) is entsperrbar
+
+
 class TestPdf:
 
     def test_datum_und_offene_menge(self, bericht):
