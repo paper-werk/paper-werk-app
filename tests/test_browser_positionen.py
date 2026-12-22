@@ -18,6 +18,25 @@ from faktura.models import (
 from tests.browserhilfen import _anmelden, _beleg_mit_fuenf_positionen, _entwurf, _katalog_waehlen
 
 
+def _textkanten(feld):
+    """Linke und rechte Kante des Texts im Feld: Kasten abzüglich Rahmen und
+    Padding. Beim Select liegt rechts vom Text noch der Pfeil."""
+    return feld.evaluate('''el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        const px = name => parseFloat(s[name]);
+        return {links: r.left + px('borderLeftWidth') + px('paddingLeft'),
+                rechts: r.right - px('borderRightWidth')
+                        - (el.tagName === 'SELECT' ? 4 : px('paddingRight'))};
+    }''')
+
+
+def _rahmenfarbe(feld):
+    return feld.evaluate('el => getComputedStyle(el).borderTopColor')
+
+
+DURCHSICHTIG = 'rgba(0, 0, 0, 0)'
+
+
 @pytest.mark.django_db(transaction=True)
 class TestPositionLoeschen:
     """Löschen einer Position zeigt sofort das Overlay.
@@ -298,6 +317,95 @@ class TestPositionenDarstellung:
 
 
 @pytest.mark.django_db(transaction=True)
+class TestTabellenoptik:
+    """Felder gespeicherter Zeilen ohne Rahmen, Rahmen bei :hover, an neuen
+    Zeilen und bei Validierungsfehlern (``docs/belegansicht.md``)."""
+
+    def test_rahmen_nur_wo_er_gebraucht_wird(self, live_server, page, chefin,
+                                             kunde):
+        beleg = _beleg_mit_fuenf_positionen(kunde, BelegTyp.RECHNUNG)
+        TestPositionenDarstellung()._oeffnen(page, live_server, beleg)
+        # Ohne die Übergangszeit der Farben, die sonst mitgemessen wird.
+        page.add_style_tag(content='* { transition: none !important; }')
+
+        for feld in ('position', 'bezeichnung', 'menge', 'einheit',
+                     'langtext', 'leistung_von'):
+            assert _rahmenfarbe(
+                page.locator(f'#id_positionen-0-{feld}')) == DURCHSICHTIG, feld
+            assert _rahmenfarbe(
+                page.locator(f'#id_positionen-5-{feld}')) != DURCHSICHTIG, feld
+
+        bezeichnung = page.locator('#id_positionen-0-bezeichnung')
+        bezeichnung.hover()
+        assert _rahmenfarbe(bezeichnung) != DURCHSICHTIG
+
+    def test_ein_fehler_behaelt_den_rahmen(self, live_server, page, chefin,
+                                           kunde):
+        beleg = _beleg_mit_fuenf_positionen(kunde, BelegTyp.RECHNUNG)
+        TestPositionenDarstellung()._oeffnen(page, live_server, beleg)
+        page.locator('#id_positionen-1-bezeichnung').fill('')
+        page.locator('[name=_continue]').first.click()
+        page.wait_for_load_state('networkidle')
+
+        assert _rahmenfarbe(
+            page.locator('#id_positionen-1-bezeichnung')) != DURCHSICHTIG
+        assert _rahmenfarbe(
+            page.locator('#id_positionen-2-bezeichnung')) == DURCHSICHTIG
+
+    def test_gilt_fuer_andere_tabellen_mit_select2(self, live_server, page,
+                                                   chefin, kunde):
+        """Zuordnung einer Zahlung: alle Felder einer Zeile gleich hoch.
+        Regression: Select2 war 38 px hoch, die Felder daneben 32 px."""
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/faktura/zahlung/add/')
+        page.wait_for_load_state('networkidle')
+
+        zeile = page.locator('table.formset tr.form-row:visible').first
+        hoehen = [zeile.locator(auswahl).first.bounding_box()['height']
+                  for auswahl in ('.select2-container', 'input[name$=betrag]',
+                                  'textarea')]
+        assert max(hoehen) - min(hoehen) <= 1, hoehen
+
+
+@pytest.mark.django_db(transaction=True)
+class TestBelegkopfUndMenue:
+    @pytest.fixture
+    def rechnung(self, live_server, page, chefin, kunde):
+        """Geöffneter Rechnungsentwurf zu einem Projekt mit langem Namen."""
+        page.set_viewport_size({'width': 1568, 'height': 900})
+        beleg = _entwurf(kunde, typ=BelegTyp.RECHNUNG)
+        beleg.projekt = Projekt.objects.create(
+            nummer='2026-081', kunde=kunde,
+            bezeichnung='Aufstockung und Dachsanierung, Bauteil Nord')
+        beleg.kunde = None  # Constraint: Kunde oder Projekt
+        beleg.save()
+        TestPositionenDarstellung()._oeffnen(page, live_server, beleg)
+        return beleg
+
+    def test_langer_projektname_verdeckt_kein_label(self, page, rechnung):
+        """Regression: Select2 wuchs mit dem Projektnamen über die Spalte
+        hinaus, der Button daneben lag auf dem Label "Kunde"."""
+        feld = page.locator('.field-projekt .related-widget-wrapper')
+        spalte = page.locator('.field-line.field-projekt').bounding_box()
+        rechts = feld.evaluate('''el => Math.max(...[...el.querySelectorAll(
+            ':scope > *')].map(k => k.getBoundingClientRect().right))''')
+
+        assert rechts <= spalte['x'] + spalte['width']
+
+    def test_eintraege_unter_weitere_sind_vollstaendig(self, page, rechnung):
+        """Regression: Bei Unfolds fester Breite endete "Erbrachte
+        Leistungen hinzufügen" mit Auslassungspunkten."""
+        page.get_by_text('Weitere …').click()
+        eintrag = page.locator('nav > a > .truncate',
+                               has_text='Erbrachte Leistungen hinzufügen')
+        expect(eintrag).to_be_visible()
+
+        voll, breit = eintrag.evaluate(
+            'el => [el.scrollWidth, el.clientWidth]')
+        assert voll <= breit
+
+
+@pytest.mark.django_db(transaction=True)
 class TestZeilenartImBrowser:
     """Felder ohne Bedeutung für die Zeilenart werden beim Umstellen
     ausgeblendet und ``disabled``."""
@@ -504,14 +612,15 @@ class TestSpaltenkoepfe:
             bt = page.locator(f'th.column-{spalte} .pw-bt').first
             feld = page.locator(f'#id_positionen-0-{spalte}')
             rechts = [ort['x'] + ort['width'] for ort in (
-                kopf.bounding_box(), bt.bounding_box(), feld.bounding_box())]
+                kopf.bounding_box(), bt.bounding_box())]
+            rechts.append(_textkanten(feld)['rechts'])
             assert max(rechts) - min(rechts) <= 2, (spalte, rechts)
 
         # Pos. bleibt links.
         pos_kopf = page.locator(
             'th.column-position > span > span').first.bounding_box()['x']
-        pos_feld = page.locator('#id_positionen-0-position').bounding_box()['x']
-        assert abs(pos_kopf - pos_feld) <= 2
+        pos_feld = _textkanten(page.locator('#id_positionen-0-position'))
+        assert abs(pos_kopf - pos_feld['links']) <= 2
 
     def test_das_sternchen_steht_neben_der_beschriftung(
             self, live_server, page, chefin, kunde):

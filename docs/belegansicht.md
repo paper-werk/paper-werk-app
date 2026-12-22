@@ -13,6 +13,30 @@ Positionsnummer in eigener Spalte, daneben die Bezeichnung, darunter
 linksbündig der Langtext, Beträge rechts. Gegliedert wird über Abstände und
 Ausrichtung, um mit wenigen Farben auszukommen.
 
+## Tabellen mit Eingabefeldern
+
+Gilt für alle `TabularInline` der Anwendung und der Zusatz-Apps, also für
+Belegpositionen ebenso wie für Anschriften, Ansprechpartner oder die
+Zuordnung einer Zahlung.
+
+- Felder gespeicherter Zeilen haben weder Rahmen noch Schatten noch
+  Hintergrund. Der Rahmen erscheint bei `:hover`, beim Bearbeiten Unfolds
+  Fokusring. Neue Zeilen und Felder mit Validierungsfehler behalten den
+  Rahmen, damit leere Felder als solche erkennbar sind.
+- Text im Feld, Readonly-Wert und Spaltenkopf stehen auf einer Kante. Dazu
+  ragt das Feld links und rechts um seinen Innenabstand (4 px) aus der Zelle.
+- Alle Felder einer Zeile sind 32 px hoch, auch Select2. Mehrzeilige Felder
+  wachsen mit dem Inhalt (`field-sizing: content`). Zeilen trennt nur die
+  Linie der Tabelle.
+- Platzhalter gespeicherter Zeilen sind gedämpft, bis die Zeile `:hover` oder
+  den Fokus hat. Ohne Rahmen wären sie sonst mit Werten zu verwechseln.
+- Hervorgehoben wird nur die Zeile, in der ein Feld den Fokus hat
+  (`:focus-within`): leichte Hintergrundfarbe in der Primärfarbe und ein
+  schmaler Balken am linken Rand.
+- Das Löschsymbol ist grau und wird bei `:hover` rot.
+
+Felder außerhalb von Tabellen, etwa im Belegkopf, haben immer einen Rahmen.
+
 ## Positionen
 
 - Die Positionsnummer steht halbfett in einer eigenen Spalte. Sie ist ein
@@ -25,11 +49,9 @@ Ausrichtung, um mit wenigen Farben auszukommen.
   (CSS-Klasse `pw-rueckgrat`). Ihr Inhalt beginnt dadurch in Bearbeitungs-
   und Leseansicht exakt unter der Bezeichnung.
 - Suche, Bezeichnung, Langtext, Trennlinie und nächste Position haben
-  denselben vertikalen Abstand. Zwischen zwei Positionen liegt genau eine
-  helle Linie.
-- Hervorgehoben wird nur die Position, in der ein Feld den Fokus hat
-  (`:focus-within`): leichte Hintergrundfarbe in der Primärfarbe und ein
-  schmaler Balken am linken Rand.
+  denselben vertikalen Abstand (`--pw-abstand`, 4 px). Zwischen zwei
+  Positionen liegt genau eine helle Linie. Eine Position ohne Langtext ist
+  dadurch 77 px hoch.
 - Die Katalogsuche erscheint nur über neuen Zeilen, auch beim Lieferschein.
   Um eine gespeicherte Position zu ersetzen, wird sie gelöscht und neu
   gewählt. Ein Treffer hat zwei Zeilen: Nummer und Bezeichnung, darunter klein
@@ -58,9 +80,8 @@ Ausrichtung, um mit wenigen Farben auszukommen.
   auf 9.500,00“). Zeilenart, Prozentsatz und Bezugsbereich („auf“) stehen in
   der zweiten Zeile der Position, die beiden letzten nur beim Zuschlag
   (`zeilenart.js`).
-- Das Löschsymbol ist grau und wird beim Überfahren rot. Eine Position hat
-  keine eigene Titelzeile. Leere Zusatzzeilen: eine, wenn der Beleg bereits
-  Positionen hat, sonst drei.
+- Eine Position hat keine eigene Titelzeile. Leere Zusatzzeilen: eine, wenn
+  der Beleg bereits Positionen hat, sonst drei.
 - Bei 1366 und 1280 px Breite passt die Tabelle ohne horizontales Scrollen,
   auch beim Auftrag mit der zusätzlichen Spalte „Abgerechnet“.
 
@@ -104,6 +125,11 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
   ist die Nummernspalte ohne Eingabefelder schmaler, der Langtext stand
   dann 18 px versetzt zur Bezeichnung. Nur eine eigene Zelle hält beide
   Ansichten bündig.
+- **Rahmen um jedes Feld** (Standard von Unfold). Bei zehn Positionen stehen
+  rund 80 Kästen auf der Seite, und jede Position braucht 115 px Höhe.
+- **Raster wie in einer Tabellenkalkulation** und **Unterstrich je Feld.**
+  Beide ziehen Linien, die für das Lesen gespeicherter Werte keine Bedeutung
+  haben.
 - **Karten, Schatten, Zebrastreifen, Farbe je Steuersatz.** Bei 20
   Positionen entstehen 20 Kästen; Zebrastreifen flackern bei Langtexten
   unterschiedlicher Länge.
@@ -113,7 +139,7 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
 - **Layout unter 1024 px.** Unfold blendet dort den Tabellenkopf aus; die
   Zelle unter der Nummer ist unterhalb des Breakpoints `lg` ausgeblendet.
 - **Polyfill für `field-sizing: content`.** Browser ohne Unterstützung
-  zeigen den Langtext mit der Mindesthöhe von 2,5 rem.
+  zeigen den Langtext mit der Mindesthöhe von 2 rem.
 - **Schaltfläche zum Einblenden des Leistungszeitraums.** Die Datumsfelder
   sind immer sichtbar.
 
@@ -121,7 +147,8 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
 
 | Bereich | Datei |
 | --- | --- |
-| Layout, Abstände, Breiten | `faktura/static/faktura/css/faktura_admin.css` |
+| Tabellen mit Eingabefeldern, Fokuszeile, Select2 in Tabellen | `core/static/core/css/unfold-overrides.css` |
+| Positionen: Layout, Abstände, Breiten | `faktura/static/faktura/css/faktura_admin.css` |
 | Zusatzzeilen mit Zelle unter der Nummer | `templates/unfold/helpers/edit_inline/paperwerk_zusatzzeile.html` |
 | Spaltenköpfe mit BT-Nummer | `templates/unfold/helpers/edit_inline/tabular_heading.html` |
 | Leseansicht (Filter `lesewert`, `hat_lesewert`) | `templates/unfold/helpers/edit_inline/tabular_group.html` |
@@ -143,6 +170,10 @@ gerenderten DOM:
     gleiche Abstände, Platz der Datumsfelder, E-Rechnung zweispaltig,
     Leseansicht, 1280 px, Zahl der leeren Zeilen, Hervorhebung,
     Spaltenköpfe, Pflichtsternchen, keine Spin-Buttons.
+  - `TestTabellenoptik`: Rahmen nur bei `:hover`, an neuen Zeilen und bei
+    Fehlern, Feldhöhe mit Select2.
+  - `TestBelegkopfUndMenue`: langer Projektname im Belegkopf, Breite des
+    Menüs „Weitere …“.
   - `TestKatalogsucheNurAnNeuenZeilen`, auch beim Lieferschein.
   - `TestWerteInDerMaske`: Menge, Preis, Steuersatz und Summe ändern sich
     beim Speichern ohne Eingabe nicht.
