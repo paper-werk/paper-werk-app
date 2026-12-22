@@ -417,3 +417,29 @@ def test_regiepositionen_nur_aus_regieberichten(projekt, bericht, rechnung):
     assert {p.beleg_id for p in services.regiepositionen()} == {bericht.pk}
     assert Regiebericht.objects.count() == 1
     assert Belegposition.objects.filter(beleg=rechnung).exists()
+
+
+class TestLiegendeRegie:
+    """Aufgabe auf der Startseite (R-221): Balkenlage und OSB vom 01.09.,
+    Dachlatten vom 03.09.2026."""
+
+    def test_ab_dem_28_tag(self, bericht):
+        tag = datetime.timedelta(days=1)
+        assert services.liegende_regie(TAG + 27 * tag) is None
+
+        regie = services.liegende_regie(TAG + 28 * tag)
+        assert (regie.berichte, regie.stunden, regie.aelteste) == (
+            1, Decimal('6.5'), TAG)
+        assert services.liegende_regie(
+            SPAETER + 28 * tag).stunden == Decimal('9.5')
+
+    def test_ohne_tag_zaehlt_das_belegdatum(self, projekt):
+        _bericht(projekt, ('Balkenlage', '2', 'HUR', None))
+        assert services.liegende_regie(
+            SPAETER + datetime.timedelta(days=28)).aelteste == SPAETER
+
+    def test_berechnete_und_entwuerfe_nicht(self, projekt, bericht, entwurf,
+                                            satz):
+        _uebernehmen(entwurf, satz, projekt)
+        _bericht(projekt, ('Balkenlage', '2', 'HUR', TAG), fest=False)
+        assert services.liegende_regie(datetime.date(2027, 1, 1)) is None

@@ -4,7 +4,8 @@ Rechnet nichts selbst, wie ``dashboard.py``. Aus den Ergebnissen der
 Startseite (offene Posten, Projektergebnisse, Alter der nicht abgerechneten
 Leistung) werden die Fälle ausgewählt, die eine Handlung verlangen, und
 nach Dringlichkeit sortiert. Eigene Abfragen gibt es für liegende
-Rechnungsentwürfe, freie Einbehalte und Angebote ohne Antwort.
+Rechnungsentwürfe, freie Einbehalte, Regie ohne Rechnung und Angebote ohne
+Antwort.
 
 Jede Aufgabe verlinkt auf die Stelle, an der sie erledigt wird, eine
 gefilterte Liste oder eine Akte. Fehlt dem Benutzer das Recht für das Ziel,
@@ -21,7 +22,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 
 from faktura import services as faktura_services
-from faktura.formate import euro
+from faktura.formate import euro, menge
 from faktura.models import (
     Beleg,
     BelegStatus,
@@ -82,6 +83,9 @@ def aufgaben(request, *, uebersicht, posten, alt_ueber_90) -> list[Aufgabe]:
             knopf='Abrechnen',
             url=reverse('liegengeblieben'),
         ))
+
+    if darf('faktura.view_regiebericht'):
+        liste.extend(_liegende_regie())
 
     ueberzogen = [z for z in uebersicht.zeilen if z.ist_ueberzogen]
     for stand in sorted(ueberzogen, key=lambda z: -z.ueberschreitung)[
@@ -170,6 +174,28 @@ def _freie_einbehalte() -> list[Aufgabe]:
         groesse=euro(sum((e.betrag for e in freie), Decimal('0.00'))),
         knopf='Auszahlung anfordern',
         url=reverse('einbehalte'),
+    )]
+
+
+def _liegende_regie() -> list[Aufgabe]:
+    """Regieleistungen, die länger als vier Wochen ohne Rechnung sind
+    (R-221). Mit Stunden statt Betrag, weil Regieberichte keine Preise
+    haben."""
+    regie = faktura_services.liegende_regie()
+    if regie is None:
+        return []
+    tag = date_format(regie.aelteste, 'SHORT_DATE_FORMAT')
+    return [Aufgabe(
+        schwere='gelb',
+        titel='Regie ohne Rechnung',
+        text=(f'1 Regiebericht, Leistung vom {tag}' if regie.berichte == 1
+              else f'{regie.berichte} Regieberichte, älteste Leistung vom '
+                   f'{tag}'),
+        groesse=(f'{menge(regie.stunden)} Std' if regie.stunden
+                 else ''),
+        knopf='Abrechnen',
+        url=(reverse('admin:faktura_regiebericht_changelist')
+             + '?abrechnung=offen'),
     )]
 
 

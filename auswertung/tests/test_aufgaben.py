@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from auswertung import aufgaben
 from faktura import services
-from faktura.models import Beleg, BelegTyp, Kontakt, Rechnungsart
+from faktura.models import Beleg, BelegTyp, Kontakt, Projekt, Rechnungsart
 
 User = get_user_model()
 
@@ -234,3 +234,24 @@ class TestDerGanzeWeg:
         seite = client.get(reverse('admin:index')).content.decode()
 
         assert 'Nichts liegt an' in seite
+
+
+class TestRegieOhneRechnung:
+
+    def test_fuehrt_zu_den_offenen_berichten(self, client, chefin, kunde):
+        projekt = Projekt.objects.create(nummer='2026-570',
+                                         bezeichnung='Anbau', kunde=kunde)
+        bericht = services.beleg_anlegen(projekt=projekt,
+                                         typ=BelegTyp.REGIEBERICHT)
+        services.position_hinzufuegen(
+            beleg=bericht, bezeichnung='Balkenlage', menge=Decimal('6.5'),
+            einheit='HUR',
+            leistung_von=timezone.localdate() - timedelta(days=28))
+        services.beleg_festschreiben(beleg_id=bericht.pk)
+
+        aufgabe, = aufgaben._liegende_regie()
+        assert aufgabe.groesse == '6,5 Std'
+
+        client.force_login(chefin)
+        assert [b.pk for b in client.get(
+            aufgabe.url).context['cl'].result_list] == [bericht.pk]
