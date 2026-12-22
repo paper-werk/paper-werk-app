@@ -114,6 +114,65 @@ class TestPositionLoeschen:
 
 
 @pytest.mark.django_db(transaction=True)
+class TestNeueZeileEntfernen:
+    """Beim Entfernen einer ungesicherten Zeile rücken die folgenden auf und
+    behalten ihre Eingaben (zeile_entfernen.js). Unfold baut sie aus dem HTML
+    neu auf und verwirft dabei Eingaben und Select2."""
+
+    @pytest.fixture
+    def katalog(self, db):
+        return Katalogposition.objects.create(
+            nummer='E-210', bezeichnung='Unterverteilung setzen',
+            langtext='Aufputz, bis 24 Module', einheit='C62',
+            fester_preis=Decimal('340.00'))
+
+    def test_die_folgenden_zeilen_behalten_ihre_eingaben(
+            self, live_server, page, chefin, kunde, katalog):
+        beleg = _entwurf(kunde, typ=BelegTyp.ANGEBOT)
+        TestPositionenDarstellung()._oeffnen(page, live_server, beleg)
+        for _ in range(3):
+            page.locator('.add-row').first.click()
+        for nummer in (1, 2, 3):
+            page.fill(f'#id_positionen-{nummer}-bezeichnung', f'Neu {nummer}')
+            page.fill(f'#id_positionen-{nummer}-langtext', f'Text {nummer}')
+            page.fill(f'#id_positionen-{nummer}-menge', str(nummer + 10))
+            page.fill(f'#id_positionen-{nummer}-einzelpreis', '20.00')
+        page.select_option('#id_positionen-3-einheit', 'HUR')
+
+        page.locator('tbody:has(#id_positionen-1-menge) .delete-template'
+                     ).click()
+
+        for nummer in (1, 2):
+            expect(page.locator(f'#id_positionen-{nummer}-bezeichnung')
+                   ).to_have_value(f'Neu {nummer + 1}')
+            expect(page.locator(f'#id_positionen-{nummer}-langtext')
+                   ).to_have_value(f'Text {nummer + 1}')
+            expect(page.locator(f'#id_positionen-{nummer}-menge')
+                   ).to_have_value(str(nummer + 11))
+        expect(page.locator('#id_positionen-2-einheit')).to_have_value('HUR')
+
+        # Die Suche arbeitet in der aufgerückten und in einer neuen Zeile, die
+        # deren alten Index bekommt.
+        _katalog_waehlen(page, 2, 'E-210', 'Unterverteilung')
+        expect(page.locator('#id_positionen-2-bezeichnung')).to_have_value(
+            'Unterverteilung setzen')
+        page.locator('.add-row').first.click()
+        page.fill('#id_positionen-4-bezeichnung', 'Zuletzt')
+        page.fill('#id_positionen-4-menge', '1')
+        page.fill('#id_positionen-4-einzelpreis', '5.00')
+        page.locator('tbody:has(#id_positionen-3-menge) .delete-template'
+                     ).click()
+
+        page.locator('button[name="_continue"]').click()
+        page.wait_for_load_state('networkidle')
+        assert list(beleg.positionen.order_by('sortierung').values_list(
+            'bezeichnung', 'menge')) == [
+            ('Gesellenstunde', Decimal('40')), ('Neu 2', Decimal('12')),
+            ('Unterverteilung setzen', Decimal('13')),
+            ('Zuletzt', Decimal('1'))]
+
+
+@pytest.mark.django_db(transaction=True)
 class TestPositionenDarstellung:
     """Layout der Positionen nach ``docs/belegansicht.md``, im Browser
     gemessen.
