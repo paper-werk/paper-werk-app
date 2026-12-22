@@ -55,6 +55,9 @@ _POSITIONSBEZUEGE: list[Callable] = []
 #: Links an Belegpositionen in der Belegmaske; siehe ``positionsverweise()``.
 _POSITIONSVERWEISE: list[Callable] = []
 
+#: Links im Kopf der Kalkulation; siehe ``kalkulationsverweise()``.
+_KALKULATIONSVERWEISE: list[Callable] = []
+
 #: Formate der Preislisten von Lieferanten, nach Schlüssel; siehe
 #: ``preislistenformat()``.
 _PREISLISTENFORMATE: dict[str, 'Preislistenformat'] = {}
@@ -206,6 +209,22 @@ def verweise_je_position(request, positionen) -> dict[int, list]:
         for kennung, verweise in quelle(request, positionen).items():
             ergebnis.setdefault(kennung, []).extend(verweise)
     return ergebnis
+
+
+def kalkulationsverweise(quelle: Callable) -> None:
+    """Registriert Verweise im Kopf der Kalkulation, etwa auf den
+    Zeitbedarf derselben Leistung in früheren Aufträgen.
+
+    ``quelle(request, position) -> list[tuple[str, str]]`` liefert Text und
+    URL. Die Rechte prüft die Quelle.
+    """
+    _KALKULATIONSVERWEISE.append(quelle)
+
+
+def verweise_zur_kalkulation(request, position) -> list[tuple[str, str]]:
+    """Verweise aller Quellen, in der Reihenfolge der Registrierung."""
+    return [verweis for quelle in _KALKULATIONSVERWEISE
+            for verweis in quelle(request, position)]
 
 
 @dataclass(frozen=True)

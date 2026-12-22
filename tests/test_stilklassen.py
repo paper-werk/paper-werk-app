@@ -20,6 +20,7 @@ from django.conf import settings
 #: Eigene Templates; die von Unfold sind ausgenommen.
 VORLAGEN = [
     'auswertung/templates/admin/controlling.html',
+    'auswertung/templates/admin/nachkalkulation.html',
     'templates/admin/index.html',
     'auswertung/templates/admin/liegengeblieben.html',
     'auswertung/templates/admin/faktura/projektakte.html',

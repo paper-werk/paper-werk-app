@@ -20,6 +20,7 @@ ERWARTET = [
         [
             ("Startseite", "dashboard", "admin:index"),
             ("Controlling", "monitoring", "controlling"),
+            ("Nachkalkulation", "avg_pace", "nachkalkulation"),
         ],
     ),
     (

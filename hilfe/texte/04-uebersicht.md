@@ -1,9 +1,10 @@
 # Übersicht
 
-Die beiden Seiten unter „Übersicht“ zeigen die Lage des Betriebs. Sie
-rechnen nichts Eigenes, sondern fassen zusammen, was in den Belegen und in
-der Erfassung steht. Die Beträge sieht nur, wer das Recht für das
-Controlling hat; alle anderen sehen eine Startseite ohne Zahlen.
+Die Seiten unter „Übersicht“ zeigen die Lage des Betriebs. Sie fassen
+zusammen, was in den Belegen und in der Erfassung steht. Die Beträge sieht
+nur, wer das Recht für das Controlling hat; alle anderen sehen eine
+Startseite ohne Zahlen. Die Nachkalkulation sieht, wer Kalkulationen sehen
+darf.
 
 ## Startseite {#startseite}
 
@@ -84,3 +85,27 @@ Wer zusätzlich die Kostensätze sehen darf, findet unten die
 „Nicht abrechenbar“ verteilt. „Abgerechnet“ und „Erbracht, noch offen“
 zählen nur Zeit auf Positionen in Std. Der Prozentwert ist der verkaufbare
 Anteil, also alles außer „Nicht abrechenbar“.
+
+## Nachkalkulation {#nachkalkulation}
+
+Die Nachkalkulation zeigt, wie viel Zeit eine Leistung je Einheit gebraucht
+hat, etwa 0,4 Std je m² Dachdämmung. Grundlage sind Aufträge in
+abgeschlossenen Projekten und die Zeiten, die auf ihre Positionen erfasst
+sind. Positionen, die in Std abgerechnet werden, sind nicht enthalten.
+
+Positionen mit gleicher Bezeichnung und gleicher Einheit stehen in einer
+Zeile, die Leistung mit den meisten Stunden oben:
+
+- **Menge**: die abgerechnete Menge, ohne Rechnung die beauftragte.
+- **Zeit**: alle erfassten Stunden, auch die nicht abrechenbaren.
+- **Gebraucht**: Zeit durch Menge, über alle Aufträge zusammen.
+- **Kalkuliert**: die Stunden aus der
+  [Kalkulation](#positionskalkulation) der Position, je Einheit. Ohne
+  Kalkulation oder ohne Löhne in Std steht ein Strich.
+- **Abweichung**: gebrauchte gegen kalkulierte Zeit in Prozent, nur aus den
+  kalkulierten Aufträgen. Rot heißt: mehr gebraucht als kalkuliert.
+
+Unter der Leistung stehen die letzten fünf Aufträge mit ihrem Zeitbedarf.
+Ein Klick öffnet die Auftragsakte. „12 Monate“ und „3 Jahre“ grenzen nach
+dem Datum des Auftrags ein. Auf dem Handy fehlen die Spalten Aufträge und
+Zeit.

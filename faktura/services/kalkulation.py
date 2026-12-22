@@ -184,13 +184,17 @@ def sollwerte_berechnen(kalkulation: Positionskalkulation,
         kalkulation_id=kalkulation.pk)
 
 
-def sollwerte(positionen: Iterable[Belegposition]) -> dict[int, Sollwerte]:
+def sollwerte(positionen: Iterable[Belegposition], *,
+              mengen: dict[int, Decimal] | None = None
+              ) -> dict[int, Sollwerte]:
     """Sollwerte je Positions-ID, zwei Abfragen für alle Positionen.
 
-    Positionen mit Menge 0 (optional) und Positionen ohne geplante Stunden und
-    geplanten Einkauf fehlen im Ergebnis.
+    ``mengen`` je Positions-ID ersetzt die Menge der Position, etwa durch die
+    abgerechnete. Positionen mit Menge 0 (optional) und Positionen ohne
+    geplante Stunden und geplanten Einkauf fehlen im Ergebnis.
     """
-    mengen = {p.pk: p.menge for p in positionen if p.menge}
+    mengen = {p.pk: menge for p in positionen
+              if (menge := (mengen or {}).get(p.pk, p.menge))}
     ergebnis = {}
     for kalkulation in (Positionskalkulation.objects
                         .filter(position_id__in=list(mengen))

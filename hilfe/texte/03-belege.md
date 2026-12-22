@@ -220,6 +220,10 @@ die Kopie. An festgeschriebenen Belegen ist sie nur zu lesen.
 Die [Auftragsakte](#auftragsakte) stellt die Stunden und den Einkauf aus der
 Kalkulation dem gegenüber, was erfasst und eingekauft ist.
 
+Gibt es zur selben Leistung Zeiten aus abgeschlossenen Projekten, steht oben
+der Zeitbedarf, etwa „Gebraucht: 0,4 Std/m² in 3 Aufträgen“. Der Link führt
+zur [Nachkalkulation](#nachkalkulation).
+
 ### Nummern der Positionen
 
 Neue Zeilen bekommen ihre Nummer vorgeschlagen: hinter 10, 20, 30 folgt 40;

@@ -1,0 +1,88 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Gebrauchte und kalkulierte Zeit je Einheit und Leistung
+   (auswertung/nachkalkulation.py). {% endcomment %}
+
+{% block content %}
+{% include "admin/_eigene_stile.html" %}
+<div>
+
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    Nachkalkulation
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Zeit je Einheit auf Positionen abgeschlossener Projekte, ohne Positionen in Std.
+  </p>
+
+  {% component "unfold/components/card.html" with title="Zeitbedarf je Leistung" %}
+    <div class="flex flex-wrap gap-4 items-center mb-4">
+      <form method="get" class="grow max-w-2xl">
+        {% if zeitraum %}<input type="hidden" name="zeitraum" value="{{ zeitraum }}">{% endif %}
+        <input type="search" name="suche" value="{{ suche }}" class="{{ feldklassen }}"
+               placeholder="Leistung suchen" aria-label="Leistung suchen">
+      </form>
+      <nav class="flex gap-4 text-sm" aria-label="Aufträge">
+        {% for eintrag in zeitraeume %}
+          {% if eintrag.aktiv %}
+            <span class="font-semibold text-font-important-light dark:text-font-important-dark"
+                  aria-current="true">{{ eintrag.titel }}</span>
+          {% else %}
+            <a href="{{ eintrag.url }}"
+               class="text-primary-600 hover:underline dark:text-primary-500">{{ eintrag.titel }}</a>
+          {% endif %}
+        {% endfor %}
+      </nav>
+    </div>
+
+    {% if leistungen %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="font-medium pb-2 pr-4 text-left">Leistung</th>
+              <th class="font-medium hidden pb-2 pr-4 text-right md:table-cell">Aufträge</th>
+              <th class="font-medium pb-2 pr-4 text-right">Menge</th>
+              <th class="font-medium hidden pb-2 pr-4 text-right md:table-cell">Zeit</th>
+              <th class="font-medium pb-2 pr-4 text-right">Gebraucht</th>
+              <th class="font-medium pb-2 pr-4 text-right">Kalkuliert</th>
+              <th class="font-medium pb-2 text-right">Abweichung</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for leistung in leistungen %}
+              <tr class="align-top border-b border-base-200 dark:border-base-800">
+                <td class="py-3 pr-4">
+                  <span class="font-medium text-font-important-light dark:text-font-important-dark">{{ leistung.bezeichnung }}</span>
+                  <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
+                    {% for p in leistung.einzeln %}<a href="{{ p.auftrag_url }}"
+                         class="text-primary-600 hover:underline dark:text-primary-500">{{ p.position.beleg.nummer }}</a>
+                      <span class="whitespace-nowrap">{{ p.gebraucht|menge }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}
+                    {% if leistung.weitere %}· {{ leistung.weitere }} weitere{% endif %}
+                  </div>
+                </td>
+                <td class="hidden py-3 pr-4 text-right md:table-cell">{{ leistung.auftraege }}</td>
+                <td class="py-3 pr-4 text-right whitespace-nowrap">{{ leistung.menge|menge }} {{ leistung.einheit_anzeige }}</td>
+                <td class="hidden py-3 pr-4 text-right whitespace-nowrap md:table-cell">{{ leistung.zeit }} Std</td>
+                <td class="font-semibold py-3 pr-4 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">
+                  {{ leistung.gebraucht|menge }} Std/{{ leistung.einheit_anzeige }}
+                </td>
+                <td class="py-3 pr-4 text-right whitespace-nowrap">
+                  {% if leistung.kalkuliert is None %}–{% else %}{{ leistung.kalkuliert|menge }} Std/{{ leistung.einheit_anzeige }}{% endif %}
+                </td>
+                <td class="py-3 text-right whitespace-nowrap {% if leistung.abweichung > 0 %}font-medium text-red-600 dark:text-red-500{% endif %}">
+                  {% if leistung.abweichung is None %}–{% else %}{% if leistung.abweichung > 0 %}+{% endif %}{{ leistung.abweichung }} %{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">
+        {% if suche or zeitraum %}Nichts gefunden.{% else %}Noch keine Zeiten auf Positionen abgeschlossener Projekte.{% endif %}
+      </p>
+    {% endif %}
+  {% endcomponent %}
+</div>
+{% endblock %}

@@ -363,6 +363,15 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   je Position; eine Prognose entfällt, weil der Baufortschritt nicht erfasst
   ist. Die Rechnungsakte zeigt den Vergleich nicht, weil eine Rechnung einen
   Teil der Position abrechnen kann.
+- Die Seite „Nachkalkulation“ (`auswertung/nachkalkulation.py`) fasst
+  Positionen gleicher Bezeichnung und Einheit zusammen, weil eine Position
+  keinen Verweis auf den Katalog hat und frei geschriebene Positionen sonst
+  fehlten. Der Preis: Umbenannte Leistungen stehen getrennt. Ausgewertet
+  werden abgeschlossene Projekte, weil bei laufenden Zeit und Menge nicht
+  zusammenpassen. Den Wert zur Leistung zeigt auch die Kalkulation, über
+  `core.erweiterungen.kalkulationsverweise()`. Verworfen: ihn als Zeile in
+  „Löhne“ zu übernehmen, weil die erfasste Zeit nicht nach Lohngruppen
+  getrennt ist und eine Kalkulation mehrere Lohnzeilen haben kann.
 - Kalkulationen enthalten Einkaufspreise und Zuschläge. Die Rechte daran hat
   nur die Projektleitung (`faktura_rechte.MODELLE_NUR_LEITUNG`). Sie stehen
   weder im PDF noch in E-Rechnung oder Schnittstelle.
