@@ -22,7 +22,7 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 | Weitere Rechnungsarten | Teilschlussrechnungen, Stornorechnungen, Rechnungskorrekturen |
 | Leistung | Erfassung, Nicht abgerechnet, Eingangsrechnungen |
 | Stammdaten | Kontakte, Leistungskatalog, Textbausteine, Kostensätze, Steuersätze, Eigene Firma |
-| Verwaltung | Benutzer, Gruppen, API-Schlüssel, Anmeldesperren, Ereignisse |
+| Verwaltung | Benutzer, Gruppen, API-Schlüssel, Anmeldesperren, Ereignisse, Datenausgabe |
 | Hilfe | Bedienungsanleitung |
 
 Die Gruppen „Weitere Rechnungsarten“, „Stammdaten“ und „Verwaltung“ sind

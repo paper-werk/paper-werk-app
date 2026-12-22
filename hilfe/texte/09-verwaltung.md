@@ -157,3 +157,38 @@ Rechte an Ereignisregeln haben nur Administratoren. Eine Regel schickt
 Belegdaten an eine beliebige Adresse, auch an Dienste, die von außen
 nicht erreichbar sind; vergeben Sie die Rechte deshalb nicht an andere
 Gruppen.
+
+## Datenausgabe {#datenausgabe}
+
+Gibt die Daten als ZIP-Datei aus, lesbar ohne Paper-Werk: die Tabellen als
+CSV-Dateien für Excel, dazu alle Belege als PDF und XML. Die Seite steht nur
+Administratoren offen, weil die Datei auch Einkaufspreise, Kostensätze und
+Arbeitszeiten enthält.
+
+- **Von, Bis:** Belege nach Belegdatum, Zahlungen, Stunden und
+  Eingangsrechnungen nach ihrem Datum. Stammdaten sind immer vollständig.
+  Ohne Zeitraum enthält die Datei alles, auch Entwürfe.
+- **Bereiche:** Faktura mit Stammdaten, Erfassung mit Eingangsrechnungen,
+  Zeiterfassung und die Zusätze Ihrer Installation.
+- **Mit Dokumenten:** ohne Haken nur die Tabellen.
+
+In der ZIP-Datei:
+
+| Datei | Inhalt |
+|---|---|
+| belege.html | Verzeichnis der ausgegebenen Belege mit Suche und Links auf die PDFs; öffnet sich im Browser, wenn die ZIP-Datei entpackt ist |
+| tabellen | je Tabelle eine CSV-Datei |
+| spalten.csv | Bedeutung jeder Spalte |
+| dokumente | PDF- und XML-Dateien |
+| LIESMICH.txt | Umfang, Format und Auffälligkeiten, etwa eine fehlende Datei |
+| pruefsummen.sha256 | Prüfsumme jeder Datei |
+
+Dateien der Eingangsrechnungen liegen im Archiv und sind nicht enthalten.
+
+Meldet die Seite „Zu groß für den Browser“, wählen Sie einen kürzeren
+Zeitraum. Den ganzen Bestand gibt der Befehl `manage.py daten_ausgeben` auf
+dem Server aus.
+
+Jede Ausgabe steht mit Datum und Umfang unter „Verlauf“ am Benutzer. Eine
+Datensicherung ersetzt sie nicht: Aus der Datei lässt sich Paper-Werk nicht
+wiederherstellen.

@@ -55,6 +55,11 @@ class FakturaConfig(AppConfig):
 
         ereignisse.registrieren()
 
+        # Zeiträume, Beträge und Belegverzeichnis der Datenausgabe.
+        from . import datenausgabe
+
+        datenausgabe.registrieren()
+
         # Links zwischen Regieposition und Rechnungsposition in der Maske.
         from .admin.regie import regieverweise
 

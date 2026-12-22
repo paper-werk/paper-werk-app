@@ -1,0 +1,52 @@
+{% load faktura_extras %}<!DOCTYPE html>
+{% comment %} Belegverzeichnis der Datenausgabe (faktura/datenausgabe.py).
+   Ohne externe Dateien, weil es aus dem entpackten ZIP geöffnet wird. {% endcomment %}
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belege</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 2rem; color: #18181b; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  p { color: #71717a; margin: 0 0 1rem; }
+  input { font: inherit; padding: .5rem .75rem; width: 24rem; max-width: 100%;
+          border: 1px solid #d4d4d8; border-radius: 4px; margin-bottom: 1rem; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { color: #71717a; font-weight: 500; text-align: left; }
+  th, td { border-bottom: 1px solid #e4e4e7; padding: .5rem 1rem .5rem 0; vertical-align: top; }
+  .betrag { text-align: right; white-space: nowrap; }
+  .fest { white-space: nowrap; }
+  a { color: #3b6580; }
+  @media print { input { display: none; } }
+</style>
+</head>
+<body>
+<h1>Belege</h1>
+<p>{{ zeilen|length }} ausgegebene Belege{% if auswahl.von %} ab {{ auswahl.von|date:"d.m.Y" }}{% endif %}{% if auswahl.bis %} bis {{ auswahl.bis|date:"d.m.Y" }}{% endif %}. Beträge brutto.</p>
+<input type="search" id="suche" placeholder="Nummer, Kunde, Projekt oder Betreff" aria-label="Belege suchen">
+<table>
+<thead><tr><th>Nummer</th><th>Art</th><th>Datum</th><th>Kunde</th><th>Projekt</th><th>Betreff</th><th class="betrag">Brutto</th><th>Dokument</th></tr></thead>
+<tbody>
+{% for zeile in zeilen %}{% with b=zeile.beleg %}<tr>
+<td class="fest">{{ b.nummer }}</td>
+<td>{{ b.rechnungsbezeichnung|default:b.get_typ_display }}{% if b.status == "storniert" %}, storniert{% endif %}</td>
+<td class="fest">{{ b.belegdatum|date:"d.m.Y" }}</td>
+<td>{{ b.empfaenger_kurz }}</td>
+<td>{{ b.projekt|default:"" }}</td>
+<td>{{ b.betreff }}</td>
+<td class="betrag">{% if zeile.brutto is not None %}{{ zeile.brutto|geld }} €{% endif %}</td>
+<td class="fest">{% for titel, pfad in zeile.dateien %}<a href="{{ pfad|urlencode }}">{{ titel }}</a> {% endfor %}</td>
+</tr>{% endwith %}
+{% endfor %}</tbody>
+</table>
+<script>
+  document.getElementById('suche').addEventListener('input', function (e) {
+    var wort = e.target.value.toLowerCase();
+    document.querySelectorAll('tbody tr').forEach(function (zeile) {
+      zeile.hidden = !zeile.textContent.toLowerCase().includes(wort);
+    });
+  });
+</script>
+</body>
+</html>

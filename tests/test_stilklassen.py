@@ -26,6 +26,7 @@ VORLAGEN = [
     'faktura/templates/admin/faktura/_erreichbar.html',
     'faktura/templates/admin/faktura/angebotsstand.html',
     'faktura/templates/admin/faktura/einbehalt_auszahlen.html',
+    'core/templates/core/datenausgabe/seite.html',
     'templates/admin/index.html',
     'auswertung/templates/admin/liegengeblieben.html',
     'auswertung/templates/admin/faktura/projektakte.html',

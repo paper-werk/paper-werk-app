@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Datenausgabe (core/datenausgabeseite.py). {% endcomment %}
+
+{% block content %}
+  <div class="max-w-3xl">
+    <div class="font-semibold mb-1 text-2xl text-font-important-light dark:text-font-important-dark">
+      Datenausgabe
+    </div>
+    <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+      ZIP-Datei mit Tabellen (CSV) und Dokumenten, lesbar ohne Paper-Werk.
+    </p>
+
+    <form method="post">
+      {% csrf_token %}
+      {% component "unfold/components/card.html" %}
+        {{ form.non_field_errors }}
+        <div class="gap-4 grid md:grid-cols-2">
+          <div>{{ form.von.as_field_group }}</div>
+          <div>{{ form.bis.as_field_group }}</div>
+        </div>
+        <p class="mb-6 mt-2 text-font-subtle-light text-xs dark:text-font-subtle-dark">
+          Belege nach Belegdatum. Ohne Zeitraum werden alle Daten ausgegeben.
+        </p>
+        {{ form.bereiche.as_field_group }}
+        <label class="flex gap-2 items-center mt-6">
+          {{ form.dokumente }} {{ form.dokumente.label }}
+        </label>
+      {% endcomponent %}
+
+      <div class="flex gap-3 justify-end mt-6">
+        {% component "unfold/components/button.html" with submit=1 %}
+          Herunterladen
+        {% endcomponent %}
+      </div>
+    </form>
+  </div>
+{% endblock %}

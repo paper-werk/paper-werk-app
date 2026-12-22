@@ -19,6 +19,14 @@ class ArbeitszeitConfig(AppConfig):
 
         erweiterungen.fachliche_app('arbeitszeit')
 
+        # Zeiträume der Datenausgabe (core/datenausgabe).
+        for modell, datum in (('arbeitstag', 'datum'),
+                              ('monatsabschluss', 'monat'),
+                              ('monatslistendokument', 'monat')):
+            erweiterungen.datenausgabe(
+                f'arbeitszeit.{modell}',
+                erweiterungen.Ausgaberegel(datum=datum))
+
         # Eigener Abschnitt nach "Leistung" (rang 30): Arbeitszeit ist
         # Grundlage für den Lohn und keine Leistung am Projekt. Der Titel
         # "Zeiterfassung" ist das Wort, unter dem Betriebe die Funktion
