@@ -63,6 +63,8 @@ from .gemeinsam import (
     AuftragspositionsWidget,
     FremdleistungsPositionsAuswahl,
     PersonenFilter,
+    Positionsvorrat,
+    ZeilenPositionsWidget,
     _rechnungsadresse,
     entwuerfe_fuer,
     entwurfsname_von,
@@ -79,6 +81,9 @@ class AuftragspositionFeld:
     schränkt im Browser auf das Projekt der Zeile ein (``data-projekt``),
     wie in der Erfassung. Die Regel selbst steht in ``Fremdleistung.clean()``.
     """
+
+    def _positionswidget(self, request):
+        return AuftragspositionsWidget()
 
     #: Lookup von ``object_id`` zu den Zeilen, deren gespeicherte Position
     #: wählbar bleiben muss.
@@ -106,7 +111,7 @@ class AuftragspositionFeld:
                 .order_by('beleg__projekt__nummer', 'beleg__nummer',
                           'sortierung'))
             kwargs['form_class'] = FremdleistungsPositionsAuswahl
-            kwargs['widget'] = AuftragspositionsWidget()
+            kwargs['widget'] = self._positionswidget(request)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
@@ -155,6 +160,13 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
 
     #: ``object_id`` in der URL ist die Eingangsrechnung.
     eigene_zeilen = 'fremdkontierungen__rechnung_id'
+
+    def _positionswidget(self, request):
+        """Ohne Recht zum Anlegen fehlt die Vorlagenzeile, aus der das Skript
+        die Optionen nimmt."""
+        if not self.has_add_permission(request, None):
+            return super()._positionswidget(request)
+        return ZeilenPositionsWidget(vorrat=Positionsvorrat())
 
     @admin.display(description='Abgerechnet')
     def abgerechnet(self, obj):
