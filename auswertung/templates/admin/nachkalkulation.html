@@ -41,9 +41,9 @@
           <thead>
             <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
               <th class="font-medium pb-2 pr-4 text-left">Leistung</th>
-              <th class="font-medium hidden pb-2 pr-4 text-right md:table-cell">Aufträge</th>
+              <th class="font-medium max-md:hidden pb-2 pr-4 text-right">Aufträge</th>
               <th class="font-medium pb-2 pr-4 text-right">Menge</th>
-              <th class="font-medium hidden pb-2 pr-4 text-right md:table-cell">Zeit</th>
+              <th class="font-medium max-md:hidden pb-2 pr-4 text-right">Zeit</th>
               <th class="font-medium pb-2 pr-4 text-right">Gebraucht</th>
               <th class="font-medium pb-2 pr-4 text-right">Kalkuliert</th>
               <th class="font-medium pb-2 text-right">Abweichung</th>
@@ -61,9 +61,9 @@
                     {% if leistung.weitere %}· {{ leistung.weitere }} weitere{% endif %}
                   </div>
                 </td>
-                <td class="hidden py-3 pr-4 text-right md:table-cell">{{ leistung.auftraege }}</td>
+                <td class="max-md:hidden py-3 pr-4 text-right">{{ leistung.auftraege }}</td>
                 <td class="py-3 pr-4 text-right whitespace-nowrap">{{ leistung.menge|menge }} {{ leistung.einheit_anzeige }}</td>
-                <td class="hidden py-3 pr-4 text-right whitespace-nowrap md:table-cell">{{ leistung.zeit }} Std</td>
+                <td class="max-md:hidden py-3 pr-4 text-right whitespace-nowrap">{{ leistung.zeit }} Std</td>
                 <td class="font-semibold py-3 pr-4 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">
                   {{ leistung.gebraucht|menge }} Std/{{ leistung.einheit_anzeige }}
                 </td>

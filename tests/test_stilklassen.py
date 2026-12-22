@@ -151,6 +151,74 @@ def test_die_farbpunkte_der_legenden_haben_eine_groesse():
             f'{klasse} ist nirgends definiert; Farbpunkte bleiben unsichtbar')
 
 
+#: Präfixe für Bildschirmbreiten. ``max-md:`` und Verwandte fehlen, weil sie
+#: ohne Grundklasse derselben Eigenschaft auskommen.
+BREITEN = ('sm:', 'md:', 'lg:', 'xl:', '2xl:')
+
+
+def _eigenschaften(css: str) -> dict[str, set[str]]:
+    """Je Klasse die Eigenschaften, die ihre Regeln setzen."""
+    klassen: dict[str, set[str]] = {}
+    for selektoren, regeln in re.findall(r'([^{}]*)\{([^{}]*)\}', css):
+        gesetzt = {r.split(':')[0].strip() for r in regeln.split(';')
+                   if ':' in r}
+        for selektor in selektoren.split(','):
+            if m := re.fullmatch(r'\s*\.((?:\\.|[\w-])+)\s*', selektor):
+                klassen.setdefault(re.sub(r'\\(.)', r'\1', m[1]),
+                                   set()).update(gesetzt)
+    return klassen
+
+
+def _wirkungslose_breiten(text: str, unfold_css: str, eigenes: str) -> set:
+    """``(Klasse, Grundklasse)`` je Klasse für eine Bildschirmbreite, die
+    nur im eigenen Build steht und deren Grundklasse Unfold mitbringt.
+
+    Beide Regeln liegen im Layer ``utilities`` und sind gleich spezifisch;
+    Unfolds Stylesheet wird später geladen und gewinnt. ``hidden
+    md:table-cell`` blendet die Spalte so auf jeder Breite aus.
+    """
+    von_unfold = _eigenschaften(unfold_css)
+    eigene = _eigenschaften(eigenes)
+    treffer = set()
+    for angabe in re.findall(r'class="([^"]*)"', text):
+        klassen = re.sub(r'\{[%{].*?[%}]\}', ' ', angabe, flags=re.S).split()
+        for klasse in klassen:
+            if not klasse.startswith(BREITEN) or klasse in von_unfold:
+                continue
+            treffer |= {
+                (klasse, grund) for grund in klassen
+                if ':' not in grund
+                and von_unfold.get(grund, set()) & eigene.get(klasse, set())}
+    return treffer
+
+
+@pytest.mark.parametrize('vorlage', VORLAGEN)
+def test_klassen_fuer_breiten_setzen_sich_durch(vorlage):
+    unfold_css, eigenes = (
+        (Path(settings.BASE_DIR) / quelle).read_text(encoding='utf-8')
+        for quelle in STILQUELLEN[:2])
+    text = (Path(settings.BASE_DIR) / vorlage).read_text(encoding='utf-8')
+
+    assert not _wirkungslose_breiten(text, unfold_css, eigenes), (
+        f'{vorlage}: Unfolds Grundklasse gewinnt gegen die Klasse für die '
+        f'Bildschirmbreite. Die Einschränkung umkehren, etwa max-md:hidden.')
+
+
+def test_der_pruefer_findet_eine_wirkungslose_breite():
+    """Gegenprobe mit einer Klasse, die Unfold kennt (``md:block``), und
+    einer, die nur der eigene Build enthält."""
+    unfold_css = '.hidden{display:none}@media(x){.md\\:block{display:block}}'
+    eigenes = '@media(x){.md\\:table-cell{display:table-cell}}'
+
+    def pruefen(klassen):
+        return _wirkungslose_breiten(f'<td class="{klassen}">', unfold_css,
+                                     eigenes)
+
+    assert pruefen('hidden md:table-cell') == {('md:table-cell', 'hidden')}
+    assert not pruefen('hidden md:block')
+    assert not pruefen('md:table-cell')
+
+
 #: Templates der Belegpositionen mit eigenen pw-Klassen.
 POSITIONSVORLAGEN = [
     'templates/unfold/helpers/edit_inline/paperwerk_zusatzzeile.html',
