@@ -3,6 +3,7 @@
 ``stammdaten``  Firma, Kunde samt Adressen, Personen, Kontaktwegen; Projekt
 ``beleg``       Beleg, Positionen, frühere Fassungen, Proxy je Belegart
 ``katalog``     Leistungskatalog und Textbausteine
+``kalkulation`` Kalkulation einer Position und Kalkulationsvorlagen
 ``einheit``     Mengeneinheiten nach UN/ECE
 ``zahlung``     Zahlungseingänge und ihre Zuordnung
 ``steuersatz``  die wählbaren Umsatzsteuersätze
@@ -39,6 +40,14 @@ from .beleg import (
     proxy_fuer,
 )
 from .einheit import Einheit
+from .kalkulation import (
+    Abschnitt,
+    Bezug,
+    Kalkulationsvorlage,
+    Kalkulationszeile,
+    Positionskalkulation,
+    Vorlagenzeile,
+)
 from .katalog import (
     MAIL_PLATZHALTER,
     Katalogposition,
@@ -82,4 +91,6 @@ __all__ = [
     'TypManager', 'Zahlung', 'Zahlungsart', 'Zahlungszuordnung', 'Zustellweg',
     'kundennummer_vorschlag', 'naechste_kundennummer', 'naechste_projektnummer',
     'projektnummer_vorschlag', 'proxy_fuer',
+    'Abschnitt', 'Bezug', 'Kalkulationsvorlage', 'Kalkulationszeile',
+    'Positionskalkulation', 'Vorlagenzeile',
 ]

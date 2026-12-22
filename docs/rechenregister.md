@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 166 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 179 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -411,6 +411,24 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
 | R-199 | Verkaufspreis | Die erste zutreffende Zeile: manueller VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein manueller VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
+
+## O. Kalkulation
+
+`faktura/services/kalkulation.py`, Tests in `faktura/tests/test_kalkulation.py`. Beträge und
+Summen werden nicht gespeichert. Die kalkulierte Menge ist die Menge der Position, für die
+gerechnet wurde; sie folgt einer späteren Änderung der Position nicht.
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-200 | Ansatzmenge einer Zeile | Menge × (1 + Verschnitt / 100), auf sechs Nachkommastellen | `zeilenwerte` | `+` |
+| R-201 | Preis mit Zuschlag | Preis × (1 + Zuschlag / 100), auf vier Nachkommastellen. Zuschlag der Zeile, ohne Angabe der des Abschnitts; **0 an der Zeile gilt als Angabe** | `zeilenwerte` | `+` |
+| R-202 | Betrag je Einheit der Position | R-200 × R-201, bei Bezug „gesamt“ geteilt durch die kalkulierte Menge; auf vier Nachkommastellen, **einmal nach der Division** | `zeilenwerte` | `+` |
+| R-203 | Summe der Kalkulation | Summe der gerundeten R-202, je Abschnitt und über alle | `berechnen` | `+` |
+| R-204 | Einheitspreis aus der Kalkulation | R-203 auf Cent. Beim Sichern der Kalkulation in `Belegposition.einzelpreis`, danach R-180. **Ohne Zeilen kein Schreiben** | `Kalkulationswerte.einheitspreis`, `preis_uebernehmen` | `+` |
+| R-205 | Abweichung vom Preis der Position | `Belegposition.einzelpreis` − R-204, nur Anzeige; ohne Zeilen 0 | `abweichung` | `+` |
+
+Ein Rechenansatz in Menge oder Preis (`core/rechenansatz.py`) wird mit Brüchen gerechnet und einmal
+gerundet: `1/3*6` ist 2.
 
 ## Regeln für Änderungen
 

@@ -9,7 +9,12 @@ import pytest
 from django.contrib import admin
 
 from core import gruppen
-from erfassung.management.commands.erfassung_rechte import NUR_LEITUNG
+from erfassung.management.commands import erfassung_rechte
+from faktura.management.commands import faktura_rechte
+
+#: Modelle mit Einkaufspreisen und Zuschlägen des Betriebs.
+NUR_LEITUNG = [*erfassung_rechte.NUR_LEITUNG,
+               *faktura_rechte.MODELLE_NUR_LEITUNG]
 
 #: Apps, deren Modelle die Arbeitsgruppen nutzen. Ohne ``core``, weil
 #: Benutzer, Gruppen und Schlüssel nur Verwaltern zustehen.

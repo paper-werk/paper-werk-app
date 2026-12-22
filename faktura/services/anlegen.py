@@ -27,6 +27,7 @@ from ..models import (
 from ..models import einheit as einheit_tabelle
 from ..positionsnummer import naechste_nummern
 from .fehler import FalscherStatus, UngueltigerBetrag
+from .kalkulation import kalkulationen_kopieren
 from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
 
 
@@ -721,5 +722,6 @@ def _beleg_kopieren(
     # In der Rechnung bezieht sich der Zuschlag auf ihre Positionen, ohne
     # die nicht übernommenen optionalen.
     zuschlaege_nachrechnen(kopie)
+    kalkulationen_kopieren(original, kopie)
 
     return kopie
