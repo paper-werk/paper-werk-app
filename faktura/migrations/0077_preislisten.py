@@ -13,7 +13,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('faktura', '0074_einheiten_gebraeuchlich'),
+        ('faktura', '0076_regiebericht'),
     ]
 
     operations = [

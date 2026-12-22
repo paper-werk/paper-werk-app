@@ -146,8 +146,8 @@ class TestSchluesselDesArtikels:
 def test_migration_erhaelt_jeden_preis(db):
     """Bestehende Preise werden feste VK; geltender Preis und alle übrigen
     Werte bleiben, auch auf dem Rückweg."""
-    vorher = [('faktura', '0074_einheiten_gebraeuchlich')]
-    nachher = [('faktura', '0075_preislisten')]
+    vorher = [('faktura', '0076_regiebericht')]
+    nachher = [('faktura', '0077_preislisten')]
     preise = [D('0.00'), D('0.01'), D('85.00'), D('-50.00'), D('1250.55'),
               D('9999999999.99')]
 
