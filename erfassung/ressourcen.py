@@ -21,7 +21,7 @@ from django.db.models import Q
 from import_export import fields, resources, widgets
 
 from faktura.models import Belegposition, BelegStatus, BelegTyp, Katalogposition, Projekt
-from faktura.ressourcen import KatalogpositionResource, KommaDezimalWidget
+from faktura.ressourcen import KommaDezimalWidget, wahrheit
 
 from .admin.gemeinsam import RECHT_FREMDE
 from .models import Erfassungszeile
@@ -71,8 +71,10 @@ class PersonWidget(widgets.ForeignKeyWidget):
 
 
 class LeistungWidget(widgets.ForeignKeyWidget):
-    """Katalogleistung über die Artikelnummer, ohne Nummer über die
-    Bezeichnung, wie beim Katalogimport."""
+    """Katalogleistung über die eigene Nummer, ohne Nummer über die
+    Bezeichnung. Ausgeblendete zählen nicht. Passt eine Bezeichnung auf
+    mehrere, gelten nur die kontierbaren, damit Artikel eines Lieferanten
+    eine gleichnamige Leistung nicht mehrdeutig machen."""
 
     def __init__(self):
         super().__init__(Katalogposition, 'nummer')
@@ -81,13 +83,16 @@ class LeistungWidget(widgets.ForeignKeyWidget):
         text = str(value or '').strip()
         if not text:
             return None
-        treffer = list(Katalogposition.objects.filter(
-            Q(nummer=text) | Q(bezeichnung__iexact=text))[:2])
+        passend = Katalogposition.objects.auswaehlbar().filter(
+            Q(nummer=text) | Q(bezeichnung__iexact=text))
+        treffer = list(passend[:2])
+        if len(treffer) > 1:
+            treffer = list(passend.filter(kontierbar=True)[:2]) or treffer
         if len(treffer) == 1:
             return treffer[0]
         if treffer:
             raise ValueError(f'"{text}" passt auf mehrere Katalogleistungen; '
-                             f'bitte die Artikelnummer eintragen.')
+                             f'bitte die eigene Nummer eintragen.')
         raise ValueError(f'Leistung "{text}" steht nicht im Katalog.')
 
     def render(self, value, obj=None, **kwargs):
@@ -176,7 +181,7 @@ class ErfassungszeileResource(resources.ModelResource):
         if 'abrechenbar' in row:
             wert = row['abrechenbar']
             row['abrechenbar'] = (True if str(wert or '').strip() == ''
-                                  else KatalogpositionResource._wahrheit(wert))
+                                  else wahrheit(wert))
 
     def import_instance(self, instance, row, **kwargs):
         """Liest die Zeile und prüft die Regeln außerhalb von ``full_clean``.

@@ -1,0 +1,26 @@
+{% extends "admin/actions.html" %}
+
+{% comment %}
+Aktionsleiste unter jeder Liste, ersetzt Unfolds Zähler: Er zählt gegen alle
+Treffer statt gegen die Seite, und „Alle … auswählen“ steht direkt daneben und
+benennt, dass die Filter gelten. Die Klassen liest Unfolds actions.js.
+{% endcomment %}
+
+{% block actions-counter %}
+{% if actions_selection_counter %}
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <span class="action-counter" data-actions-icnt="{{ cl.result_count }}">0 von {{ cl.result_count }} ausgewählt</span>
+    {% if cl.result_count != cl.result_list|length %}
+      <span class="all hidden">{{ selection_note_all }}</span>
+      {% if not cl.model_admin.list_disable_select_all %}
+        <span class="question hidden">
+          <a href="#" class="bg-white/20 block border border-transparent font-medium px-3 py-1 rounded-default text-white transition-colors hover:bg-white/30">Alle {{ cl.result_count }}{% if cl.has_active_filters or cl.query %} gefilterten{% endif %} Einträge auswählen</a>
+        </span>
+        <span class="clear hidden">
+          <a href="#" class="bg-white/20 block border border-transparent font-medium px-3 py-1 rounded-default text-white transition-colors hover:bg-white/30">Auswahl aufheben</a>
+        </span>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

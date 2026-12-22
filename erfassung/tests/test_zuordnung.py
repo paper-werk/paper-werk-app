@@ -27,7 +27,7 @@ ASBEST = 'P-4711'
 def analyse(db):
     return Katalogposition.objects.create(
         bezeichnung='Asbestanalyse', einheit='C62',
-        einzelpreis=Decimal('174.00'), fremdschluessel=ASBEST)
+        fester_preis=Decimal('174.00'), fremdschluessel=ASBEST)
 
 
 def auftrag_mit(projekt, *katalogpositionen, status=BelegStatus.FESTGESCHRIEBEN,
@@ -126,7 +126,7 @@ class TestUeberFremdschluesselZuordnen:
     def test_eine_vorhandene_position_bleibt(self, projekt, analyse, eingang):
         """Auch eine von Hand gesetzte mit anderem Fremdschlüssel."""
         andere = Katalogposition.objects.create(
-            bezeichnung='Probenahme', einzelpreis=Decimal('60.00'))
+            bezeichnung='Probenahme', fester_preis=Decimal('60.00'))
         analyse_position, von_hand = auftrag_mit(projekt, analyse, andere)
         zeile = fremd(eingang, projekt, auftragsposition=von_hand)
 

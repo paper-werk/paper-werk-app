@@ -224,7 +224,7 @@ def position_hinzufuegen(
     abgesetzte_position=None, ist_abschlagsrest: bool = False,
     optional: bool = False, zeilenart: str = Zeilenart.LEISTUNG,
     zuschlag_prozent: Decimal | None = None, zuschlag_auf: str = '',
-    fremdschluessel: str = '',
+    fremdschluessel: str = '', lieferant=None,
 ) -> Belegposition:
     """Fügt eine Position an. Ohne Nummer bei ganzen Zahlen die höchste plus
     10, damit Positionen dazwischen passen; sonst die nächste nach
@@ -262,6 +262,7 @@ def position_hinzufuegen(
         einzelpreis=einzelpreis,
         steuersatz=steuersatz,
         fremdschluessel=fremdschluessel,
+        lieferant=lieferant,
         auftragsposition=auftragsposition,
         ist_abzug=ist_abzug,
         leistung_von=leistung_von,
@@ -688,6 +689,7 @@ def _beleg_kopieren(
             # Der Fremdschlüssel für die Zuordnung von Fremdleistungen zur
             # Auftragsposition.
             fremdschluessel=p.fremdschluessel,
+            lieferant_id=p.lieferant_id,
             ist_abzug=p.ist_abzug,
             # Auch im Storno, wo die Restzeile die der Rechnung aufhebt;
             # beide zählen nicht zum Umsatz (R-174).

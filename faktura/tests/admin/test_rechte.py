@@ -56,7 +56,7 @@ class TestArbeitsgruppeKannArbeiten:
         """Alle Endpunkte, die das Belegformular aufruft, antworten der Gruppe;
         jeder prüft ein Recht, das die Gruppe haben muss."""
         katalog = Katalogposition.objects.create(
-            bezeichnung='Montagestunde', einzelpreis=Decimal('95.00')
+            bezeichnung='Montagestunde', fester_preis=Decimal('95.00')
         )
 
         projekt = Projekt.objects.create(
@@ -223,7 +223,7 @@ class TestOhneRechteKeinBeleg:
 
     def test_kein_leistungskatalog(self, fremder, db):
         katalog = Katalogposition.objects.create(
-            bezeichnung='Montagestunde', einzelpreis=Decimal('95.00'))
+            bezeichnung='Montagestunde', fester_preis=Decimal('95.00'))
 
         antwort = fremder.get(
             reverse('admin:faktura_katalogposition_daten'),

@@ -122,7 +122,7 @@ def test_stueckleistung_zeigt_den_umfang_nicht_die_stunden(projekt, kollege):
     Stundensumme."""
     probe = Katalogposition.objects.create(
         bezeichnung='Asbest Einzelprobe', einheit='C62',
-        einzelpreis=Decimal('45.00'), kontierbar=True)
+        fester_preis=Decimal('45.00'), kontierbar=True)
     zeile = services.zeile_erfassen(
         projekt=projekt, leistung=probe, benutzer=kollege, menge=1,
         beschreibung='Probe vor Ort', datum=date(2026, 9, 23),

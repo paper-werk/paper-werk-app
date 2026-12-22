@@ -20,7 +20,10 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db.models import Q
 from django.urls import reverse
+from import_export.forms import ConfirmImportForm
+from unfold.contrib.import_export.forms import ImportForm
 from unfold.widgets import (
     UnfoldAdminDecimalFieldWidget,
     UnfoldAdminEmailInputWidget,
@@ -36,6 +39,7 @@ from .models import (
     Beleg,
     Belegposition,
     Katalogposition,
+    Kontakt,
     Textbaustein,
     TextbausteinVerwendung,
     Zahlungsart,
@@ -100,6 +104,77 @@ class KatalogpositionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         steuersatz_auswahl_eingrenzen(self)
         einheit_auswahl_eingrenzen(self)
+        if 'lieferant' in self.fields:
+            # Der gespeicherte bleibt gültig, auch wenn der Kontakt die Rolle
+            # inzwischen verloren hat.
+            self.fields['lieferant'].queryset = Kontakt.objects.filter(
+                Q(ist_lieferant=True) | Q(pk=self.instance.lieferant_id))
+
+
+class KatalogImportForm(ImportForm):
+    """Erste Maske von „Artikel importieren“. ``mit_lieferant`` ist das Recht
+    an Einkaufspreisen; ohne es bleiben nur eigene Leistungen."""
+
+    lieferant = forms.ModelChoiceField(
+        label='Lieferant', queryset=Kontakt.objects.none(), required=False,
+        empty_label='Ohne, eigene Leistungen', widget=UnfoldAdminSelectWidget)
+    vollstaendig = forms.BooleanField(
+        label='Bestehende Artikel, die in dieser Datei nicht vorhanden sind, '
+              'ausblenden',
+        required=False, widget=UnfoldBooleanWidget)
+
+    field_order = ['lieferant', 'import_file', 'format', 'vollstaendig']
+
+    def __init__(self, *args, mit_lieferant: bool, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Das Format wählt ein Skript nach der Dateiendung.
+        formate_ = self.fields['format']
+        formate_.choices = [(wert, text if wert else 'Nach Dateiendung')
+                            for wert, text in formate_.choices]
+        if mit_lieferant:
+            self.fields['lieferant'].queryset = waehlbare_lieferanten()
+        else:
+            for name in ('lieferant', 'vollstaendig'):
+                del self.fields[name]
+
+    def clean(self):
+        daten = super().clean()
+        if (not daten.get('lieferant') and 'lieferant' not in self.errors
+                and daten.get('vollstaendig')):
+            self.add_error('lieferant', 'Lieferant wählen.')
+        return daten
+
+
+class KatalogImportBestaetigung(ConfirmImportForm):
+    """Trägt die Angaben der ersten Maske durch die Vorschau."""
+
+    lieferant = forms.ModelChoiceField(
+        queryset=Kontakt.objects.none(), required=False,
+        widget=forms.HiddenInput)
+    vollstaendig = forms.BooleanField(required=False,
+                                      widget=forms.HiddenInput)
+    ausblenden_bestaetigt = forms.BooleanField(
+        required=False, widget=UnfoldBooleanWidget(
+            {'x-model': 'ausblenden', 'required': True}))
+
+    def __init__(self, *args, mit_lieferant: bool, **kwargs):
+        super().__init__(*args, **kwargs)
+        if mit_lieferant:
+            self.fields['lieferant'].queryset = waehlbare_lieferanten()
+
+
+def waehlbare_lieferanten():
+    return Kontakt.objects.filter(ist_lieferant=True, aktiv=True).order_by(
+        'name')
+
+
+class AufschlagSetzenForm(forms.Form):
+    """Zwischenseite der Aktion „Aufschlag setzen“ in der Katalogliste."""
+
+    aufschlag = forms.DecimalField(
+        label='Aufschlag (%)', min_value=Decimal('0'),
+        max_value=Decimal('1000'), max_digits=10, decimal_places=6,
+        widget=UnfoldAdminDecimalFieldWidget)
 
 
 def widget_am_eingabefeld(feld):
@@ -157,8 +232,8 @@ class KatalogsucheWidget(UnfoldAdminSelectWidget):
     Das HTML enthält nur die gewählte Position, weil hunderte Leistungen in
     einem Dutzend Zeilen tausende ``<option>`` ergäben, durchsuchbar nur über
     den Namensanfang. Gesucht wird über ``KatalogpositionAdmin.suche``, wie
-    in der Katalogliste (Nummer, Bezeichnung, Langtext, Fremdschlüssel);
-    die Oberfläche richtet katalog_suche.js ein.
+    in der Katalogliste (``search_fields``); die Oberfläche richtet
+    katalog_suche.js ein.
 
     Validiert wird gegen den ganzen Katalog (``queryset`` am Feld); das
     Widget begrenzt nur die Ausgabe.
@@ -169,8 +244,9 @@ class KatalogsucheWidget(UnfoldAdminSelectWidget):
         # mit "abc" auf den Primärschlüssel eine Exception auslöst.
         gewaehlt = [v for v in value if v and str(v).isdigit()]
         self.choices = [('', '')] + [
-            (p.pk, str(p))
-            for p in Katalogposition.objects.filter(pk__in=gewaehlt)
+            (p.pk, p.auswahltext)
+            for p in Katalogposition.objects.filter(
+                pk__in=gewaehlt).select_related('lieferant')
         ]
         return super().optgroups(name, value, attrs)
 
@@ -444,6 +520,10 @@ class BelegpositionForm(forms.ModelForm):
             'admin:faktura_katalogposition_daten')
         katalogfeld.attrs['data-katalog-suche'] = reverse(
             'admin:faktura_katalogposition_suche')
+        # Der Lieferschein hat kein Preisfeld und zeigt auch in der Suche
+        # keine Preise.
+        if 'einzelpreis' in self.fields:
+            katalogfeld.attrs['data-katalog-mit-preis'] = ''
         # Bezeichnung und Preis werden erst in clean() verlangt, nach der
         # Katalogübernahme. Der Lieferschein hat kein Preisfeld.
         for name in ('bezeichnung', 'einzelpreis'):
@@ -483,6 +563,20 @@ class BelegpositionForm(forms.ModelForm):
         # bleibt.
         steuersatz_auswahl_eingrenzen(self, kurz=True)
         einheit_auswahl_eingrenzen(self)
+        self._einheit_aus_dem_katalog_zulassen()
+
+    def _einheit_aus_dem_katalog_zulassen(self) -> None:
+        """Ergänzt die gesendete Einheit, wenn eine Katalogposition sie trägt.
+        katalog_uebernehmen.js bietet sie ebenso an, auch wenn sie nicht zur
+        Auswahl steht."""
+        feld = self.fields.get('einheit')
+        if feld is None or not self.is_bound:
+            return
+        code = self.data.get(self.add_prefix('einheit'))
+        if (code and not feld.valid_value(code)
+                and Katalogposition.objects.filter(einheit=code).exists()):
+            feld.choices = [*feld.choices,
+                            (code, einheit_tabelle.anzeige(code))]
 
     #: Readonly-Spalten des Admins (``BelegpositionInline``), nicht in
     #: ``fields``; auch sie blendet zeilenart.js aus.
@@ -539,6 +633,7 @@ class BelegpositionForm(forms.ModelForm):
                 # Katalog, geändert die Eingabe.
                 if name not in self.changed_data:
                     daten[name] = getattr(katalog, name)
+        self._artikel_uebernehmen(katalog, daten)
 
         # Leer bedeutet automatische Vergabe durch das Formset, das alle
         # Zeilen kennt.
@@ -574,6 +669,19 @@ class BelegpositionForm(forms.ModelForm):
                     'Angeben oder eine Katalogposition auswählen.',
                 )
         return daten
+
+    def _artikel_uebernehmen(self, katalog, daten) -> None:
+        """Lieferant und Artikelnummer direkt an der Instanz, weil die Maske
+        kein Feld für den Lieferanten hat und die Rechnung keines für die
+        Artikelnummer. Eine geleerte Artikelnummer entfernt auch den
+        Lieferanten."""
+        if katalog:
+            self.instance.lieferant = katalog.lieferant
+            if 'fremdschluessel' not in self.fields:
+                self.instance.fremdschluessel = katalog.fremdschluessel
+        if 'fremdschluessel' in self.fields and not daten.get(
+                'fremdschluessel'):
+            self.instance.lieferant = None
 
 
 class RegiepositionForm(BelegpositionForm):

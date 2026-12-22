@@ -65,7 +65,7 @@ Gruppen bündeln Rechte. Paper-Werk bringt diese Gruppen mit:
 | Gruppe | Für wen | Darf |
 |---|---|---|
 | paper-werk-buero | Büro | Kontakte, Projekte, Katalog, Textbausteine, alle Belege und Zahlungen anlegen, ändern und löschen; Eigene Firma und Steuersätze ändern; die eigenen Stunden erfassen |
-| paper-werk-projektleitung | Projektleitung | wie das Büro, dazu die Stunden aller sehen und für andere erfassen, Eingangsrechnungen und Kostensätze |
+| paper-werk-projektleitung | Projektleitung | wie das Büro, dazu die Stunden aller sehen und für andere erfassen, Eingangsrechnungen, Kostensätze, Einkaufspreise und Aufschläge im Leistungskatalog |
 | paper-werk-superuser | Verwaltung | Administrator, alle Rechte |
 | Faktura Dienst | Automatisierung (n8n) | Belege, Kunden und Projekte lesen, den Archivvermerk setzen; kein Zugang zur Oberfläche |
 | Belegübernahme | Automatisierung | Eingangsrechnungen aus dem Archiv anlegen |

@@ -27,7 +27,7 @@ class TestStundenInDieRechnung:
                                          kunde=kunde)
         leistung = Katalogposition.objects.create(
             bezeichnung='Gesellenstunde', einheit='HUR',
-            einzelpreis=Decimal('62.00'), kontierbar=True,
+            fester_preis=Decimal('62.00'), kontierbar=True,
             )
         zeile = erfassung_services.zeile_erfassen(
             projekt=projekt, leistung=leistung, benutzer=chefin,

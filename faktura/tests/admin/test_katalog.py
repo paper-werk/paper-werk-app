@@ -32,7 +32,7 @@ class TestLeistungskatalog:
         return Katalogposition.objects.create(
             bezeichnung='Beratungsstunde',
             einheit='HUR',
-            einzelpreis=Decimal('120.00'),
+            fester_preis=Decimal('120.00'),
             steuersatz='19.00',
         )
 
@@ -101,7 +101,7 @@ class TestLeistungskatalog:
             'positionen-0-katalog': str(katalog.pk),
         })
 
-        katalog.einzelpreis = Decimal('150.00')
+        katalog.fester_preis = Decimal('150.00')
         katalog.save()
 
         beleg = Beleg.objects.filter(typ=BelegTyp.ANGEBOT).latest('pk')
@@ -224,12 +224,12 @@ class TestKatalogsuche:
             Katalogposition.objects.create(
                 nummer='B-100', bezeichnung='Rammkernsondierung',
                 langtext='bis 6 m unter Gelände, inkl. Schichtenverzeichnis',
-                einzelpreis=Decimal('38.00')),
+                fester_preis=Decimal('38.00')),
             Katalogposition.objects.create(
                 nummer='L-200', bezeichnung='Bodenanalyse Parameterumfang',
-                einzelpreis=Decimal('95.00')),
+                fester_preis=Decimal('95.00')),
             Katalogposition.objects.create(
-                bezeichnung='Probenahme vor Ort', einzelpreis=Decimal('85.00')),
+                bezeichnung='Probenahme vor Ort', fester_preis=Decimal('85.00')),
         ]
 
     def _suche(self, client, **params):
@@ -262,7 +262,7 @@ class TestKatalogsuche:
         je_seite = KatalogpositionAdmin.SUCHTREFFER_JE_SEITE
         Katalogposition.objects.bulk_create(
             Katalogposition(bezeichnung=f'Leistung {i:03d}',
-                            einzelpreis=Decimal('1.00'))
+                            fester_preis=Decimal('1.00'))
             for i in range(je_seite + 5))
 
         erste = self._suche(buero)

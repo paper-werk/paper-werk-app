@@ -89,34 +89,112 @@ neben den offenen Forderungen die Karte **Einbehalten**, wie in der
 
 ## Leistungskatalog {#katalogposition}
 
-Der Leistungskatalog enthält die Leistungen und Artikel, die in Belegen
-immer wieder vorkommen. Aus ihm füllt die Katalogsuche die Positionen, und
-die Erfassung bietet seine Leistungen für Arbeit ohne Auftrag an.
+Der Leistungskatalog enthält die eigenen Leistungen und die Artikel der
+Lieferanten. Aus ihm füllt die Katalogsuche die Positionen der Belege, und
+die Erfassung bietet seine Leistungen für Arbeit ohne Auftrag an. Ein Artikel
+hat einen Lieferanten, eine eigene Leistung keinen.
 
-**Die Liste** zeigt Artikelnummer, Bezeichnung, Fremdschlüssel, Einheit,
-Einzelpreis netto und Steuersatz. Filter nach Steuersatz, Erfassungsart
-und „In der Erfassung“. Kataloge kommen oft als Tabelle von
-außen: Über **Importieren** und **Exportieren** lassen sie sich einlesen,
-etwa für eine Preisrunde, und als Preisliste ausgeben.
+**Die Liste** zeigt eigene Nummer (Nr.), Bezeichnung, Lieferant,
+Artikelnummer (Art.-Nr.), Einheit, Einkaufspreis (EK) und Verkaufspreis (VK)
+netto in Euro, Aufschlag, Umsatzsteuersatz und das Datum der letzten
+Änderung. EK und Aufschlag sieht nur, wer das Recht an
+Einkaufspreisen hat, ab Werk die Projektleitung. Der Filter **Sichtbarkeit**
+zeigt auch ausgeblendete Positionen, der Filter **Verkaufspreis** findet manuelle
+Preise und Positionen ohne Preis.
+
+**Aktionen** gelten für die markierten Zeilen: **Aufschlag setzen**,
+**Ausblenden**, **Einblenden** und **Überprüfen und löschen**. Ausgeblendete
+Einträge bleiben gespeichert, fehlen aber in Liste, Katalogsuche und
+Erfassung, bis sie wieder eingeblendet werden. Löschen ist endgültig. Das Kästchen im
+Tabellenkopf markiert die angezeigte Seite, danach nimmt **Alle …
+gefilterten Einträge auswählen** die übrigen Seiten dazu. Vor dem Ausführen
+zeigt eine Seite die gesetzten Filter und die betroffenen Einträge, höchstens
+1.000. Einträge mit erfasster Leistung werden nicht gelöscht. Belege bleiben
+beim Löschen unverändert.
 
 **Die Maske:**
 
-- **Artikelnummer**: freiwillig, aber eindeutig.
+- **Eigene Nummer**: optional, muss eindeutig sein.
 - **Bezeichnung** und **Langtext**: der Langtext erscheint im Beleg unter
   der Bezeichnung und lässt sich dort noch ändern.
 - **Einheit**: Auswahl aus den Einheiten (siehe [Einheiten](#einheit)). Ihre
   Erfassungsart bestimmt, wie auf die Leistung erfasst wird.
-- **Einzelpreis netto**, **Steuersatz**.
+- **Lieferant** und **Artikelnummer** (die des Lieferanten): Beide werden in den
+  Beleg übernommen und stehen dort nur in der Maske, nicht im PDF und nicht
+  in der E-Rechnung. Die Artikelnummer ordnet Fremdleistungen der
+  Auftragsposition zu (siehe Fremdleistungen).
+- **Verpackungseinheit**: optional, unterscheidet Artikel mit gleicher
+  Artikelnummer, etwa Packungen zu 200 und 800 Stück mit eigenem Preis.
 - **In der Erfassung**: Die Leistung erscheint in der Leistungserfassung.
   Abwählen bei Positionen, die nur auf Angebote gehören, etwa
-  „Baustelleneinrichtung pauschal“.
-- **Fremdschlüssel**: freiwillig, die Artikel- oder Paketnummer, unter
-  der ein Lieferant diese Leistung berechnet. Er wird mit der Position in
-  den Beleg kopiert; dort ordnet er Fremdleistungen der Auftragsposition zu
-  (siehe Fremdleistungen).
+  „Baustelleneinrichtung pauschal“. Importierte Artikel sind abgewählt.
+  Solange nicht abgerechnete Leistung erfasst ist, lässt sich die Position
+  nicht abwählen.
+- **Ausgeblendet ab**: Ab diesem Tag fehlt die Position in Katalogsuche und
+  Erfassung. Bereits erfasste Leistung bleibt abrechenbar.
+- **Notizen**: nur intern, werden von der Suche gefunden.
+
+**Der Verkaufspreis** ist **VK manuell**, wenn dort ein Preis steht. Sonst
+wird er aus **Einkaufspreis netto** und **Aufschlag (%)** berechnet, ohne
+Aufschlag ist er gleich dem Einkaufspreis. Ein neuer Einkaufspreis ändert
+einen manuellen VK nicht.
 
 Eine Preisänderung im Katalog wirkt nur auf neue Positionen. Bestehende
 Belege und Aufträge behalten ihren Preis.
+
+### Artikel importieren {#artikel-import}
+
+**Artikel importieren** über der Liste liest eine Excel- oder CSV-Datei ein.
+Leere Dateien mit den Spalten und einer Erklärung stehen unter „Weitere …“.
+
+1. **Lieferant** wählen. „Ohne, eigene Leistungen“ liest eigene Leistungen
+   ein. Den Lieferanten sieht nur, wer das Recht an Einkaufspreisen hat.
+2. Datei wählen.
+3. **Bestehende Artikel, die in dieser Datei nicht vorhanden sind, ausblenden**:
+   nur ankreuzen, wenn die Datei das ganze Sortiment des Lieferanten enthält.
+   Die Artikel fehlen danach in der Auswahl. Über den Filter
+   **Sichtbarkeit** bleiben sie auffindbar. Stehen sie in einer späteren
+   Liste, blendet der Import sie wieder ein.
+4. **Vorschau** zeigt je Zeile neu, geändert oder unverändert, bei Änderungen
+   den alten und den neuen Wert. Angezeigt werden höchstens 1.000 Zeilen,
+   geänderte zuerst. Artikel, die ausgeblendet werden, stehen darüber mit allen Werten.
+5. **Importieren** übernimmt alle Zeilen. Werden Artikel ausgeblendet, ist der
+   Knopf gesperrt, bis „… bestehende Artikel ausblenden“ angehakt ist. Sollen sie
+   bleiben, über **Andere Datei** zurück und den Haken aus Schritt 3 weglassen.
+
+Ein vorhandener Artikel wird an Lieferant, Artikelnummer und
+Verpackungseinheit erkannt, eine eigene Leistung an der eigenen Nummer, ohne
+Nummer an der Bezeichnung. Enthält eine Zeile einen Fehler, wird nichts
+übernommen; die Vorschau nennt Zeile und Spalte.
+
+Spalten für Artikel eines Lieferanten:
+
+| Spalte | Inhalt |
+|---|---|
+| artikelnummer | Pflicht |
+| verpackungseinheit | unterscheidet Artikel mit gleicher Nummer |
+| bezeichnung | Pflicht |
+| langtext | |
+| einheit | Pflicht, Anzeige oder Code aus [Einheiten](#einheit), etwa „Stk“ oder „m“ |
+| einkaufspreis | Pflicht, netto je Einheit abzüglich Rabatt |
+| aufschlag | in Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, bei neuen Artikeln der Standardaufschlag aus [Eigene Firma](#firma) |
+| vk_manuell | ersetzt EK + Aufschlag. Leer: vorhandener manueller VK bleibt |
+
+Eigene Nummer, Steuersatz, „In der Erfassung“ und Notizen vorhandener Artikel
+ändert der Import nicht. Einheiten, die in der Datei vorkommen, stellt er zur
+Auswahl; die Vorschau nennt sie.
+
+Einen Import macht man so rückgängig:
+
+- **Ganzen Katalog eines Lieferanten löschen**: in der Liste nach dem
+  Lieferanten filtern, alle gefilterten Einträge auswählen und **Überprüfen und löschen** ausführen.
+- **Vorherige Einkaufspreise herstellen**: die vorherige Liste erneut
+  importieren. Artikel, die nur in der falschen Liste standen, werden mit
+  dem Haken aus Schritt 3 ausgeblendet.
+
+**Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
+Preisliste. Die Spalte „vk_aktuell“ enthält den Verkaufspreis, „vk_manuell“
+nur einen manuell eingetragenen.
 
 ## Textbausteine {#textbaustein}
 
@@ -222,6 +300,8 @@ Eintrag; „Hinzufügen“ verschwindet, sobald er angelegt ist.
 - **Pflichtangaben im Geschäftsbrief** (eingeklappt): Geschäftsführung,
   Registergericht und Handelsregister, bei Kapitalgesellschaften
   vorgeschrieben.
+- **Standardaufschlag (%)**: für importierte Artikel ohne eigenen Aufschlag.
+  Sichtbar mit dem Recht an Einkaufspreisen.
 - **Mahngebühren**: je Stufe ein Betrag in Euro ohne Umsatzsteuer. Er kommt
   in jede neue Mahnung dieser Stufe.
 - **Texte** (eingeklappt): der **Standard-Fußtext**, der gilt, wenn am

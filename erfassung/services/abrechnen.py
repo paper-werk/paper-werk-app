@@ -100,6 +100,14 @@ class Abrechnungsposition:
         return self.grundlage.steuersatz
 
     @property
+    def fremdschluessel(self) -> str:
+        return self.grundlage.fremdschluessel
+
+    @property
+    def lieferant(self):
+        return self.grundlage.lieferant
+
+    @property
     def auftragsposition(self) -> Belegposition | None:
         """Die Auftragsposition oder None bei einer Katalogposition.
 
@@ -137,6 +145,10 @@ class Fremdposition:
     #: Preis aus der Auftragsposition; sonst der Einkaufspreis, den eine
     #: Rechnung ``gegen_auftrag`` nicht aufnimmt.
     zum_auftragspreis: bool = False
+    #: Aus der Auftragsposition oder, wie geliefert, aus Fremdleistung und
+    #: Eingangsrechnung.
+    fremdschluessel: str = ''
+    lieferant: object = None
 
     @property
     def einheit_anzeige(self) -> str:
@@ -517,7 +529,7 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
     """
     if hasattr(zeilen, 'select_related'):
         zeilen = zeilen.select_related(
-            'leistung', 'auftragsposition', 'projekt',
+            'leistung__lieferant', 'auftragsposition__lieferant', 'projekt',
             'abgerechnet_in__beleg')
     zeilen = list(zeilen)
 
@@ -600,7 +612,9 @@ def _als_liste(werte) -> list:
         return []
     if hasattr(werte, 'select_related'):
         werte = werte.select_related(
-            'projekt', 'auftragsposition__beleg', 'abgerechnet_in__beleg')
+            'projekt', 'auftragsposition__beleg',
+            'auftragsposition__lieferant', 'abgerechnet_in__beleg',
+            'rechnung__lieferant')
     return list(werte)
 
 
@@ -656,6 +670,8 @@ def _fremdpositionen(positionen) -> list:
                 zeilen=gruppe,
                 auftragsposition=auftrag,
                 zum_auftragspreis=True,
+                fremdschluessel=auftrag.fremdschluessel,
+                lieferant=auftrag.lieferant,
             ))
             continue
 
@@ -675,10 +691,20 @@ def _fremdpositionen(positionen) -> list:
             menge=menge,
             zeilen=gruppe,
             auftragsposition=erste.auftragsposition,
+            fremdschluessel=_einheitlich(
+                [p.fremdschluessel for p in gruppe]) or '',
+            lieferant=_einheitlich(
+                [p.rechnung.lieferant if p.rechnung_id
+                 else None for p in gruppe]),
         ))
 
     ergebnis.sort(key=lambda p: p.bezeichnung)
     return ergebnis
+
+
+def _einheitlich(werte: list):
+    """Der gemeinsame Wert der Gruppe, sonst ``None``."""
+    return werte[0] if all(w == werte[0] for w in werte) else None
 
 
 def _abzurechnende_menge(zeile) -> Decimal:
@@ -807,6 +833,8 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
             einheit=position.einheit,
             einzelpreis=position.einzelpreis,
             steuersatz=position.steuersatz,
+            fremdschluessel=position.fremdschluessel,
+            lieferant=position.lieferant,
             auftragsposition=position.auftragsposition,
             leistung_von=min(tage, default=None),
             leistung_bis=max(tage, default=None),
@@ -826,6 +854,8 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
             einheit=position.einheit,
             einzelpreis=position.einzelpreis,
             steuersatz=position.steuersatz,
+            fremdschluessel=position.fremdschluessel,
+            lieferant=position.lieferant,
             auftragsposition=position.auftragsposition,
             leistung_von=min(tage, default=None),
             leistung_bis=max(tage, default=None),

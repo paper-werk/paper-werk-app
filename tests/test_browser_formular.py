@@ -116,11 +116,11 @@ class TestPositionenImFormular:
     def katalog(self, db):
         Katalogposition.objects.create(
             nummer='E-100', bezeichnung='Gesellenstunde', einheit='HUR',
-            einzelpreis=Decimal('62.00'))
+            fester_preis=Decimal('62.00'))
         return Katalogposition.objects.create(
             nummer='E-210', bezeichnung='Unterverteilung setzen',
             langtext='Aufputz, bis 24 Module, inkl. Hutschiene',
-            einheit='C62', einzelpreis=Decimal('340.00'),
+            einheit='C62', fester_preis=Decimal('340.00'),
             fremdschluessel='UV-24')
 
     def test_die_suche_findet_ueber_den_langtext_und_fuellt_die_zeile(
@@ -315,3 +315,23 @@ class TestSucheInAuswahlfeldern:
         treffer.click()
         expect(page.locator('#id_empfaenger')).to_have_value(
             re.compile('Wohnbau Isartal'))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_katalog_mit_einheit_die_nicht_zur_auswahl_steht(
+        live_server, page, chefin, kunde):
+    """Das Skript trägt die Einheit des Katalogs ein; das Speichern muss sie
+    annehmen."""
+    Katalogposition.objects.create(
+        bezeichnung='Schrauben', einheit='XPK', fester_preis=Decimal('44.88'))
+    beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.ANGEBOT)
+    _anmelden(page, live_server.url)
+    page.goto(f'{live_server.url}/admin/faktura/angebot/{beleg.pk}/change/')
+
+    _katalog_waehlen(page, 0, 'Schrauben', 'Schrauben')
+    expect(page.locator('#id_positionen-0-einheit')).to_have_value('XPK')
+    page.click('[name=_continue]')
+    page.wait_for_load_state('networkidle')
+
+    assert beleg.positionen.get().einheit == 'XPK'
+    expect(page.locator('#id_positionen-0-einheit')).to_have_value('XPK')

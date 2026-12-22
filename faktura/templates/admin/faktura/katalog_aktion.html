@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Bestätigung einer Aktion der Katalogliste
+   (``KatalogpositionAdmin._zwischenseite``). {% endcomment %}
+
+{% block content %}
+<div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+  {{ title }}
+</div>
+
+<ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+  {% for text in filter %}<li>{{ text }}</li>{% endfor %}
+  {% for hinweis in hinweise %}<li>{{ hinweis }}</li>{% endfor %}
+</ul>
+
+<form method="post">{% csrf_token %}
+  {% for kennung in auswahl %}
+    <input type="hidden" name="_selected_action" value="{{ kennung }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="{{ aktion }}">
+  <input type="hidden" name="select_across" value="{{ select_across }}">
+  <input type="hidden" name="index" value="0">
+  <input type="hidden" name="bestaetigt" value="ja">
+
+  {% if form %}
+    {% component "unfold/components/card.html" %}
+      {{ form.as_div }}
+    {% endcomponent %}
+  {% endif %}
+
+  <div class="flex gap-3 justify-end mb-6">
+    {% component "unfold/components/button.html" with href=liste_url variant="default" %}Abbrechen{% endcomponent %}
+    {% if anzahl %}
+      {% if loeschen %}
+        {% component "unfold/components/button.html" with submit=1 variant="danger" %}{{ knopf }}{% endcomponent %}
+      {% else %}
+        {% component "unfold/components/button.html" with submit=1 %}{{ knopf }}{% endcomponent %}
+      {% endif %}
+    {% endif %}
+  </div>
+</form>
+
+{% if zeilen %}
+  {% if anzahl > zeilen|length %}
+    <p class="mb-3 text-sm">{{ zeilen|length }} von {{ anzahl }} angezeigt</p>
+  {% endif %}
+  <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
+    <table class="border-spacing-none border-separate w-full">
+      <thead class="text-important whitespace-nowrap">
+        <tr class="*:font-semibold *:px-3 *:py-2">
+          {% for spalte, rechts in spalten %}<th class="{% if rechts %}text-right{% else %}text-left{% endif %}">{{ spalte }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for zeile in zeilen %}
+          <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:dark:border-base-800">
+            {% for wert, rechts in zeile %}<td class="{% if rechts %}text-right whitespace-nowrap{% else %}text-left{% endif %}"{% if rechts %} style="font-variant-numeric: tabular-nums"{% endif %}>{{ wert }}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

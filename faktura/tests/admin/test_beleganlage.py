@@ -100,7 +100,7 @@ class TestRechteAnDenJsonDiensten:
     @pytest.fixture
     def dienste(self, kunde):
         katalog = Katalogposition.objects.create(
-            bezeichnung='Montagestunde', einzelpreis=Decimal('95.00')
+            bezeichnung='Montagestunde', fester_preis=Decimal('95.00')
         )
         return [
             (reverse('admin:faktura_katalogposition_daten'),

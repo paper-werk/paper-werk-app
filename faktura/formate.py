@@ -97,6 +97,23 @@ def menge_im_feld(wert) -> str:
     return str(_gekuerzt(wert))
 
 
+def einkaufspreis(wert) -> str:
+    """Einkaufspreis mit Währung, siehe :func:`einkaufspreis_zahl`."""
+    if wert is None:
+        return ''
+    return f'{einkaufspreis_zahl(wert)} {WAEHRUNG}'
+
+
+def einkaufspreis_zahl(wert) -> str:
+    """Einkaufspreis mit zwei oder vier Nachkommastellen (``1.080,00``,
+    ``0,0328``). Nie drei, weil ``371,234`` wie eine Tausendergruppe
+    aussieht."""
+    if wert is None:
+        return ''
+    stellen = 2 if _nachkommastellen(wert) <= 2 else 4
+    return number_format(wert, decimal_pos=stellen, force_grouping=True)
+
+
 def prozent(wert) -> str:
     """Steuersatz als ``19 %`` beziehungsweise ``7,5 %``."""
     if wert is None:

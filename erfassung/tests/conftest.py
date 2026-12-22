@@ -51,7 +51,7 @@ def abgeschlossenes_projekt(kunde):
 def zeitleistung(db):
     """Leistung, die über Uhrzeiten erfasst wird."""
     return Katalogposition.objects.create(
-        bezeichnung='Montage', einheit='HUR', einzelpreis=Decimal('68.00'),
+        bezeichnung='Montage', einheit='HUR', fester_preis=Decimal('68.00'),
         kontierbar=True,
     )
 
@@ -60,7 +60,7 @@ def zeitleistung(db):
 def mengenleistung(db):
     """Leistung mit Menge: Anfahrt in Kilometern."""
     return Katalogposition.objects.create(
-        bezeichnung='Anfahrt', einheit='KMT', einzelpreis=Decimal('0.90'),
+        bezeichnung='Anfahrt', einheit='KMT', fester_preis=Decimal('0.90'),
         kontierbar=True,
     )
 
@@ -70,7 +70,7 @@ def pauschalleistung(db):
     """Pauschale, Menge immer eins."""
     return Katalogposition.objects.create(
         bezeichnung='Kleinmaterial', einheit='LS',
-        einzelpreis=Decimal('35.00'), kontierbar=True,
+        fester_preis=Decimal('35.00'), kontierbar=True,
         
     )
 
@@ -81,7 +81,7 @@ def nur_fuer_angebote(db):
     "Baustelleneinrichtung pauschal" aus Angeboten."""
     return Katalogposition.objects.create(
         bezeichnung='Baustelleneinrichtung', einheit='LS',
-        einzelpreis=Decimal('450.00'), kontierbar=False,
+        fester_preis=Decimal('450.00'), kontierbar=False,
     )
 
 

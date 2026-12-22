@@ -14,6 +14,7 @@ import tablib
 from django.urls import reverse
 from import_export.formats import base_formats
 
+from faktura.katalogimport import KatalogpositionResource
 from faktura.models import (
     Katalogposition,
     Kontakt,
@@ -21,7 +22,6 @@ from faktura.models import (
     Projekt,
 )
 from faktura.ressourcen import (
-    KatalogpositionResource,
     KontaktResource,
     ProjektResource,
 )
@@ -34,8 +34,9 @@ SPALTEN = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'einzelpreis',
            'steuersatz', 'art', 'kontierbar']
 
 #: Spalten des Exports.
-EXPORT = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'einzelpreis',
-          'steuersatz', 'kontierbar', 'fremdschluessel']
+EXPORT = ['nummer', 'bezeichnung', 'langtext', 'einheit', 'lieferant',
+          'artikelnummer', 'verpackungseinheit', 'einkaufspreis', 'aufschlag',
+          'vk_manuell', 'vk_aktuell', 'steuersatz', 'kontierbar']
 
 
 def _tabelle(*zeilen) -> tablib.Dataset:
@@ -222,7 +223,7 @@ class TestWasHinausgeht:
         Katalogposition.objects.create(
             nummer='2.10', bezeichnung='Probenahme vor Ort',
             langtext='Nach DIN ISO 10381-1', einheit='HUR',
-            einzelpreis=Decimal('85.00'))
+            fester_preis=Decimal('85.00'))
 
         daten = KatalogpositionResource().export()
 
@@ -252,18 +253,18 @@ class TestWasHinausgeht:
         """Nur "=" wird entfernt; ein führendes Minus gehört zum Betrag."""
         Katalogposition.objects.create(
             nummer='9.10', bezeichnung='Nachlass', einheit='LS',
-            einzelpreis=Decimal('-50.00'))
+            fester_preis=Decimal('-50.00'))
 
         datei = base_formats.CSV().export_data(KatalogpositionResource().export())
 
         zeile = base_formats.CSV().create_dataset(datei).dict[0]
-        assert Decimal(zeile['einzelpreis'].replace(',', '.')) == Decimal('-50.00')
+        assert Decimal(zeile['vk_manuell'].replace(',', '.')) == Decimal('-50.00')
 
     def test_und_er_laesst_sich_wieder_einlesen(self, db):
         """Ein Export lässt sich nach Änderung wieder importieren."""
         Katalogposition.objects.create(
             nummer='2.10', bezeichnung='Probenahme', einheit='HUR',
-            einzelpreis=Decimal('85.00'))
+            fester_preis=Decimal('85.00'))
         hinaus = KatalogpositionResource().export()
         Katalogposition.objects.all().delete()
 

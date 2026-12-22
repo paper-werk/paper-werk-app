@@ -41,7 +41,7 @@ def katalogposition(db):
     return Katalogposition.objects.create(
         nummer='2.10', bezeichnung='Probenahme vor Ort',
         langtext=BESCHREIBUNG, einheit='HUR',
-        einzelpreis=Decimal('85.00'), steuersatz='19.00')
+        fester_preis=Decimal('85.00'), steuersatz='19.00')
 
 
 class TestDieArtikelnummer:
@@ -53,7 +53,7 @@ class TestDieArtikelnummer:
         with pytest.raises(IntegrityError):
             Katalogposition.objects.create(
                 nummer='2.10', bezeichnung='Etwas anderes',
-                einzelpreis=Decimal('10.00'))
+                fester_preis=Decimal('10.00'))
 
     def test_aber_freiwillig_und_beliebig_oft_leer(self, db):
         """Die Artikelnummer ist optional und darf mehrfach fehlen.
@@ -61,9 +61,9 @@ class TestDieArtikelnummer:
         Mit null=True, weil in PostgreSQL zwei NULL nie gleich sind; mit
         Leerstrings ließe sich keine zweite Position ohne Nummer anlegen."""
         erste = Katalogposition.objects.create(
-            bezeichnung='Ohne Nummer', einzelpreis=Decimal('10.00'))
+            bezeichnung='Ohne Nummer', fester_preis=Decimal('10.00'))
         zweite = Katalogposition.objects.create(
-            bezeichnung='Auch ohne', einzelpreis=Decimal('20.00'))
+            bezeichnung='Auch ohne', fester_preis=Decimal('20.00'))
 
         assert erste.nummer is None and zweite.nummer is None
         assert str(erste) == 'Ohne Nummer'

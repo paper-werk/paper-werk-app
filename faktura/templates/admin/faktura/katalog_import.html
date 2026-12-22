@@ -1,0 +1,128 @@
+{% extends "admin/import_export/import.html" %}
+{% load admin_urls static unfold %}
+
+{% comment %} „Artikel importieren“: Maske, danach Vorschau mit Bestätigung
+   (``KatalogpositionAdmin.import_action``, ``katalogimport.Uebersicht``). {% endcomment %}
+
+{% block content %}
+{% if confirm_form %}
+  <form action="{% url opts|admin_urlname:"process_import" %}" method="post">{% csrf_token %}
+    {% for feld in confirm_form.hidden_fields %}{{ feld }}{% endfor %}
+    {% for fehler in confirm_form.errors.values %}
+      {% include "unfold/helpers/messages/error.html" with error=fehler %}
+    {% endfor %}
+
+    {% with zahlen=result.uebersicht %}{% if zahlen %}
+      <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+        {{ zahlen.neu }} neu, {{ zahlen.geaendert }} geändert, {{ zahlen.unveraendert }} unverändert{% if zahlen.ausgeblendet %}, {{ zahlen.ausgeblendet|length }} ausgeblendet{% endif %}
+      </div>
+      <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+        {% if form.cleaned_data.lieferant %}<li>Lieferant: {{ form.cleaned_data.lieferant.name }}</li>{% endif %}
+        {% if zahlen.bisher %}<li{% if zahlen.viele_ausgeblendet %} class="font-semibold text-orange-700 dark:text-orange-400"{% endif %}>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
+        {% if zahlen.einheiten %}<li>Einheiten neu zur Auswahl: {{ zahlen.einheiten|join:", " }}</li>{% endif %}
+        {% if zahlen.wiederholt %}<li>{{ zahlen.wiederholt }} gleiche Zeilen zusammengefasst</li>{% endif %}
+        {% if zahlen.preis_null %}<li class="font-semibold text-orange-700 dark:text-orange-400">{{ zahlen.preis_null }} mit Einkaufspreis 0,00 EUR</li>{% endif %}
+        {% if zahlen.wieder_eingeblendet %}<li>{{ zahlen.wieder_eingeblendet }} ausgeblendete wieder eingeblendet</li>{% endif %}
+      </ul>
+
+      {# Gesperrt, bis das Ausblenden angehakt ist; der Server prüft es auch. #}
+      <div class="border border-base-200 flex flex-wrap gap-3 items-center mb-6 p-3 rounded-default shadow-xs dark:border-base-800" x-data="{ ausblenden: false }">
+        {% if zahlen.ausgeblendet %}
+          <label class="flex font-semibold gap-3 items-center text-orange-700 dark:text-orange-400">
+            {{ confirm_form.ausblenden_bestaetigt }}
+            <span>{{ zahlen.ausgeblendet|length }} bestehende{{ zahlen.ausgeblendet|length|pluralize:"n," }} Artikel ausblenden</span>
+          </label>
+        {% endif %}
+        <div class="flex gap-3 ml-auto">
+          {% url opts|admin_urlname:"import" as zurueck %}
+          {% component "unfold/components/button.html" with href=zurueck variant="default" %}Andere Datei{% endcomponent %}
+          {% if zahlen.ausgeblendet %}
+            {% component "unfold/components/button.html" with submit=1 class="disabled:cursor-not-allowed disabled:opacity-50" extra_attrs='x-bind:disabled="!ausblenden"'|safe %}Importieren{% endcomponent %}
+          {% else %}
+            {% component "unfold/components/button.html" with submit=1 %}Importieren{% endcomponent %}
+          {% endif %}
+        </div>
+      </div>
+
+      {% if zahlen.ausgeblendet %}
+        <h2 class="font-semibold mb-2 text-font-important-light dark:text-font-important-dark">
+          Artikel, die ausgeblendet werden{% if zahlen.ausgeblendet|length > zahlen.ausgeblendet_werte|length %} ({{ zahlen.ausgeblendet_werte|length }} von {{ zahlen.ausgeblendet|length }} angezeigt){% endif %}
+        </h2>
+        <div class="border border-base-200 mb-6 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800" style="max-height: 24rem">
+          <table class="border-spacing-none border-separate w-full">
+            <thead class="text-important whitespace-nowrap">
+              <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
+                <th></th>
+                {% for spalte in result.diff_headers %}<th>{{ spalte }}</th>{% endfor %}
+                <th>notizen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for werte in zahlen.ausgeblendet_werte %}
+                <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
+                  <td>{% include "unfold/helpers/label.html" with text="Ausblenden" variant="warning" %}</td>
+                  {% for wert in werte %}<td>{{ wert }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+    {% endif %}{% endwith %}
+
+  </form>
+{% else %}
+  {% if mit_lieferant and firma_ohne_aufschlag %}
+    <div class="bg-orange-100 leading-[18px] mb-6 px-3 py-2.5 rounded-default text-orange-700 dark:bg-orange-500/20 dark:text-orange-400">
+      Kein Standardaufschlag. Neue Artikel ohne Aufschlag haben VK = EK.
+      <a class="font-semibold underline" href="{% url "admin:faktura_firma_change" firma_ohne_aufschlag.pk %}">Standardaufschlag eintragen</a>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <fieldset class="border border-base-200 mb-8 rounded-default p-3 shadow-xs dark:border-base-800">
+      <div class="flex flex-col gap-3 mb-3 *:mb-0">
+        {% for field in form.visible_fields %}
+          {% include "unfold/helpers/field.html" with field=field %}
+        {% endfor %}
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+      </div>
+      <div class="border-t border-base-200 flex gap-4 items-center justify-end -mx-3 pt-3 px-3 text-sm dark:border-base-800">
+        {% component "unfold/components/button.html" with submit=1 %}Vorschau{% endcomponent %}
+      </div>
+    </fieldset>
+  </form>
+{% endif %}
+
+{% if result.has_errors %}
+  {% include "admin/import_export/import_errors.html" %}
+{% elif result.has_validation_errors %}
+  {% if fehlerzeilen_gesamt > result.invalid_rows|length %}
+    <p class="mb-3 text-sm">{{ result.invalid_rows|length }} von {{ fehlerzeilen_gesamt }} fehlerhaften Zeilen angezeigt</p>
+  {% endif %}
+  {% include "admin/import_export/import_validation.html" %}
+{% elif result %}
+  {% if zeilen_gesamt > zeilen|length %}
+    <p class="mb-3 text-sm">{{ zeilen|length }} von {{ zeilen_gesamt }} Zeilen angezeigt, geänderte zuerst</p>
+  {% endif %}
+  <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
+    <table class="import-preview-table border-spacing-none border-separate w-full">
+      <thead class="text-important whitespace-nowrap">
+        <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
+          <th></th>
+          {% for spalte in result.diff_headers %}<th>{{ spalte }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for zeile in zeilen %}
+          <tr class="data-row {{ zeile.import_type }} *:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
+            <td>{% if zeile.import_type == 'new' %}{% include "unfold/helpers/label.html" with text="Neu" variant="success" %}{% elif zeile.import_type == 'update' %}{% include "unfold/helpers/label.html" with text="Geändert" variant="info" %}{% else %}Unverändert{% endif %}</td>
+            {% for wert in zeile.diff %}<td>{{ wert }}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

@@ -164,7 +164,7 @@ def einrichten(lauf: Lauf) -> None:
         lauf.katalog[satz['kennung']] = {**satz, 'art': 'stunde'}
         lauf.katalogpositionen[satz['kennung']] = Katalogposition.objects.create(
             nummer=f'{fall.nummer}-{satz["kennung"]}', bezeichnung=satz['bezeichnung'],
-            einheit=STUNDE, einzelpreis=betrag(satz['preis']),
+            einheit=STUNDE, fester_preis=betrag(satz['preis']),
             steuersatz=fall.steuersatz, kontierbar=True).pk
     for fremd in fall.liste('fremdleistung'):
         lauf.katalog[fremd['kennung']] = {**fremd, 'art': 'fremd'}

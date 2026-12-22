@@ -1,0 +1,12 @@
+{% extends "admin/import_export/change_list.html" %}
+{% load admin_urls %}
+
+{% comment %} Katalogliste mit „Artikel importieren“ statt „Importieren“. {% endcomment %}
+
+{% block actions-items %}
+  {% if has_import_permission %}
+    {% url opts|admin_urlname:"import" as link %}
+    {% include "unfold/helpers/tab_action.html" with title="Artikel importieren" link=link icon="upload" %}
+  {% endif %}
+  {% include "admin/import_export/change_list_export_item.html" %}
+{% endblock %}

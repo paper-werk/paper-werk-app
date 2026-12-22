@@ -3,7 +3,8 @@
  * Das HTML enthält nur die gewählte Position (KatalogsucheWidget); die
  * Treffer liefert der Endpunkt in data-katalog-suche
  * (KatalogpositionAdmin.suche), dieselbe Suche wie in der Katalogliste
- * (Nummer, Bezeichnung, Langtext, Fremdschlüssel), mit Pagination.
+ * (Nummer, Bezeichnung, Langtext, Lieferant, Artikelnummer, Notizen), mit
+ * Pagination.
  *
  * Die Übernahme nach der Auswahl steht in katalog_uebernehmen.js; Select2
  * löst ein 'change' am <select> aus.
@@ -16,13 +17,31 @@
 'use strict';
 
 django.jQuery(function ($) {
+    /* Treffer mit Artikel, Einheit und Preis in einer zweiten Zeile. Über
+     * .text(), weil die Angaben aus Importdateien stammen. */
+    function trefferzeile(treffer, mitPreis) {
+        if (!treffer.titel) {
+            return treffer.text;
+        }
+        const angaben = [treffer.artikel, treffer.einheit,
+            mitPreis ? treffer.preis : ''].filter(Boolean).join(' · ');
+        return $('<div>').append(
+            $('<div>').text(treffer.titel),
+            $('<div class="pw-treffer-angaben">').text(angaben)
+        );
+    }
+
     function einrichten(bereich) {
         $(bereich).find('select[data-katalog-suche]').each(function () {
             if (this.id.indexOf('__prefix__') !== -1
                     || $(this).hasClass('select2-hidden-accessible')) {
                 return;
             }
+            const mitPreis = 'katalogMitPreis' in this.dataset;
             $(this).select2({
+                templateResult: function (treffer) {
+                    return trefferzeile(treffer, mitPreis);
+                },
                 ajax: {
                     url: this.dataset.katalogSuche,
                     dataType: 'json',
@@ -33,8 +52,8 @@ django.jQuery(function ($) {
                 },
                 allowClear: true,
                 language: 'de',
-                placeholder: 'Leistung suchen: Nummer, Bezeichnung oder '
-                    + 'Stichwort aus dem Langtext',
+                placeholder: 'Leistung oder Artikel suchen: Nummer, '
+                    + 'Bezeichnung, Lieferant',
                 theme: 'admin-autocomplete',
                 width: '100%',
             });

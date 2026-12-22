@@ -119,7 +119,7 @@ class FormularMixin:
         wählbar, sonst fehlte er beim nächsten Öffnen.
 
         * **Projekt:** nur laufende.
-        * **Leistung:** nur kontierbare Katalogpositionen.
+        * **Leistung:** nur kontierbare, nicht ausgeblendete Katalogpositionen.
         * **Auftragsposition:** Positionen festgeschriebener Aufträge
           laufender Projekte. Auf das gewählte Projekt engt
           erfassungsauswahl.js im Browser ein (``data-projekt``).
@@ -133,7 +133,8 @@ class FormularMixin:
             kwargs['queryset'] = Projekt.objects.filter(offen).select_related('kunde')
 
         if db_field.name == 'leistung':
-            erlaubt = Q(kontierbar=True)
+            erlaubt = Q(pk__in=Katalogposition.objects.auswaehlbar()
+                        .filter(kontierbar=True))
             if zeile is not None and zeile.leistung_id:
                 erlaubt |= Q(pk=zeile.leistung_id)
             kwargs['queryset'] = Katalogposition.objects.filter(erlaubt)

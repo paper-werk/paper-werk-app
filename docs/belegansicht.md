@@ -32,7 +32,13 @@ Ausrichtung, um mit wenigen Farben auszukommen.
   schmaler Balken am linken Rand.
 - Die Katalogsuche erscheint nur über neuen Zeilen, auch beim Lieferschein.
   Um eine gespeicherte Position zu ersetzen, wird sie gelöscht und neu
-  gewählt.
+  gewählt. Ein Treffer hat zwei Zeilen: Nummer und Bezeichnung, darunter klein
+  Lieferant, Artikelnummer, Einheit und Preis, am Lieferschein ohne Preis.
+  Eigene Leistungen stehen vor den Artikeln der Lieferanten.
+- Positionen mit Artikel zeigen unter dem Langtext klein und grau Lieferant,
+  Artikelnummer und den heutigen Stand im Katalog, in Bearbeitungs- und
+  Leseansicht. Die Zeile ist nicht editierbar und fehlt im PDF. Ohne Artikel
+  entfällt sie.
 - Der Langtext hat keine Beschriftung, einen Platzhalter und wächst mit dem
   Inhalt (`field-sizing: content`). Daneben „Leistung von“ und „Leistung
   bis“, Beschriftung links vom Feld. In der Leseansicht werden leerer
@@ -121,6 +127,8 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
 | Leseansicht (Filter `lesewert`, `hat_lesewert`) | `templates/unfold/helpers/edit_inline/tabular_group.html` |
 | Inline: `show_title`, `SPALTENKOEPFE`, `get_extra` | `faktura/admin/gemeinsam.py` |
 | Mengenfeld (`MengeWidget`), Langtextfeld | `faktura/forms.py` |
+| Artikelzeile (`artikel`) | `faktura/admin/gemeinsam.py` |
+| Treffer der Katalogsuche | `faktura/static/faktura/js/katalog_suche.js` |
 | Feldpaare im Belegkopf | `faktura/admin/belegarten.py`, `faktura/admin/formular.py` |
 | Zeilenarten in der Maske | `faktura/static/faktura/js/zeilenart.js` |
 | Positionsnummern | `faktura/positionsnummer.py`, `faktura/static/faktura/js/positionsnummer.js` |
@@ -140,6 +148,8 @@ gerenderten DOM:
     beim Speichern ohne Eingabe nicht.
 - `tests/test_stilklassen.py`: Jede `pw-`-Klasse ist im eigenen CSS
   definiert.
+- `faktura/tests/admin/test_artikel_im_beleg.py`: Artikelzeile je Belegart,
+  nicht in PDF und E-Rechnung, Inhalt der Treffer.
 - `faktura/tests/test_lokalisierung.py`: Eingabe `1.500`.
 - `faktura/tests/test_langtext.py`, `TestDerLangtextUeberDieGanzeBreite`: Langtext
   im PDF.

@@ -36,7 +36,7 @@ class TestPositionLoeschen:
                                          kunde=kunde)
         leistung = Katalogposition.objects.create(
             bezeichnung='Gesellenstunde', einheit='HUR',
-            einzelpreis=Decimal('62.00'), kontierbar=True,
+            fester_preis=Decimal('62.00'), kontierbar=True,
             )
         zeile = erfassung_services.zeile_erfassen(
             projekt=projekt, leistung=leistung, benutzer=chefin,
@@ -450,7 +450,7 @@ class TestKatalogsucheNurAnNeuenZeilen:
         return Katalogposition.objects.create(
             nummer='E-210', bezeichnung='Unterverteilung setzen',
             langtext='Aufputz, bis 24 Module, inkl. Hutschiene',
-            einheit='C62', einzelpreis=Decimal('340.00'))
+            einheit='C62', fester_preis=Decimal('340.00'))
 
     @staticmethod
     def _suche(page, nummer):

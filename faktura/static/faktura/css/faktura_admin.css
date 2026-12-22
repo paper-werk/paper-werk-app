@@ -559,6 +559,29 @@ tr.form-row.positionszeile > td.delete :hover > .material-symbols-outlined {
     min-width: 0;
 }
 
+/* Lieferant, Artikelnummer und Stand im Katalog, klein unter dem Langtext;
+ * nur in der Maske, nicht im PDF. */
+.form-row-zweite-zeile .pw-textspalte .field-artikel {
+    flex: 1 1 100%;
+}
+
+.form-row-zweite-zeile .field-artikel > .pw-zusatzbeschriftung {
+    display: none;
+}
+
+.form-row-zweite-zeile .field-artikel .readonly {
+    color: var(--color-base-500);
+    font-size: 0.75rem;
+    max-width: none;
+    padding: 0;
+}
+
+/* Zweite Zeile eines Treffers der Katalogsuche. */
+.pw-treffer-angaben {
+    font-size: 0.75rem;
+    opacity: 0.75;
+}
+
 /* ── Zeilenart: links neben der Katalogsuche ────────────────────────────
  *
  * Beide stehen in der ersten Zeile einer neuen Position und entfallen

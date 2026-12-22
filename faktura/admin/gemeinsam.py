@@ -2,6 +2,7 @@
 Links auf Belege, Positions-Inline."""
 
 import logging
+from collections import defaultdict
 from decimal import Decimal
 
 from django import forms
@@ -31,10 +32,12 @@ from ..models import (
     Belegposition,
     BelegStatus,
     BelegTyp,
+    Katalogposition,
     Kontakt,
     Zeilenart,
     proxy_fuer,
 )
+from ..models.katalog import RECHT_EINKAUFSPREISE
 
 DESCRIPTION_TEXT = 'Verknüpfung zu Projekt oder Kunde. Übernimmt hinterlegte Daten.'
 
@@ -336,10 +339,10 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: In den Zusatzzeilen ebenso: Prozent und "auf" vor dem Langtext, wie
     #: der Rechenweg im PDF unter der Bezeichnung.
     fields = ['zeilenart', 'katalog', 'position', 'bezeichnung',
-              'zuschlag_prozent', 'zuschlag_auf', 'langtext',
+              'zuschlag_prozent', 'zuschlag_auf', 'langtext', 'artikel',
               'menge', 'einheit', 'einzelpreis', 'steuersatz', 'zeilensumme',
               'leistung_von', 'leistung_bis', 'optional', 'fremdschluessel']
-    readonly_fields = ['zeilensumme']
+    readonly_fields = ['zeilensumme', 'artikel']
     #: Felder in einer eigenen Zeile über die volle Breite über oder unter
     #: der Position; eigene Einstellungen, ausgewertet in
     #: ``templates/unfold/helpers/edit_inline/tabular_group.html``. Dazu
@@ -353,11 +356,12 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: (``Zeilenart.felder_ohne_bedeutung``, zeilenart.js).
     erste_zeile_felder = ['zeilenart', 'katalog']
     zweite_zeile_felder = ['zuschlag_prozent', 'zuschlag_auf', 'langtext',
-                           'leistung_von', 'leistung_bis', 'optional',
+                           'artikel', 'leistung_von', 'leistung_bis', 'optional',
                            'fremdschluessel']
     #: Felder in der Spalte der Bezeichnung, wie im PDF. Zeitraum und Option
     #: stehen rechts daneben.
-    zweite_zeile_links = ['zuschlag_prozent', 'zuschlag_auf', 'langtext']
+    zweite_zeile_links = ['zuschlag_prozent', 'zuschlag_auf', 'langtext',
+                          'artikel']
 
     #: Ob die Spalten ihre BT-Nummer zeigen; gesetzt von
     #: ``FormularMixin.get_inline_instances``, nur bei Steuerbelegen.
@@ -397,6 +401,54 @@ class BelegpositionInline(unfold_admin.TabularInline):
             }
         kwargs.setdefault('labels', beschriftungen)
         return super().get_formset(request, obj, **kwargs)
+
+    def get_queryset(self, request):
+        # ``artikel`` erhält als Readonly-Feld keinen Request; das Inline
+        # entsteht je Request neu.
+        self._mit_einkaufspreis = request.user.has_perm(RECHT_EINKAUFSPREISE)
+        return super().get_queryset(request).select_related('lieferant')
+
+    def _katalogstand(self, beleg_id) -> dict:
+        """Artikel des Katalogs je Lieferant und Artikelnummer für alle
+        Positionen des Belegs, mit einer Abfrage."""
+        if not hasattr(self, '_stand'):
+            bezug = Belegposition.objects.filter(
+                beleg=beleg_id, lieferant__isnull=False).exclude(
+                fremdschluessel='')
+            self._stand = defaultdict(list)
+            for artikel in Katalogposition.objects.filter(
+                    lieferant__in=bezug.values('lieferant'),
+                    fremdschluessel__in=bezug.values('fremdschluessel')
+                    ).order_by('verpackungseinheit'):
+                self._stand[artikel.lieferant_id,
+                            artikel.fremdschluessel].append(artikel)
+        return self._stand
+
+    @admin.display(description='Artikel')
+    def artikel(self, position):
+        """Lieferant und Artikelnummer der Position, dahinter der heutige
+        Stand im Katalog. Ändert nichts am Beleg."""
+        if position is None or position.pk is None or not position.artikel:
+            return ''
+        if not position.lieferant_id or not position.fremdschluessel:
+            return position.artikel
+        gefunden = self._katalogstand(position.beleg_id).get(
+            (position.lieferant_id, position.fremdschluessel))
+        if not gefunden:
+            return f'{position.artikel} · im Katalog nicht gefunden'
+        return ' · '.join([position.artikel, *(
+            self._artikelstand(artikel) for artikel in gefunden)])
+
+    def _artikelstand(self, artikel) -> str:
+        teile = [artikel.verpackungseinheit]
+        if artikel.ist_ausgeblendet:
+            teile.append(f'ausgeblendet ab {artikel.ausgeblendet_am:%d.%m.%Y}')
+        if self._mit_einkaufspreis and artikel.einkaufspreis is not None:
+            teile.append(f'EK {formate.einkaufspreis(artikel.einkaufspreis)}')
+        if artikel.einzelpreis is not None:
+            teile.append(
+                f'VK {formate.geld_mit_waehrung(artikel.einzelpreis)}')
+        return ', '.join(filter(None, teile))
 
     def get_extra(self, request, obj=None, **kwargs):
         """Drei leere Zeilen für einen neuen Beleg, eine unter vorhandenen
