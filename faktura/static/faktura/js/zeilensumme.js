@@ -96,10 +96,12 @@
     }
 
     /* Die Angaben einer Position aus der Maske; null für die Vorlage
-     * angefügter Zeilen und Gruppen ohne Betragsspalte. */
+     * angefügter Zeilen, Gruppen ohne Betragsspalte und Readonly-Zeilen. In
+     * der Leseansicht gibt es keine Felder, der Betrag des Servers bleibt. */
     function zeile(gruppe) {
         const ausgabe = gruppe.querySelector('td.field-zeilensumme .readonly');
-        if (!ausgabe || gruppe.classList.contains('empty-form')) {
+        if (!ausgabe || gruppe.classList.contains('empty-form')
+                || !feld(gruppe, 'menge')) {
             return null;
         }
         const menge = zerlegen(wert(gruppe, 'menge'));
