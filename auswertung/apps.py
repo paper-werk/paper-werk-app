@@ -68,6 +68,8 @@ class AuswertungConfig(AppConfig):
                 'icon': 'lock_clock',
                 'link': reverse_lazy('einbehalte'),
                 'permission': lambda r: r.user.has_perm(einbehalte.RECHT),
+                'badge': 'faktura.zaehler.einbehalte_mit_handlung',
+                'badge_variant': 'primary',
                 'rang': 10,
             },
         ])
