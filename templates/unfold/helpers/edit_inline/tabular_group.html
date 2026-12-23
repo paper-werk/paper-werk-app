@@ -15,7 +15,7 @@ rendert unverändert, weil alle Ergänzungen an diesen dann leeren Variablen
 hängen.
 
 Als Kopie muss die Datei nach jedem Unfold-Update mit dem Original
-abgeglichen werden; Abweichungen nur an den sechs mit "PAPER-WERK"
+abgeglichen werden; Abweichungen nur an den sieben mit "PAPER-WERK"
 markierten Stellen. Die Zusatzzeilen in ``paperwerk_zusatzzeile.html``.
 
 Zum Rahmen unter der Positionszeile und zum Umnummerieren beim Löschen
@@ -34,7 +34,8 @@ Kurzform mit Raute nur innerhalb einer Zeile gilt; über mehrere Zeilen wird
 sie als Text ausgegeben und enthaltene Tags ausgeführt.
 {% endcomment %}
 {% with zweite_zeile_felder=inline_admin_formset.opts.zweite_zeile_felder|default:"" erste_zeile_felder=inline_admin_formset.opts.erste_zeile_felder|default:"" %}
-<tbody class="form-group relative {% if nested_inline %}group/nested{% else %}group/parent{% endif %} {% if forloop.revcounter == 2 and inline_admin_formset.has_add_permission %}last{% endif %} {% if inline_admin_form.original or inline_admin_form.show_url %}original{% else %}template{% endif %}{% if forloop.last and inline_admin_formset.has_add_permission %} empty-form{% endif %}" {% if inline_admin_formset.opts.ordering_field %}x-sort:item{% endif %}>
+{# PAPER-WERK (7): Klasse ``pw-position`` am tbody statt :has() im CSS, Grund in faktura_admin.css. #}
+<tbody class="form-group relative {% if inline_admin_formset.opts.positionszeile %}pw-position {% endif %}{% if nested_inline %}group/nested{% else %}group/parent{% endif %} {% if forloop.revcounter == 2 and inline_admin_formset.has_add_permission %}last{% endif %} {% if inline_admin_form.original or inline_admin_form.show_url %}original{% else %}template{% endif %}{% if forloop.last and inline_admin_formset.has_add_permission %} empty-form{% endif %}" {% if inline_admin_formset.opts.ordering_field %}x-sort:item{% endif %}>
     {% include "unfold/helpers/edit_inline/tabular_error.html" %}
 
     {% include "unfold/helpers/edit_inline/tabular_title.html" %}

@@ -133,12 +133,55 @@ VORSCHAUZEILEN = 1000
 FEHLERZEILEN = 100
 
 
-def vorschau_zeilen(result) -> list:
+#: Überschriften der Vorschau; ``True`` für rechtsbündige Zahlen.
+VORSCHAU = {
+    'nummer': ('Nummer', False),
+    'artikelnummer': ('Artikelnummer', False),
+    'verpackungseinheit': ('Verpackung', False),
+    'bezeichnung': ('Bezeichnung', False),
+    'langtext': ('Langtext', False),
+    'einheit': ('Einheit', False),
+    'listenpreis': ('Listenpreis €', True),
+    'rabatt': ('Rabatt', True),
+    'einkaufspreis': ('EK €', True),
+    'aufschlag': ('Aufschlag', True),
+    'vk_manuell': ('VK manuell €', True),
+    'vk_aktuell': ('VK €', True),
+    'steuersatz': ('USt.', True),
+    'kontierbar': ('In der Erfassung', False),
+}
+
+
+@dataclass(frozen=True)
+class Vorschautabelle:
+    """Tabelle der Vorschau ohne Spalten, die überall leer sind."""
+
+    #: ``(Überschrift, rechtsbündig)``
+    spalten: list[tuple[str, bool]]
+    #: ``(Art der Änderung, [(Wert, rechtsbündig)])``
+    zeilen: list[tuple[str, list[tuple[str, bool]]]]
+
+
+def vorschautabelle(namen, zeilen) -> Vorschautabelle:
+    """``zeilen`` sind ``(Art, Werte)`` in der Reihenfolge von ``namen``."""
+    zeilen = list(zeilen)
+    belegt = [i for i in range(len(namen))
+              if any(werte[i] for _, werte in zeilen)]
+    rechts = {i: VORSCHAU[namen[i]][1] for i in belegt}
+    return Vorschautabelle(
+        spalten=[VORSCHAU[namen[i]] for i in belegt],
+        zeilen=[(art, [(werte[i], rechts[i]) for i in belegt])
+                for art, werte in zeilen])
+
+
+def vorschau_zeilen(result) -> Vorschautabelle:
     """Geänderte Zeilen vor neuen und unveränderten, sonst wie in der Datei,
     damit die Begrenzung zuletzt Änderungen trifft."""
     rang = {'update': 0, 'new': 1}
-    return sorted(result.valid_rows(),
-                  key=lambda z: rang.get(z.import_type, 2))[:VORSCHAUZEILEN]
+    zeilen = sorted(result.valid_rows(),
+                    key=lambda z: rang.get(z.import_type, 2))[:VORSCHAUZEILEN]
+    return vorschautabelle(result.diff_headers,
+                           ((z.import_type, z.diff) for z in zeilen))
 
 
 @dataclass
@@ -168,9 +211,9 @@ class Uebersicht:
     #: Zeilen mit Einkaufspreis 0, in Preislisten oft „auf Anfrage“.
     preis_null: int = 0
     ausgeblendet: list[Katalogposition] = field(default_factory=list)
-    #: Werte der auszublendenden Artikel in den Spalten der Vorschau, dahinter
-    #: die Notizen; höchstens ``VORSCHAUZEILEN``.
-    ausgeblendet_werte: list[list[str]] = field(default_factory=list)
+    #: Auszublendende Artikel in den Spalten der Vorschau, die Notiz als Art;
+    #: höchstens ``VORSCHAUZEILEN``.
+    ausgeblendet_werte: Vorschautabelle | None = None
     #: Anzeigetexte der Einheiten, die der Import zur Auswahl stellt.
     einheiten: list[str] = field(default_factory=list)
     #: Name des Preislistenformats; leer bei den Spalten der Vorlage.
@@ -214,6 +257,26 @@ class Uebersicht:
             len(self.ausgeblendet) > VIELE_AUSGEBLENDET_AB * self.bisher)
 
 
+class Preis(str):
+    """Preis in voller Genauigkeit, angezeigt auf Cent. Ein Einkaufspreis hat
+    bis zu vier Nachkommastellen; gemischt angezeigt stünden die Kommas nicht
+    untereinander."""
+
+    cent: str
+
+    def __new__(cls, wert):
+        text = super().__new__(cls, formate.einkaufspreis_zahl(wert))
+        text.cent = formate.geld(wert) if wert is not None else ''
+        return text
+
+
+def _anzeige(wert: str) -> str:
+    """Preis auf Cent, der genaue Wert als Tooltip."""
+    if not isinstance(wert, Preis) or wert.cent == wert:
+        return format_html('{}', wert)
+    return format_html('<span title="{}">{}</span>', wert, wert.cent)
+
+
 class Zeilenvergleich:
     """Vorschau einer Zeile: je Spalte der neue Wert, bei einer Änderung
     davor der alte durchgestrichen. Ersetzt ``Diff`` des Pakets, das
@@ -223,20 +286,30 @@ class Zeilenvergleich:
         self.neu = new
         self.vorher = resource.vorschau_werte(instance)
         self.nachher = self.vorher
+        self.datei = {}
 
     def compare_with(self, resource, instance):
         self.nachher = resource.vorschau_werte(instance)
+        self.datei = resource.nur_aus_der_datei()
+        self.namen = resource.VORSCHAUSPALTEN
 
     def as_html(self) -> list[str]:
         zellen = []
         for alt, neu in zip(self.vorher, self.nachher, strict=True):
             if self.neu or alt == neu:
-                zellen.append(format_html('{}', neu))
-            else:
-                zellen.append(format_html(
-                    '<del class="text-red-700 dark:text-red-400">{}</del> '
-                    '<ins class="font-semibold no-underline text-green-700 '
-                    'dark:text-green-400">{}</ins>', alt, neu))
+                zellen.append(_anzeige(neu))
+                continue
+            # Ändert sich nur die dritte oder vierte Stelle, genau anzeigen.
+            genau = (isinstance(neu, Preis) and isinstance(alt, Preis)
+                     and alt.cent == neu.cent)
+            zellen.append(format_html(
+                '<del class="text-red-700 dark:text-red-400">{}</del> '
+                '<ins class="font-semibold no-underline text-green-700 '
+                'dark:text-green-400">{}</ins>',
+                str(alt) if genau else _anzeige(alt),
+                str(neu) if genau else _anzeige(neu)))
+        for name, wert in self.datei.items():
+            zellen[self.namen.index(name)] = _anzeige(wert)
         return zellen
 
 
@@ -257,6 +330,9 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         'nummer', 'bezeichnung', 'langtext', 'einheit', 'artikelnummer',
         'verpackungseinheit', 'vk_manuell', 'vk_aktuell', 'steuersatz',
         'kontierbar')
+
+    #: Spalten der Vorschau.
+    VORSCHAUSPALTEN: tuple[str, ...] = IMPORTSPALTEN
 
     nummer = fields.Field('nummer', 'nummer', NummerWidget())
     bezeichnung = fields.Field('bezeichnung', 'bezeichnung', TextWidget())
@@ -317,20 +393,27 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
         """Werte der Importspalten, Zahlen ohne nachlaufende Nullen."""
         darstellung = {
             'einheit': lambda: position.einheit_anzeige,
-            'einkaufspreis': lambda: formate.einkaufspreis(
-                position.einkaufspreis),
+            'einkaufspreis': lambda: Preis(position.einkaufspreis),
             'aufschlag': lambda: formate.prozent(position.aufschlag),
-            'vk_manuell': lambda: formate.geld_mit_waehrung(
-                position.fester_preis),
-            'vk_aktuell': lambda: formate.geld_mit_waehrung(
-                _preis(position)),
+            'vk_manuell': lambda: Preis(position.fester_preis),
+            'vk_aktuell': lambda: Preis(_preis(position)),
+            # Nicht am Artikel gespeichert, siehe ``nur_aus_der_datei``.
+            'listenpreis': str,
+            'rabatt': str,
             'steuersatz': lambda: formate.prozent(position.steuersatz),
             'kontierbar': lambda: 'ja' if position.kontierbar else 'nein',
         }
         return [
             darstellung[name]() if name in darstellung
             else str(self.fields[name].get_value(position) or '')
-            for name in self.IMPORTSPALTEN]
+            for name in self.VORSCHAUSPALTEN]
+
+    def nur_aus_der_datei(self) -> dict[str, str]:
+        """Werte der aktuellen Zeile, die der Katalog nicht speichert."""
+        return {}
+
+    def get_diff_headers(self):
+        return list(self.VORSCHAUSPALTEN)
 
     # ── Datei ─────────────────────────────────────────────────────────────
 
@@ -583,6 +666,7 @@ class KatalogpositionResource(KatalogOhneEinkaufspreiseResource):
         'nummer', 'bezeichnung', 'langtext', 'einheit', 'artikelnummer',
         'verpackungseinheit', 'einkaufspreis', 'aufschlag', 'vk_manuell',
         'vk_aktuell', 'steuersatz', 'kontierbar')
+    VORSCHAUSPALTEN = IMPORTSPALTEN
 
     # Eine leere Zelle lässt den vorhandenen Wert stehen.
     einkaufspreis = fields.Field('einkaufspreis', 'einkaufspreis',
@@ -620,6 +704,10 @@ class ArtikelResource(KatalogpositionResource):
     IMPORTSPALTEN = ('artikelnummer', 'verpackungseinheit', 'bezeichnung',
                      'langtext', 'einheit', 'einkaufspreis', 'aufschlag',
                      'vk_manuell', 'vk_aktuell')
+    VORSCHAUSPALTEN = ('artikelnummer', 'verpackungseinheit', 'bezeichnung',
+                       'langtext', 'einheit', 'listenpreis', 'rabatt',
+                       'einkaufspreis', 'aufschlag', 'vk_manuell',
+                       'vk_aktuell')
 
     class Meta(KatalogpositionResource.Meta):
         use_bulk = True
@@ -677,6 +765,7 @@ class ArtikelResource(KatalogpositionResource):
 
     def before_import_row(self, row, **kwargs):
         super().before_import_row(row, **kwargs)
+        self._listenangaben = {}
         if (_leer(row.get('einkaufspreis'))
                 and not _leer(row.get('listenpreis'))):
             self._rabatt_abziehen(row)
@@ -695,6 +784,12 @@ class ArtikelResource(KatalogpositionResource):
             gruppe, Rabattgruppe(gruppe, rabatt)).artikel += 1
         row['einkaufspreis'] = preislisten.einkaufspreis(
             listenpreis, rabatt or Decimal(0))
+        self._listenangaben = {
+            'listenpreis': Preis(listenpreis),
+            'rabatt': 'fehlt' if rabatt is None else formate.prozent(rabatt)}
+
+    def nur_aus_der_datei(self) -> dict[str, str]:
+        return self._listenangaben
 
     def get_instance(self, instance_loader, row):
         artikelnummer = self._text('artikelnummer', row)
@@ -785,9 +880,10 @@ class ArtikelResource(KatalogpositionResource):
         if not self.vollstaendig:
             return
         uebersicht.ausgeblendet = [self._artikel[s] for s in sorted(fehlend)]
-        uebersicht.ausgeblendet_werte = [
-            [*self.vorschau_werte(p), p.notiz]
-            for p in uebersicht.ausgeblendet[:VORSCHAUZEILEN]]
+        uebersicht.ausgeblendet_werte = vorschautabelle(
+            self.VORSCHAUSPALTEN,
+            ((p.notiz, [_anzeige(w) for w in self.vorschau_werte(p)])
+             for p in uebersicht.ausgeblendet[:VORSCHAUZEILEN]))
         if (uebersicht.ausgeblendet and not self.ausblenden_bestaetigt
                 and not kwargs.get('dry_run')):
             raise ImportAbgelehnt(
