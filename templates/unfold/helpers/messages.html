@@ -1,0 +1,27 @@
+{% comment %}
+  Wie unfold/helpers/messages.html (Unfold 0.108.0), dazu bei Info, Erfolg und Warnung ein Knopf zum
+  Ausblenden. Fehler bleiben stehen. Der Knopf entfernt die Meldung nur aus der Seite, Eingaben in der
+  Maske bleiben erhalten. Bei einem Update von Unfold mit dem Original vergleichen.
+{% endcomment %}
+{% if messages %}
+    <ul class="flex flex-col gap-3 mb-4">
+        {% for message in messages %}
+            <li class="pw-meldung *:mb-0!">
+                {% if message.level == DEFAULT_MESSAGE_LEVELS.INFO %}
+                    {% include "unfold/helpers/messages/info.html" with message=message %}
+                    {% include "unfold/helpers/messages/_ausblenden.html" with farbe="text-blue-700 dark:text-blue-400" %}
+                {% elif message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}
+                    {% include "unfold/helpers/messages/success.html" with message=message %}
+                    {% include "unfold/helpers/messages/_ausblenden.html" with farbe="text-green-700 dark:text-green-400" %}
+                {% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}
+                    {% include "unfold/helpers/messages/warning.html" with message=message %}
+                    {% include "unfold/helpers/messages/_ausblenden.html" with farbe="text-orange-700 dark:text-orange-400" %}
+                {% elif message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}
+                    {% include "unfold/helpers/messages/error.html" with message=message %}
+                {% else %}
+                    {% include "unfold/helpers/messages/debug.html" with message=message %}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}

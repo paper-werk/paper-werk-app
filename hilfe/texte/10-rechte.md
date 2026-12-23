@@ -95,6 +95,7 @@ Rechte auswählbar.
 | Erbrachte Leistungen in einen Entwurf übernehmen | Rechnung: ändern (Entwurf mit Projekt) |
 | Rechnungen zusammenfügen | Rechnung: ändern, löschen |
 | Regieleistungen in einen Entwurf übernehmen | Rechnung: ändern; Regiebericht: ansehen |
+| Regiebericht in eine Rechnung übernehmen | Rechnung: anlegen, ändern; Regiebericht: ansehen |
 | Regiepositionen von der Berechnung ausnehmen | Regiebericht: ändern |
 | Aus der Erfassungsliste abrechnen | Erfassungszeile: ansehen; Beleg: anlegen |
 | Rechnung duplizieren | Rechnung: anlegen |

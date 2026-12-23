@@ -14,7 +14,11 @@ from import_export.formats import base_formats
 
 from core import erweiterungen
 from faktura import preislisten
-from faktura.katalogimport import ArtikelResource, Uebersicht
+from faktura.katalogimport import (
+    ArtikelResource,
+    Uebersicht,
+    vorschau_zeilen,
+)
 from faktura.models import Firma, Katalogposition, Kontakt, Lieferantenrabatt
 from faktura.preislisten import (
     ImportAbgelehnt,
@@ -110,6 +114,32 @@ class TestRabatt:
         assert Katalogposition.objects.get(
             fremdschluessel='a').einzelpreis == D('72.00')
         assert not zahlen.ohne_rabatt
+
+    def test_vorschau_zeigt_listenpreis_und_rabatt(self, lieferant):
+        """Der Einkaufspreis steht auf Cent, genau im Tooltip; leere Spalten
+        fehlen."""
+        lieferant.rabatte.create(rabattgruppe='1', rabatt=30)
+        ergebnis = _einlesen(lieferant, _vorlage(
+            ('a', 'A', 'Stk', D('38.17'), '1'), ('b', 'B', 'Stk', 50, '2'),
+            spalten=['listenpreis', 'rabattgruppe']))
+        tabelle = vorschau_zeilen(ergebnis)
+        titel = [name for name, _ in tabelle.spalten]
+        assert 'VK manuell €' not in titel and 'Langtext' not in titel
+
+        a, b = [dict(zip(titel, werte, strict=True))
+                for _, werte in tabelle.zeilen]
+        assert a['Listenpreis €'] == ('38,17', True)
+        assert a['Rabatt'] == ('30 %', True)
+        assert a['EK €'] == ('<span title="26,7190">26,72</span>', True)
+        assert (b['Rabatt'][0], b['EK €'][0]) == ('fehlt', '50,00')
+
+        # Unterschied nur in der vierten Stelle: beide Werte genau.
+        lieferant.rabatte.update(rabatt=D('30.0002'))
+        (_, werte), *_ = vorschau_zeilen(_einlesen(lieferant, _vorlage(
+            ('a', 'A', 'Stk', D('38.17'), '1'),
+            spalten=['listenpreis', 'rabattgruppe']))).zeilen
+        ek = dict(zip(titel, werte, strict=True))['EK €'][0]
+        assert '26,7190' in ek and '26,7189' in ek
 
     def test_ohne_eintrag_gilt_der_listenpreis(self, lieferant):
         lieferant.rabatte.create(rabattgruppe='1', rabatt=40)

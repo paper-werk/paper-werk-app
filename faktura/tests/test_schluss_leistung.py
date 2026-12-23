@@ -6,12 +6,14 @@ Zeile. Ohne diesen Schritt bestünde die Schlussrechnung nur aus negativen
 Zeilen, eine je Abschlagsposition.
 """
 
+import re
 from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from faktura import facturx, pdf, services
+from faktura.formate import geld
 from faktura.models import (
     Abnahme,
     Abnahmeart,
@@ -344,6 +346,31 @@ class TestJeAbschlagEineZeile:
         assert grand == Decimal('11293.70')
         assert grand - prepaid == Decimal(xml_wert(xml, 'DuePayableAmount'))
         assert Decimal(xml_wert(xml, 'DuePayableAmount')) == Decimal('0.00')
+
+    def test_bt_22_nennt_jeden_abschlag_mit_steuer(self, auftrag,
+                                                   referenzfall):
+        """BMF vom 15.10.2026, Rn. 3: die Einzelheiten zu BT-113."""
+        schluss = services.beleg_festschreiben(beleg_id=_schluss(auftrag).pk)
+
+        notizen = re.findall(r'<ram:Content>([^<]*)</ram:Content>',
+                             facturx.xml_erzeugen(schluss).decode())
+
+        block = services.abzugsblock(schluss.positionen.all())
+        assert len(block) == 2
+        hinweis = notizen[-1].splitlines()
+        assert len(hinweis) == len(block) + 2
+        for zeile, abzug in zip(hinweis[1:-1], block, strict=True):
+            assert zeile.startswith(f'{abzug.bezeichnung}: ')
+        xml = facturx.xml_erzeugen(schluss).decode()
+        brutto = Decimal(xml_wert(xml, 'TotalPrepaidAmount'))
+        assert hinweis[-1].endswith(f'brutto {geld(brutto)} EUR')
+
+    def test_ohne_abschlag_kein_hinweis(self, projekt, auftrag):
+        rechnung = services.beleg_umwandeln(
+            beleg_id=auftrag.pk, neuer_typ=BelegTyp.RECHNUNG)
+        summen = services.belegsummen(rechnung)
+
+        assert facturx.abschlagshinweis(rechnung, summen, summen, 1) == ''
 
 
 def _maskendaten(antwort) -> dict:
