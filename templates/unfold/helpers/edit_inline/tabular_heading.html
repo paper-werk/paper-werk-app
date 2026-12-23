@@ -1,5 +1,5 @@
 {% comment %}
-Unfolds Template (django-unfold 0.104.1) mit zwei Änderungen, beide mit
+Unfolds Template (django-unfold 0.104.1) mit drei Änderungen, zwei davon mit
 "PAPER-WERK" markiert:
 
 1. Felder, die ``tabular_group.html`` in die erste oder zweite Zeile
@@ -10,12 +10,13 @@ Unfolds Template (django-unfold 0.104.1) mit zwei Änderungen, beide mit
    (``pflichtspalten`` am Inline). Die Köpfe umbrechen nur an der BT-Nummer
    (``whitespace-nowrap``); "Einzelpreis netto (BT-146)" in einer Zeile
    machte die Tabelle bei 1366 px Fensterbreite zu breit.
+3. Klasse ``pw-positionskopf`` am thead; Grund in faktura_admin.css.
 
 Begründung des Orts und Hinweis zur Pflege in tabular_group.html.
 {% endcomment %}
 {% load i18n faktura_extras %}
 
-<thead class="hidden relative lg:table-header-group">
+<thead class="hidden relative lg:table-header-group{% if inline_admin_formset.opts.positionszeile %} pw-positionskopf {% endif %}">
     <tr>
         {% for field in inline_admin_formset.fields %}
             {# PAPER-WERK (1): hier field.name statt field.field.name; fields liefert Wörterbücher. #}
