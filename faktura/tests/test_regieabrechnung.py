@@ -405,6 +405,101 @@ class TestMasken:
         assert set(verweise) == {p.pk for p in positionen}
 
 
+class TestVomRegieberichtAus:
+    """„In Rechnung übernehmen“ am Regiebericht und in der Liste."""
+
+    @staticmethod
+    def _adresse(*berichte):
+        return (reverse('admin:faktura_regiebericht_in_rechnung')
+                + '?berichte=' + ','.join(str(b.pk) for b in berichte))
+
+    @staticmethod
+    def _daten(berichte, satz, **weitere):
+        offen = [p for p in services.offene_regiepositionen()
+                 if p.beleg_id in {b.pk for b in berichte}]
+        return {'stand': ','.join(str(p.pk) for p in offen), 'satz': satz.pk,
+                **{f'nehmen_{p.pk}': 'on' for p in offen},
+                **{f'preis_{p.pk}': '9,90' for p in offen
+                   if not services.ist_stunde(p)}, **weitere}
+
+    def test_neue_rechnung(self, buero, projekt, bericht, satz):
+        assert buero.get(_url('detail_in_rechnung', bericht)).url == (
+            self._adresse(bericht))
+        assert buero.get(self._adresse(bericht)).status_code == 200
+
+        antwort = buero.post(self._adresse(bericht),
+                             self._daten([bericht], satz))
+
+        rechnung = Beleg.objects.get(typ=BelegTyp.RECHNUNG)
+        assert antwort.url == _url('change', rechnung)
+        assert (rechnung.projekt, rechnung.rechnungsart, rechnung.status) == (
+            projekt, Rechnungsart.NORMAL, BelegStatus.ENTWURF)
+        # 6,5 × 62,50 + 25 × 9,90 + 3 × 62,50
+        assert services.belegsummen(rechnung).netto == Decimal('841.25')
+        assert not services.offene_regiepositionen(projekt).exists()
+
+    def test_vorhandener_entwurf_nur_gewaehlter_bericht(
+            self, buero, projekt, bericht, entwurf, satz):
+        zweiter = _bericht(projekt, ('Gerüst', '2', 'HUR', SPAETER))
+
+        buero.post(self._adresse(zweiter),
+                   self._daten([zweiter], satz, ziel=entwurf.pk))
+
+        assert [p.bezeichnung for p in entwurf.positionen.all()] == ['Gerüst']
+        assert Beleg.objects.filter(typ=BelegTyp.RECHNUNG).count() == 1
+        assert services.offene_regiepositionen(projekt).count() == 3
+
+    def test_fremder_entwurf_wird_abgelehnt(
+            self, buero, kunde, bericht, satz):
+        fremd = services.beleg_anlegen(
+            typ=BelegTyp.RECHNUNG, projekt=Projekt.objects.create(
+                nummer='2026-078', bezeichnung='Carport', kunde=kunde))
+
+        antwort = buero.post(self._adresse(bericht),
+                             self._daten([bericht], satz, ziel=fremd.pk))
+
+        assert antwort.status_code == 200
+        assert not fremd.positionen.exists()
+
+    def test_liste_mit_mehreren_berichten(self, buero, projekt, bericht, satz):
+        zweiter = _bericht(projekt, ('Gerüst', '2', 'HUR', SPAETER))
+
+        antwort = buero.post(
+            reverse('admin:faktura_regiebericht_changelist'),
+            {'action': 'action_in_rechnung',
+             '_selected_action': [bericht.pk, zweiter.pk]})
+
+        assert antwort.url == self._adresse(bericht, zweiter)
+        formular = buero.get(antwort.url).context['form']
+        assert len(formular.positionen) == 4
+
+    def test_kein_formular_bei_hindernis(
+            self, buero, kunde, projekt, bericht):
+        im_entwurf = _bericht(projekt, ('Gerüst', '2', 'HUR', TAG), fest=False)
+        anderes = _bericht(
+            Projekt.objects.create(nummer='2026-079', bezeichnung='Gaube',
+                                   kunde=kunde), ('Gaube', '2', 'HUR', TAG))
+        for auswahl in ([im_entwurf], [bericht, anderes], []):
+            assert buero.get(self._adresse(*auswahl)).status_code == 302
+
+    def test_knopf_nur_bei_offenen_positionen(
+            self, buero, projekt, bericht, entwurf, satz):
+        ziel = _url('detail_in_rechnung', bericht)
+        assert ziel in buero.get(_url('change', bericht)).content.decode()
+        _uebernehmen(entwurf, satz, projekt)
+        assert ziel not in buero.get(_url('change', bericht)).content.decode()
+
+    def test_ohne_recht_an_rechnungen(self, client, django_user_model,
+                                      bericht):
+        from django.contrib.auth.models import Permission
+        person = django_user_model.objects.create_user(
+            'leser', password='x', is_staff=True)
+        person.user_permissions.add(
+            Permission.objects.get(codename='view_regiebericht'))
+        client.force_login(person)
+        assert client.get(self._adresse(bericht)).status_code == 403
+
+
 def test_zaehler_der_seitenleiste(projekt, bericht, entwurf, satz):
     from faktura import zaehler
 

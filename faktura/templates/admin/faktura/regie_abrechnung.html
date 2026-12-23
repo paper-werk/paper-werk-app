@@ -48,6 +48,7 @@
 
     <div class="flex gap-3 justify-end mt-6">
       {% component "unfold/components/button.html" with href=zurueck variant="default" %}Zurück{% endcomponent %}
+      {% if in_rechnung_url %}{% component "unfold/components/button.html" with href=in_rechnung_url variant="default" %}In Rechnung übernehmen{% endcomponent %}{% endif %}
       {% if darf_aendern %}{% component "unfold/components/button.html" with submit=1 %}Sichern{% endcomponent %}{% endif %}
     </div>
   </form>

@@ -377,9 +377,15 @@ Regiebericht.
 
 ### Abrechnung der Regieberichte
 
-Berechnet werden Regieleistungen am Rechnungsentwurf des Projekts, siehe
-[Regieleistungen hinzufügen](#regie-berechnen). Die Spalte **Abrechnung** der
-Liste zeigt den Stand:
+**In Rechnung übernehmen** steht am versendeten Regiebericht mit offenen
+Positionen und in der Liste unter den Aktionen, dort für mehrere Berichte eines
+Projekts. Unter **Rechnung** wählen Sie einen neuen Entwurf oder einen
+vorhandenen des Projekts. Nach dem Übernehmen öffnet sich der Entwurf.
+Stundensatz und Preise sind unter
+[Regieleistungen hinzufügen](#regie-berechnen) beschrieben; dieser Knopf am
+Rechnungsentwurf übernimmt aus allen Regieberichten des Projekts.
+
+Die Spalte **Abrechnung** der Liste zeigt den Stand:
 
 | Stand | Bedeutung |
 |---|---|

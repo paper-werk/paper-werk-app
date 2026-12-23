@@ -391,7 +391,8 @@ class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
     list_filter = [*BelegAdmin.list_filter, RegieabrechnungFilter]
 
     actions_detail = [
-        'detail_versenden', 'detail_pdf', 'detail_abrechnung',
+        'detail_versenden', 'detail_in_rechnung', 'detail_pdf',
+        'detail_abrechnung',
         weitere('detail_erneut_versenden', 'detail_anschrift'),
     ]
 
@@ -408,7 +409,7 @@ class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
     list_display = ['bezeichnung', 'projekt_zeile', 'empfaenger_zeile',
                     'belegdatum', 'abrechnung', 'dokument', 'schloss']
     list_select_related = ['projekt']
-    actions = ['action_festschreiben']
+    actions = ['action_in_rechnung', 'action_festschreiben']
 
     fieldsets = fieldsets_ohne_preise(
         'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'))
