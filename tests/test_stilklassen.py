@@ -253,3 +253,16 @@ def test_die_pw_klassen_der_positionen_stehen_im_eigenen_css(vorlage):
     fehlend = sorted(k for k in klassen
                      if not re.search(r'\.' + re.escape(k) + r'(?![\w-])', css))
     assert not fehlend, f'{vorlage}: nicht in faktura_admin.css: {fehlend}'
+
+
+def test_kein_has_auf_die_positionszeile():
+    """Selektoren auf tbody und table verwenden die Klassen pw-position und
+    pw-positionskopf. Mit :has(tr.positionszeile) blockierte eine
+    Eingangsrechnung mit 106 Zeilen den Browser über 20 Sekunden."""
+    wurzel = Path(settings.BASE_DIR)
+    treffer = [
+        f'{datei.relative_to(wurzel).as_posix()}: {selektor}'
+        for datei in wurzel.glob('*/static/**/*.css')
+        for selektor in re.findall(r':has\(>?\s*tr\.positionszeile\)',
+                                   datei.read_text(encoding='utf-8'))]
+    assert not treffer, treffer

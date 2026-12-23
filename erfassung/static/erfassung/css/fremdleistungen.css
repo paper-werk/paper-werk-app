@@ -75,11 +75,11 @@ tr.form-row.positionszeile > td:is(.field-projekt, .field-auftragsposition) :is(
 tr.form-row.positionszeile > td.field-leistungsdatum { width: 9rem; }
 tr.form-row.positionszeile > td:is(.field-einkaufspreis, .field-einkauf_netto) { width: 7rem; }
 
-table:has(tr.positionszeile) > thead th:is(.column-einkaufspreis, .column-einkauf_netto) {
+table > thead.pw-positionskopf th:is(.column-einkaufspreis, .column-einkauf_netto) {
     text-align: right;
 }
 
-table:has(tr.positionszeile) > thead th:is(.column-einkaufspreis, .column-einkauf_netto) > span {
+table > thead.pw-positionskopf th:is(.column-einkaufspreis, .column-einkauf_netto) > span {
     justify-content: flex-end;
 }
 

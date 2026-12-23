@@ -111,6 +111,11 @@ div:has(> #id_steuerliches_leistungsdatum) > .datetimeshortcuts {
  * .positionszeile, damit andere Inlines unverändert bleiben. Verworfen:
  * .hat-erste-zeile, das der Mahnung (ohne Katalogsuche) fehlt.
  *
+ * tbody und thead haben eigene Klassen (.pw-position, .pw-positionskopf).
+ * Mit :has() auf die Positionszeile berechnet der Browser je Select2 die
+ * Stile der ganzen Tabelle neu; mit zwei Select2 je Zeile blockiert das
+ * die Seite ab etwa 50 Zeilen für viele Sekunden.
+ *
  * Unfolds Stile liegen in @layer, diese Datei nicht. Deshalb schlagen die
  * Regeln hier Unfolds Hilfsklassen ohne !important. */
 
@@ -121,15 +126,15 @@ div:has(> #id_steuerliches_leistungsdatum) > .datetimeshortcuts {
  * damit einen Rahmen haben kann. Verworfen: der erste tr, vor dem je nach
  * Zustand die Fehlerzeile oder Unfolds leere Titelzeile mit den Hidden
  * Inputs steht. */
-tbody.form-group:has(> tr.positionszeile) > tr > td {
+tbody.form-group.pw-position > tr > td {
     border-bottom-width: 0;
 }
 
-tbody.form-group:has(> tr.positionszeile) + tbody.form-group:has(> tr.positionszeile) {
+tbody.form-group.pw-position + tbody.form-group.pw-position {
     border-top: 1px solid var(--color-base-200);
 }
 
-.dark tbody.form-group:has(> tr.positionszeile) + tbody.form-group:has(> tr.positionszeile) {
+.dark tbody.form-group.pw-position + tbody.form-group.pw-position {
     /* Unfolds Farbpaar für den Dark Mode, weil base-300 dort zu hell ist. */
     border-top-color: var(--color-base-800);
 }
@@ -149,13 +154,13 @@ tbody.form-group:has(> tr.positionszeile) + tbody.form-group:has(> tr.positionsz
     --pw-abstand: 0.25rem;
 }
 
-:where(tbody.form-group:has(> tr.positionszeile) > :is(tr.form-row, tr.form-row-zusatzzeile)) > td {
+:where(tbody.form-group.pw-position > :is(tr.form-row, tr.form-row-zusatzzeile)) > td {
     padding-top: calc(var(--pw-abstand) / 2);
     padding-bottom: calc(var(--pw-abstand) / 2);
 }
 
 /* Readonly fehlt der Innenabstand der Felder, der Abstand ersetzt ihn. */
-tbody.form-group:has(> tr.positionszeile):not(:has(input:not([type="hidden"]), select, textarea)) {
+tbody.form-group.pw-position:not(:has(input:not([type="hidden"]), select, textarea)) {
     --pw-abstand: 0.625rem;
 }
 
@@ -170,7 +175,7 @@ tr.form-row-erste-zeile:not(:has(.zusatzzeile-feld)) + tr.form-row.positionszeil
 /* Letzte sichtbare Zeile: Langtext und Zeitraum, ohne diese
  * (Lieferschein, leerer Langtext readonly) die Positionszeile. */
 tr.form-row-zweite-zeile > td,
-tbody.form-group:has(> tr.positionszeile):not(:has(> tr.form-row-zweite-zeile .zusatzzeile-feld)) > tr.form-row.positionszeile > td {
+tbody.form-group.pw-position:not(:has(> tr.form-row-zweite-zeile .zusatzzeile-feld)) > tr.form-row.positionszeile > td {
     padding-bottom: var(--pw-abstand);
 }
 
@@ -360,15 +365,15 @@ tbody.form-group.original > tr.form-row-erste-zeile:not(:has(.errors)) {
     color: var(--color-base-400);
 }
 
-table:has(tr.positionszeile) > thead th {
+table > thead.pw-positionskopf th {
     vertical-align: top;
 }
 
-table:has(tr.positionszeile) > thead th:is(.column-menge, .column-einheit, .column-einzelpreis, .column-steuersatz, .column-zeilensumme) {
+table > thead.pw-positionskopf th:is(.column-menge, .column-einheit, .column-einzelpreis, .column-steuersatz, .column-zeilensumme) {
     text-align: right;
 }
 
-table:has(tr.positionszeile) > thead th:is(.column-menge, .column-einheit, .column-einzelpreis, .column-steuersatz, .column-zeilensumme) > span {
+table > thead.pw-positionskopf th:is(.column-menge, .column-einheit, .column-einzelpreis, .column-steuersatz, .column-zeilensumme) > span {
     justify-content: flex-end;
 }
 
@@ -642,11 +647,11 @@ tr.form-row.positionszeile > td:is(.field-verschnitt, .field-zuschlag) input[typ
     margin: 0;
 }
 
-table:has(tr.positionszeile) > thead th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) {
+table > thead.pw-positionskopf th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) {
     text-align: right;
 }
 
-table:has(tr.positionszeile) > thead th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) > span {
+table > thead.pw-positionskopf th:is(.column-verschnitt, .column-preis, .column-zuschlag, .column-betrag) > span {
     justify-content: flex-end;
 }
 
