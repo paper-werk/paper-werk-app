@@ -500,6 +500,45 @@ class TestNurDerEinkauf:
         assert f'data-projekt="{auftragszeile.beleg.projekt_id}"' in inhalt
         assert 'fremdleistungsauswahl.js' in inhalt
 
+    def test_alle_optionen_stehen_nur_in_der_vorlagenzeile(
+            self, als_leitung, bestand, auftragszeile):
+        """Sonst wächst die Seite mit Zeilen mal Auftragspositionen."""
+        rechnung, _ = bestand
+        zeile = Fremdleistung.objects.create(
+            rechnung=rechnung, projekt=auftragszeile.beleg.projekt,
+            auftragsposition=auftragszeile, bezeichnung='Paket 4711',
+            menge=Decimal('1'), einkaufspreis=Decimal('96.00'))
+        adresse = reverse('admin:erfassung_eingangsrechnung_change',
+                          args=[rechnung.pk])
+        formset = als_leitung.get(adresse).context[
+            'inline_admin_formsets'][0].formset
+
+        def optionen(formular):
+            return re.findall(r'<option value="(\d*)"',
+                              str(formular['auftragsposition']))
+
+        je_zeile = {f.instance.pk: optionen(f) for f in formset.forms}
+        assert je_zeile[zeile.pk] == ['', str(auftragszeile.pk)]
+        assert all(werte == [''] for pk, werte in je_zeile.items()
+                   if pk != zeile.pk)
+        assert optionen(formset.empty_form) == ['', str(auftragszeile.pk)]
+
+    def test_ohne_recht_zum_anlegen_volle_auswahl(self, rf, als_leitung,
+                                                  bestand, auftragszeile):
+        """Dann fehlt die Vorlagenzeile, und das Skript hat keine Quelle."""
+        from django.contrib import admin
+
+        from erfassung.admin import FremdleistungInline
+        from erfassung.admin.gemeinsam import ZeilenPositionsWidget
+
+        inline = FremdleistungInline(Eingangsrechnung, admin.site)
+        anfrage = rf.get('/')
+        anfrage.resolver_match = None
+        for darf in (True, False):
+            inline.has_add_permission = lambda *_, darf=darf: darf
+            widget = inline._positionswidget(anfrage)
+            assert isinstance(widget, ZeilenPositionsWidget) is darf
+
     def test_die_auftragsposition_wird_gespeichert(
             self, als_leitung, projekt, auftragszeile):
         rechnung = Eingangsrechnung.objects.create(

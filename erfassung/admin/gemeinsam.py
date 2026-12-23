@@ -250,3 +250,40 @@ class AuftragspositionsWidget(LeistungsAuswahl):
         if position is not None and position.beleg.projekt_id:
             eintrag['attrs']['data-projekt'] = position.beleg.projekt_id
         return eintrag
+
+
+class Positionsvorrat:
+    """Optionen der Auftragspositionen, einmal je Formset geladen und von den
+    Widgets aller Zeilen gemeinsam benutzt."""
+
+    def __init__(self):
+        self._optionen = None
+
+    def optionen(self, choices) -> list:
+        if self._optionen is None:
+            self._optionen = list(choices)
+        return self._optionen
+
+
+class ZeilenPositionsWidget(AuftragspositionsWidget):
+    """Auftragsposition in den Zeilen einer Eingangsrechnung.
+
+    Alle Optionen stehen nur in der Vorlagenzeile (``__prefix__``), jede andere
+    Zeile enthält ihren gespeicherten Wert. ``fremdleistungsauswahl.js``
+    ergänzt daraus die Positionen des Projekts der Zeile. Mit allen Optionen in
+    jeder Zeile wächst die Seite mit Zeilen mal Auftragspositionen: 3 MB und
+    4 s bei 106 Zeilen und 52 Positionen.
+    """
+
+    def __init__(self, *args, vorrat: Positionsvorrat, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Kopien des Widgets je Formular teilen sich den Vorrat.
+        self.vorrat = vorrat
+
+    def optgroups(self, name, value, attrs=None):
+        optionen = self.vorrat.optionen(self.choices)
+        if '__prefix__' not in name:
+            optionen = [(wert, text) for wert, text in optionen
+                        if not wert or str(wert) in value]
+        self.choices = optionen
+        return super().optgroups(name, value, attrs)
