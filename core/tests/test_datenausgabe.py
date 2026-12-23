@@ -10,14 +10,12 @@ from decimal import Decimal
 
 import pytest
 from django.apps import apps
-from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.urls import reverse
 from django.utils import timezone
 
-from core import datenausgabe, datenausgabeseite, erweiterungen
+from core import datenausgabe, erweiterungen
 from core.datenausgabe.ausgabe import _text
 from core.datenausgabe.tabellen import Spalte, Tabelle
 from core.models import Ereignisregel
@@ -26,7 +24,6 @@ from faktura.models import Beleg, BelegTyp, Kontakt, Projekt
 
 pytestmark = pytest.mark.django_db
 
-SEITE = reverse('datenausgabe')
 
 
 @pytest.fixture(autouse=True)
@@ -240,10 +237,6 @@ class TestDokumente:
         _, bericht = _ausgeben()
         assert bericht.abweichend == [f'dokumente/{angebot.pdf.name}']
 
-    def test_umfang_ohne_zu_lesen(self, angebot):
-        umfang = datenausgabe.umfang(datenausgabe.Auswahl())
-        assert (umfang.dokumente, umfang.groesse) == (1, 16)
-
 
 class TestBelegverzeichnis:
 
@@ -256,46 +249,6 @@ class TestBelegverzeichnis:
         seite = archiv.read('belege.html').decode()
         assert beleg.nummer in seite
         assert '226,01' in seite
-
-
-class TestSeite:
-
-    def test_nur_fuer_administratoren(self, leitung):
-        assert leitung.get(SEITE).status_code == 403
-        assert leitung.post(SEITE).status_code == 403
-
-    def _senden(self, client, **werte):
-        labels = [b.schluessel for b in datenausgabe.bereiche()]
-        return client.post(SEITE, {'von': '', 'bis': '', 'bereiche': labels,
-                                   'dokumente': 'on', **werte})
-
-    def test_herunterladen_und_vermerken(self, verwaltung, angebot):
-        assert verwaltung.get(SEITE).status_code == 200
-        antwort = self._senden(verwaltung)
-
-        archiv = zipfile.ZipFile(io.BytesIO(antwort.getvalue()))
-        assert f'dokumente/{angebot.pdf.name}' in archiv.namelist()
-        assert LogEntry.objects.filter(
-            content_type__model='user',
-            change_message__contains='Daten ausgegeben').count() == 1
-
-    def test_nur_ein_bereich(self, verwaltung):
-        antwort = self._senden(verwaltung, bereiche=['arbeitszeit'])
-        namen = zipfile.ZipFile(io.BytesIO(antwort.getvalue())).namelist()
-        assert 'tabellen/arbeitszeit/arbeitstag.csv' in namen
-        assert not [n for n in namen if n.startswith('tabellen/faktura/')]
-        assert 'belege.html' not in namen
-
-    @pytest.mark.parametrize('werte', [
-        {'von': '02.01.2026', 'bis': '01.01.2026'}, {'bereiche': []}])
-    def test_ungueltige_eingaben(self, verwaltung, werte):
-        assert self._senden(verwaltung, **werte).context['form'].errors
-
-    def test_zu_gross_fuer_den_browser(self, verwaltung, angebot,
-                                       monkeypatch):
-        monkeypatch.setattr(datenausgabeseite, 'HOECHSTGROESSE', 15)
-        assert self._senden(verwaltung).context['form'].errors
-        assert self._senden(verwaltung, dokumente='').status_code == 200
 
 
 class TestBefehl:

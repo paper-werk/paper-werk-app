@@ -2,17 +2,18 @@
 {% load faktura_extras unfold %}
 
 {% comment %} Offene Regiepositionen eines Projekts, aufgerufen vom
-   Rechnungsentwurf (faktura/admin/regie.py). Stunden bekommen den gewählten
+   Rechnungsentwurf oder vom Regiebericht, dann mit Auswahl der Rechnung
+   (faktura/admin/regie.py). Stunden bekommen den gewählten
    Stundensatz, alle übrigen Positionen den Preis ihrer Zeile. {% endcomment %}
 
 {% block content %}
 <div class="max-w-5xl">
   <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
-    Regieleistungen hinzufügen
+    {{ title }}
   </div>
   <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
     Projekt:
-    <strong class="font-medium text-font-important-light dark:text-font-important-dark">{{ beleg.projekt }}</strong>
+    <strong class="font-medium text-font-important-light dark:text-font-important-dark">{{ projekt }}</strong>
   </p>
 
   {% for fehler in form.non_field_errors %}
@@ -23,6 +24,15 @@
     <input type="hidden" name="stand" value="{{ form.aktueller_stand }}">
 
     {% component "unfold/components/card.html" %}
+      {% if form.ziel %}
+        <div class="max-w-lg mb-6">
+          <label class="block font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark" for="{{ form.ziel.id_for_label }}">Rechnung</label>
+          {{ form.ziel }}
+          {% for fehler in form.ziel.errors %}
+            <p class="mt-2 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
       {% if form.mit_stunden %}
         <div class="max-w-lg mb-6">
           {% if form.saetze %}

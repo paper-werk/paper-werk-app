@@ -1,5 +1,6 @@
-"""Abrechnung von Regieberichten im Admin: Übernahme in den Rechnungsentwurf,
-Abrechnungsstand am Regiebericht, Verweise zwischen beiden Belegen.
+"""Abrechnung von Regieberichten im Admin: Übernahme in die Rechnung vom
+Rechnungsentwurf und vom Regiebericht aus, Abrechnungsstand am Regiebericht,
+Verweise zwischen beiden Belegen.
 
 Gerechnet und geprüft wird in ``services.regie``.
 """
@@ -8,8 +9,10 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
 from django.utils.functional import cached_property
 from unfold.decorators import action as unfold_action
 from unfold.enums import ActionVariant
@@ -17,7 +20,7 @@ from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanWidget
 
 from .. import formate, services
 from ..forms import BetragWidget
-from ..models import Belegposition, BelegStatus
+from ..models import Beleg, Belegposition, BelegStatus, BelegTyp
 from .gemeinsam import adresse_im_admin
 
 
@@ -25,6 +28,13 @@ class SatzField(forms.ModelChoiceField):
 
     def label_from_instance(self, obj):
         return f'{obj.bezeichnung}, {formate.geld(obj.einzelpreis)} €/Std.'
+
+
+class EntwurfField(forms.ModelChoiceField):
+
+    def label_from_instance(self, obj):
+        text = f'An Entwurf {obj.pk} anhängen'
+        return f'{text}, {obj.betreff}' if obj.betreff else text
 
 
 class RegieuebernahmeForm(forms.Form):
@@ -94,6 +104,31 @@ class RegieuebernahmeForm(forms.Form):
         return daten
 
 
+class RegieabrechnungForm(RegieuebernahmeForm):
+    """``RegieuebernahmeForm`` mit Auswahl der Rechnung. Ohne ``ziel``
+    entsteht ein neuer Entwurf."""
+
+    ziel = EntwurfField(
+        label='Rechnung', queryset=None, required=False,
+        empty_label='Neuen Rechnungsentwurf anlegen',
+        widget=UnfoldAdminSelectWidget)
+
+    def __init__(self, *args, projekt, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ziel'].queryset = (
+            services.rechnungsentwuerfe_fuer_regie(projekt))
+
+
+def _uebernommen(positionen) -> str:
+    """„3 Regieleistungen übernommen, davon 9,5 Std.“."""
+    stunden = sum((p.menge for p in positionen if services.ist_stunde(p)),
+                  Decimal('0'))
+    anzahl = ('1 Regieleistung' if len(positionen) == 1
+              else f'{len(positionen)} Regieleistungen')
+    return (f'{anzahl} übernommen'
+            + (f', davon {formate.menge(stunden)} Std.' if stunden else '.'))
+
+
 class RegieInRechnungMixin:
     """Detailaktion „Regieleistungen hinzufügen“ am Rechnungsentwurf."""
 
@@ -123,21 +158,15 @@ class RegieInRechnungMixin:
             except services.FakturaError as fehler:
                 self.message_user(request, str(fehler), messages.ERROR)
             else:
-                stunden = sum((p.menge for p in angelegt
-                               if services.ist_stunde(p)), Decimal('0'))
-                self.message_user(
-                    request,
-                    f'{len(angelegt)} Regieleistungen übernommen'
-                    + (f', davon {formate.menge(stunden)} Std.' if stunden
-                       else '.'),
-                    messages.SUCCESS)
+                self.message_user(request, _uebernommen(angelegt),
+                                  messages.SUCCESS)
             return self._zurueck_zum_beleg(request, beleg.pk)
 
         return render(request, 'admin/faktura/regie_uebernehmen.html', {
             **self.admin_site.each_context(request),
             'title': 'Regieleistungen hinzufügen',
             'opts': self.opts,
-            'beleg': beleg,
+            'projekt': beleg.projekt,
             'form': form,
             'darf_katalog': request.user.has_perm(
                 'faktura.add_katalogposition'),
@@ -184,8 +213,119 @@ class RegieabrechnungFilter(admin.SimpleListFilter):
 
 
 class RegieabrechnungMixin:
-    """Abrechnungsstand am Regiebericht: Spalte der Liste und Detailaktion
-    „Abrechnung“, die auch „wird nicht berechnet“ setzt."""
+    """Abrechnung am Regiebericht.
+
+    „In Rechnung übernehmen“ führt als Detailaktion und als Listenaktion auf
+    ``ansicht_in_rechnung``. Der Stand steht in der Spalte der Liste und in
+    der Detailaktion „Abrechnung“, die auch „wird nicht berechnet“ setzt.
+    """
+
+    def get_urls(self):
+        return [path(
+            'in-rechnung/',
+            self.admin_site.admin_view(self.ansicht_in_rechnung),
+            name='faktura_regiebericht_in_rechnung'), *super().get_urls()]
+
+    def _adresse_in_rechnung(self, kennungen) -> str:
+        return (reverse('admin:faktura_regiebericht_in_rechnung')
+                + '?berichte=' + ','.join(str(k) for k in kennungen))
+
+    def has_in_rechnung_permission(self, request, object_id=None):
+        """An der Liste nur die Rechte, am Bericht zusätzlich offene
+        Positionen."""
+        if not (self.has_view_permission(request)
+                and request.user.has_perms(['faktura.add_rechnung',
+                                            'faktura.change_rechnung'])):
+            return False
+        return object_id is None or services.offene_regiepositionen().filter(
+            beleg=object_id).exists()
+
+    @unfold_action(
+        description='In Rechnung übernehmen',
+        icon='receipt_long',
+        permissions=['in_rechnung'],
+        url_path='in-rechnung-uebernehmen',
+        variant=ActionVariant.PRIMARY,
+    )  # type: ignore
+    def detail_in_rechnung(self, request, object_id):
+        return redirect(self._adresse_in_rechnung([object_id]))
+
+    @admin.action(description='In Rechnung übernehmen',
+                  permissions=['in_rechnung'])
+    def action_in_rechnung(self, request, queryset):
+        return redirect(self._adresse_in_rechnung(
+            queryset.order_by('pk').values_list('pk', flat=True)))
+
+    def ansicht_in_rechnung(self, request):
+        """Übernimmt offene Positionen der Berichte aus ``?berichte=`` in
+        einen neuen oder vorhandenen Rechnungsentwurf ihres Projekts."""
+        if not self.has_in_rechnung_permission(request):
+            raise PermissionDenied
+        kennungen = [int(k) for k in request.GET.get('berichte', '').split(',')
+                     if k.isdecimal()]
+        berichte = list(Beleg.objects.filter(
+            pk__in=kennungen, typ=BelegTyp.REGIEBERICHT)
+            .select_related('projekt'))
+        zurueck = (adresse_im_admin(berichte[0]) if len(berichte) == 1
+                   else reverse('admin:faktura_regiebericht_changelist'))
+        positionen = list(services.offene_regiepositionen()
+                          .filter(beleg__in=berichte)
+                          .select_related('beleg', 'lieferant'))
+        if hindernis := self._hindernis(berichte, positionen):
+            self.message_user(request, hindernis, messages.WARNING)
+            return redirect(zurueck)
+
+        projekt = berichte[0].projekt
+        form = RegieabrechnungForm(request.POST or None, projekt=projekt,
+                                   positionen=positionen)
+        if request.method == 'POST' and form.is_valid():
+            daten = form.cleaned_data
+            auswahl = {'position_ids': daten['positionen'],
+                       'stundensatz': daten['satz'],
+                       'preise': daten['preise']}
+            try:
+                if rechnung := daten['ziel']:
+                    services.regie_uebernehmen(beleg_id=rechnung.pk, **auswahl)
+                else:
+                    rechnung = services.regie_in_neue_rechnung(
+                        projekt=projekt, **auswahl)
+            except services.FakturaError as fehler:
+                self.message_user(request, str(fehler), messages.ERROR)
+                return redirect(zurueck)
+            gewaehlt = set(daten['positionen'])
+            self.message_user(
+                request,
+                _uebernommen([p for p in positionen if p.pk in gewaehlt]),
+                messages.SUCCESS)
+            return redirect(adresse_im_admin(rechnung))
+
+        return render(request, 'admin/faktura/regie_uebernehmen.html', {
+            **self.admin_site.each_context(request),
+            'title': 'In Rechnung übernehmen',
+            'opts': self.opts,
+            'projekt': projekt,
+            'form': form,
+            'darf_katalog': request.user.has_perm(
+                'faktura.add_katalogposition'),
+            'zurueck': zurueck,
+        })
+
+    @staticmethod
+    def _hindernis(berichte, positionen) -> str:
+        """Meldung, warum sich die Berichte nicht gemeinsam abrechnen lassen,
+        sonst leer."""
+        if not berichte:
+            return 'Kein Regiebericht ausgewählt.'
+        if entwuerfe := [b for b in berichte if b.ist_entwurf]:
+            namen = ', '.join(str(b) for b in entwuerfe)
+            return f'{namen} noch nicht versendet. Erst versenden.'
+        if len({b.projekt_id for b in berichte}) > 1:
+            return 'Regieberichte genau eines Projekts auswählen.'
+        if berichte[0].projekt_id is None:
+            return 'Regiebericht ohne Projekt. Projekt eintragen.'
+        if not positionen:
+            return 'Keine offenen Regieleistungen in der Auswahl.'
+        return ''
 
     def get_queryset(self, request):
         berechnet = Q(positionen__regie_berechnet_in__isnull=False)
@@ -245,6 +385,9 @@ class RegieabrechnungMixin:
             'positionen': positionen,
             'darf_aendern': darf_aendern and any(
                 p.rechnung is None for p in positionen),
+            'in_rechnung_url': (
+                self._adresse_in_rechnung([beleg.pk])
+                if self.has_in_rechnung_permission(request, beleg.pk) else ''),
             'zurueck': adresse_im_admin(beleg),
         })
 
