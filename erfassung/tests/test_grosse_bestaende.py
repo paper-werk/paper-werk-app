@@ -152,6 +152,33 @@ class TestUnvollstaendigeEingangsrechnungen:
             'ohne Positionen', 'zu wenig', 'zu viel'}
 
 
+class TestOffeneLeistung:
+
+    @pytest.mark.parametrize('auswertung', [
+        services.offene_leistung_je_projekt,
+        services.offene_leistung_nach_alter,
+    ])
+    def test_doppelt_so_viele_zeilen_gleich_viele_abfragen(
+            self, projekt, auftragsposition, mitarbeiter, auswertung):
+        def erfassen(tage):
+            for tag in tage:
+                services.zeile_erfassen(
+                    projekt=projekt, benutzer=mitarbeiter,
+                    auftragsposition=auftragsposition, beschreibung='Arbeit',
+                    datum=date(2026, 9, tag), von=time(8), bis=time(9))
+
+        def abfragen():
+            with CaptureQueriesContext(connection) as gezaehlt:
+                auswertung()
+            return len(gezaehlt)
+
+        erfassen(range(1, 4))
+        wenige = abfragen()
+        erfassen(range(4, 10))
+
+        assert abfragen() == wenige
+
+
 class TestAbfragenDerErfassungsliste:
 
     def _abfragen(self, client):
