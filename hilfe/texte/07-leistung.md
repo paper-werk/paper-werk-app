@@ -304,12 +304,17 @@ Gutschrift des Lieferanten erfassen Sie als eigene Eingangsrechnung mit
 negativem Betrag.
 
 **E-Rechnung einlesen:** Der Knopf über der Liste nimmt das PDF
-(ZUGFeRD/Factur-X) oder das XML einer E-Rechnung und legt daraus die
-Eingangsrechnung mit allen Positionen an. Wählen Sie dabei ein
+(ZUGFeRD/Factur-X) oder das XML einer E-Rechnung (auch XRechnung) und legt
+daraus die Eingangsrechnung mit allen Positionen an. Wählen Sie dabei ein
 **Projekt**, kommen alle Positionen darauf; leer gelassen, gilt das
 Projekt, das der Lieferant als Referenz angegeben hat, wenn es dazu
 passt. Die Meldung sagt, was übernommen wurde. Prüfen Sie danach die
 Zuordnung in den Positionen.
+
+Eine Schlussrechnung nennt die volle Leistung und setzt die Abschläge ab.
+Haben Sie die Abschläge schon als Eingangsrechnungen erfasst, kürzen Sie den
+Rechnungsbetrag und die Positionen darum, sonst stehen die Kosten doppelt am
+Projekt. Die Meldung nach dem Einlesen nennt den abgesetzten Betrag.
 
 Eingangsrechnungen, die über Paperless hereinkommen, stehen mit Verweis
 auf das Dokument im Archiv da; das PDF liegt dort, nicht in Paper-Werk.

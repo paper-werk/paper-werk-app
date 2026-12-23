@@ -324,6 +324,8 @@ Sie **Abschläge absetzen** klicken.
 
 **Die Abzüge** stehen unter den Positionen in einem eigenen Block, je
 Abschlag eine Zeile, wie im PDF, und lassen sich dort nicht bearbeiten.
+In der E-Rechnung stehen sie als Summe und einzeln mit ihrer Steuer in den
+Anmerkungen.
 Abgesetzt wird jeder festgeschriebene, nicht stornierte Abschlag des
 Projekts, genau einmal. Abgesetzt wird aber nur, was bezahlt ist: Ein
 Abschlag über 50.000 €, auf den 40.000 € gezahlt sind, mindert die
