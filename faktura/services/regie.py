@@ -30,7 +30,7 @@ from ..models import (
 )
 from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
-from .anlegen import position_hinzufuegen
+from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus, StundensatzFehlt
 
 
@@ -93,6 +93,15 @@ def nimmt_regie_auf(beleg: Beleg) -> bool:
     return (beleg.typ == BelegTyp.RECHNUNG
             and beleg.rechnungsart == Rechnungsart.NORMAL
             and beleg.ist_aenderbar and beleg.projekt_id is not None)
+
+
+def rechnungsentwuerfe_fuer_regie(projekt) -> QuerySet[Beleg]:
+    """Entwürfe des Projekts, die Regiepositionen aufnehmen
+    (``nimmt_regie_auf``), neueste zuerst."""
+    return Beleg.objects.filter(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.NORMAL,
+        status=BelegStatus.ENTWURF).order_by('-erstellt_am')
 
 
 @dataclass(frozen=True)
@@ -196,6 +205,17 @@ def regie_uebernehmen(*, beleg_id: int, position_ids,
             regie_berechnet_in=position)
         angelegt.append(position)
     return angelegt
+
+
+@transaction.atomic
+def regie_in_neue_rechnung(*, projekt, **auswahl) -> Beleg:
+    """Legt einen Rechnungsentwurf des Projekts an und übernimmt die
+    Regiepositionen; ``auswahl`` wie bei ``regie_uebernehmen``. Schlägt die
+    Übernahme fehl, entsteht auch kein Entwurf."""
+    beleg = beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                          betreff=f'Regieleistungen {projekt}')
+    regie_uebernehmen(beleg_id=beleg.pk, **auswahl)
+    return beleg
 
 
 def ist_stunde(position: Belegposition) -> bool:
