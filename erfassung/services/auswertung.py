@@ -50,7 +50,8 @@ def offene_leistung_je_projekt(*, projekte=None) -> dict[int, Decimal]:
     zeilen = (
         Erfassungszeile.objects
         .filter(NOCH_NICHT_ABGERECHNET, abrechenbar=True)
-        .select_related('leistung', 'projekt', 'abgerechnet_in__beleg')
+        .select_related('leistung', 'auftragsposition', 'projekt',
+                        'abgerechnet_in__beleg')
     )
     if projekte is not None:
         zeilen = zeilen.filter(projekt__in=projekte)
@@ -545,7 +546,8 @@ def offene_leistung_nach_alter(
     zeilen = list(
         Erfassungszeile.objects
         .filter(NOCH_NICHT_ABGERECHNET, abrechenbar=True)
-        .select_related('leistung', 'projekt', 'abgerechnet_in__beleg')
+        .select_related('leistung', 'auftragsposition', 'projekt',
+                        'abgerechnet_in__beleg')
     )
     if not zeilen:
         return _leere_klassen(grenzen)
