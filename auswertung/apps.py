@@ -32,6 +32,7 @@ class AuswertungConfig(AppConfig):
             auftragsakte,
             controllingseite,
             dashboard,
+            einbehalte,
             kundenakte,
             liegengeblieben,
             nachkalkulation,
@@ -58,6 +59,18 @@ class AuswertungConfig(AppConfig):
                 'permission': lambda r: r.user.has_perm(
                     nachkalkulation.RECHT),
                 'rang': 30,
+            },
+        ])
+
+        erweiterungen.menue('Rechnungen', collapsible=True, eintraege=[
+            {
+                'title': 'Einbehalte',
+                'icon': 'lock_clock',
+                'link': reverse_lazy('einbehalte'),
+                'permission': lambda r: r.user.has_perm(einbehalte.RECHT),
+                'badge': 'faktura.zaehler.einbehalte_mit_handlung',
+                'badge_variant': 'primary',
+                'rang': 10,
             },
         ])
 
@@ -101,6 +114,9 @@ class AuswertungConfig(AppConfig):
             path('admin/controlling/',
                  admin.site.admin_view(controllingseite.controllingseite),
                  name='controlling'),
+            path('admin/einbehalte/',
+                 admin.site.admin_view(einbehalte.einbehalte),
+                 name='einbehalte'),
             path('admin/nachkalkulation/',
                  admin.site.admin_view(nachkalkulation.nachkalkulation),
                  name='nachkalkulation'),

@@ -18,7 +18,7 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 |---|---|
 | Übersicht | Startseite, Controlling, Nachkalkulation |
 | Projekte | Projekte, Angebote, Aufträge, Abnahmen, Lieferscheine, Regieberichte |
-| Rechnungen | Rechnungen, Abschlagsrechnungen, Schlussrechnungen, Mahnungen, Zahlungseingänge |
+| Rechnungen | Rechnungen, Abschlagsrechnungen, Schlussrechnungen, Mahnungen, Zahlungseingänge, Einbehalte |
 | Weitere Rechnungsarten | Teilschlussrechnungen, Stornorechnungen, Rechnungskorrekturen |
 | Leistung | Erfassung, Nicht abgerechnet, Eingangsrechnungen |
 | Stammdaten | Kontakte, Leistungskatalog, Textbausteine, Kostensätze, Steuersätze, Eigene Firma |
@@ -28,7 +28,8 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 Die Gruppen „Weitere Rechnungsarten“, „Stammdaten“ und „Verwaltung“ sind
 eingeklappt; ein Klick auf die Überschrift öffnet sie. Eine Zahl neben
 „Rechnungen“, „Abschlagsrechnungen“, „Schlussrechnungen“ und
-„Teilschlussrechnungen“ nennt die Entwürfe, die dort noch liegen.
+„Teilschlussrechnungen“ nennt die Entwürfe, die dort noch liegen, neben
+„Einbehalte“ die Einbehalte ohne Frist oder mit abgelaufener Frist.
 
 Ganz unten stehen Ihr Name und die Versionsnummer von Paper-Werk. Über
 Ihren Namen melden Sie sich ab, ändern Ihr Passwort und wechseln zwischen

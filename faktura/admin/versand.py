@@ -55,11 +55,15 @@ class VersandMixin:
         if request.method == 'POST':
             return self._versand_ausfuehren(request, beleg)
 
+        betreff, nachricht = (
+            self._einbehalt_anfordern(beleg) if 'einbehalt' in request.GET
+            else None) or (self._versandbetreff(beleg),
+                           self._versandtext(beleg))
         formular = VersandForm(
             belegart=beleg.typ, anlagen=self._versandanlagen(beleg), initial={
                 'an': beleg.empfaenger_email,
-                'betreff': self._versandbetreff(beleg),
-                'nachricht': self._versandtext(beleg),
+                'betreff': betreff,
+                'nachricht': nachricht,
             })
         return self._versandseite(request, beleg, formular)
 
@@ -303,6 +307,31 @@ class VersandMixin:
             'Mit freundlichen Grüßen\n'
             f'{werte["firma"]}'
         ).strip()
+
+    def _einbehalt_anfordern(self, beleg) -> tuple[str, str] | None:
+        """Betreff und Anschreiben, mit denen der Kunde um die Auszahlung
+        des Einbehalts gebeten wird (``?einbehalt``), ``None`` ohne
+        Einbehalt."""
+        zuordnungen = list(beleg.zahlungszuordnungen.filter(
+            einbehalten__gt=0).order_by('einbehalten_bis', 'pk'))
+        if not zuordnungen:
+            return None
+        betrag = formate.geld_mit_waehrung(
+            sum(z.einbehalten for z in zuordnungen))
+        bis = zuordnungen[0].einbehalten_bis
+        frist = f', vereinbart bis {bis:%d.%m.%Y}' if bis else ''
+        firma = Firma.objects.first()
+        konto = f' (IBAN {firma.iban})' if firma and firma.iban else ''
+        bezeichnung = self._versandbetreff(beleg)
+        return (
+            f'Auszahlung des Einbehalts zur {bezeichnung}',
+            'Sehr geehrte Damen und Herren,\n\n'
+            f'zur {bezeichnung} vom {beleg.belegdatum:%d.%m.%Y} haben Sie '
+            f'{betrag} einbehalten{frist}. Bitte überweisen Sie den Betrag '
+            f'auf unser Konto{konto}.\n\n'
+            'Die Rechnung liegt für die Zuordnung bei.\n\n'
+            'Mit freundlichen Grüßen\n'
+            f'{firma.name if firma else ""}'.rstrip())
 
     def has_versenden_permission(self, request, object_id=None):
         """Versenden mit Änderungsrecht, an noch nicht versendeten Belegen.

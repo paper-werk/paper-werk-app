@@ -62,6 +62,7 @@ ERWARTET = [
             ),
             ("Mahnungen", "notification_important", "admin:faktura_mahnung_changelist"),
             ("Zahlungseingänge", "payments", "admin:faktura_zahlung_changelist"),
+            ("Einbehalte", "lock_clock", "einbehalte"),
         ],
     ),
     (

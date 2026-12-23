@@ -146,5 +146,8 @@ def einbehalt_hinweis(stand) -> str:
         teile.append(f'Sicherheitseinbehalt {formate.geld(stand.abschlaege)} €, '
                      f'frei mit der Schlussrechnung')
     if stand.schlussrechnungen:
-        teile.append(f'an Schlussrechnungen {formate.geld(stand.schlussrechnungen)} €')
-    return 'Brutto, nicht fällig. ' + '; '.join(teile) + '.'
+        teile.append(f'an Schlussrechnungen {formate.geld(stand.schlussrechnungen)} €'
+                     + (f', davon frei {formate.geld(stand.frei)} €'
+                        if stand.frei else ''))
+    return ('Brutto. ' if stand.frei else 'Brutto, nicht fällig. '
+            ) + '; '.join(teile) + '.'

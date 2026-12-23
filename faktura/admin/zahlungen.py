@@ -5,22 +5,28 @@ Festschreibung, kein PDF.
 """
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
-from django.urls import reverse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path, reverse
 from django.utils.html import format_html
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.timezone import localdate
 from unfold import admin as unfold_admin
 from unfold.contrib.filters.admin import AutocompleteSelectFilter
 
 from core.adminhilfen import Kopfleiste, Suchauswahl
 from core.optimistic_locking import VersionAdminMixin
 
-from .. import formate
+from .. import formate, services
+from ..forms import AuszahlungForm
 from ..models import (
     BelegStatus,
     BelegTyp,
     Zahlung,
     Zahlungszuordnung,
 )
+from .gemeinsam import adresse_im_admin
 
 
 class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
@@ -30,7 +36,7 @@ class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
     model = Zahlungszuordnung
     extra = 1
     fields = ['beleg', 'betrag', 'skonto', 'kuerzung', 'einbehalten',
-              'notiz']
+              'einbehalten_bis', 'notiz']
     verbose_name = 'Zuordnung'
     verbose_name_plural = 'Zuordnung Rechnungen'
     SUCHFELDER = frozenset({'beleg'})
@@ -47,7 +53,6 @@ class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
         Kein Autocomplete, weil ``Beleg`` im Admin nicht registriert ist.
         """
         if db_field.name == 'beleg':
-            from .. import services
             from ..models import Beleg
 
             offene = [p.beleg.pk for p in services.offene_posten().posten]
@@ -139,7 +144,6 @@ class ZahlungAdmin(Kopfleiste, VersionAdminMixin,
         zahlung = (Zahlung.objects.filter(pk=object_id).first()
                    if request.method == 'GET' else None)
         if zahlung is not None:
-            from .. import services
             for zuordnung in services.gekuerzte_abschlaege(zahlung):
                 abschlag = zuordnung.beleg
                 self.message_user(request, format_html(
@@ -228,3 +232,60 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
         if zuordnung.einbehalten == 0:
             return '-'
         return formate.geld_mit_waehrung(zuordnung.einbehalten)
+
+    # -- Auszahlung eines Einbehalts ---------------------------------------
+
+    def get_urls(self):
+        return [
+            path('<int:pk>/auszahlen/',
+                 self.admin_site.admin_view(self.ansicht_auszahlen),
+                 name='faktura_zahlungszuordnung_auszahlen'),
+            *super().get_urls(),
+        ]
+
+    def ansicht_auszahlen(self, request, pk):
+        """Zwischenseite „Auszahlung vermerken", vorbelegt mit dem ganzen
+        Einbehalt und heute."""
+        if not request.user.has_perms(['faktura.add_zahlung',
+                                       'faktura.change_zahlungszuordnung']):
+            raise PermissionDenied
+        zuordnung = get_object_or_404(
+            self.get_queryset(request).filter(einbehalten__gt=0), pk=pk)
+        rechnung = zuordnung.beleg
+        zurueck = (request.POST.get('zurueck') or request.GET.get('zurueck')
+                   or '')
+        if not url_has_allowed_host_and_scheme(
+                zurueck, allowed_hosts={request.get_host()},
+                require_https=request.is_secure()):
+            zurueck = adresse_im_admin(rechnung)
+
+        formular = AuszahlungForm(request.POST or None, initial={
+            'datum': localdate(),
+            'betrag': zuordnung.einbehalten,
+            'verwendungszweck': rechnung.nummer or '',
+        })
+        if request.method == 'POST' and formular.is_valid():
+            try:
+                services.einbehalt_auszahlen(
+                    zuordnung_id=zuordnung.pk,
+                    datum=formular.cleaned_data['datum'],
+                    betrag=formular.cleaned_data['betrag'],
+                    zahlungsart=formular.cleaned_data['zahlungsart'],
+                    verwendungszweck=formular.cleaned_data[
+                        'verwendungszweck'])
+            except services.FakturaError as fehler:
+                formular.add_error('betrag', str(fehler))
+            else:
+                self.message_user(
+                    request, f'{rechnung}: Auszahlung vermerkt.',
+                    messages.SUCCESS)
+                return redirect(zurueck)
+
+        return render(request, 'admin/faktura/einbehalt_auszahlen.html', {
+            **self.admin_site.each_context(request),
+            'title': 'Auszahlung vermerken',
+            'zuordnung': zuordnung,
+            'rechnung': rechnung,
+            'zurueck': zurueck,
+            'form': formular,
+        })

@@ -149,8 +149,9 @@ class Zahlungszuordnung(ErhoehtElternversion):
     ``einbehalten`` gibt es nur an Schluss- und Teilschlussrechnungen: ein
     vereinbarter Einbehalt des Kunden, etwa für Mängelansprüche. Er
     schließt den offenen Posten wie die Kürzung, weil er erst später fällig
-    wird, und bleibt Forderung (``services.einbehalten``). Zahlt der Kunde
-    ihn aus, wird er auf 0 gesetzt und die Zahlung zugeordnet.
+    wird, und bleibt Forderung (``services.einbehalten``).
+    ``einbehalten_bis`` ist das Ende der Frist, danach gilt er als frei.
+    Die Auszahlung erfasst ``services.einbehalt_auszahlen``.
     """
 
     #: Inline-Änderungen inkrementieren die Version des Elternobjekts.
@@ -201,6 +202,13 @@ class Zahlungszuordnung(ErhoehtElternversion):
         db_comment='Kein Geld und nicht erlassen; später fällig. Zählt zum '
                    'Ausgleich, nicht zum Vereinnahmten.',
     )
+    einbehalten_bis = models.DateField(
+        'Einbehalten bis', null=True, blank=True,
+        help_text='Ende der Frist laut Vertrag. Danach steht der Einbehalt '
+                  'auf der Startseite.',
+        db_comment='Letzter Tag, an dem der Kunde einbehalten darf. NULL: '
+                   'kein Einbehalt oder Frist nicht erfasst.',
+    )
     notiz = models.TextField('Notiz', blank=True, default='')
 
     class Meta:
@@ -245,6 +253,12 @@ class Zahlungszuordnung(ErhoehtElternversion):
         diesen Betrag setzt die Schlussrechnung ab."""
         return self.betrag + self.skonto
 
+    def save(self, *args, **kwargs):
+        """Ohne Einbehalt keine Frist."""
+        if not self.einbehalten:
+            self.einbehalten_bis = None
+        super().save(*args, **kwargs)
+
     def clean(self):
         """Nur auf festgeschriebene Rechnungen, höchstens der überwiesene
         Betrag verteilt, höchstens der offene ausgeglichen.
@@ -288,6 +302,15 @@ class Zahlungszuordnung(ErhoehtElternversion):
                                    'gilt der Sicherheitseinbehalt des '
                                    'Projekts.',
                 })
+
+        # Gegen Tippfehler im Jahr; ein vergangenes Datum gälte sofort als
+        # frei.
+        if (self.einbehalten and self.einbehalten_bis and self.zahlung_id
+                and self.zahlung.datum
+                and self.einbehalten_bis < self.zahlung.datum):
+            raise ValidationError({
+                'einbehalten_bis': 'Das Datum liegt vor dem Zahlungseingang.',
+            })
 
         if self.zahlung_id and self.betrag is not None:
             # Erstattet vom Elternobjekt, im Admin mit dem Wert aus dem

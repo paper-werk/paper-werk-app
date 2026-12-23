@@ -1,0 +1,124 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Einbehalte an Schlussrechnungen und Abschlägen
+   (auswertung/einbehalte.py). {% endcomment %}
+
+{% block content %}
+{% include "admin/_eigene_stile.html" %}
+<div>
+
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    Einbehalte
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Vereinbart einbehaltene Beträge, brutto. Sie zählen nicht zu den offenen Forderungen.
+  </p>
+
+  <div class="grid grid-cols-1 gap-4 mb-8 md:grid-cols-3">
+    {% component "admin/_kennzahl.html" with titel="Frei" icon="lock_open" warnung=summe_frei %}
+      <div class="pw-kennzahl-wert{% if summe_frei %} pw-rot{% endif %}">{{ summe_frei|geld }} €</div>
+      <div class="pw-kennzahl-text">Frist abgelaufen, noch nicht ausgezahlt.</div>
+    {% endcomponent %}
+
+    {% component "admin/_kennzahl.html" with titel="Laufend" icon="lock_clock" %}
+      <div class="pw-kennzahl-wert">{{ summe_laufend|geld }} €</div>
+      <div class="pw-kennzahl-text">An Schlussrechnungen, Frist läuft oder fehlt.</div>
+    {% endcomponent %}
+
+    {% component "admin/_kennzahl.html" with titel="Mit der Schlussrechnung" icon="done_all" %}
+      <div class="pw-kennzahl-wert">{{ summe_abschlaege|geld }} €</div>
+      <div class="pw-kennzahl-text">Sicherheitseinbehalt der Abschläge.</div>
+    {% endcomponent %}
+  </div>
+
+  <div class="mb-8">
+    {% component "unfold/components/card.html" with title="An Schlussrechnungen" %}
+      {% if zeilen %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+            <thead>
+              <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+                <th class="font-medium pb-2 pr-4 text-left whitespace-nowrap">Einbehalten bis</th>
+                <th class="font-medium pb-2 pr-4 text-left">Rechnung</th>
+                <th class="font-medium max-md:hidden pb-2 pr-4 text-left">Kunde</th>
+                <th class="font-medium pb-2 pr-4 text-right">Betrag</th>
+                <th class="pb-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for zeile in zeilen %}
+                {% with e=zeile.einbehalt %}
+                <tr class="border-b border-base-200 dark:border-base-800">
+                  <td class="py-3 pr-4 whitespace-nowrap">
+                    {% if e.bis %}
+                      <span class="{% if e.ist_frei %}font-medium text-red-600 dark:text-red-500{% endif %}">{{ e.bis|date:"d.m.Y" }}</span>
+                      {% if e.ist_frei %}
+                        <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">frei seit {{ e.tage }} Tag{{ e.tage|pluralize:"en" }}</div>
+                      {% endif %}
+                    {% else %}
+                      <a href="{% url 'admin:faktura_zahlung_change' e.zuordnung.zahlung_id %}"
+                         class="text-primary-600 hover:underline dark:text-primary-500">Datum eintragen</a>
+                    {% endif %}
+                  </td>
+                  <td class="py-3 pr-4">
+                    <a href="{{ zeile.rechnung_url }}"
+                       class="font-medium text-primary-600 whitespace-nowrap hover:underline dark:text-primary-500">{{ e.beleg.nummer }}</a>
+                    <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">{{ e.beleg.projekt.bezeichnung }}</div>
+                  </td>
+                  <td class="max-md:hidden py-3 pr-4">{{ zeile.kunde }}</td>
+                  <td class="font-semibold py-3 pr-4 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">{{ e.betrag|geld }} €</td>
+                  <td class="py-3 text-right text-xs whitespace-nowrap">
+                    {% if zeile.anforderung_url %}
+                      <a href="{{ zeile.anforderung_url }}"
+                         class="ml-4 text-primary-600 hover:underline dark:text-primary-500">Kunden anschreiben</a>
+                    {% endif %}
+                    {% if darf_auszahlen %}
+                      <a href="{% url 'admin:faktura_zahlungszuordnung_auszahlen' e.zuordnung.pk %}?zurueck={{ request.path|urlencode }}"
+                         class="ml-4 text-primary-600 hover:underline dark:text-primary-500">Auszahlung vermerken</a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">Nichts einbehalten.</p>
+      {% endif %}
+    {% endcomponent %}
+  </div>
+
+  {% if abschlaege %}
+    {% component "unfold/components/card.html" with title="Sicherheitseinbehalt der Abschläge" %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="font-medium pb-2 pr-4 text-left">Projekt</th>
+              <th class="font-medium max-md:hidden pb-2 pr-4 text-left">Kunde</th>
+              <th class="font-medium pb-2 pr-4 text-right">Abschläge</th>
+              <th class="font-medium pb-2 text-right">Betrag</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stand in abschlaege %}
+              <tr class="border-b border-base-200 dark:border-base-800">
+                <td class="py-3 pr-4">
+                  <a href="{% url 'projektakte' stand.projekt.pk %}"
+                     class="font-medium text-primary-600 hover:underline dark:text-primary-500">{{ stand.projekt.nummer }}</a>
+                  <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">{{ stand.projekt.bezeichnung }}</div>
+                </td>
+                <td class="max-md:hidden py-3 pr-4">{{ stand.projekt.kunde }}</td>
+                <td class="py-3 pr-4 text-right">{{ stand.anzahl }}</td>
+                <td class="font-semibold py-3 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">{{ stand.betrag|geld }} €</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endcomponent %}
+  {% endif %}
+</div>
+{% endblock %}

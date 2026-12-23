@@ -18,6 +18,7 @@ from ..models import (
     Beleg,
     BelegStatus,
     BelegTyp,
+    Projekt,
     Rechnungsart,
     Zahlung,
     Zahlungsart,
@@ -288,6 +289,7 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
                       skonto: Decimal = Decimal('0.00'),
                       kuerzung: Decimal = Decimal('0.00'),
                       einbehalten: Decimal = Decimal('0.00'),
+                      einbehalten_bis: date | None = None,
                       zahlungsart: str = Zahlungsart.UEBERWEISUNG,
                       verwendungszweck: str = '',
                       notiz: str = '') -> Zahlung:
@@ -298,8 +300,8 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
     Forderung aus. Skonto wird nicht berechnet, weil der Kontoauszug zeigt,
     ob die Frist eingehalten ist. ``kuerzung`` nur beim Abschlag: der nicht
     anerkannte, später geforderte Teil; ``einbehalten`` nur an Schluss- und
-    Teilschlussrechnung: der vereinbarte, später fällige Einbehalt. Zahlung
-    und Zuordnung entstehen in einer Transaktion.
+    Teilschlussrechnung: der vereinbarte, später fällige Einbehalt mit dem
+    Ende seiner Frist. Zahlung und Zuordnung entstehen in einer Transaktion.
     """
     beleg = Beleg.objects.select_related('kunde', 'projekt__kunde').get(
         pk=beleg_id)
@@ -335,7 +337,8 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
 
     zuordnung = Zahlungszuordnung(
         zahlung=zahlung, beleg=beleg, betrag=betrag, skonto=skonto,
-        kuerzung=kuerzung, einbehalten=einbehalten)
+        kuerzung=kuerzung, einbehalten=einbehalten,
+        einbehalten_bis=einbehalten_bis)
     try:
         # Validiert wird im Modell; hier wird nur der Exception-Typ
         # übersetzt.
@@ -374,13 +377,15 @@ def gekuerzte_abschlaege(zahlung: Zahlung) -> list[Zahlungszuordnung]:
 
 @dataclass(frozen=True)
 class Einbehalten:
-    """Einbehaltene, noch nicht fällige Forderungen, brutto (R-192)."""
+    """Einbehaltene Forderungen, brutto (R-192)."""
 
     #: Sicherheitseinbehalt der Abschläge (R-190), die noch in keiner
     #: festgeschriebenen Schlussrechnung abgerechnet sind.
     abschlaege: Decimal
     #: Einbehalten an Zahlungen auf Schluss- und Teilschlussrechnungen.
     schlussrechnungen: Decimal
+    #: Teil von ``schlussrechnungen``, dessen Frist abgelaufen ist (R-217).
+    frei: Decimal = Decimal('0.00')
 
     @property
     def gesamt(self) -> Decimal:
@@ -396,17 +401,126 @@ def einbehalten(belege) -> Einbehalten:
     endet mit der Schlussrechnung, die ihn über die Restzeile zurückfordert
     (R-174); danach steht er in deren offenem Betrag.
     """
-    abschlaege = belege.filter(
+    sicherheit = sum((a.einbehalt for a in _abschlaege_mit_einbehalt(belege)),
+                     Decimal('0.00'))
+    summen = _einbehaltene_zuordnungen(belege).aggregate(
+        gesamt=Sum('einbehalten'),
+        frei=Sum('einbehalten',
+                 filter=Q(einbehalten_bis__lt=timezone.localdate())))
+    return Einbehalten(abschlaege=sicherheit,
+                       schlussrechnungen=summen['gesamt'] or Decimal('0.00'),
+                       frei=summen['frei'] or Decimal('0.00'))
+
+
+def _abschlaege_mit_einbehalt(belege) -> list[Beleg]:
+    """Festgeschriebene Abschläge mit Sicherheitseinbehalt, die noch nicht
+    ganz in einer festgeschriebenen (Teil-)Schlussrechnung abgesetzt sind."""
+    abschlaege = list(belege.filter(
         typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
-        status=BelegStatus.FESTGESCHRIEBEN, einbehalt__gt=0)
-    werte = dict(abschlaege.values_list('pk', 'einbehalt'))
-    erledigt = ganz_abgerechnete(list(werte))
-    sicherheit = sum((wert for pk, wert in werte.items()
-                      if pk not in erledigt), Decimal('0.00'))
-    schluss = (Zahlungszuordnung.objects
-               .filter(beleg__in=belege,
-                       beleg__status=BelegStatus.FESTGESCHRIEBEN,
-                       einbehalten__gt=0)
-               .aggregate(summe=Sum('einbehalten'))['summe']
-               or Decimal('0.00'))
-    return Einbehalten(abschlaege=sicherheit, schlussrechnungen=schluss)
+        status=BelegStatus.FESTGESCHRIEBEN, einbehalt__gt=0))
+    erledigt = ganz_abgerechnete([a.pk for a in abschlaege])
+    return [a for a in abschlaege if a.pk not in erledigt]
+
+
+def _einbehaltene_zuordnungen(belege):
+    return Zahlungszuordnung.objects.filter(
+        beleg__in=belege, beleg__status=BelegStatus.FESTGESCHRIEBEN,
+        einbehalten__gt=0)
+
+
+@dataclass(frozen=True)
+class Einbehalt:
+    """Einbehalt des Kunden an einer Schluss- oder Teilschlussrechnung."""
+
+    zuordnung: Zahlungszuordnung
+    stichtag: date
+
+    @property
+    def beleg(self) -> Beleg:
+        return self.zuordnung.beleg
+
+    @property
+    def betrag(self) -> Decimal:
+        return self.zuordnung.einbehalten
+
+    @property
+    def bis(self) -> date | None:
+        return self.zuordnung.einbehalten_bis
+
+    @property
+    def tage(self) -> int | None:
+        """Tage seit dem Ende der Frist, vorher negativ, ohne Frist
+        ``None``."""
+        return None if self.bis is None else (self.stichtag - self.bis).days
+
+    @property
+    def ist_frei(self) -> bool:
+        """Frei ab dem Tag nach dem Ende der Frist (R-217)."""
+        return self.tage is not None and self.tage > 0
+
+
+def einbehalte(stichtag: date | None = None) -> list[Einbehalt]:
+    """Einbehalte an Schluss- und Teilschlussrechnungen nach dem Ende ihrer
+    Frist, das früheste zuerst, die ohne Frist am Ende."""
+    stichtag = stichtag or timezone.localdate()
+    zuordnungen = (_einbehaltene_zuordnungen(Beleg.objects.all())
+                   .select_related('zahlung', 'beleg__kunde',
+                                   'beleg__projekt__kunde')
+                   .order_by(F('einbehalten_bis').asc(nulls_last=True),
+                             'beleg__belegdatum', 'pk'))
+    return [Einbehalt(zuordnung=z, stichtag=stichtag) for z in zuordnungen]
+
+
+@dataclass
+class Sicherheitseinbehalt:
+    """Sicherheitseinbehalte der Abschläge eines Projekts, frei mit der
+    Schlussrechnung (R-190)."""
+
+    projekt: Projekt
+    betrag: Decimal = Decimal('0.00')
+    anzahl: int = 0
+
+
+def sicherheitseinbehalte() -> list[Sicherheitseinbehalt]:
+    """Je Projekt der Teil von R-192 aus Abschlägen, der größte zuerst."""
+    je_projekt: dict[int, Sicherheitseinbehalt] = {}
+    for abschlag in _abschlaege_mit_einbehalt(
+            Beleg.objects.select_related('projekt__kunde')):
+        stand = je_projekt.setdefault(
+            abschlag.projekt_id, Sicherheitseinbehalt(abschlag.projekt))
+        stand.betrag += abschlag.einbehalt
+        stand.anzahl += 1
+    return sorted(je_projekt.values(), key=lambda s: (-s.betrag,
+                                                      s.projekt.nummer))
+
+
+@transaction.atomic
+def einbehalt_auszahlen(*, zuordnung_id: int, datum: date, betrag: Decimal,
+                        zahlungsart: str = Zahlungsart.UEBERWEISUNG,
+                        verwendungszweck: str = '') -> Zahlung:
+    """Erfasst die Auszahlung eines Einbehalts, auch in Teilen (R-218).
+
+    Mindert den Einbehalt um ``betrag`` und verbucht die Zahlung auf die
+    Rechnung. Der Rest bleibt einbehalten, höchstens aber, was nach einer
+    Rechnungskorrektur noch gefordert ist.
+    """
+    zuordnung = (Zahlungszuordnung.objects.select_for_update(of=('self',))
+                 .select_related('beleg').get(pk=zuordnung_id))
+    # Der offene Betrag ohne diese Zeile, abzüglich ihres gezahlten Teils.
+    gefordert = (offener_betrag(zuordnung.beleg, ausser=zuordnung.pk)
+                 - zuordnung.ausgleich + zuordnung.einbehalten)
+    hoechstens = min(zuordnung.einbehalten, gefordert)
+    if betrag > hoechstens:
+        raise UngueltigerBetrag(
+            f'Einbehalten sind nur {hoechstens} EUR.')
+
+    zuordnung.einbehalten = hoechstens - betrag
+    if zuordnung.ausgleich:
+        zuordnung.save()
+    else:
+        # Eine Zuordnung ohne Betrag ist unzulässig
+        # (``zuordnung_traegt_einen_betrag``).
+        zuordnung.delete()
+    return zahlung_verbuchen(
+        beleg_id=zuordnung.beleg_id, datum=datum, betrag=betrag,
+        zahlungsart=zahlungsart, verwendungszweck=verwendungszweck)
