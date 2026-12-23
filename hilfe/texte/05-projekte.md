@@ -122,7 +122,9 @@ Darunter die Abschnitte:
 - **Erfasste Leistung**: je Person und je Leistung, mit „Alle Zeilen
   ansehen“ in die Erfassungsliste.
 - **Zugekaufte Leistung**: Positionen aus Eingangsrechnungen und ob sie
-  schon weiterberechnet sind.
+  schon weiterberechnet sind. Das Symbol öffnet das Dokument im Archiv.
+- **Fremdangebote**: Angebote von Lieferanten mit Stand, Summe und Dokument,
+  mit „Angebot einlesen“. Siehe [Fremdangebote](#fremdangebot).
 
 ## Angebote {#angebot}
 

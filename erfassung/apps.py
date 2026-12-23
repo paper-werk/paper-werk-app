@@ -16,7 +16,7 @@ class ZeitenConfig(AppConfig):
         from faktura.models import BelegTyp
 
         from . import api as erfassung_api
-        from . import nachweis
+        from . import ereignisse, nachweis
         from .admin import leistungen_hinzufuegen, nachweis_zur_rechnung
         from .services import hat_nachweis
 
@@ -26,7 +26,10 @@ class ZeitenConfig(AppConfig):
         # Zeiträume der Datenausgabe (core/datenausgabe).
         for modell, datum in (('erfassungszeile', 'datum'),
                               ('eingangsrechnung', 'datum'),
-                              ('fremdleistung', 'rechnung__datum')):
+                              ('fremdleistung', 'rechnung__datum'),
+                              ('fremdangebot', 'erfasst_am'),
+                              ('fremdangebotsposition',
+                               'angebot__erfasst_am')):
             erweiterungen.datenausgabe(
                 f'erfassung.{modell}', erweiterungen.Ausgaberegel(datum=datum))
 
@@ -35,6 +38,10 @@ class ZeitenConfig(AppConfig):
         erweiterungen.api_endpoint(
             'eingangsrechnungen', erfassung_api.EingangsrechnungViewSet,
             'eingangsrechnung')
+        erweiterungen.api_endpoint(
+            'fremdangebote', erfassung_api.FremdangebotViewSet,
+            'fremdangebot')
+        ereignisse.registrieren()
 
         # "Erbrachte Leistungen hinzufügen" an der Rechnung;
         # faktura.admin.rechnung.RechnungAdmin setzt Methode und Recht über
@@ -76,6 +83,15 @@ class ZeitenConfig(AppConfig):
                 'permission': lambda r: r.user.has_perm(
                     'erfassung.view_erfassungszeile'),
                 'rang': 10,
+            },
+            {
+                'title': 'Fremdangebote',
+                'icon': 'request_quote',
+                'link': reverse_lazy(
+                    'admin:erfassung_fremdangebot_changelist'),
+                'permission': lambda r: r.user.has_perm(
+                    'erfassung.view_fremdangebot'),
+                'rang': 28,
             },
             {
                 'title': 'Eingangsrechnungen',

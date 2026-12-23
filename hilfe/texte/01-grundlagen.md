@@ -20,7 +20,7 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 | Projekte | Projekte, Angebote, Aufträge, Abnahmen, Lieferscheine, Offene Angebote |
 | Rechnungen | Rechnungen, Abschlagsrechnungen, Schlussrechnungen, Mahnungen, Zahlungseingänge, Einbehalte |
 | Weitere Rechnungsarten | Teilschlussrechnungen, Stornorechnungen, Rechnungskorrekturen |
-| Leistung | Erfassung, Regieberichte, Nicht abgerechnet, Eingangsrechnungen |
+| Leistung | Erfassung, Regieberichte, Nicht abgerechnet, Fremdangebote, Eingangsrechnungen |
 | Stammdaten | Kontakte, Leistungskatalog, Textbausteine, Kostensätze, Steuersätze, Eigene Firma |
 | Verwaltung | Benutzer, Gruppen, API-Schlüssel, Anmeldesperren, Ereignisse, Datenausgabe |
 | Hilfe | Bedienungsanleitung |

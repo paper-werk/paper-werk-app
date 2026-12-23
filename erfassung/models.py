@@ -6,6 +6,8 @@
 * ``Eingangsrechnung`` und ``Fremdleistung``: zugekaufte Leistung zum
   Einkaufspreis, auf Projekte verteilt. Der Verkaufspreis entsteht in der
   Rechnung.
+* ``Fremdangebot`` und ``Fremdangebotsposition``: Angebot eines Lieferanten zu
+  einem Projekt, aus einem PDF gelesen.
 * ``Kostensatz``: Kosten einer Arbeitsstunde für den Betrieb.
 
 Eigene und zugekaufte Leistung durchlaufen dieselbe Übernahme in die
@@ -833,6 +835,166 @@ class Fremdleistung(ErhoehtElternversion):
                 f'kann nicht geändert werden. Zum Ändern ggf. '
                 f'Position aus der Rechnung nehmen.'
             )
+
+
+class Fremdangebot(MitVersion):
+    """Angebot eines Lieferanten zu einem Projekt.
+
+    Entsteht aus einem PDF, das ein externer Dienst liest
+    (``docs/fremdangebote.md``). Gelesene Werte gelten als ungeprüft, bis ein
+    Benutzer ``geprueft`` setzt; bis dahin ersetzt erneutes Einlesen sie. In
+    Auswertungen geht ein Fremdangebot nicht ein, weil daraus keine Kosten
+    entstehen.
+    """
+
+    projekt = models.ForeignKey(
+        'faktura.Projekt', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='fremdangebote', verbose_name='Projekt',
+    )
+    lieferant = models.ForeignKey(
+        'faktura.Kontakt', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='fremdangebote',
+        limit_choices_to={'ist_lieferant': True}, verbose_name='Lieferant',
+    )
+    #: Ein unbekannter Lieferant wird erst mit ``geprueft`` zum Kontakt, damit
+    #: Lesefehler keine Kontakte anlegen.
+    lieferant_gelesen = models.CharField(
+        'Lieferant laut Dokument', max_length=200, blank=True, default='',
+        editable=False)
+    nummer = models.CharField(
+        'Angebotsnummer', max_length=50, blank=True, default='')
+    datum = models.DateField('Angebotsdatum', null=True, blank=True)
+    gueltig_bis = models.DateField('Gültig bis', null=True, blank=True)
+    betrag_netto = models.DecimalField(
+        'Angebotssumme netto', max_digits=12, decimal_places=2, null=True,
+        blank=True,
+        db_comment='Summe laut Dokument. Weicht sie von der Summe der '
+                   'Positionen ab, fehlt eine Position oder es gibt einen '
+                   'Nachlass.',
+    )
+    notiz = models.TextField('Notiz', blank=True, default='')
+    geprueft = models.BooleanField(
+        'Geprüft', default=False,
+        help_text='Alle Angaben sind mit dem Dokument verglichen. Danach '
+                  'wird das Dokument archiviert.')
+
+    # Leer, wenn das Dokument aus Paperless kommt und Paperless das Archiv ist.
+    pdf = models.FileField('PDF', upload_to='fremdangebote/%Y/%m/', blank=True)
+    pdf_sha256 = models.CharField(
+        'Prüfsumme', max_length=64, blank=True, default='', editable=False)
+    dateiname = models.CharField(
+        'Dateiname', max_length=200, blank=True, default='', editable=False)
+
+    # Wie am Beleg (faktura/archiv/).
+    archiv_id = models.PositiveIntegerField(
+        'Dokument im Archiv', null=True, blank=True, unique=True,
+        editable=False)
+    archiv_aufgabe = models.CharField(
+        'Aufgabe im Archiv', max_length=64, blank=True, default='',
+        editable=False)
+    #: Dokument in Paperless, aus dem das Angebot stammt; Schlüssel für eine
+    #: wiederholte Übernahme, auch wenn Paperless nicht das Archiv ist.
+    paperless_id = models.PositiveIntegerField(
+        'Dokument in Paperless', null=True, blank=True, unique=True,
+        editable=False)
+
+    eingelesen_am = models.DateTimeField(
+        'Eingelesen am', null=True, blank=True, editable=False)
+    einleser = models.CharField(
+        'Einleser', max_length=200, blank=True, default='', editable=False)
+    lesefehler = models.TextField(
+        'Fehler beim Einlesen', blank=True, default='', editable=False)
+    erfasst_am = models.DateTimeField('Erfasst am', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Fremdangebot'
+        verbose_name_plural = 'Fremdangebote'
+        ordering = ['-erfasst_am', '-pk']
+
+    def __str__(self) -> str:
+        name = self.lieferantenname or self.dateiname or f'Nr. {self.pk}'
+        return f'{name} {self.nummer}'.strip()
+
+    @property
+    def lieferantenname(self) -> str:
+        return (self.lieferant.name if self.lieferant_id
+                else self.lieferant_gelesen)
+
+    @property
+    def positionssumme(self) -> Decimal:
+        """Summe der Positionen ohne optionale (R-223)."""
+        return sum((p.betrag_netto for p in self.positionen.all()
+                    if not p.optional), Decimal('0.00'))
+
+    @property
+    def abweichung(self) -> Decimal:
+        """Angebotssumme laut Dokument minus Positionssumme (R-224), 0 ohne
+        Angebotssumme oder ohne Positionen."""
+        if self.betrag_netto is None or not self.positionen.all():
+            return Decimal('0.00')
+        return self.betrag_netto - self.positionssumme
+
+    @property
+    def stand(self) -> str:
+        if self.geprueft:
+            return 'Geprüft'
+        if self.lesefehler:
+            return 'Nicht lesbar'
+        if self.eingelesen_am:
+            return 'Zu prüfen'
+        return 'Nicht eingelesen'
+
+    @property
+    def archiv_adresse(self) -> str:
+        """URL des Dokuments im Archiv, leer ohne ID."""
+        from faktura import archiv
+
+        return archiv.dokument_adresse(self)
+
+
+class Fremdangebotsposition(ErhoehtElternversion):
+    """Position eines Fremdangebots, wie sie im Dokument steht."""
+
+    version_eltern = ('angebot',)
+
+    angebot = models.ForeignKey(
+        Fremdangebot, on_delete=models.CASCADE, related_name='positionen',
+        verbose_name='Fremdangebot')
+    position = models.CharField(
+        'Pos.', max_length=20, blank=True, default='')
+    bezeichnung = models.CharField('Bezeichnung', max_length=300)
+    langtext = models.TextField('Langtext', blank=True, default='')
+    menge = MengenFeld('Menge', default=Decimal('1'))
+    einheit = models.CharField(
+        'Einheit', max_length=3, default=einheit_tabelle.VORGABE,
+        validators=[einheit_tabelle.pruefen])
+    einzelpreis = models.DecimalField(
+        'Preis netto', max_digits=14, decimal_places=4,
+        default=Decimal('0'))
+    betrag_netto = models.DecimalField(
+        'Betrag netto', max_digits=12, decimal_places=2, blank=True,
+        help_text='Betrag laut Dokument. Leer: Menge mal Preis.')
+    optional = models.BooleanField(
+        'Optional', default=False,
+        help_text='Bedarfs- oder Alternativposition, zählt nicht zur Summe.')
+
+    class Meta:
+        verbose_name = 'Position'
+        verbose_name_plural = 'Positionen'
+        ordering = ['angebot', 'pk']
+
+    def __str__(self) -> str:
+        return f'{self.position} {self.bezeichnung}'.strip()
+
+    @property
+    def errechnet(self) -> Decimal:
+        """Menge mal Preis auf Cent (R-001)."""
+        return _positionssumme(menge=self.menge, einzelpreis=self.einzelpreis)
+
+    def save(self, *args, **kwargs):
+        if self.betrag_netto is None:
+            self.betrag_netto = self.errechnet
+        super().save(*args, **kwargs)
 
 
 class Kostensatz(models.Model):

@@ -1,4 +1,6 @@
-"""API für die Übernahme von Eingangsrechnungen aus dem Archiv.
+"""API für die Übernahme von Eingangsrechnungen aus dem Archiv und für das
+Einlesen von Fremdangeboten (``FremdangebotViewSet``,
+``docs/fremdangebote.md``).
 
     GET  /api/v1/eingangsrechnungen/                    Liste, filterbar
     GET  /api/v1/eingangsrechnungen/{id}/               Einzelauskunft
@@ -29,13 +31,15 @@ lesenden Schlüssel für fremde Dokumente braucht.
 Archiv-Anbindung des Kerns.
 """
 
+from django.http import FileResponse, Http404
+from django.urls import reverse
 from django_filters import rest_framework as filters
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.mixins import CreateModelMixin
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
@@ -43,7 +47,7 @@ from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 from core.permissions import Modellrechte
 
 from . import services
-from .models import Eingangsrechnung
+from .models import Eingangsrechnung, Fremdangebot
 
 
 class EingangsrechnungSerializer(serializers.ModelSerializer):
@@ -266,3 +270,161 @@ class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
             EingangsrechnungSerializer(rechnung).data,
             status=status.HTTP_201_CREATED if neu else status.HTTP_200_OK,
         )
+
+
+# ── Fremdangebote ─────────────────────────────────────────────────────────
+
+class FremdangebotSerializer(serializers.ModelSerializer):
+    """Lesende Darstellung eines Fremdangebots."""
+
+    projekt = serializers.CharField(source='projekt.nummer', default=None,
+                                    read_only=True)
+    lieferant = serializers.CharField(source='lieferantenname', read_only=True)
+    stand = serializers.CharField(read_only=True)
+    abweichung = serializers.DecimalField(max_digits=12, decimal_places=2,
+                                          read_only=True)
+    positionen = serializers.IntegerField(source='positionen.count',
+                                          read_only=True)
+    admin_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Fremdangebot
+        fields = ['id', 'projekt', 'lieferant', 'nummer', 'datum',
+                  'gueltig_bis', 'betrag_netto', 'abweichung', 'positionen',
+                  'stand', 'geprueft', 'dateiname', 'paperless_id',
+                  'archiv_id', 'admin_url']
+
+    def get_admin_url(self, angebot) -> str:
+        from core.webhooks import absolute_url
+        return absolute_url(reverse('admin:erfassung_fremdangebot_change',
+                                    args=[angebot.pk]))
+
+
+class PaperlessAngebotSerializer(serializers.Serializer):
+    """Dokument aus Paperless, das als Fremdangebot übernommen wird."""
+
+    datei = serializers.FileField(help_text='Das PDF, im Original.')
+    paperless_id = serializers.IntegerField(
+        min_value=1, help_text='Die Nummer des Dokuments in Paperless.')
+    projekt = serializers.CharField(
+        max_length=100, required=False, allow_blank=True, default='',
+        help_text='Projektnummer. Ohne laufendes Projekt mit dieser Nummer '
+                  'wählt der Benutzer das Projekt bei der Prüfung.')
+
+
+def _text(laenge: int, hilfe: str = ''):
+    """Textfeld, das ``null`` und Überlänge annimmt; der Service kürzt."""
+    return serializers.CharField(required=False, allow_blank=True,
+                                 allow_null=True, default='',
+                                 max_length=laenge, help_text=hilfe)
+
+
+def _zahl(hilfe: str, *, stellen: int, nachkomma: int):
+    return serializers.DecimalField(
+        max_digits=stellen, decimal_places=nachkomma, required=False,
+        allow_null=True, default=None, help_text=hilfe)
+
+
+class GelesenePositionSerializer(serializers.Serializer):
+    position = _text(100, 'Ordnungszahl wie im Dokument.')
+    bezeichnung = _text(5000)
+    langtext = _text(20000)
+    menge = _zahl('Leer: 1.', stellen=18, nachkomma=6)
+    einheit = _text(100, 'Wie im Dokument („m²“, „Stk“) oder UN/ECE-Code.')
+    einzelpreis = _zahl('Netto je Einheit. Leer: Betrag durch Menge.',
+                        stellen=18, nachkomma=6)
+    betrag = _zahl('Betrag der Zeile, netto. Leer: Menge mal Preis.',
+                   stellen=14, nachkomma=2)
+    optional = serializers.BooleanField(
+        required=False, default=False,
+        help_text='Bedarfs- oder Alternativposition.')
+
+
+class GelesenesAngebotSerializer(serializers.Serializer):
+    """Ergebnis des Einlesers. Mit ``fehler`` wird nur die Meldung
+    vermerkt."""
+
+    fehler = _text(5000, 'Warum das Dokument nicht gelesen wurde.')
+    einleser = _text(200, 'Dienst und Modell.')
+    lieferant = _text(500)
+    nummer = _text(200)
+    datum = serializers.DateField(required=False, allow_null=True,
+                                  default=None)
+    gueltig_bis = serializers.DateField(required=False, allow_null=True,
+                                        default=None)
+    projektreferenz = _text(500, 'Projekt oder Kommission laut Dokument.')
+    notiz = _text(5000, 'Angaben ohne eigenes Feld, etwa eine Bindefrist ohne '
+                        'Datum. Nur übernommen, wenn die Notiz leer ist.')
+    betrag_netto = _zahl('Angebotssumme netto.', stellen=14, nachkomma=2)
+    positionen = GelesenePositionSerializer(many=True, required=False,
+                                            default=list)
+
+
+class FremdangebotViewSet(CreateModelMixin, ReadOnlyModelViewSet,
+                          GenericViewSet):
+    """Fremdangebote abholen, einlesen und aus Paperless übernehmen.
+
+    ``einlesen`` verlangt das Recht zum Anlegen, nicht zum Ändern, damit der
+    Dienstbenutzer geprüfte Daten nicht ändern kann.
+    """
+
+    permission_classes = [IsAuthenticated, Modellrechte]
+    serializer_class = FremdangebotSerializer
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    queryset = Fremdangebot.objects.none()  # nur für die Rechteprüfung
+
+    def get_queryset(self):
+        return (Fremdangebot.objects.select_related('lieferant', 'projekt')
+                .prefetch_related('positionen'))
+
+    @extend_schema(
+        request={'multipart/form-data': PaperlessAngebotSerializer},
+        responses={201: FremdangebotSerializer, 200: FremdangebotSerializer},
+        summary='Ein Angebot aus Paperless übernehmen',
+    )
+    def create(self, request, *args, **kwargs):
+        """201 für ein neues Dokument, 200 für ein schon übernommenes."""
+        eingabe = PaperlessAngebotSerializer(data=request.data)
+        eingabe.is_valid(raise_exception=True)
+        werte = eingabe.validated_data
+        angebot, neu = services.angebot_aus_paperless(
+            daten=_datei_lesen(werte['datei']),
+            dateiname=werte['datei'].name,
+            paperless_id=werte['paperless_id'], projekt=werte['projekt'])
+        return Response(
+            FremdangebotSerializer(angebot).data,
+            status=status.HTTP_201_CREATED if neu else status.HTTP_200_OK)
+
+    @extend_schema(responses={(200, 'application/pdf'): bytes},
+                   summary='Das PDF eines Fremdangebots')
+    @action(detail=True)
+    def datei(self, request, pk=None):
+        """404, wenn das Dokument nur im Archiv liegt."""
+        angebot = self.get_object()
+        if not angebot.pdf:
+            raise Http404
+        return FileResponse(angebot.pdf.open('rb'),
+                            content_type='application/pdf')
+
+    @extend_schema(
+        request=GelesenesAngebotSerializer,
+        responses={
+            200: FremdangebotSerializer,
+            409: OpenApiResponse(description='Das Angebot ist geprüft.'),
+        },
+        summary='Gelesene Werte übernehmen',
+    )
+    @action(detail=True, methods=['post'])
+    def einlesen(self, request, pk=None):
+        """Ersetzt Kopf und Positionen eines ungeprüften Angebots."""
+        angebot = self.get_object()
+        eingabe = GelesenesAngebotSerializer(data=request.data)
+        eingabe.is_valid(raise_exception=True)
+        werte = eingabe.validated_data
+        if werte['fehler']:
+            angebot = services.lesefehler_vermerken(
+                angebot_id=angebot.pk, meldung=werte['fehler'])
+        else:
+            angebot = services.angebot_einlesen(
+                angebot_id=angebot.pk, werte=werte)
+        return Response(FremdangebotSerializer(angebot).data)

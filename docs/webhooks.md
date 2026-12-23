@@ -30,7 +30,10 @@ lassen sich Funktionen ergänzen, ohne Paper-Werk zu ändern.
 
 ## Ereignismodell
 
-Es gibt ein Ereignis `beleg` mit einer Aktion. Filter einer Regel sind
+Es gibt die Ereignisse `beleg` und `fremdangebot`, jeweils mit einer Aktion.
+`fremdangebot` kennt nur `hochgeladen` (Upload im Admin, „Erneut einlesen“) und
+keinen Typ; siehe [fremdangebote.md](fremdangebote.md). Alles Weitere gilt für
+`beleg`. Filter einer Regel sind
 Aktion und Belegtyp (`BelegTyp`: Angebot, Auftrag, Lieferschein,
 Regiebericht, Rechnung, Mahnung …).
 
