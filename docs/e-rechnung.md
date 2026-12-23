@@ -132,9 +132,14 @@ Formulierungsvorschlag).
 
 **Syntax CII statt UBL.** Im PDF erlaubt ZUGFeRD/Factur-X nur CII. Für das
 reine XML kennt XRechnung beide Syntaxen, und die Eingangsportale müssen
-beide annehmen. Eine Syntax für beide Wege hält den Code einfacher; auch das
-Einlesen von Eingangsrechnungen (`erfassung/erechnung.py`) verarbeitet nur
-CII, und `drafthorse` unterstützt kein UBL.
+beide annehmen. Eine Syntax für beide Wege hält den Code einfacher.
+
+Gelesen werden beide, weil die Wahl beim Lieferanten liegt: CII mit
+`drafthorse`, UBL direkt über lxml (`erfassung/ubl.py`). Angenommen werden die
+Dokumentenarten 380, 326, 386 und die Bau-Codes 875 bis 877. Setzt eine Rechnung
+Abschläge ab (BT-113), warnt die Maske: Der Nettobetrag (BT-109) enthält sie, und
+sind sie schon als eigene Eingangsrechnungen erfasst, stünden die Kosten doppelt
+am Projekt.
 
 **Profile:**
 
@@ -180,7 +185,7 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 | Versandmaske (Datei, Zustellweg, Herunterladen) | `faktura/templates/admin/faktura/versenden.html`, `faktura/admin/versand.py` |
 | Nachweis am Beleg (Prüfsummen, „E-Rechnung im PDF“) | `faktura/admin/dokumente.py` |
 | Schnittstelle: XML abrufen, Filter | `faktura/api/anbindung.py` |
-| E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` |
+| E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` (CII und gemeinsame Regeln), `erfassung/ubl.py` (UBL) |
 | Weg zum Steuerberater | `paper-werk/n8n/sub-duo-versand-paperwerk.json`, Kanal `duo_paperwerk` |
 | Beträge im XML | Rechenregister R-136, R-222 |
 

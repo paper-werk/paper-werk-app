@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Dieselbe Rechnung in der UBL-Syntax - muss abgewiesen werden.
+<!-- Dieselbe Rechnung wie isartal-4711-regelfall.xml in der UBL-Syntax.
 
-     XRechnung erlaubt zwei Syntaxen fuer denselben Inhalt: UBL 2.1 (diese
-     Datei) und UN/CEFACT CII (die anderen Beispiele). Gelesen wird hier
-     nur CII - dieselbe Syntax, die paper-werk auch schreibt und die in
-     jedem ZUGFeRD-PDF steckt.
+     XRechnung erlaubt zwei Syntaxen für denselben Inhalt: UBL 2.1 (diese
+     Datei) und UN/CEFACT CII (die anderen Beispiele). Welche ein Lieferant
+     verwendet, ist seine Wahl.
 
-     Erwartet: rote Meldung "Das ist eine E-Rechnung in der UBL-Syntax",
-     mit dem Hinweis, beim Lieferanten die CII-Fassung anzufordern. Nichts
-     wird angelegt.
-
-     Wenn diese Datei im Betrieb haeufiger auftaucht als gedacht, ist das
-     das Signal, den zweiten Lesezweig doch zu bauen. -->
+     Erwartet: zwei Positionen, 672,50 € netto, Rest null. -->
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
          xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
@@ -38,7 +32,7 @@
   <cac:AccountingCustomerParty>
     <cac:Party>
       <cac:PartyLegalEntity>
-        <cbc:RegistrationName>Ingenieurbuero Muster GmbH</cbc:RegistrationName>
+        <cbc:RegistrationName>Ingenieurbüro Muster GmbH</cbc:RegistrationName>
       </cac:PartyLegalEntity>
     </cac:Party>
   </cac:AccountingCustomerParty>
@@ -57,5 +51,12 @@
     <cbc:LineExtensionAmount currencyID="EUR">340.00</cbc:LineExtensionAmount>
     <cac:Item><cbc:Name>Paket B: Schwermetalle nach LAGA</cbc:Name></cac:Item>
     <cac:Price><cbc:PriceAmount currencyID="EUR">42.50</cbc:PriceAmount></cac:Price>
+  </cac:InvoiceLine>
+  <cac:InvoiceLine>
+    <cbc:ID>2</cbc:ID>
+    <cbc:InvoicedQuantity unitCode="HUR">3.5</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="EUR">332.50</cbc:LineExtensionAmount>
+    <cac:Item><cbc:Name>Probenahme vor Ort</cbc:Name></cac:Item>
+    <cac:Price><cbc:PriceAmount currencyID="EUR">95.00</cbc:PriceAmount></cac:Price>
   </cac:InvoiceLine>
 </Invoice>
