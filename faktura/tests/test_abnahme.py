@@ -395,6 +395,13 @@ class TestAbschlaegeAbsetzen:
             '15470.00')
         # Zahlbetrag wie im PDF.
         assert services.belegsummen(rechnung).brutto == Decimal('15470.00')
+        # BT-22: der Abschlag einzeln mit seiner Steuer, dann die Summe.
+        assert ('netto 5.000,00 EUR, 19 % USt. 950,00 EUR\nZusammen netto '
+                '5.000,00 EUR, USt. 950,00 EUR, brutto 5.950,00 EUR') in xml
+
+        storno, _ = services.rechnung_korrigieren(beleg_id=rechnung.pk)
+        assert ('Zusammen netto 5.000,00 EUR, USt. 950,00 EUR, brutto '
+                '5.950,00 EUR') in facturx.xml_erzeugen(storno).decode()
 
     def test_bt_115_ist_bt_112_minus_bt_113_auf_den_cent(
             self, projekt, auftrag):
