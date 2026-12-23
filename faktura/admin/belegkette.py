@@ -150,8 +150,8 @@ class BelegketteMixin:
     wiedereroeffnen_recht = 'faktura.beleg_wiedereroeffnen'
 
     def has_wiedereroeffnen_permission(self, request, object_id=None):
-        """Eigenes Recht ``wiedereroeffnen_recht``, nur an festgeschriebenem
-        Angebot oder Auftrag.
+        """Eigenes Recht ``wiedereroeffnen_recht``, nur an festgeschriebenen
+        Belegen aus ``BelegTyp.entsperrbar``.
 
         Eigenes Recht, damit nicht jeder, der Angebote schreibt, ein beim
         Kunden liegendes öffnen kann. ``faktura_rechte`` vergibt

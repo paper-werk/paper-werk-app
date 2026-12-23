@@ -66,7 +66,7 @@ class FakturaConfig(AppConfig):
         erweiterungen.positionsverweise(regieverweise)
 
         # Abschnitt Vorhaben in der Reihenfolge des Ablaufs: Projekt,
-        # Angebot, Auftrag, Lieferschein, Regiebericht.
+        # Angebot, Auftrag, Lieferschein.
         erweiterungen.menue(
             "Projekte",
             collapsible=True,
@@ -106,6 +106,17 @@ class FakturaConfig(AppConfig):
                         "faktura.view_lieferschein"
                     ),
                 },
+            ],
+        )
+
+        # Zwischen "Erfassung" (erfassung/apps.py, rang 10) und "Nicht
+        # abgerechnet" (auswertung/apps.py, rang 20). Hier mit Rang des
+        # Abschnitts, weil ``erfassung`` abschaltbar ist.
+        erweiterungen.menue(
+            "Leistung",
+            collapsible=True,
+            rang=30,
+            eintraege=[
                 {
                     "title": "Regieberichte",
                     "icon": "engineering",
@@ -115,6 +126,7 @@ class FakturaConfig(AppConfig):
                     ),
                     "badge": "faktura.zaehler.offene_regieberichte",
                     "badge_variant": "primary",
+                    "rang": 16,
                 },
             ],
         )

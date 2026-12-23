@@ -392,7 +392,8 @@ class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
 
     actions_detail = [
         'detail_versenden', 'detail_pdf', 'detail_abrechnung',
-        weitere('detail_erneut_versenden', 'detail_anschrift'),
+        weitere('detail_erneut_versenden', 'detail_wiedereroeffnen',
+                'detail_anschrift'),
     ]
 
     LEISTUNGSFELDER = {
