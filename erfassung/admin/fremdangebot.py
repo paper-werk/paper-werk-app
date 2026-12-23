@@ -1,6 +1,8 @@
 """Admin für Fremdangebote: Upload, Prüfung der gelesenen Werte, PDF
 (``docs/fremdangebote.md``)."""
 
+from decimal import Decimal, InvalidOperation
+
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -13,7 +15,11 @@ from unfold import admin as unfold_admin
 from unfold.contrib.filters.admin import AutocompleteSelectFilter, RelatedDropdownFilter
 from unfold.decorators import action as unfold_action
 from unfold.enums import ActionVariant
-from unfold.widgets import UnfoldAdminFileFieldWidget, UnfoldAdminSelectWidget
+from unfold.widgets import (
+    UnfoldAdminDecimalFieldWidget,
+    UnfoldAdminFileFieldWidget,
+    UnfoldAdminSelectWidget,
+)
 
 from core.adminhilfen import (
     AUSWAHL_KLASSEN,
@@ -79,6 +85,19 @@ class FremdangebotForm(forms.ModelForm):
         return daten
 
 
+class PreisWidget(UnfoldAdminDecimalFieldWidget):
+    """Preis mit zwei bis vier Nachkommastellen, ohne nachlaufende Nullen."""
+
+    def format_value(self, value):
+        try:
+            wert = Decimal(value)
+        except (InvalidOperation, TypeError):
+            return super().format_value(value)
+        gekuerzt = wert.normalize()
+        return format(gekuerzt if -gekuerzt.as_tuple().exponent > 2
+                      else wert.quantize(Decimal('0.01')), 'f')
+
+
 class FremdangebotspositionInline(MengeOhneNullen,
                                   unfold_admin.TabularInline):
     model = Fremdangebotsposition
@@ -89,6 +108,7 @@ class FremdangebotspositionInline(MengeOhneNullen,
     #: Rückgrat, Langtextzeile und Spaltenbreiten der Belegpositionen.
     positionszeile = True
     zweite_zeile_felder = ['langtext']
+    zweite_zeile_links = ['langtext']
 
     class Media:
         css = {'all': ['faktura/css/faktura_admin.css',
@@ -100,6 +120,8 @@ class FremdangebotspositionInline(MengeOhneNullen,
                 label='Einheit', initial=einheit_tabelle.VORGABE,
                 choices=self._einheiten(request),
                 widget=UnfoldAdminSelectWidget)
+        if db_field.name == 'einzelpreis':
+            kwargs['widget'] = PreisWidget()
         feld = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == 'langtext':
             feld.widget.attrs.update(rows=2, placeholder='Langtext')
@@ -152,8 +174,8 @@ class FremdangebotAdmin(Kopfleiste, VersionAdminMixin,
     autocomplete_fields = ['projekt', 'lieferant']
     fieldsets = [
         (None, {'fields': [
-            'projekt', 'lieferant', ('nummer', 'datum', 'gueltig_bis'),
-            'betrag_netto', 'geprueft']}),
+            'projekt', 'lieferant', ('nummer', 'betrag_netto'),
+            ('datum', 'gueltig_bis'), 'geprueft']}),
         ('Weiteres', {'fields': ['notiz', 'herkunft'],
                       'classes': ['collapse']}),
     ]
@@ -175,7 +197,8 @@ class FremdangebotAdmin(Kopfleiste, VersionAdminMixin,
         farbe = ('text-green-600 dark:text-green-500' if angebot.geprueft
                  else 'text-red-600 dark:text-red-500' if angebot.lesefehler
                  else 'text-orange-700 dark:text-orange-400')
-        return format_html('<span class="{}">{}</span>', farbe, angebot.stand)
+        return format_html('<span class="whitespace-nowrap {}">{}</span>',
+                           farbe, angebot.stand)
 
     @admin.display(description='Dokument')
     def dokument(self, angebot):

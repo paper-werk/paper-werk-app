@@ -225,6 +225,14 @@ class TestEinlesen:
         assert _einlesen(fremd, angebot).status_code == 403
 
 
+@pytest.mark.parametrize(('wert', 'text'), [
+    ('9.8500', '9.85'), ('0.6850', '0.685'), ('1850.0000', '1850.00'),
+    ('-661.6400', '-661.64'), ('0.0085', '0.0085')])
+def test_preis_im_eingabefeld(wert, text):
+    from erfassung.admin.fremdangebot import PreisWidget
+    assert PreisWidget().format_value(Decimal(wert)) == text
+
+
 class TestPaperless:
 
     def _post(self, dienst, **weitere):
