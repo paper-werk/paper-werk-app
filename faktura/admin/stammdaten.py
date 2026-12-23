@@ -227,13 +227,13 @@ class LieferantenrabattInline(unfold_admin.TabularInline):
     fields = ['rabattgruppe', 'rabatt']
     formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
     verbose_name_plural = 'Preisliste'
-    #: Ohne "Übrige Artikel" als eigene Zeile, das steht im leeren Feld.
+    #: Ohne ``__str__`` als eigene Zeile, das leere Feld erklärt sich selbst.
     show_title = False
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         feld = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == 'rabattgruppe':
-            feld.widget.attrs['placeholder'] = 'Übrige Artikel'
+            feld.widget.attrs['placeholder'] = 'leer = alle Gruppen'
         return feld
 
 

@@ -394,4 +394,4 @@ class Lieferantenrabatt(ErhoehtElternversion):
 
     def __str__(self) -> str:
         return (f'Rabattgruppe {self.rabattgruppe}' if self.rabattgruppe
-                else 'Übrige Artikel')
+                else 'Alle Gruppen')
