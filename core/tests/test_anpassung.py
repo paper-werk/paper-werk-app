@@ -33,7 +33,9 @@ def _datei(ordner, name, inhalt):
 
 
 def _befunde():
-    return [m for m in run_checks() if m.id == 'paperwerk.W003']
+    # Ohne Datenbanken, weil der Check eines GeneratedField
+    # (``Katalogposition.einzelpreis``) die PostgreSQL-Version abfragt.
+    return [m for m in run_checks(databases=[]) if m.id == 'paperwerk.W003']
 
 
 @pytest.mark.django_db
