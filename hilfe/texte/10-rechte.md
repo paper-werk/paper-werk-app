@@ -93,6 +93,7 @@ Rechte auswählbar.
 | Textvorlagen im Beleg verwenden | zusätzlich Textbaustein: ansehen |
 | Anschrift aus Kunde oder Projekt vorbelegen | zusätzlich Kontakt: ansehen, Projekt: ansehen |
 | Erbrachte Leistungen in einen Entwurf übernehmen | Rechnung: ändern (Entwurf mit Projekt) |
+| Rechnungen zusammenfügen | Rechnung: ändern, löschen |
 | Regieleistungen in einen Entwurf übernehmen | Rechnung: ändern; Regiebericht: ansehen |
 | Regiepositionen von der Berechnung ausnehmen | Regiebericht: ändern |
 | Aus der Erfassungsliste abrechnen | Erfassungszeile: ansehen; Beleg: anlegen |

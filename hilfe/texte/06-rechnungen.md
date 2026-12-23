@@ -109,6 +109,18 @@ wieder offen. Nach „Stornieren und neu schreiben“ gehört sie zur Neufassung
 Abschlags-, Teilschluss- und Schlussrechnung haben den Knopf nicht, weil sie den
 Auftrag abrechnen.
 
+### Rechnungen zusammenfügen {#rechnungen-zusammenfuegen}
+
+In der Liste der Rechnungen zwei Entwürfe anhaken und die Aktion **Rechnungen
+zusammenfügen** wählen. Auf der nächsten Seite wählen Sie, welche Rechnung
+erhalten bleibt. Ihre Kopfdaten und Texte bleiben, die Positionen der anderen
+kommen mit neuen Nummern dahinter, der Leistungszeitraum umfasst danach beide.
+Die andere wird gelöscht. Stunden, Fremdleistungen und Regie bleiben berechnet.
+
+Beide müssen Entwürfe gewöhnlicher Rechnungen an denselben Kunden sein und
+denselben Steuerfall haben. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
+gleich sein; er steht danach einmal in der Rechnung.
+
 ### E-Rechnung neu ausstellen
 
 Lehnt ein Rechnungsportal eine E-Rechnung ab, etwa wegen einer falschen
