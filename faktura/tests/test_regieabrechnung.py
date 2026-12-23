@@ -374,6 +374,16 @@ class TestMasken:
         # Nichts mehr offen, also kein Button.
         assert url not in buero.get(_url('change', entwurf)).content.decode()
 
+    def test_link_zum_bericht_im_entwurf(self, buero, projekt, entwurf):
+        bericht = _bericht(projekt, ('Balkenlage', '6.5', 'HUR', TAG),
+                           fest=False)
+        seite = _url('change', entwurf)
+        link = _url('change', bericht)
+        assert link in buero.get(seite).content.decode()
+
+        services.beleg_festschreiben(beleg_id=bericht.pk, belegdatum=SPAETER)
+        assert link not in buero.get(seite).content.decode()
+
     def test_veralteter_stand_uebernimmt_nichts(
             self, buero, projekt, bericht, entwurf, satz):
         daten = self._daten(projekt, satz)

@@ -54,6 +54,14 @@ def offene_regiepositionen(projekt=None) -> QuerySet[Belegposition]:
         regie_berechnet_in__isnull=True, nicht_berechnen=False)
 
 
+def regieberichte_im_entwurf(projekt) -> QuerySet[Beleg]:
+    """Entwürfe des Projekts; ihre Positionen lassen sich noch nicht
+    übernehmen."""
+    return Beleg.objects.filter(
+        projekt=projekt, typ=BelegTyp.REGIEBERICHT,
+        status=BelegStatus.ENTWURF).order_by('pk')
+
+
 #: Tage nach der Leistung, ab denen offene Regie auf der Startseite steht.
 #: § 15 Abs. 4 VOB/B verlangt Stundenlohnrechnungen längstens alle vier Wochen.
 REGIE_ABRECHNEN_NACH_TAGEN = 28

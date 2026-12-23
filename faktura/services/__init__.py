@@ -182,6 +182,7 @@ from .regie import (
     nimmt_regie_auf,
     offene_regiepositionen,
     regie_uebernehmen,
+    regieberichte_im_entwurf,
     regiepositionen,
     stundensaetze,
 )
@@ -310,7 +311,7 @@ __all__ = [
     'NichtZusammenfuegbar', 'Zusammenfuegung', 'rechnungen_zusammenfuegen',
     'zusammenfuegen_pruefen',
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
-    'regie_uebernehmen', 'regiepositionen', 'stundensaetze',
+    'regie_uebernehmen', 'regieberichte_im_entwurf', 'regiepositionen', 'stundensaetze',
     'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',
     'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',
     'kalkulationsabweichung', 'kalkulationsmenge',

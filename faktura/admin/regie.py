@@ -11,6 +11,7 @@ from django.contrib import admin, messages
 from django.db.models import Count, Q
 from django.shortcuts import render
 from django.utils.functional import cached_property
+from django.utils.html import format_html_join
 from unfold.decorators import action as unfold_action
 from unfold.enums import ActionVariant
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanWidget
@@ -152,6 +153,16 @@ class RegieInRechnungMixin:
         beleg = self._beleg_oder_none(object_id)
         return (beleg is not None and services.nimmt_regie_auf(beleg)
                 and services.offene_regiepositionen(beleg.projekt).exists())
+
+    def _regie_im_entwurf(self, request, beleg) -> str:
+        """Links zu den Regieberichten des Projekts im Entwurf, leer ohne
+        solche oder ohne Leserecht."""
+        if not (services.nimmt_regie_auf(beleg)
+                and request.user.has_perm('faktura.view_regiebericht')):
+            return ''
+        return format_html_join(', ', '<a class="underline" href="{}">{}</a>', (
+            (adresse_im_admin(b), f'Entwurf {b.pk}')
+            for b in services.regieberichte_im_entwurf(beleg.projekt)))
 
     def _regie_ohne_preis(self, beleg) -> str:
         """Regiepositionen des Entwurfs mit Preis 0 für die Meldung an der
