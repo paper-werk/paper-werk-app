@@ -59,6 +59,7 @@ from ..services import (
 )
 from .gemeinsam import (
     NEUE_ZIELE,
+    AuftragsbezugForm,
     AuftragspositionsAuswahl,
     AuftragspositionsWidget,
     FremdleistungsPositionsAuswahl,
@@ -81,6 +82,8 @@ class AuftragspositionFeld:
     schränkt im Browser auf das Projekt der Zeile ein (``data-projekt``),
     wie in der Erfassung. Die Regel selbst steht in ``Fremdleistung.clean()``.
     """
+
+    form = AuftragsbezugForm
 
     def _positionswidget(self, request):
         return AuftragspositionsWidget()
@@ -110,6 +113,7 @@ class AuftragspositionFeld:
                 .select_related('beleg__projekt')
                 .order_by('beleg__projekt__nummer', 'beleg__nummer',
                           'sortierung'))
+            kwargs['limit_choices_to'] = {}  # siehe AuftragsbezugForm
             kwargs['form_class'] = FremdleistungsPositionsAuswahl
             kwargs['widget'] = self._positionswidget(request)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
