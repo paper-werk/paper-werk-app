@@ -55,11 +55,14 @@ def offene_regiepositionen(projekt=None) -> QuerySet[Belegposition]:
 
 
 def regieberichte_im_entwurf(projekt) -> QuerySet[Beleg]:
-    """Entwürfe des Projekts; ihre Positionen lassen sich noch nicht
-    übernehmen."""
+    """Entwürfe des Projekts mit offenen Positionen, auch wieder geöffnete.
+    Übernehmen lassen sie sich erst nach dem Festschreiben."""
     return Beleg.objects.filter(
         projekt=projekt, typ=BelegTyp.REGIEBERICHT,
-        status=BelegStatus.ENTWURF).order_by('pk')
+        status=BelegStatus.ENTWURF,
+        pk__in=Belegposition.objects.filter(
+            zeilenart=Zeilenart.LEISTUNG, regie_berechnet_in__isnull=True,
+            nicht_berechnen=False).values('beleg')).order_by('pk')
 
 
 #: Tage nach der Leistung, ab denen offene Regie auf der Startseite steht.

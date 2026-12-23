@@ -384,6 +384,13 @@ class TestMasken:
         services.beleg_festschreiben(beleg_id=bericht.pk, belegdatum=SPAETER)
         assert link not in buero.get(seite).content.decode()
 
+    def test_kein_link_zum_geoeffneten_berechneten_bericht(
+            self, projekt, bericht, entwurf, satz):
+        _uebernehmen(entwurf, satz, projekt)
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+        # Der Bericht ist an den Positionen verlinkt, deshalb der Service.
+        assert not services.regieberichte_im_entwurf(projekt)
+
     def test_veralteter_stand_uebernimmt_nichts(
             self, buero, projekt, bericht, entwurf, satz):
         daten = self._daten(projekt, satz)
