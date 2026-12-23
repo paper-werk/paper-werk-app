@@ -151,12 +151,17 @@ tbody.form-group.pw-position + tbody.form-group.pw-position {
  * Die Grundregel steht in :where() mit Spezifität 0, damit jede Ausnahme
  * gilt. Unfolds Titelzeile (nur Hidden Inputs) bleibt ohne Höhe. */
 :root {
-    --pw-abstand: 0.75rem;
+    --pw-abstand: 0.25rem;
 }
 
 :where(tbody.form-group.pw-position > :is(tr.form-row, tr.form-row-zusatzzeile)) > td {
     padding-top: calc(var(--pw-abstand) / 2);
     padding-bottom: calc(var(--pw-abstand) / 2);
+}
+
+/* Readonly fehlt der Innenabstand der Felder, der Abstand ersetzt ihn. */
+tbody.form-group.pw-position:not(:has(input:not([type="hidden"]), select, textarea)) {
+    --pw-abstand: 0.625rem;
 }
 
 /* Erste sichtbare Zeile: die Suche einer neuen Position, ohne Suche
@@ -214,7 +219,7 @@ tr.form-row-zusatzzeile > td.pw-zusatzinhalt {
 .pw-zusatzfelder {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--pw-abstand) 0.75rem;
 }
 
 .pw-zusatzbeschriftung {
@@ -300,14 +305,10 @@ tr.form-row-zweite-zeile > td.pw-zusatzinhalt {
     display: none;
 }
 
-/* Eine Zeile hoch, wächst mit dem Text. Ohne Unfolds max-w-4xl, das in
- * der Tabelle das Feld vor dem Spaltenende beendete. */
+/* Ohne Unfolds max-w-4xl, das in der Tabelle das Feld vor dem Spaltenende
+ * beendete. */
 .form-row-zweite-zeile textarea {
-    width: 100%;
     max-width: none;
-    field-sizing: content;
-    min-height: 2.5rem;
-    resize: none;
 }
 
 /* Readonly: gedämpfter Text unter der Bezeichnung. */
@@ -342,35 +343,6 @@ tbody.form-group.original > tr.form-row-erste-zeile:not(:has(.errors)) {
  * rechts Platz für weitere Angaben bleibt. */
 .erste-zeile-feld {
     max-width: 42rem;
-}
-
-/* Breite der Zeile, weil Select2 sonst die Breite des Felds bei der
- * Initialisierung übernimmt. */
-.erste-zeile-feld .select2-container {
-    width: 100% !important;
-}
-
-/* ── Position mit Fokus ─────────────────────────────────────────────────
- *
- * Einzige Hervorhebung: helle Fläche und Balken links bei :focus-within,
- * damit erkennbar ist, zu welcher Position das Feld gehört.
- *
- * first-of-type, weil in der Positionszeile Hidden Inputs vor der ersten
- * Zelle stehen. */
-tbody.form-group.pw-position:focus-within > tr > td {
-    background: color-mix(in oklab, var(--color-primary-500) 5%, transparent);
-}
-
-tbody.form-group.pw-position:focus-within > tr > td:first-of-type {
-    box-shadow: inset 3px 0 0 var(--color-primary-600);
-}
-
-.dark tbody.form-group.pw-position:focus-within > tr > td {
-    background: color-mix(in oklab, var(--color-primary-400) 8%, transparent);
-}
-
-.dark tbody.form-group.pw-position:focus-within > tr > td:first-of-type {
-    box-shadow: inset 3px 0 0 var(--color-primary-400);
 }
 
 /* ── Spaltenköpfe ───────────────────────────────────────────────────────
@@ -492,7 +464,7 @@ tr.form-row.positionszeile > td:is(.field-menge, .field-einheit, .field-einzelpr
 }
 
 /* Im Select rechtsbündig vor Unfolds Pfeil. */
-tr.form-row.positionszeile > td.field-steuersatz select {
+tr.form-row.positionszeile > td:is(.field-einheit, .field-steuersatz) select {
     text-align: right;
     text-align-last: right;
 }
@@ -517,24 +489,12 @@ tr.form-row.positionszeile > td.field-zeilensumme {
     padding-left: 1rem;
 }
 
-/* Löschen-Icon gedämpft, rot bei :hover. */
-tr.form-row.positionszeile > td.delete .material-symbols-outlined {
-    color: var(--color-base-400);
-}
-
-tr.form-row.positionszeile > td.delete :hover > .material-symbols-outlined {
-    color: var(--color-red-600);
-}
-
-.dark tr.form-row.positionszeile > td.delete :hover > .material-symbols-outlined {
-    color: var(--color-red-500);
-}
-
 /* Checkbox "Optional" (Angebot und Auftrag) rechts in der Zusatzzeile,
  * Label links daneben wie bei den Datumsfeldern, damit die Zeile nicht
  * höher als ein Feld wird. */
 .form-row-zweite-zeile .field-optional {
     flex: none;
+    min-height: 2rem;
     flex-direction: row;
     align-items: center;
     gap: 0.5rem;

@@ -140,6 +140,14 @@ html.dark .pw-kennzahl-text.pw-rot {
     }
 }
 
+/* Flex-Kinder schrumpfen ohne min-width: 0 nicht unter ihren Inhalt. Ein
+ * langer Projektname in Select2 schob den Button daneben über das Label des
+ * nächsten Felds. */
+.field-row > .field-line > .grow,
+.related-widget-wrapper > .grow {
+    min-width: 0;
+}
+
 /* --- Schalter (UnfoldBooleanSwitchWidget) --- */
 
 /* Unfold färbt den eingeschalteten Schalter fest grün (checked:bg-green-500)
@@ -202,4 +210,193 @@ input[type="checkbox"].after\:bg-red-300::after {
 html.dark #changelist-actions select option {
     background-color: var(--color-base-900);
     color: var(--color-font-default-dark);
+}
+
+/* --- Tabellen mit Eingabefeldern (TabularInline) ---
+ *
+ * Eine gespeicherte Zeile liest sich wie eine Tabelle: Felder ohne Rahmen,
+ * Schatten und Hintergrund, der Rahmen erscheint bei :hover, beim
+ * Bearbeiten Unfolds Fokusring. Zeilen trennt die Linie der Tabelle. Neue
+ * Zeilen und Felder mit Validierungsfehler behalten den Rahmen. Begründung
+ * und verworfene Varianten in docs/belegansicht.md, Regeln für die
+ * Belegpositionen in faktura_admin.css.
+ *
+ * Unfolds Stile liegen in @layer, diese Regeln nicht; sie gelten daher ohne
+ * !important. Selektoren in :where() ohne Spezifität, damit Regeln für
+ * einzelne Spalten Vorrang haben. */
+:root {
+    --pw-feld-y: 0.3125rem;
+    --pw-feld-x: 0.25rem;
+}
+
+/* .form-row lässt Unfolds Titelzeile aus, die bei show_title=False nur
+ * Hidden Inputs enthält und keine Höhe haben darf. */
+:where(table.formset) tr:where(.form-row) > td {
+    min-height: 0;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+}
+
+/* Zeile ohne Eingabefelder: Der Innenabstand der Felder fehlt, die Zelle
+ * ersetzt ihn. */
+:where(table.formset) tr:where(.form-row:not(:has(input:not([type="hidden"]), select, textarea))) > td {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+/* Das Feld ragt links und rechts um seinen Innenabstand aus der Zelle.
+ * Text im Feld, Readonly-Wert und Spaltenkopf stehen dadurch auf einer
+ * Kante, zwischen den Rahmen zweier Felder bleiben 4 px. */
+:where(table.formset) :is(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], .select2-hidden-accessible)) {
+    width: calc(100% + 2 * var(--pw-feld-x));
+    height: auto;
+    margin-inline: calc(-1 * var(--pw-feld-x));
+    padding: var(--pw-feld-y) var(--pw-feld-x);
+}
+
+/* Platz für den Pfeil, den Unfold neben das Feld legt. */
+:where(table.formset) select:where(:not([multiple], .select2-hidden-accessible)) {
+    padding-right: 1.25rem !important;
+}
+
+:where(table.formset) select + .material-symbols-outlined {
+    margin-right: 0;
+}
+
+/* Datum mit Kalender-Button; Unfold setzt min-w-56 am Wrapper und min-w-52
+ * am Feld. */
+:where(table.formset) div:has(> .vDateField),
+:where(table.formset) .vDateField {
+    min-width: 0;
+}
+
+:where(table.formset td) div:has(> .vDateField) {
+    width: 8.5rem;
+}
+
+:where(table.formset) .datetimeshortcuts :is(a, button) {
+    height: 1.875rem;
+}
+
+/* Button "⋮" neben einer Auswahl, so hoch wie das Feld. */
+table.formset .related-widget-wrapper > div > div {
+    width: 1.75rem;
+    height: 2rem;
+}
+
+table.formset tbody.original .related-widget-wrapper > div > div:not(:hover) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+/* Höhe nach Inhalt, eine Zeile als Minimum. */
+:where(table.formset) textarea {
+    field-sizing: content;
+    min-height: 2rem;
+    resize: none;
+}
+
+/* Unfolds Pfeil liegt sonst neben dem von Select2. */
+:where(table.formset) .select2-hidden-accessible ~ .material-symbols-outlined {
+    display: none;
+}
+
+/* Bei Select2 ragt der Wrapper aus der Zelle, weil Unfold die Breite des
+ * Containers mit !important setzt. */
+:where(table.formset) div:has(> .select2-hidden-accessible) {
+    margin-inline: calc(-1 * var(--pw-feld-x));
+}
+
+/* Unfold setzt min-height: 38px !important in @layer utilities. Bei
+ * !important hat der zuerst deklarierte Layer Vorrang, daher components. */
+@layer components {
+    table.formset .select2.select2-container {
+        min-height: 2rem !important;
+    }
+}
+
+table.formset .select2-container.select2-container--admin-autocomplete .select2-selection--single .select2-selection__rendered {
+    height: auto;
+    padding: var(--pw-feld-y) 1.25rem var(--pw-feld-y) var(--pw-feld-x);
+}
+
+table.formset .select2-container.select2-container--admin-autocomplete .select2-selection--single .select2-selection__clear {
+    height: 1.25rem;
+    margin-top: 0;
+}
+
+table.formset .select2-container.select2-container--admin-autocomplete .select2-selection--single .select2-selection__arrow {
+    height: 1.875rem;
+    margin-right: 0;
+}
+
+/* Felder gespeicherter Zeilen. .errors setzt Unfold an der Zelle, die
+ * Zusatzzeilen der Belegpositionen am Feld. */
+table.formset tbody.original :is(input:not([type="checkbox"], [type="radio"]), select, textarea, .select2.select2-container):not(:focus, .errors *) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+table.formset tbody.original :is(input:not([type="checkbox"], [type="radio"]), select, textarea, .select2.select2-container):not(:focus, :disabled, .errors *):hover {
+    border-color: var(--color-base-300);
+}
+
+html.dark table.formset tbody.original :is(input:not([type="checkbox"], [type="radio"]), select, textarea, .select2.select2-container):not(:focus, :disabled, .errors *):hover {
+    border-color: var(--color-base-700);
+}
+
+/* Ohne Rahmen wirkt ein Platzhalter wie ein Wert, daher gedämpft, solange
+ * die Zeile weder :hover noch Fokus hat. */
+table.formset tbody.original:not(:hover, :focus-within) ::placeholder {
+    opacity: 0.45;
+}
+
+/* Zeile mit Fokus: helle Fläche und Balken links, damit erkennbar ist, wozu
+ * das Feld gehört. first-of-type, weil Hidden Inputs vor der ersten Zelle
+ * stehen. */
+table.formset > tbody.form-group:focus-within > tr > td {
+    background: color-mix(in oklab, var(--color-primary-500) 5%, transparent);
+}
+
+table.formset > tbody.form-group:focus-within > tr > td:first-of-type {
+    box-shadow: inset 3px 0 0 var(--color-primary-600);
+}
+
+html.dark table.formset > tbody.form-group:focus-within > tr > td {
+    background: color-mix(in oklab, var(--color-primary-400) 8%, transparent);
+}
+
+html.dark table.formset > tbody.form-group:focus-within > tr > td:first-of-type {
+    box-shadow: inset 3px 0 0 var(--color-primary-400);
+}
+
+/* Löschen-Button so hoch wie die Felder; Unfolds 38 px strecken die Zeile.
+ * label an gespeicherten, div an neuen Zeilen. */
+table.formset td.delete > :is(label, div) {
+    height: 2rem;
+}
+
+/* Löschen-Icon gedämpft, rot bei :hover. */
+table.formset td.delete .material-symbols-outlined {
+    color: var(--color-base-400);
+}
+
+table.formset td.delete :hover > .material-symbols-outlined {
+    color: var(--color-red-600);
+}
+
+html.dark table.formset td.delete :hover > .material-symbols-outlined {
+    color: var(--color-red-500);
+}
+
+/* --- Aufklappmenü der Aktionen ("Weitere …") ---
+ *
+ * Unfold setzt w-52 und schneidet lange Einträge ab ("Erbrachte Leistungen
+ * hinzufügen"). Breite nach Inhalt, mindestens Unfolds Breite. */
+nav.w-52:has(> a > .truncate) {
+    width: max-content;
+    min-width: 13rem;
+    max-width: min(24rem, 90vw);
 }
