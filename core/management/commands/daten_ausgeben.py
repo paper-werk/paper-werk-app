@@ -1,7 +1,6 @@
 """Schreibt die Datenausgabe (``core.datenausgabe``) in eine Datei.
 
-Für Bestände, die für die Seite „Datenausgabe“ zu groß sind, und für den
-unbeaufsichtigten Lauf::
+Etwa für eine Betriebsprüfung oder einen Systemwechsel::
 
     manage.py daten_ausgeben daten.zip
     manage.py daten_ausgeben daten.zip --von 2026-01-01 --bis 2026-12-31

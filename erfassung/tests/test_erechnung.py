@@ -297,7 +297,7 @@ class TestLesen:
         assert sonstiges['USt-IdNr.'] == 'DE812345678'
         assert sonstiges['Bestellnummer'] == 'BST-2026-0099'
         assert sonstiges['Leitweg-ID'] == '04011000-12345-67'
-        assert sonstiges['Steuersaetze'] == '19,00 %'
+        assert sonstiges['Steuersätze'] == '19,00 %'
         assert 'Bodenproben' in sonstiges['Anmerkungen']
 
     def test_leere_angaben_stehen_nicht_in_sonstiges(self):
@@ -474,6 +474,32 @@ class TestDrafthorseFalle:
         assert erechnung.lesen(cii()).sonstiges['Umsatzsteuer'] == '127.78'
 
 
+class TestDokumentenart:
+    """BT-3 und BT-113, in beiden Syntaxen nach denselben Regeln."""
+
+    @pytest.mark.parametrize('typ', ['326', '386', '875', '876', '877'])
+    def test_weitere_rechnungen_werden_gelesen(self, typ):
+        gelesen = erechnung.lesen(cii(typ=typ))
+
+        assert gelesen.sonstiges['Dokumentenart'] == (
+            erechnung.RECHNUNGSARTEN[typ])
+
+    def test_der_regelfall_nennt_keine_dokumentenart(self):
+        assert 'Dokumentenart' not in erechnung.lesen(cii()).sonstiges
+
+    def test_abgesetzte_abschlaege(self):
+        """BT-109 bleibt die volle Leistung."""
+        xml = cii(typ='877').replace(
+            b'<ram:DuePayableAmount>800.28',
+            b'<ram:TotalPrepaidAmount>500.00</ram:TotalPrepaidAmount>'
+            b'<ram:DuePayableAmount>300.28')
+        gelesen = erechnung.lesen(xml)
+
+        assert gelesen.abgesetzt == Decimal('500.00')
+        assert gelesen.betrag_netto == Decimal('672.50')
+        assert erechnung.lesen(cii()).abgesetzt == Decimal('0.00')
+
+
 class TestAbgewiesen:
     """Ablehnung von Dateien, die keine CII-Rechnung sind.
 
@@ -498,17 +524,6 @@ class TestAbgewiesen:
             erechnung.lesen(b'%PDF-1.7\nab hier nur Unsinn')
 
         assert 'PDF' in str(fehler.value)
-
-    def test_eine_ubl_rechnung(self):
-        ubl = (b'<?xml version="1.0"?>'
-               b'<Invoice xmlns="urn:oasis:names:specification:ubl:schema:'
-               b'xsd:Invoice-2"><ID>R-1</ID></Invoice>')
-
-        with pytest.raises(erechnung.ERechnungFehler) as fehler:
-            erechnung.lesen(ubl)
-
-        assert 'UBL' in str(fehler.value)
-        assert 'CII' in str(fehler.value)
 
     def test_eine_gutschrift(self):
         with pytest.raises(erechnung.ERechnungFehler) as fehler:
@@ -601,17 +616,13 @@ class TestAusPdf:
 
         assert erechnung.lesen(strom.getvalue()).nummer == 'RICHTIG-1'
 
-    def test_ein_pdf_mit_ubl_darin_bekommt_die_ubl_meldung(self):
-        """Ein PDF mit UBL erhält die Meldung zu UBL, weil der Anhang wie
-        eine Datei geprüft wird."""
-        ubl = (b'<?xml version="1.0"?>'
-               b'<Invoice xmlns="urn:oasis:names:specification:ubl:schema:'
-               b'xsd:Invoice-2"><ID>R-1</ID></Invoice>')
+    def test_ein_pdf_mit_ubl_darin(self):
+        gelesen = erechnung.lesen(pdf_mit_anhang(
+            (BEISPIELE / 'isartal-4714-ubl.xml').read_bytes(),
+            'xrechnung.xml'))
 
-        with pytest.raises(erechnung.ERechnungFehler) as fehler:
-            erechnung.lesen(pdf_mit_anhang(ubl, 'xrechnung.xml'))
-
-        assert 'UBL' in str(fehler.value)
+        assert gelesen.nummer == 'BLI-2026-4714'
+        assert gelesen.aus_pdf is True
 
     def test_ein_pdf_mit_gutschrift_darin(self):
         with pytest.raises(erechnung.ERechnungFehler) as fehler:
@@ -645,11 +656,12 @@ class TestBeispieldateien:
         assert vorhanden == [
             'abgewiesen-fremdwaehrung.xml',
             'abgewiesen-gutschrift.xml',
-            'abgewiesen-ubl-syntax.xml',
+            'geruestbau-118-schlussrechnung.xml',
             'ingsoft-4801-ohne-positionen.xml',
             'isartal-4711-regelfall.xml',
             'isartal-4712-mit-abschlag.xml',
             'isartal-4713-als-pdf.pdf',
+            'isartal-4714-ubl.xml',
             'ladetechnik-3402-wallbox.xml',
             'wittmann-880366-material.xml',
         ]
@@ -791,7 +803,6 @@ class TestBeispieldateien:
 
     @pytest.mark.parametrize('datei, erwartet', [
         ('abgewiesen-gutschrift.xml', 'Gutschrift'),
-        ('abgewiesen-ubl-syntax.xml', 'UBL'),
         ('abgewiesen-fremdwaehrung.xml', 'CHF'),
     ])
     def test_was_abgewiesen_wird(self, datei, erwartet):

@@ -41,7 +41,8 @@ from ..models import (
 )
 from ..models.katalog import RECHT_EINKAUFSPREISE
 
-DESCRIPTION_TEXT = 'Verknüpfung zu Projekt oder Kunde. Übernimmt hinterlegte Daten.'
+DESCRIPTION_TEXT = ('Projekt oder Kunde wählen, übernimmt die hinterlegten Daten. '
+                    'Zum Wechseln erst das gewählte Feld leeren.')
 
 
 logger = logging.getLogger(__name__)

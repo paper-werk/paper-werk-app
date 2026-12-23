@@ -1,5 +1,6 @@
 """Ausgabe aller Daten einer Installation als ZIP: Tabellen (CSV), Dokumente,
-Beschreibung der Spalten und Prüfsummen.
+Beschreibung der Spalten und Prüfsummen. Aufgerufen nur über ``manage.py
+daten_ausgeben``.
 
 Ausgegeben werden alle Modelle der fachlichen Apps
 (``erweiterungen.fachliche_app``) und der Zusätze mit allen Spalten. Ein neues
@@ -10,8 +11,7 @@ Zugangsdaten erkennt ``tabellen.GEHEIM`` am Namen und lässt sie weg. Von
 API-Schlüssel.
 """
 
-from .ausgabe import Auswahl, Bericht, Umfang, ausgeben, dateiname, umfang
+from .ausgabe import Auswahl, Bericht, ausgeben
 from .tabellen import Bereich, Tabelle, bereiche
 
-__all__ = ['Auswahl', 'Bereich', 'Bericht', 'Tabelle', 'Umfang', 'ausgeben',
-           'bereiche', 'dateiname', 'umfang']
+__all__ = ['Auswahl', 'Bereich', 'Bericht', 'Tabelle', 'ausgeben', 'bereiche']

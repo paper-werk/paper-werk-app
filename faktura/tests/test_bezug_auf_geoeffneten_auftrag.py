@@ -91,9 +91,10 @@ class _Formular(HTMLParser):
         name = a.get('name')
         if tag == 'input' and name and a.get('type') not in (
                 'submit', 'button', 'file'):
-            if a.get('type') in ('checkbox', 'radio') and 'checked' not in a:
+            ankreuzbar = a.get('type') in ('checkbox', 'radio')
+            if ankreuzbar and 'checked' not in a:
                 return
-            self.daten[name] = a.get('value', '')
+            self.daten[name] = a.get('value', 'on' if ankreuzbar else '')
         elif tag == 'select' and name:
             self._select = name
             self.daten.setdefault(name, '')
