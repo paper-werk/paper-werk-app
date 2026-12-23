@@ -39,6 +39,8 @@ VORLAGEN = [
     'auswertung/templates/admin/faktura/rechnungsakte.html',
     'hilfe/templates/hilfe/seite.html',
     'hilfe/templates/hilfe/_verweis.html',
+    'templates/unfold/helpers/messages.html',
+    'templates/unfold/helpers/messages/_ausblenden.html',
     'templates/unfold/helpers/userlinks.html',
     # Ohne die Templates der Belegpositionen (templates/unfold/helpers/
     # edit_inline/), weil ihre übrigen Klassen von Unfold stammen oder
@@ -105,7 +107,9 @@ def _ist_definiert(klasse: str, stil: str) -> bool:
                 .replace('/', r'\/')
                 .replace('[', r'\[')
                 .replace(']', r'\]')
-                .replace('&', r'\&'))
+                .replace('&', r'\&')
+                .replace('*', r'\*')
+                .replace('!', r'\!'))
     return bool(re.search(
         r'(?<![\w\\-])\.' + re.escape(maskiert) + r'(?![\w-])', stil))
 
