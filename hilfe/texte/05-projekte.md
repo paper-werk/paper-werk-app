@@ -377,9 +377,15 @@ Regiebericht.
 
 ### Abrechnung der Regieberichte
 
-Berechnet werden Regieleistungen am Rechnungsentwurf des Projekts, siehe
-[Regieleistungen hinzufügen](#regie-berechnen). Die Spalte **Abrechnung** der
-Liste zeigt den Stand:
+**In Rechnung übernehmen** steht am versendeten Regiebericht mit offenen
+Positionen unter „Weitere …“ und in der Liste unter den Aktionen, dort für mehrere Berichte eines
+Projekts. Unter **Rechnung** wählen Sie einen neuen Entwurf oder einen
+vorhandenen des Projekts. Nach dem Übernehmen öffnet sich der Entwurf.
+Stundensatz und Preise sind unter
+[Regieleistungen hinzufügen](#regie-berechnen) beschrieben; dieser Knopf am
+Rechnungsentwurf übernimmt aus allen Regieberichten des Projekts.
+
+Die Spalte **Abrechnung** der Liste zeigt den Stand:
 
 | Stand | Bedeutung |
 |---|---|
@@ -389,6 +395,6 @@ Liste zeigt den Stand:
 | wird nicht berechnet | alle Positionen sind von der Berechnung ausgenommen |
 
 Die Zahl neben „Regieberichte“ in der Seitenleiste zählt Berichte mit offenen
-Positionen. **Abrechnung** am versendeten Bericht zeigt den Stand je Position.
+Positionen. „Weitere …“, **Abrechnung** am versendeten Bericht zeigt den Stand je Position.
 Mit **Nicht berechnen** nehmen Sie eine Position aus der Auswahl, etwa
 Kleinmaterial; im Bericht und im PDF bleibt sie stehen.

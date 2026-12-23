@@ -221,6 +221,26 @@ class FremdleistungsPositionsAuswahl(AuftragspositionsAuswahl):
         return f"{position.beleg.nummer or 'Entwurf'} · {position}"
 
 
+class AuftragsbezugForm(forms.ModelForm):
+    """Formular mit Auftragsposition. Eine gespeicherte Position bleibt
+    gültig, wenn ihr Auftrag wieder geöffnet wird.
+
+    ``limit_choices_to`` des Modells verlangt einen festgeschriebenen Auftrag
+    und wird doppelt angewendet: auf die Auswahl des Formularfelds und in
+    ``ForeignKey.validate``. Die Auswahl setzt das Admin deshalb mit
+    ``limit_choices_to={}`` selbst, die Prüfung entfällt hier bei
+    unverändertem Wert. Regression: Die Auswahl war leer, Sichern löschte die
+    Zuordnung.
+    """
+
+    def _get_validation_exclusions(self):
+        ausgenommen = super()._get_validation_exclusions()
+        if ('auftragsposition' in self.fields
+                and 'auftragsposition' not in self.changed_data):
+            ausgenommen.add('auftragsposition')
+        return ausgenommen
+
+
 class LeistungsAuswahl(UnfoldAdminSelectWidget):
     """Setzt die Erfassungsart der Einheit als ``data-art`` an jede Option,
     für Katalog- und Auftragspositionen; ``erfassungsart()`` blendet danach

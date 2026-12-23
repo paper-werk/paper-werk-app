@@ -64,6 +64,9 @@ Oben in der Maske stehen die Angaben zum ganzen Beleg.
 - **Projekt** und **Kunde**: Ein Beleg hängt an einem Projekt oder direkt
   an einem Kunden. Mit Projekt genügt das Projekt; die Anschrift kommt vom
   Kunden des Projekts. Abgeschlossene Projekte stehen nicht zur Wahl.
+  Ist eins gewählt, ist das andere gesperrt. Zum Wechseln leeren Sie das
+  gewählte Feld mit dem Kreuz; übernommene Angaben werden dabei
+  zurückgesetzt, von Hand geänderte bleiben.
 - **Betreff**: erscheint auf dem Beleg und in der E-Mail.
 - **Bestellnr. des Kunden**: die Bestellnummer, auf die der Kunde sich
   bezieht; sie steht auf dem Beleg und in der E-Rechnung.

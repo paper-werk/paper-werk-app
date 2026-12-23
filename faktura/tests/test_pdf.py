@@ -864,7 +864,8 @@ class TestSteuerfaelle:
     Regression: Jeder 0-%-Fall erschien im XML als "steuerfrei" (E), und
     "§ 13b" am Kunden blieb ohne Wirkung. Geprüft wird, dass Kategorie,
     Befreiungsgrund, Vermerk und Beträge zusammenpassen; weil der
-    KoSIT-Validator nicht läuft, ist jede Regel einzeln geprüft.
+    KoSIT-Validator nicht Teil des Testlaufs ist, ist jede Regel einzeln
+    geprüft.
     """
 
     def test_der_steuerfall_kommt_vom_kunden(self, bauunternehmen):
@@ -917,6 +918,12 @@ class TestSteuerfaelle:
         assert f'<ram:ID schemeID="FC">{firma.steuernummer}</ram:ID>' in xml
         assert f'<ram:ID>{firma.handelsregister}</ram:ID>' in xml
         assert Decimal(alle(xml, 'GrandTotalAmount')[0]) == Decimal('1635.00')
+        # BR-O-05: kein Steuersatz an der Position.
+        for zeile in re.findall(
+                r'<ram:IncludedSupplyChainTradeLineItem>.*?'
+                r'</ram:IncludedSupplyChainTradeLineItem>', xml, re.S):
+            assert alle(zeile, 'CategoryCode') == ['O']
+            assert 'RateApplicablePercent' not in zeile
 
     def test_innergemeinschaftliche_lieferung_nennt_das_lieferland(
             self, kunde_eu):
@@ -934,6 +941,24 @@ class TestSteuerfaelle:
             r'<ram:ShipToTradeParty>.*?</ram:ShipToTradeParty>', xml, re.S)
         assert lieferung and '<ram:CountryID>AT</ram:CountryID>' in (
             lieferung.group(0))
+
+    def test_xrechnung_nennt_ort_und_plz_der_lieferung(self, kunde_eu):
+        """BR-DE-10, BR-DE-11: Ort und PLZ zum Zielland, nur in der
+        XRechnung Pflicht."""
+        from faktura.models import Steuerfall, Zustellweg
+
+        kunde_eu.zustellweg = Zustellweg.XRECHNUNG
+        kunde_eu.kaeuferreferenz = LEITWEG_ID
+        kunde_eu.save()
+        beleg = services.beleg_festschreiben(beleg_id=steuerfall_beleg(
+            kunde_eu, steuerfall=Steuerfall.EU_LIEFERUNG).pk)
+
+        xml = facturx.xml_erzeugen(beleg).decode()
+
+        lieferung = re.search(
+            r'<ram:ShipToTradeParty>.*?</ram:ShipToTradeParty>', xml, re.S)
+        assert alle(lieferung.group(0), 'PostcodeCode') == ['1010']
+        assert alle(lieferung.group(0), 'CityName') == ['Wien']
 
     def test_ausfuhr_ist_g(self, kunde_schweiz):
         from faktura.models import Steuerfall
@@ -983,6 +1008,8 @@ class TestSteuerfaelle:
         xml = facturx.xml_erzeugen(storno).decode()
         assert set(alle(xml, 'CategoryCode')) == {'AE'}
         assert Decimal(alle(xml, 'GrandTotalAmount')[0]) == Decimal('1635.00')
+        # BR-CO-14: Als Text, weil Decimal('-0.00') == Decimal('0.00').
+        assert alle(xml, 'TaxTotalAmount') == ['0.00']
 
     def test_regelfall_bleibt_wie_er_war(self, rechnung):
         """Gegenprobe: Ohne Steuerfall S und E, kein Befreiungscode."""
