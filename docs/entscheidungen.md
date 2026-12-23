@@ -317,6 +317,36 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   Anzeigen über Lieferant und Artikelnummer gesucht; fehlt der Artikel, bleibt
   der Beleg unverändert.
 
+## Kalkulation
+
+- Eine Kalkulation gehört zu genau einer Leistungsposition in Angebot oder
+  Auftrag (`Positionskalkulation`) und liefert deren Einheitspreis. Verworfen:
+  Kalkulationszeilen als Belegpositionen eigener Zeilenart, weil jede Summe
+  über Positionen sie ausnehmen müsste.
+- Der Bezug „je Einheit“ oder „gesamt“ steht an der Zeile, weil Material je
+  Stück und Arbeitszeit für alle Stücke in derselben Kalkulation vorkommen.
+- Vorlagen und Katalogwerte werden kopiert. Eine spätere Änderung an Vorlage,
+  Katalog oder Preisliste ändert keine Kalkulation, damit ein versendetes
+  Angebot zu seiner Kalkulation passt.
+- Ändert sich die Menge der Position, bleibt der kalkulierte Preis. Stunden,
+  die für 20 Stück geschätzt sind, gelten nicht für 60.
+- Der Preis der Position bleibt von Hand änderbar, etwa für einen glatten
+  Angebotspreis. Die Abweichung wird angezeigt; das nächste Sichern der
+  Kalkulation überschreibt ihn.
+- Angebot zu Auftrag und Duplizieren kopieren die Kalkulation, der Nachtrag
+  beginnt leer. Rechnung, Lieferschein und Storno haben keine.
+- Mengen und Preise nehmen einen Rechenansatz an (`core/rechenansatz.py`).
+  Bezüge auf andere Zeilen sind nicht möglich. Verworfen: ein freies
+  Tabellenblatt, weil Zuschläge und Stunden darin nicht auswertbar wären.
+- Beträge während der Eingabe rechnet ein Endpunkt mit den Formularen der Maske
+  (`KalkulationAdminBasis.ansicht_rechnen`). Eine Kalkulation entsteht erst beim
+  ersten Sichern, damit ein Aufruf keine leeren Datensätze hinterlässt.
+- Eine Vorlage hat keine kalkulierte Menge. Ihre Zeilen mit Bezug „gesamt“ sind
+  Ansätze, die beim Übernehmen unverändert bleiben.
+- Kalkulationen enthalten Einkaufspreise und Zuschläge. Die Rechte daran hat
+  nur die Projektleitung (`faktura_rechte.MODELLE_NUR_LEITUNG`). Sie stehen
+  weder im PDF noch in E-Rechnung oder Schnittstelle.
+
 ## Erfassung
 
 - Eine Fremdleistung ist ein Einkauf: centgenauer Zeilenbetrag

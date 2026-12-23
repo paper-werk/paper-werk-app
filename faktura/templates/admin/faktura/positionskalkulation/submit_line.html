@@ -1,0 +1,14 @@
+{% extends "admin/submit_line.html" %}
+{% comment %} Leiste zum Sichern mit dem Ergebnis der Kalkulation, damit der
+   Einheitspreis beim Bearbeiten jeder Tabelle sichtbar bleibt. "Schließen"
+   entfällt, es führte in die Liste; zurück geht es über den Beleg im Kopf.
+   Werte laufend aus kalkulation.js. {% endcomment %}
+{% block submit-row %}
+  {% with show_close=False %}{{ block.super }}{% endwith %}
+  <div class="pw-ergebnis" style="font-variant-numeric: tabular-nums">
+    <span>Einheitspreis <strong class="font-semibold text-base text-font-important-light dark:text-font-important-dark" data-wert="einheitspreis">{{ werte.einheitspreis }}</strong></span>
+    <span>Gesamt <strong class="font-semibold text-font-important-light dark:text-font-important-dark" data-wert="gesamt">{{ werte.gesamt }}</strong></span>
+    <span data-abweichung {% if not werte.abweichung %}hidden{% endif %}>Preis der Position {{ werte.positionspreis }}, Abweichung <span data-wert="abweichung">{{ werte.abweichung }}</span></span>
+    <span class="text-red-600 dark:text-red-500" data-rechenhinweis hidden></span>
+  </div>
+{% endblock %}

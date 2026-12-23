@@ -174,6 +174,52 @@ oder Auftrag der Fremdschlüssel geleert, entfällt auch der Lieferant.
 Eine gespeicherte Position hat keine Katalogsuche mehr. Soll eine andere
 Katalogposition an ihre Stelle, löschen Sie die Zeile und wählen neu.
 
+### Einheitspreis kalkulieren {#positionskalkulation}
+
+An Angebot und Auftrag steht unter jeder Leistung **Kalkulation**. Der Link
+sichert den Beleg und öffnet die Kalkulation dieser Position. Sie sieht nur,
+wer das Recht dafür hat, ab Werk die Projektleitung. Im PDF und in der
+E-Rechnung erscheint sie nicht.
+
+Die Kalkulation hat drei Abschnitte: **Material**, **Löhne** und
+**Fremdleistung**. Eine Zeile besteht aus:
+
+- **Bezeichnung**, darüber die Katalogsuche. Die Auswahl füllt Bezeichnung,
+  Einheit und Preis. Bei Artikeln mit Einkaufspreis ist das der
+  Einkaufspreis, bei Artikeln mit manuellem Verkaufspreis dieser, mit
+  Zuschlag 0.
+- **Menge** und **Einheit** des Materials oder der Arbeitszeit.
+- **Bezug**: „je Stk“ (die Einheit der Position) gilt für ein Stück, „gesamt“
+  für die ganze Position. Arbeitszeit für alle 20 Kästen zusammen steht auf
+  „gesamt“ und wird durch die kalkulierte Menge geteilt.
+- **Verschnitt** in Prozent, erhöht die Menge.
+- **Preis** netto je Einheit und **Zuschlag** in Prozent. Ein leerer Zuschlag
+  übernimmt den Zuschlag des Abschnitts aus dem Kopf.
+- **Betrag** je Einheit der Position.
+
+In Menge und Preis lässt sich rechnen, etwa `0,15*0,15*5` oder
+`6+2+3+1`. Erlaubt sind + - * / und Klammern. Das Feld zeigt das Ergebnis,
+beim Hineinklicken wieder die Rechnung. Ergebnisse einer Rechnung sind
+gepunktet unterstrichen.
+
+Beträge, Summen und Einheitspreis rechnen während der Eingabe mit.
+**Sichern** schreibt den Einheitspreis in die Position und führt zum Beleg
+zurück. Der Preis der Position ist dort weiter änderbar. Weicht er von der
+Kalkulation ab, steht die Differenz neben dem Link. Das nächste Sichern der
+Kalkulation überschreibt ihn.
+
+Ändert sich danach die Menge der Position, bleibt der Preis. Neben dem Link
+steht dann, für welche Menge kalkuliert ist, etwa „kalkuliert für 20 Stk“.
+**Menge übernehmen** in der Kalkulation rechnet mit der neuen Menge. Zeilen
+mit Bezug „gesamt“ sind vorher zu prüfen, etwa die Stunden.
+
+In einer leeren Kalkulation steht oben die Auswahl **Vorlage**. Sie übernimmt
+Zeilen und Zuschläge einer
+[Kalkulationsvorlage](#kalkulationsvorlage).
+
+Aus dem Angebot geht die Kalkulation in den Auftrag mit, beim Duplizieren in
+die Kopie. An festgeschriebenen Belegen ist sie nur zu lesen.
+
 ### Nummern der Positionen
 
 Neue Zeilen bekommen ihre Nummer vorgeschlagen: hinter 10, 20, 30 folgt 40;

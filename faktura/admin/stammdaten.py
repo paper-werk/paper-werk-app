@@ -1348,7 +1348,8 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         Beleg voraus, den es nicht gibt, weil Katalogwerte kopiert werden.
 
         Eigene Leistungen stehen vor den Artikeln der Lieferanten. Den Preis
-        blendet katalog_suche.js am Lieferschein aus.
+        blendet katalog_suche.js am Lieferschein aus. Mit ``einkauf`` (in der
+        Kalkulation) steht dort der Einkaufspreis, soweit vorhanden.
         """
         if not self.has_view_permission(request):
             raise PermissionDenied
@@ -1361,6 +1362,8 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
         except ValueError:
             seite = 1
         je_seite = self.SUCHTREFFER_JE_SEITE
+        mit_einkauf = (request.GET.get('einkauf') == '1'
+                       and self.darf_einkaufspreise(request))
         # Ein Treffer mehr als angezeigt, damit ohne COUNT feststeht, ob es
         # weitere gibt.
         ausschnitt = list(treffer.order_by(
@@ -1371,11 +1374,16 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
             'results': [{
                 'id': p.pk, 'text': p.auswahltext, 'titel': str(p),
                 'artikel': p.artikel, 'einheit': p.einheit_anzeige,
-                'preis': formate.geld_mit_waehrung(p.einzelpreis)
-                         or 'ohne Preis',
+                'preis': self._trefferpreis(p, mit_einkauf),
             } for p in ausschnitt[:je_seite]],
             'pagination': {'more': len(ausschnitt) > je_seite},
         })
+
+    @staticmethod
+    def _trefferpreis(position, mit_einkauf: bool) -> str:
+        if mit_einkauf and position.einkaufspreis is not None:
+            return f'EK {formate.einkaufspreis(position.einkaufspreis)}'
+        return formate.geld_mit_waehrung(position.einzelpreis) or 'ohne Preis'
 
     def daten(self, request):
         """Werte einer Katalogposition als JSON zum Vorbefüllen einer

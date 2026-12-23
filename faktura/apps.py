@@ -223,7 +223,7 @@ class FakturaConfig(AppConfig):
 
         erweiterungen.suche(suche.treffer)
 
-        # Stammdaten mit Lücke im ``rang`` (10/20/30/45/50) für die
+        # Stammdaten mit Lücke im ``rang`` (10/20/25/30/44/45/50) für die
         # Kostensätze aus ``erfassung`` (40) zwischen Textbausteinen und
         # Steuersätzen (erfassung/apps.py).
         erweiterungen.menue(
@@ -246,6 +246,15 @@ class FakturaConfig(AppConfig):
                         "faktura.view_katalogposition"
                     ),
                     "rang": 20,
+                },
+                {
+                    "title": "Kalkulationsvorlagen",
+                    "icon": "calculate",
+                    "link": reverse_lazy("admin:faktura_kalkulationsvorlage_changelist"),
+                    "permission": lambda r: r.user.has_perm(
+                        "faktura.view_kalkulationsvorlage"
+                    ),
+                    "rang": 25,
                 },
                 {
                     "title": "Textbausteine",

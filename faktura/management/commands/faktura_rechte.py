@@ -78,6 +78,11 @@ EINGESCHRAENKT = {'firma': ['view', 'change'], 'belegfassung': ['view'],
 #: die Spanne des Betriebs.
 NUR_LEITUNG = ['einkaufspreise_katalogposition']
 
+#: Modelle, die nur die Projektleitung sieht: Kalkulationen enthalten
+#: Einkaufspreise und Zuschläge.
+MODELLE_NUR_LEITUNG = ['positionskalkulation', 'kalkulationszeile',
+                       'kalkulationsvorlage', 'vorlagenzeile']
+
 #: Ausgenommen von den Rechten der Lesegruppe.
 #
 # Die Firma mit Bankverbindung, Steuernummer und Handelsregister. Ein
@@ -184,7 +189,9 @@ class Command(BaseCommand):
         if gruppe != gruppen.PROJEKTLEITUNG:
             gesucht = gesucht.exclude(codename__in=NUR_LEITUNG)
 
-        rechte = set(gesucht.filter(content_type__model__in=VOLL))
+        modelle = VOLL if gruppe != gruppen.PROJEKTLEITUNG \
+            else VOLL + MODELLE_NUR_LEITUNG
+        rechte = set(gesucht.filter(content_type__model__in=modelle))
 
         for modell, arten in EINGESCHRAENKT.items():
             rechte |= set(gesucht.filter(

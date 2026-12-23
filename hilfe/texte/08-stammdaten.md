@@ -196,6 +196,23 @@ Einen Import macht man so rückgängig:
 Preisliste. Die Spalte „vk_aktuell“ enthält den Verkaufspreis, „vk_manuell“
 nur einen manuell eingetragenen.
 
+## Kalkulationsvorlagen {#kalkulationsvorlage}
+
+Eine Vorlage enthält die Zeilen einer wiederkehrenden Kalkulation, etwa
+„Dachsparren 8/20“ mit Holz, Schrauben und Montagezeit. Sie gilt für eine
+Einheit; ihre Beträge beziehen sich auf die Menge 1. Zeilen und Zuschläge
+funktionieren wie in der
+[Kalkulation einer Position](#positionskalkulation).
+
+Aus einer vorhandenen Kalkulation entsteht eine Vorlage über **Weitere …**,
+**Als Vorlage sichern**, auch an festgeschriebenen Belegen. Name ist zunächst die
+Bezeichnung der Position. Zeilen mit Bezug „gesamt“ behalten ihre Menge, etwa
+die Stunden für alle 20 Kästen, und sind in der Vorlage anzupassen.
+
+Beim Übernehmen werden die Zeilen kopiert. Eine spätere Änderung an der
+Vorlage oder an Preisen im Katalog ändert keine vorhandene Kalkulation.
+Vorlagen sieht nur, wer das Recht dafür hat, ab Werk die Projektleitung.
+
 ## Textbausteine {#textbaustein}
 
 Textbausteine sind wiederkehrende Texte, die Sie über den Knopf

@@ -18,6 +18,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``kumuliert``      kumulierte Darstellung der Abschlagsrechnung
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
 ``regie``          Abrechnung von Regieberichten
+``kalkulation``    Kalkulation einer Position und ihr Einheitspreis
 
 Importiert wird über ``faktura.services``.
 """
@@ -116,6 +117,22 @@ from .festschreiben import (
     erechnung_neu_ausstellen,
     mengenueberschreitungen,
     naechste_belegnummer,
+)
+from .kalkulation import (
+    ZUSCHLAGSFELDER,
+    Kalkulationswerte,
+    Zeilenwerte,
+    aufschlag_vorgabe,
+    kalkulation_berechnen,
+    kalkulationen_kopieren,
+    kalkulationsabweichung,
+    kalkulationsmenge,
+    kalkulationspreis_uebernehmen,
+    kalkulationswerte,
+    neue_kalkulation,
+    vorlage_anlegen,
+    vorlage_uebernehmen,
+    zeile_aus_katalog,
 )
 from .korrektur import (
     mahngebuehr,
@@ -264,4 +281,9 @@ __all__ = [
     'Regiestand', 'StundensatzFehlt', 'berechnung_ausnehmen', 'ist_stunde',
     'katalogartikel', 'nimmt_regie_auf', 'offene_regiepositionen',
     'regie_uebernehmen', 'regiepositionen', 'stundensaetze',
+    'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',
+    'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',
+    'kalkulationsabweichung', 'kalkulationsmenge',
+    'kalkulationspreis_uebernehmen', 'kalkulationswerte', 'neue_kalkulation',
+    'vorlage_anlegen', 'vorlage_uebernehmen', 'zeile_aus_katalog',
 ]

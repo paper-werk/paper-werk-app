@@ -34,6 +34,7 @@ from .gemeinsam import (
     adresse_im_admin,
     verweis_auf,
 )
+from .kalkulation import KalkulationsvorlageAdmin, PositionskalkulationAdmin
 from .rechnung import (
     AbschlagsrechnungAdmin,
     RechnungAdmin,
@@ -68,12 +69,14 @@ __all__ = [
     'BelegpositionInline',
     'DESCRIPTION_TEXT',
     'FirmaAdmin',
+    'KalkulationsvorlageAdmin',
     'KatalogpositionAdmin',
     'KontaktAdmin',
     'KontaktAktivFilter',
     'LieferpositionInline',
     'LieferscheinAdmin',
     'MahnungAdmin',
+    'PositionskalkulationAdmin',
     'ProjektAbgeschlossenFilter',
     'ProjektAdmin',
     'RechnungAdmin',

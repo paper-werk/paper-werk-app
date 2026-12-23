@@ -1,0 +1,19 @@
+{% load faktura_extras %}
+{% comment %} Kopf der Kalkulation: Position und Beleg, dazu die Übernahme
+   einer geänderten Positionsmenge (kalkulation.js). {% endcomment %}
+<div class="mb-6" data-kalkulation data-rechnen="{{ rechnen_url }}">
+  <div class="font-semibold text-2xl text-font-important-light dark:text-font-important-dark">
+    {{ position.position }}&nbsp; {{ position.bezeichnung }}
+  </div>
+  <p class="mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Kalkulation zu
+    <a href="{{ beleg_url }}" class="text-primary-600 dark:text-primary-500">{{ beleg }}</a>,
+    {{ position.menge|menge }}&nbsp;{{ position.einheit_anzeige }}{% if kalkulation.vorlage_name %}, aus Vorlage „{{ kalkulation.vorlage_name }}“{% endif %}
+  </p>
+  {% if neue_menge is not None %}
+    <div class="bg-orange-100 flex flex-wrap gap-3 items-center mt-4 px-3 py-2 rounded-default text-orange-700 text-sm dark:bg-orange-500/20 dark:text-orange-400" data-menge-hinweis>
+      <span>Kalkuliert für {{ kalkulation.menge|menge }}&nbsp;{{ position.einheit_anzeige }}, die Position hat {{ neue_menge|menge }}&nbsp;{{ position.einheit_anzeige }}.</span>
+      {% if aenderbar %}<button type="button" class="cursor-pointer font-semibold underline" data-menge-uebernehmen="{{ neue_menge|menge_im_feld }}">Menge übernehmen</button>{% endif %}
+    </div>
+  {% endif %}
+</div>

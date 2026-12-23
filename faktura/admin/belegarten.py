@@ -40,12 +40,24 @@ from .gemeinsam import (
     RegiepositionInline,
     verweis_auf,
 )
+from .kalkulation import KalkulationAmBelegMixin, KalkulationAnPositionMixin
 from .regie import RegieabrechnungFilter, RegieabrechnungMixin
 
 
+class AngebotspositionInline(KalkulationAnPositionMixin, BelegpositionInline):
+    """Positionen mit Link zu ihrer Kalkulation."""
+
+    fields = [*BelegpositionInline.fields, 'kalkulationsverweis']
+    readonly_fields = [*BelegpositionInline.readonly_fields,
+                       'kalkulationsverweis']
+    zweite_zeile_felder = [*BelegpositionInline.zweite_zeile_felder,
+                           'kalkulationsverweis']
+
+
 @admin.register(Angebot)
-class AngebotAdmin(BelegAdmin):
+class AngebotAdmin(KalkulationAmBelegMixin, BelegAdmin):
     typ = BelegTyp.ANGEBOT
+    inlines = [AngebotspositionInline]
     actions = ['action_festschreiben', 'action_in_auftrag', 'action_in_rechnung']
 
     #: Eigenes Recht für Festschreiben, Versenden und Wiedereröffnen. Die
@@ -141,12 +153,12 @@ class AngebotAdmin(BelegAdmin):
         return self._duplizieren_als_detailaktion(request, object_id)
 
 
-class AuftragspositionInline(BelegpositionInline):
+class AuftragspositionInline(AngebotspositionInline):
     """Positionen mit Spalte "Abgerechnet", damit die bereits berechnete
     Menge vor dem Festschreiben sichtbar ist (``MengeUeberschritten``)."""
 
-    fields = [*BelegpositionInline.fields, 'stand']
-    readonly_fields = [*BelegpositionInline.readonly_fields, 'stand']
+    fields = [*AngebotspositionInline.fields, 'stand']
+    readonly_fields = [*AngebotspositionInline.readonly_fields, 'stand']
 
     @admin.display(description='Abgerechnet')
     def stand(self, position):
@@ -157,7 +169,7 @@ class AuftragspositionInline(BelegpositionInline):
 
 
 @admin.register(Auftrag)
-class AuftragAdmin(BelegAdmin):
+class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
     typ = BelegTyp.AUFTRAG
     inlines = [AuftragspositionInline]
     SUCHFELDER = frozenset({'projekt', 'nachtrag_zu'})

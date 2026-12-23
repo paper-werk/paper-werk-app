@@ -114,6 +114,22 @@ def einkaufspreis_zahl(wert) -> str:
     return number_format(wert, decimal_pos=stellen, force_grouping=True)
 
 
+def kalkulationsbetrag(wert) -> str:
+    """Betrag der Kalkulation, immer mit vier Nachkommastellen, damit die
+    angezeigten Zeilen die angezeigte Summe ergeben (R-203)."""
+    if wert is None:
+        return ''
+    return number_format(wert, decimal_pos=4, force_grouping=True)
+
+
+def ansatz(wert, *, mindestens: int = 0) -> str:
+    """Zahl für ein Feld mit Rechenansatz (``core.rechenansatz``): Komma,
+    ohne Tausenderpunkt, den der Rechenansatz ablehnt, ohne nachlaufende
+    Nullen über ``mindestens`` Nachkommastellen hinaus."""
+    stellen = max(_nachkommastellen(wert), mindestens)
+    return f'{_gekuerzt(wert):.{stellen}f}'.replace('.', ',')
+
+
 def prozent(wert) -> str:
     """Steuersatz als ``19 %`` beziehungsweise ``7,5 %``."""
     if wert is None:
