@@ -226,6 +226,21 @@ class LieferantenrabattInline(unfold_admin.TabularInline):
     extra = 0
     fields = ['rabattgruppe', 'rabatt']
     formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
+    verbose_name_plural = 'Preisliste'
+    #: Ohne "Übrige Artikel" als eigene Zeile, das steht im leeren Feld.
+    show_title = False
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        feld = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'rabattgruppe':
+            feld.widget.attrs['placeholder'] = 'Übrige Artikel'
+        return feld
+
+
+class RabattUnterFormatInline(LieferantenrabattInline):
+    """Ohne eigene Überschrift direkt unter „Format der Preisliste“."""
+
+    classes = ['pw-angeschlossen']
 
 
 class AnsprechpartnerInline(unfold_admin.TabularInline):
@@ -326,19 +341,25 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
     autocomplete_fields = ['rechnungsempfaenger']
 
     def get_inlines(self, request, obj):
-        """An Lieferanten die Rabatte zuerst, damit sie direkt unter
-        „Preisliste“ stehen, der letzten Gruppe der Felder."""
+        """An Lieferanten die Rabatte zuerst, damit sie mit dem Format, der
+        letzten Gruppe der Felder, die Rubrik „Preisliste“ bilden."""
         inlines = super().get_inlines(request, obj)
-        if obj is not None and obj.ist_lieferant:
-            return [LieferantenrabattInline, *inlines]
-        return inlines
+        if obj is None or not obj.ist_lieferant:
+            return inlines
+        rabatte = (RabattUnterFormatInline if self._mit_format(obj)
+                   else LieferantenrabattInline)
+        return [rabatte, *inlines]
+
+    @staticmethod
+    def _mit_format(kontakt) -> bool:
+        """Ob die Maske das Format der Preisliste zeigt: an Lieferanten,
+        sofern eines installiert oder gewählt ist."""
+        return kontakt is not None and kontakt.ist_lieferant and bool(
+            kontakt.preislistenformat or erweiterungen.preislistenformate())
 
     def get_fieldsets(self, request, obj=None):
-        """Mit „Preisliste“ an Lieferanten, sofern ein Format installiert
-        oder gewählt ist."""
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None or not obj.ist_lieferant or not (
-                obj.preislistenformat or erweiterungen.preislistenformate()):
+        if not self._mit_format(obj):
             return fieldsets
         return [*fieldsets, ('Preisliste', {'fields': ['preislistenformat']})]
 

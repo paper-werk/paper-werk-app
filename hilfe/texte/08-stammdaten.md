@@ -42,8 +42,9 @@ Kontakte aus einer Tabelle importieren und exportieren.
 
 - **Preisliste**, nur bei Lieferanten: das **Format der Preisliste** für die
   Originaldatei des Lieferanten (siehe
-  [Preislisten der Lieferanten](#preisliste)). Das Feld fehlt, wenn keine
-  Formate installiert sind.
+  [Preislisten der Lieferanten](#preisliste)) und je Rabattgruppe der Rabatt
+  auf Listenpreise. Das Format fehlt, wenn keine Formate installiert sind; die
+  Rabatte sieht nur die Projektleitung.
 
 Darunter die Tabellen:
 
@@ -56,8 +57,6 @@ Darunter die Tabellen:
   Standard.
 - **Ansprechpartner**: nur zur Übersicht. Ein Klick auf den Namen öffnet
   die Seite der Person, **Ansprechpartner hinzufügen** legt eine neue an.
-- **Rabatte auf Listenpreise**, nur bei Lieferanten und nur für die
-  Projektleitung: siehe [Preislisten der Lieferanten](#preisliste).
 
 Oben führt **Akte** in die Kundenakte.
 
@@ -207,9 +206,9 @@ nur einen manuell eingetragenen.
 
 ### Preislisten der Lieferanten {#preisliste}
 
-**Rabatte auf Listenpreise.** Nennt eine Liste statt des Einkaufspreises einen
+**Rabatte.** Nennt eine Liste statt des Einkaufspreises einen
 Listenpreis, zieht der Import den Rabatt ab, der am Lieferanten unter
-**Rabatte auf Listenpreise** steht: je Rabattgruppe eine Zeile, eine Zeile ohne
+**Preisliste** steht: je Rabattgruppe eine Zeile, eine Zeile ohne
 Rabattgruppe gilt für alle übrigen Artikel. Ohne passenden Rabatt wird der
 Listenpreis zum Einkaufspreis. Die Vorschau zeigt je Artikel Listenpreis,
 Rabatt und den Einkaufspreis danach (EK), auf den der Aufschlag kommt. Preise
