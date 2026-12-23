@@ -445,6 +445,14 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
             geld(rechnung.betrag_netto),
         ), level=messages.SUCCESS)
 
+        if gelesen.abgesetzt:
+            self.message_user(request, format_html(
+                'Die Rechnung setzt {} € brutto für Abschläge oder '
+                'Anzahlungen ab. Sind sie schon als Eingangsrechnung erfasst, '
+                'den Rechnungsbetrag und die Positionen darum kürzen.',
+                geld(gelesen.abgesetzt),
+            ), level=messages.WARNING)
+
         abweichung = gelesen.betrag_netto - gelesen.positionssumme
         if gelesen.positionen and abweichung:
             self.message_user(request, format_html(
