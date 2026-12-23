@@ -6,7 +6,16 @@ Eine COUNT-Abfrage kostet bei zehn Jahren Daten 2,5 ms; ``offene_posten()``
 kostet 0,1 s und ist deshalb ausgenommen.
 """
 
-from .models import Beleg, BelegStatus, BelegTyp, Rechnungsart
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import (
+    Beleg,
+    BelegStatus,
+    BelegTyp,
+    Rechnungsart,
+    Zahlungszuordnung,
+)
 from .services import offene_regiepositionen
 
 
@@ -49,4 +58,16 @@ def offene_regieberichte(request) -> str:
     bei 0."""
     anzahl = (offene_regiepositionen().order_by()
               .values('beleg').distinct().count())
+    return str(anzahl) if anzahl else ''
+
+
+def einbehalte_mit_handlung(request) -> str:
+    """Zahl der Einbehalte an Schlussrechnungen, bei denen etwas zu tun ist:
+    Frist abgelaufen oder nicht eingetragen. Leer bei 0. Laufende Einbehalte
+    zählen nicht, weil die Zahl sonst über Jahre stünde."""
+    anzahl = Zahlungszuordnung.objects.filter(
+        Q(einbehalten_bis__isnull=True)
+        | Q(einbehalten_bis__lt=timezone.localdate()),
+        einbehalten__gt=0,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN).count()
     return str(anzahl) if anzahl else ''

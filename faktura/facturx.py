@@ -154,6 +154,7 @@ def mit_bt(beschriftung: str, feldname: str, tabelle: dict) -> str:
 #: Steuerkategorien nach UNTDID 5305.
 KATEGORIE_STANDARD = 'S'      # Regelbesteuerung
 KATEGORIE_BEFREIT = 'E'       # steuerbefreit, Grund ist anzugeben
+KATEGORIE_NICHT_STEUERBAR = 'O'  # Leistungsort im Ausland
 
 #: Zahlungsart 58 = SEPA-Überweisung.
 ZAHLUNGSART_UEBERWEISUNG = '58'
@@ -335,7 +336,9 @@ def xml_erzeugen(beleg) -> bytes:
     vorzeichen = -1 if typcode(beleg) == '381' else 1
 
     def betrag(wert: Decimal) -> Decimal:
-        return rechnen.auf_cent(wert * vorzeichen)
+        # Plus 0 macht aus -0.00 ein 0.00: Decimal behält beim Negieren einer
+        # Null das Vorzeichen, und "-0.00" in BT-110 verstößt gegen BR-CO-14.
+        return rechnen.auf_cent(wert * vorzeichen) + Decimal('0')
 
     doc = Document()
     doc.context.guideline_parameter.id = (
@@ -347,10 +350,13 @@ def xml_erzeugen(beleg) -> bytes:
     doc.header.type_code = typcode(beleg)
     doc.header.issue_date_time = beleg.belegdatum
 
-    if beleg.betreff:
-        notiz = IncludedNote()
-        notiz.content = beleg.betreff
-        doc.header.notes.add(notiz)
+    # BT-22, mehrfach erlaubt.
+    for text in (beleg.betreff, abschlagshinweis(beleg, voll, summen,
+                                                 vorzeichen)):
+        if text:
+            notiz = IncludedNote()
+            notiz.content = text
+            doc.header.notes.add(notiz)
 
     # --- Verkäufer ---
     verkaeufer = doc.trade.agreement.seller
@@ -449,8 +455,13 @@ def xml_erzeugen(beleg) -> bytes:
         # BR-IC-12: Bei innergemeinschaftlicher Lieferung das Zielland. Eine
         # Lieferanschrift ist nicht erfasst; verwendet wird das Land des
         # Empfängers.
-        doc.trade.delivery.ship_to.address.country_id = (
-            beleg.empfaenger_land or 'DE')
+        lieferort = doc.trade.delivery.ship_to.address
+        lieferort.country_id = beleg.empfaenger_land or 'DE'
+        if xrechnung:
+            # BR-DE-10, BR-DE-11: Mit Lieferanschrift sind Ort und PLZ
+            # Pflicht (BT-77, BT-78).
+            lieferort.postcode = plz
+            lieferort.city_name = ort
 
     # --- Positionen ---
     # Ohne Titel und Text, weil eine Position Menge und Preis braucht und
@@ -486,7 +497,10 @@ def xml_erzeugen(beleg) -> bytes:
         kategorie, satz = _kategorie(position.steuersatz_dezimal, firma, regel)
         zeile.settlement.trade_tax.type_code = 'VAT'
         zeile.settlement.trade_tax.category_code = kategorie
-        zeile.settlement.trade_tax.rate_applicable_percent = satz
+        # BR-O-05: Bei "nicht steuerbar" fehlt der Satz an der Position
+        # (BT-152). None lässt das Element weg.
+        zeile.settlement.trade_tax.rate_applicable_percent = (
+            None if kategorie == KATEGORIE_NICHT_STEUERBAR else satz)
         if position.leistung_von and position.leistung_bis:
             # BG-26, BT-134/135: der Zeitraum dieser Position.
             zeile.settlement.period.start = position.leistung_von
@@ -561,6 +575,41 @@ def xml_erzeugen(beleg) -> bytes:
 
     # serialize() validiert gegen das XSD und wirft bei Verstößen.
     return doc.serialize(schema='FACTUR-X_EN16931')
+
+
+def abschlagshinweis(beleg, voll, summen, vorzeichen: int) -> str:
+    """Text für BT-22 mit den abgesetzten Abschlägen, leer ohne Abzug (R-222).
+
+    § 14 Abs. 5 Satz 2 UStG verlangt die Teilentgelte und ihre Steuer in der
+    Schlussrechnung. EN 16931 hat dafür nur die Summe in BT-113; die
+    Einzelheiten gehören in BT-22 (BMF vom 15.10.2026, III C 5 - S
+    7287-a/00019/021/017, Rn. 3). In der XRechnung stünden sie sonst nirgends,
+    weil es kein PDF gibt.
+
+    Die Steuer steht je Abschlag wie auf dessen Rechnung. Die Summe ist
+    BT-113 und kann davon um Cent abweichen, weil die Schlussrechnung je Satz
+    über alles rundet.
+    """
+    from . import services
+    from .formate import geld, prozent
+
+    zeilen = []
+    for abzug in services.abzugsblock(beleg.positionen.all()):
+        netto = rechnen.auf_cent(-abzug.betrag * vorzeichen)
+        steuer = rechnen.auf_cent(
+            netto * abzug.steuersatz_dezimal / Decimal('100'))
+        zeilen.append(
+            f'{abzug.bezeichnung}: netto {geld(netto)} EUR, '
+            f'{prozent(abzug.steuersatz_dezimal)} USt. {geld(steuer)} EUR')
+    if not zeilen:
+        return ''
+    summe = [rechnen.auf_cent((ganz - rest) * vorzeichen) for ganz, rest in (
+        (voll.netto, summen.netto), (voll.steuer, summen.steuer),
+        (voll.brutto, summen.brutto))]
+    return '\n'.join([
+        'Bereits berechnete und abgesetzte Abschläge:', *zeilen,
+        'Zusammen netto {} EUR, USt. {} EUR, brutto {} EUR'.format(
+            *(geld(wert) for wert in summe))])
 
 
 def zahlungshinweis(beleg) -> str:
