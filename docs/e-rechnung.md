@@ -69,6 +69,26 @@ Warnung blockiert den Versand nicht.
   Abschnitt 8) und nicht in der Versandmaske, weil der Versender daran nichts
   ändern kann. Er ist als Bedingung formuliert.
 
+## Schlussrechnung
+
+§ 14 Abs. 5 Satz 2 UStG verlangt, in der Schlussrechnung die vereinnahmten
+Teilentgelte und die darauf entfallende Steuer abzusetzen. EN 16931 kennt dafür
+nur eine Summe.
+
+- **BT-113** enthält die abgesetzten Abschläge brutto, BT-109 und BT-112 die volle
+  Leistung.
+- **BT-22** führt jeden abgesetzten Abschlag mit Nummer, Datum, Netto, Steuersatz
+  und Steuer auf, darunter die Summe (`facturx.abschlagshinweis`).
+
+So lässt es das BMF bis zum 30. Juni 2030 zu (Schreiben vom 15. Oktober 2026,
+III C 5 - S 7287-a/00019/021/017, Rn. 3). Die Alternative nach Rn. 4, eine
+eingebettete Anlage mit Verweis im strukturierten Teil, entfällt, weil die
+XRechnung ohne PDF verschickt wird. Vor der E-Rechnungspflicht gestellte Abschläge
+dürfen auf Papier oder als PDF gestellt sein (Rn. 2).
+
+Abschlagsrechnungen haben kein BT-113. Ab der zweiten steht der Leistungsstand mit
+einer negativen Zeile je Vorgänger in den Positionen.
+
 ## Steuerfälle: § 13b, EU, Drittland
 
 Der Steuerfall ist am Kunden vorbelegt und am Beleg verbindlich
@@ -112,9 +132,14 @@ Formulierungsvorschlag).
 
 **Syntax CII statt UBL.** Im PDF erlaubt ZUGFeRD/Factur-X nur CII. Für das
 reine XML kennt XRechnung beide Syntaxen, und die Eingangsportale müssen
-beide annehmen. Eine Syntax für beide Wege hält den Code einfacher; auch das
-Einlesen von Eingangsrechnungen (`erfassung/erechnung.py`) verarbeitet nur
-CII, und `drafthorse` unterstützt kein UBL.
+beide annehmen. Eine Syntax für beide Wege hält den Code einfacher.
+
+Gelesen werden beide, weil die Wahl beim Lieferanten liegt: CII mit
+`drafthorse`, UBL direkt über lxml (`erfassung/ubl.py`). Angenommen werden die
+Dokumentenarten 380, 326, 386 und die Bau-Codes 875 bis 877. Setzt eine Rechnung
+Abschläge ab (BT-113), warnt die Maske: Der Nettobetrag (BT-109) enthält sie, und
+sind sie schon als eigene Eingangsrechnungen erfasst, stünden die Kosten doppelt
+am Projekt.
 
 **Profile:**
 
@@ -131,10 +156,12 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 
 ## Nicht geprüft
 
-- **Schematron.** `drafthorse` prüft gegen das XSD, die eigenen Tests prüfen
-  Pflichtfelder und Beträge. Die Schematron-Regeln (EN 16931 und BR-DE)
-  laufen nur im KoSIT-Validator. Vor dem ersten echten Versand einer
-  Installation eine erzeugte Datei dort prüfen.
+- **Schematron im Testlauf.** `drafthorse` prüft gegen das XSD, die eigenen
+  Tests prüfen Pflichtfelder und Beträge. Die Schematron-Regeln (EN 16931 und
+  BR-DE) laufen nur im KoSIT-Validator, der nicht Teil von Paper-Werk ist.
+  Nach Änderungen an `faktura/facturx.py` erzeugte Dateien aller Belegarten
+  und Steuerfälle in beiden Profilen dort prüfen, ebenso vor dem ersten
+  echten Versand einer Installation eine Datei daraus.
 - **Annahme durch Portale.** Ob ein Eingangsportal das reine XML annimmt, wie
   Paper-Werk es bei XRechnung verschickt, ist je Portal zu klären; ein PDF
   mit eingebetteter XRechnung wird nicht verschickt.
@@ -158,9 +185,9 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 | Versandmaske (Datei, Zustellweg, Herunterladen) | `faktura/templates/admin/faktura/versenden.html`, `faktura/admin/versand.py` |
 | Nachweis am Beleg (Prüfsummen, „E-Rechnung im PDF“) | `faktura/admin/dokumente.py` |
 | Schnittstelle: XML abrufen, Filter | `faktura/api/anbindung.py` |
-| E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` |
+| E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` (CII und gemeinsame Regeln), `erfassung/ubl.py` (UBL) |
 | Weg zum Steuerberater | `paper-werk/n8n/sub-duo-versand-paperwerk.json`, Kanal `duo_paperwerk` |
-| Beträge im XML | Rechenregister R-136 |
+| Beträge im XML | Rechenregister R-136, R-222 |
 
 ## Tests
 

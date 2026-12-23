@@ -42,6 +42,13 @@ class UebernahmeMixin:
                     beleg=obj, kunde=quelle,
                     ausser=self._vom_anwender_gesetzt(form),
                 )
+        elif {'kunde', 'projekt'} & set(form.changed_data):
+            # Die Felder der Maske hat das Skript gefüllt. Die übrigen, je nach
+            # Belegart die strukturierte Anschrift, enthielten sonst den alten
+            # Kunden.
+            services.stammdaten_uebernehmen(
+                beleg=obj, kunde=services.anschriftgeber(obj) or Kontakt(),
+                ausser=form.fields)
         super().save_model(request, obj, form, change)
         self._auf_abweichung_hinweisen(request, obj)
 
@@ -80,7 +87,7 @@ class UebernahmeMixin:
 
     def kundendaten(self, request):
         """Stammdaten als JSON zum Vorbefüllen, nach ``?kunde=`` oder
-        ``?projekt=``.
+        ``?projekt=``; ohne beide die Werte eines Belegs ohne Kunden.
 
         Nur für die Bedienung, keine Quelle der Fachlogik. Prüft das
         Leserecht an Kunde und Projekt, weil ``admin_view()`` nur Login und
@@ -96,8 +103,10 @@ class UebernahmeMixin:
                 raise PermissionDenied
             projekt = get_object_or_404(Projekt, pk=request.GET['projekt'])
             kunde = projekt.kunde
+        elif 'kunde' in request.GET:
+            kunde = get_object_or_404(Kontakt, pk=request.GET['kunde'])
         else:
-            kunde = get_object_or_404(Kontakt, pk=request.GET.get('kunde'))
+            kunde = Kontakt()
 
         # ForeignKeys (Ansprechpartner) als ID, weil JsonResponse keine
         # Modellobjekte serialisiert.
