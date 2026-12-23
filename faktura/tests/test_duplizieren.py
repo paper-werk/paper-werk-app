@@ -283,7 +283,7 @@ class TestRechnungDuplizieren:
 
         assert [p.bezeichnung for p in duplikat.beleg.positionen.all()] \
             == ['Montage']
-        assert duplikat.ohne_fremdleistungen == 1
+        assert duplikat.ausgelassen == 1
 
 
 @pytest.mark.django_db

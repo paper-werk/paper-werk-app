@@ -157,9 +157,10 @@ def _pruefe_ohne_zahlung(rechnung: Beleg) -> None:
 
 
 def _leistungen_umhaengen(original: Beleg, entwurf: Beleg) -> None:
-    """Setzt ``abgerechnet_in`` von Erfassungszeilen und Fremdleistungen
-    von den Positionen des Originals auf die gleichnamigen Positionen des
-    Korrekturentwurfs; ``position`` ist je Beleg eindeutig.
+    """Setzt ``abgerechnet_in`` von Erfassungszeilen und Fremdleistungen und
+    ``regie_berechnet_in`` von Regiepositionen von den Positionen des
+    Originals auf die gleichnamigen Positionen des Korrekturentwurfs;
+    ``position`` ist je Beleg eindeutig.
 
     Sonst blieben sie auf der stornierten Rechnung gesperrt, und dem
     Entwurf fehlte der Leistungsnachweis. Der Nachweis der stornierten
@@ -174,6 +175,7 @@ def _leistungen_umhaengen(original: Beleg, entwurf: Beleg) -> None:
             continue
         alt.erfassung.update(abgerechnet_in=neu)
         alt.fremdleistungen.update(abgerechnet_in=neu)
+        alt.regiepositionen.update(regie_berechnet_in=neu)
 
 
 @transaction.atomic

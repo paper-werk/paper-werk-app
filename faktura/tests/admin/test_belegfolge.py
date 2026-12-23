@@ -140,7 +140,7 @@ class TestDieRechnungDupliziert:
                                    args=[rechnung.pk])).content.decode()
 
         assert 'keinen Bezug zu erfassten Leistungen' in dialog
-        assert 'Fremdleistungen werden nicht' in dialog
+        assert 'Fremdleistungen' in dialog
 
     def test_duplizieren_oeffnet_die_kopie(self, buero, kunde):
         rechnung = services.beleg_festschreiben(

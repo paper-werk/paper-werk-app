@@ -54,6 +54,10 @@ class UngueltigerBetrag(FakturaError):
     pass
 
 
+class StundensatzFehlt(FakturaError):
+    """Übernahme von Regiestunden ohne Stundensatz."""
+
+
 class UnzulaessigerSteuersatz(FakturaError):
     """Umsatzsteuer, wo keine ausgewiesen werden darf: Kleinunternehmer
     (§ 19 UStG) oder ein Steuerfall wie § 13b."""

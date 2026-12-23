@@ -59,6 +59,15 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   gespeichert wird sie als 0, das Festschreiben lehnt 0 ab
   (`BelegTyp.mit_offener_menge`). Verworfen: `menge` nullable, weil jede
   Berechnung über Positionen den leeren Wert behandeln müsste.
+- **Regie wird je Position berechnet** (`services.regie`). Die Regieposition
+  zeigt mit `regie_berechnet_in` auf die Rechnungsposition (`SET_NULL`, wie
+  `Erfassungszeile.abgerechnet_in`); „teilweise berechnet“ ergibt sich daraus
+  und wird nicht gespeichert. `nicht_berechnen` nimmt eine Position aus und ist
+  nach dem Festschreiben änderbar, weil es nicht im PDF steht. Übernommen wird
+  nur in die gewöhnliche Rechnung: Abschlags- und Schlussrechnung rechnen den
+  Auftrag ab, und ein Nachlass auf alle Leistungen des Auftrags beträfe sonst
+  auch die Regie. Verworfen: Übernahme nur ganzer Regieberichte, weil
+  Kleinmaterial oder strittige Positionen den ganzen Bericht blockierten.
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).

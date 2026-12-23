@@ -45,10 +45,11 @@ from .gemeinsam import (
     hilfelink,
     verweis_auf,
 )
+from .regie import RegieInRechnungMixin
 
 
 @admin.register(Rechnung)
-class RechnungAdmin(BelegAdmin):
+class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
     typ = BelegTyp.RECHNUNG
     rechnungsart = Rechnungsart.NORMAL
     #: Die Liste verlinkt auf die Akte, wie bei den Kunden; zum Formular
@@ -87,8 +88,9 @@ class RechnungAdmin(BelegAdmin):
     def change_view(self, request, object_id, form_url='', extra_context=None):
         """Im Entwurf ein Hinweis auf fehlende optionale Zuschläge des
         Auftrags, die wie jede Option nicht automatisch übernommen werden
-        (``services.optionale_zuschlaege``), und auf eine fehlende Zeile der
-        Umlage vom Netto des Projekts (``services.fehlende_umlage``)."""
+        (``services.optionale_zuschlaege``), auf eine fehlende Zeile der
+        Umlage vom Netto des Projekts (``services.fehlende_umlage``) und auf
+        Regieleistungen ohne Preis."""
         beleg = self._beleg_oder_none(object_id)
         if (request.method == 'GET' and beleg is not None
                 and beleg.ist_entwurf and beleg.typ == BelegTyp.RECHNUNG):
@@ -112,6 +114,11 @@ class RechnungAdmin(BelegAdmin):
                     'Steht die Umlage unter anderem Namen im Beleg, die '
                     'Zeile umbenennen.{}',
                     umlage, satz, hilfelink('einbehalt')),
+                    messages.WARNING)
+            if ohne_preis := self._regie_ohne_preis(beleg):
+                self.message_user(
+                    request, f'Ohne Preis: Position {ohne_preis}. Preis '
+                             f'eintragen oder Position löschen.',
                     messages.WARNING)
         return super().change_view(request, object_id, form_url,
                                    extra_context)
@@ -179,6 +186,7 @@ class RechnungAdmin(BelegAdmin):
             'detail_akte', 'detail_versenden', 'detail_pdf',
             weitere('detail_zahlung',
                     *erweiterungen.belegaktionen(self.typ),
+                    'detail_regieleistungen',
                     'detail_erneut_versenden', 'detail_mahnen',
                     'detail_in_lieferschein',
                     'detail_nachlass', 'detail_erechnung_neu',
@@ -218,7 +226,8 @@ class RechnungAdmin(BelegAdmin):
                            'Versenden. Die Positionen haben keinen Bezug zu '
                            'erfassten Leistungen; die Zeiten bleiben auf '
                            'dieser Rechnung abgerechnet. Positionen aus '
-                           'Fremdleistungen werden nicht übernommen.',
+                           'Fremdleistungen und Regieberichten werden nicht '
+                           'übernommen.',
             'form_submit_text': 'Duplizieren',
         }, # type: ignore
     )

@@ -7,6 +7,7 @@ kostet 0,1 s und ist deshalb ausgenommen.
 """
 
 from .models import Beleg, BelegStatus, BelegTyp, Rechnungsart
+from .services import offene_regiepositionen
 
 
 def _entwuerfe(rechnungsart: str) -> str:
@@ -40,4 +41,12 @@ def mahnungsentwuerfe(request) -> str:
     """Zahl der Mahnungsentwürfe, leer bei 0."""
     anzahl = Beleg.objects.filter(
         typ=BelegTyp.MAHNUNG, status=BelegStatus.ENTWURF).count()
+    return str(anzahl) if anzahl else ''
+
+
+def offene_regieberichte(request) -> str:
+    """Zahl der ausgegebenen Regieberichte mit offenen Positionen, leer
+    bei 0."""
+    anzahl = (offene_regiepositionen().order_by()
+              .values('beleg').distinct().count())
     return str(anzahl) if anzahl else ''

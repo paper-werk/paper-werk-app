@@ -52,6 +52,9 @@ _BELEGANLAGEN: dict[str, dict[str, 'Anlagenquelle']] = {}
 #: ``positionsbezug()``.
 _POSITIONSBEZUEGE: list[Callable] = []
 
+#: Links an Belegpositionen in der Belegmaske; siehe ``positionsverweise()``.
+_POSITIONSVERWEISE: list[Callable] = []
+
 #: URL-Funktionen der Akten (Projekt, Auftrag, Rechnung, Kunde), nach
 #: Schlüssel; siehe ``akte_verweis()``.
 _AKTEN: dict[str, Callable] = {}
@@ -177,6 +180,28 @@ def positionsbezug(pruefung: Callable) -> None:
 def hat_besonderen_bezug(position) -> bool:
     """True, wenn eine registrierte Prüfung auf die Position zutrifft."""
     return any(pruefung(position) for pruefung in _POSITIONSBEZUEGE)
+
+
+def positionsverweise(quelle: Callable) -> None:
+    """Registriert Verweise unter den Positionen der Belegmaske, etwa auf das
+    Bautagebuch, aus dem eine Regieposition entstanden ist.
+
+    ``quelle(request, positionen) -> dict[int, list[tuple[str, str]]]``
+    liefert je Positions-ID Text und URL, ohne URL reinen Text. Aufgerufen
+    wird sie einmal je Beleg mit allen Positionen, damit eine Abfrage
+    genügt. Die Rechte prüft die Quelle.
+    """
+    _POSITIONSVERWEISE.append(quelle)
+
+
+def verweise_je_position(request, positionen) -> dict[int, list]:
+    """Verweise aller Quellen je Positions-ID, in der Reihenfolge der
+    Registrierung."""
+    ergebnis: dict[int, list] = {}
+    for quelle in _POSITIONSVERWEISE:
+        for kennung, verweise in quelle(request, positionen).items():
+            ergebnis.setdefault(kennung, []).extend(verweise)
+    return ergebnis
 
 
 def akte_verweis(schluessel: str, verweis: Callable) -> None:

@@ -521,8 +521,8 @@ class Duplikat:
     Positionen."""
 
     beleg: Beleg
-    #: Nicht übernommene Positionen aus Fremdleistungen.
-    ohne_fremdleistungen: int = 0
+    #: Nicht übernommene Positionen aus Fremdleistungen und Regieberichten.
+    ausgelassen: int = 0
 
 
 #: Duplizierbare Belegarten. Ohne Schlussrechnung, weil ein Duplikat die
@@ -557,8 +557,8 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
       Positionen ohne Bezug zu den Zeiten übernommen, weil der Bezug an der
       Zeile liegt (``Erfassungszeile.abgerechnet_in``) und eine Zeile nur
       auf einer Rechnung abgerechnet ist.
-    * Positionen aus **Fremdleistungen** werden nicht übernommen, weil eine
-      Eingangsposition einmal weiterberechnet wird.
+    * Positionen aus **Fremdleistungen** und **Regieberichten** werden nicht
+      übernommen, weil beide nur einmal berechnet werden.
     * Der Bezug zur **Auftragsposition** wird übernommen; beim
       Festschreiben prüft ``_pruefe_mengen``, ob mehr abgerechnet wird als
       beauftragt.
@@ -571,8 +571,9 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
         )
 
     positionen = list(original.positionen.all())
-    ohne_fremd = [p for p in positionen
-                  if not erweiterungen.hat_besonderen_bezug(p)]
+    uebernommen = [p for p in positionen
+                   if not p.regiepositionen.exists()
+                   and not erweiterungen.hat_besonderen_bezug(p)]
 
     vorgaenger = original.vorgaenger
     while (vorgaenger is not None
@@ -585,7 +586,7 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
         original, typ=original.typ, vorgaenger=vorgaenger,
         betreff=original.betreff,
         rechnungsart=original.rechnungsart or None,
-        positionen=ohne_fremd,
+        positionen=uebernommen,
         mit_auftragsbezug=True,
     )
     # Felder, die _beleg_kopieren für das Umwandeln auslässt, die beim
@@ -594,7 +595,7 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
     kopie.empfaenger_email = original.empfaenger_email
     kopie.save(update_fields=['ansprechpartner', 'empfaenger_email'])
     return Duplikat(beleg=kopie,
-                    ohne_fremdleistungen=len(positionen) - len(ohne_fremd))
+                    ausgelassen=len(positionen) - len(uebernommen))
 
 
 def _beleg_kopieren(

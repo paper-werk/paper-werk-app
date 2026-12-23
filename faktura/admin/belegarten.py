@@ -40,6 +40,7 @@ from .gemeinsam import (
     RegiepositionInline,
     verweis_auf,
 )
+from .regie import RegieabrechnungFilter, RegieabrechnungMixin
 
 
 @admin.register(Angebot)
@@ -362,15 +363,16 @@ class LieferscheinAdmin(BelegAdmin):
 
 
 @admin.register(Regiebericht)
-class RegieberichtAdmin(BelegAdmin):
+class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
     """Regiebericht: Stunden und Material mit Datum je Position, ohne Preise
     und Steuer."""
 
     typ = BelegTyp.REGIEBERICHT
     inlines = [RegiepositionInline]
+    list_filter = [*BelegAdmin.list_filter, RegieabrechnungFilter]
 
     actions_detail = [
-        'detail_versenden', 'detail_pdf',
+        'detail_versenden', 'detail_pdf', 'detail_abrechnung',
         weitere('detail_erneut_versenden', 'detail_anschrift'),
     ]
 
@@ -385,7 +387,7 @@ class RegieberichtAdmin(BelegAdmin):
     #: Mit Projekt, weil die Rechnung aus den Berichten eines Projekts
     #: entsteht.
     list_display = ['bezeichnung', 'projekt_zeile', 'empfaenger_zeile',
-                    'belegdatum', 'dokument', 'schloss']
+                    'belegdatum', 'abrechnung', 'dokument', 'schloss']
     list_select_related = ['projekt']
     actions = ['action_festschreiben']
 

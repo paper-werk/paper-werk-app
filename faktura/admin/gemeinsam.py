@@ -12,11 +12,12 @@ from django.db.models import Q
 from django.forms import Script
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from unfold import admin as unfold_admin
 from unfold.contrib.filters.admin import DropdownFilter
 from unfold.contrib.filters.forms import AutocompleteDropdownForm
 
+from core import erweiterungen
 from core.adminhilfen import mit_stand
 
 from .. import formate, services
@@ -341,9 +342,10 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: der Rechenweg im PDF unter der Bezeichnung.
     fields = ['zeilenart', 'katalog', 'position', 'bezeichnung',
               'zuschlag_prozent', 'zuschlag_auf', 'langtext', 'artikel',
+              'verweise',
               'menge', 'einheit', 'einzelpreis', 'steuersatz', 'zeilensumme',
               'leistung_von', 'leistung_bis', 'optional', 'fremdschluessel']
-    readonly_fields = ['zeilensumme', 'artikel']
+    readonly_fields = ['zeilensumme', 'artikel', 'verweise']
     #: Felder in einer eigenen Zeile über die volle Breite über oder unter
     #: der Position; eigene Einstellungen, ausgewertet in
     #: ``templates/unfold/helpers/edit_inline/tabular_group.html``. Dazu
@@ -357,12 +359,12 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: (``Zeilenart.felder_ohne_bedeutung``, zeilenart.js).
     erste_zeile_felder = ['zeilenart', 'katalog']
     zweite_zeile_felder = ['zuschlag_prozent', 'zuschlag_auf', 'langtext',
-                           'artikel', 'leistung_von', 'leistung_bis', 'optional',
-                           'fremdschluessel']
+                           'artikel', 'verweise', 'leistung_von',
+                           'leistung_bis', 'optional', 'fremdschluessel']
     #: Felder in der Spalte der Bezeichnung, wie im PDF. Zeitraum und Option
     #: stehen rechts daneben.
     zweite_zeile_links = ['zuschlag_prozent', 'zuschlag_auf', 'langtext',
-                          'artikel']
+                          'artikel', 'verweise']
 
     #: Ob die Spalten ihre BT-Nummer zeigen; gesetzt von
     #: ``FormularMixin.get_inline_instances``, nur bei Steuerbelegen.
@@ -404,8 +406,9 @@ class BelegpositionInline(unfold_admin.TabularInline):
         return super().get_formset(request, obj, **kwargs)
 
     def get_queryset(self, request):
-        # ``artikel`` erhält als Readonly-Feld keinen Request; das Inline
-        # entsteht je Request neu.
+        # ``artikel`` und ``verweise`` erhalten als Readonly-Felder keinen
+        # Request; das Inline entsteht je Request neu.
+        self._request = request
         self._mit_einkaufspreis = request.user.has_perm(RECHT_EINKAUFSPREISE)
         return super().get_queryset(request).select_related('lieferant')
 
@@ -439,6 +442,22 @@ class BelegpositionInline(unfold_admin.TabularInline):
             return f'{position.artikel} · im Katalog nicht gefunden'
         return ' · '.join([position.artikel, *(
             self._artikelstand(artikel) for artikel in gefunden)])
+
+    @admin.display(description='Verweise')
+    def verweise(self, position):
+        """Links auf die Herkunft und die Abrechnung der Position
+        (``erweiterungen.positionsverweise``)."""
+        if position is None or position.pk is None:
+            return ''
+        if not hasattr(self, '_verweise'):
+            self._verweise = erweiterungen.verweise_je_position(
+                self._request, list(Belegposition.objects.filter(
+                    beleg=position.beleg_id)))
+        return format_html_join(' · ', '{}', (
+            (format_html('<a href="{}" class="text-primary-600 '
+                         'dark:text-primary-500">{}</a>', url, text)
+             if url else text,)
+            for text, url in self._verweise.get(position.pk, ())))
 
     def _artikelstand(self, artikel) -> str:
         teile = [artikel.verpackungseinheit]
@@ -539,9 +558,9 @@ class RegiepositionInline(BelegpositionInline):
 
     form = RegiepositionForm
     mit_zeitraum = True
-    fields = ['katalog', 'position', 'bezeichnung', 'langtext', 'menge',
-              'einheit', 'leistung_von', 'leistung_bis']
-    zweite_zeile_felder = ['langtext']
+    fields = ['katalog', 'position', 'bezeichnung', 'langtext', 'verweise',
+              'menge', 'einheit', 'leistung_von', 'leistung_bis']
+    zweite_zeile_felder = ['langtext', 'verweise']
     SPALTENKOEPFE = {'leistung_von': 'Datum', 'leistung_bis': 'bis'}
 
 

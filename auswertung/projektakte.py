@@ -73,6 +73,9 @@ def akte(request, pk):
         'projekt': projekt,
         'darf_zahlen_sehen': darf_zahlen_sehen,
         'belege': _belegzeilen(projekt, darf_zahlen_sehen),
+        'offene_regie': (
+            _offene_regie(projekt)
+            if request.user.has_perm('faktura.view_regiebericht') else None),
         'aufwand_person': erfassung_services.aufwand_je_person(projekt),
         'aufwand_leistung': erfassung_services.aufwand_je_leistung(projekt),
         'fremdleistungen': fremdleistungen[:FREMDLEISTUNGEN_IN_DER_AKTE],
@@ -187,6 +190,21 @@ def _belegzeilen(projekt, darf_zahlen_sehen: bool) -> list[dict]:
         for beleg in faktura_services.projektakte(
             projekt, mit_entwuerfen=True).belege
     ]
+
+
+def _offene_regie(projekt) -> dict | None:
+    """Positionen ausgegebener Regieberichte ohne Rechnung, mit Link auf die
+    Berichte. Ohne Betrag, weil Regieberichte keine Preise enthalten."""
+    positionen = list(faktura_services.offene_regiepositionen(projekt))
+    if not positionen:
+        return None
+    return {
+        'anzahl': len(positionen),
+        'stunden': sum((p.menge for p in positionen
+                        if faktura_services.ist_stunde(p)), Decimal('0')),
+        'url': (f'{reverse("admin:faktura_regiebericht_changelist")}'
+                f'?projekt__id__exact={projekt.pk}&abrechnung=offen'),
+    }
 
 
 def _zahlen(projekt) -> dict:

@@ -55,6 +55,11 @@ class FakturaConfig(AppConfig):
 
         ereignisse.registrieren()
 
+        # Links zwischen Regieposition und Rechnungsposition in der Maske.
+        from .admin.regie import regieverweise
+
+        erweiterungen.positionsverweise(regieverweise)
+
         # Abschnitt Vorhaben in der Reihenfolge des Ablaufs: Projekt,
         # Angebot, Auftrag, Lieferschein, Regiebericht.
         erweiterungen.menue(
@@ -103,6 +108,8 @@ class FakturaConfig(AppConfig):
                     "permission": lambda r: r.user.has_perm(
                         "faktura.view_regiebericht"
                     ),
+                    "badge": "faktura.zaehler.offene_regieberichte",
+                    "badge_variant": "primary",
                 },
             ],
         )
