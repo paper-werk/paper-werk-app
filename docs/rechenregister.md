@@ -315,6 +315,19 @@ in Projekt-, Auftrags- und Rechnungsakte.
 Geprüft in `auswertung/tests/test_zuordnung.py`, einschließlich der Frage, ob
 die Liste hinter jedem Verweis genau die gezählten Zeilen zeigt.
 
+**Nachkalkulation** (`auswertung/nachkalkulation.py`). Auftragspositionen abgeschlossener
+Projekte mit erfasster Zeit, ohne Positionen in Stunden. Die Menge ist die abgerechnete
+(R-008), ohne Abrechnung die beauftragte; Positionen mit Menge ≤ 0 entfallen. Eine Leistung
+fasst Positionen gleicher Bezeichnung und Einheit zusammen.
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-214 | Gebrauchte Stunden je Einheit | Summe der Minuten / 60 / Summe der Mengen, **einmal** auf drei Nachkommastellen. Über alle Positionen der Leistung, kein Mittel der Einzelwerte | `stunden_je_einheit`, `Leistung.gebraucht` | `+` |
+| R-215 | Kalkulierte Stunden je Einheit | Wie R-214 mit den geplanten Minuten (R-208) für dieselbe Menge, nur über Positionen mit geplanten Stunden | `Leistung.kalkuliert` | `+` |
+| R-216 | Abweichung der Stunden | (Gebraucht − geplant) / geplant × 100 aus den Minuten, auf ganze Prozent. Beide Seiten nur über Positionen mit geplanten Stunden | `Leistung.abweichung` | `+` |
+
+Geprüft in `auswertung/tests/test_nachkalkulation.py`.
+
 ## L. Abnahme, Teilschlussrechnung und Absetzen von Abschlägen
 
 `faktura/services/abschlaege.py`, `faktura/services/abnahme.py`,
@@ -432,7 +445,7 @@ gerechnet wurde; sie folgt einer späteren Änderung der Position nicht.
 | R-204 | Einheitspreis aus der Kalkulation | R-203 auf Cent. Beim Sichern der Kalkulation in `Belegposition.einzelpreis`, danach R-180. **Ohne Zeilen kein Schreiben** | `Kalkulationswerte.einheitspreis`, `kalkulationspreis_uebernehmen` | `+` |
 | R-205 | Abweichung vom Preis der Position | `Belegposition.einzelpreis` − R-204, nur Anzeige; ohne Zeilen 0 | `kalkulationsabweichung` | `+` |
 | R-206 | Einkauf je Einheit | Summe von R-202 über Material und Fremdleistung, **ohne jeden Zuschlag**. Zeilen ohne Einkaufspreis enthalten den Verkaufspreis | `einkauf_je_einheit` | `+` |
-| R-208 | Geplante Stunden einer Auftragsposition | Lohnzeilen mit Einheit `HUR`: R-200 × Positionsmenge, bei Bezug „gesamt“ geteilt durch die kalkulierte Menge. **Erst die Summe** gerundet, auf ganze Minuten. Ohne solche Zeilen keine Angabe | `sollwerte_berechnen` | `+` |
+| R-208 | Geplante Stunden einer Auftragsposition | Lohnzeilen mit Einheit `HUR`: R-200 × Positionsmenge, bei Bezug „gesamt“ geteilt durch die kalkulierte Menge. **Erst die Summe** gerundet, auf ganze Minuten. Ohne solche Zeilen keine Angabe. Die Nachkalkulation (R-215) setzt statt der Positionsmenge die abgerechnete ein | `sollwerte_berechnen` | `+` |
 | R-209 | Geplanter Einkauf einer Auftragsposition | R-206 × Positionsmenge, auf Cent. Ohne Material und Fremdleistung keine Angabe | `sollwerte_berechnen` | `+` |
 
 Ein Rechenansatz in Menge oder Preis (`core/rechenansatz.py`) wird mit Brüchen gerechnet und einmal

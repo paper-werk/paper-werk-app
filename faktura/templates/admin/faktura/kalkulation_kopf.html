@@ -10,6 +10,9 @@
     <a href="{{ beleg_url }}" class="text-primary-600 dark:text-primary-500">{{ beleg }}</a>,
     {{ position.menge|menge }}&nbsp;{{ position.einheit_anzeige }}{% if kalkulation.vorlage_name %}, aus Vorlage „{{ kalkulation.vorlage_name }}“{% endif %}
   </p>
+  {% for text, url in verweise %}
+    <p class="mt-1 text-sm"><a href="{{ url }}" class="text-primary-600 dark:text-primary-500">{{ text }}</a></p>
+  {% endfor %}
   {% if neue_menge is not None %}
     <div class="bg-orange-100 flex flex-wrap gap-3 items-center mt-4 px-3 py-2 rounded-default text-orange-700 text-sm dark:bg-orange-500/20 dark:text-orange-400" data-menge-hinweis>
       <span>Kalkuliert für {{ kalkulation.menge|menge }}&nbsp;{{ position.einheit_anzeige }}, die Position hat {{ neue_menge|menge }}&nbsp;{{ position.einheit_anzeige }}.</span>

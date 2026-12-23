@@ -34,6 +34,7 @@ class AuswertungConfig(AppConfig):
             dashboard,
             kundenakte,
             liegengeblieben,
+            nachkalkulation,
             projektakte,
             rechnungsakte,
         )
@@ -49,6 +50,14 @@ class AuswertungConfig(AppConfig):
                 'permission': lambda r: r.user.has_perm(
                     'faktura.controlling_ansehen'),
                 'rang': 20,
+            },
+            {
+                'title': 'Nachkalkulation',
+                'icon': 'avg_pace',
+                'link': reverse_lazy('nachkalkulation'),
+                'permission': lambda r: r.user.has_perm(
+                    nachkalkulation.RECHT),
+                'rang': 30,
             },
         ])
 
@@ -92,6 +101,11 @@ class AuswertungConfig(AppConfig):
             path('admin/controlling/',
                  admin.site.admin_view(controllingseite.controllingseite),
                  name='controlling'),
+            path('admin/nachkalkulation/',
+                 admin.site.admin_view(nachkalkulation.nachkalkulation),
+                 name='nachkalkulation'),
         ])
 
         erweiterungen.startseite(dashboard.startseite)
+        erweiterungen.kalkulationsverweise(
+            nachkalkulation.verweis_zur_kalkulation)

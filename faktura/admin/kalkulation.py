@@ -24,6 +24,7 @@ from django.utils.html import format_html
 from unfold import admin as unfold_admin
 from unfold.decorators import action as unfold_action
 
+from core import erweiterungen
 from core.adminhilfen import (
     Kopfleiste,
     jquery_entdoppeln,
@@ -526,6 +527,8 @@ class PositionskalkulationAdmin(KalkulationAdminBasis):
             'werte': anzeigewerte(kalkulation, werte),
             'neue_menge': position.menge if gewechselt else None,
             'aenderbar': beleg.ist_aenderbar,
+            'verweise': erweiterungen.verweise_zur_kalkulation(
+                request, position),
         })
         return super().render_change_form(request, context, add, change,
                                           form_url, obj)

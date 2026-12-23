@@ -16,7 +16,7 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 
 | Gruppe | Einträge |
 |---|---|
-| Übersicht | Startseite, Controlling |
+| Übersicht | Startseite, Controlling, Nachkalkulation |
 | Projekte | Projekte, Angebote, Aufträge, Abnahmen, Lieferscheine, Regieberichte |
 | Rechnungen | Rechnungen, Abschlagsrechnungen, Schlussrechnungen, Mahnungen, Zahlungseingänge |
 | Weitere Rechnungsarten | Teilschlussrechnungen, Stornorechnungen, Rechnungskorrekturen |
