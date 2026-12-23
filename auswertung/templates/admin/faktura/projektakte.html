@@ -439,8 +439,8 @@
                          class="text-primary-600 hover:underline dark:text-primary-500">
                         {{ position.rechnung.lieferant.name }} {{ position.rechnung.nummer }}
                       </a>
-                      {% if position.rechnung.archiv_adresse %}
-                        <a href="{{ position.rechnung.archiv_adresse }}" target="_blank" title="Dokument im Archiv"
+                      {% if position.dokument_url %}
+                        <a href="{{ position.dokument_url }}" target="_blank" title="Dokument ansehen"
                            class="text-primary-600 dark:text-primary-500"><span class="align-middle material-symbols-outlined">description</span></a>
                       {% endif %}
                     </td>

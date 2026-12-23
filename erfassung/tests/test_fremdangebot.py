@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 from core import erweiterungen
 from erfassung import services
 from erfassung.models import Fremdangebot
+from erfassung.services.fremdangebot import ABLAGE
 from faktura import archiv
 from faktura.models import Kontakt
 
@@ -294,7 +295,7 @@ class TestPruefung:
         # Der Nachlauf fragt nur die Aufgabe ab.
         monkeypatch.setattr(archiv, 'aufgabe_abfragen',
                             lambda aufgabe: ('success', 4711, ''))
-        call_command('fremdangebote_archivieren')
+        call_command('eingang_archivieren')
         angebot.refresh_from_db()
         assert (angebot.archiv_id, angebot.archiv_aufgabe) == (4711, '')
         assert len(abgelegt) == 1
@@ -319,7 +320,7 @@ class TestPruefung:
             self._maske(leitung, angebot)
         angebot.refresh_from_db()
         assert angebot.geprueft
-        assert list(services.offene_archivierung()) == [angebot]
+        assert list(ABLAGE.offen()) == [angebot]
 
 
 def test_liste(leitung, dienst, angebot):

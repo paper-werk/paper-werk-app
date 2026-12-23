@@ -24,6 +24,7 @@ from django.urls import reverse
 from core.blaettern import nachbarn_im_admin
 from erfassung import services as erfassung_services
 from erfassung.admin.fremdangebot import dokument_adresse
+from erfassung.admin.fremdleistung import rechnungsdokument_adresse
 from erfassung.models import Fremdangebot, Fremdleistung
 from faktura import formate
 from faktura import services as faktura_services
@@ -82,6 +83,7 @@ def akte(request, pk):
     # Link auf die Rechnung einer Position, nur mit Recht auf Rechnungen,
     # über den Proxy der Rechnungsart.
     for position in fremdleistungen:
+        position.dokument_url = rechnungsdokument_adresse(position.rechnung)
         beleg = position.abgerechneter_beleg
         position.rechnungsadresse = (
             adresse_im_admin(beleg) if beleg and darf_zahlen_sehen else '')

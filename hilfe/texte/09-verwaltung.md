@@ -183,7 +183,7 @@ In der ZIP-Datei:
 | LIESMICH.txt | Umfang, Format und Auffälligkeiten, etwa eine fehlende Datei |
 | pruefsummen.sha256 | Prüfsumme jeder Datei |
 
-Dateien der Eingangsrechnungen liegen im Archiv und sind nicht enthalten.
+Dateien der Eingangsrechnungen und Fremdangebote sind nicht enthalten.
 
 Meldet die Seite „Zu groß für den Browser“, wählen Sie einen kürzeren
 Zeitraum. Den ganzen Bestand gibt der Befehl `manage.py daten_ausgeben` auf

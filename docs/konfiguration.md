@@ -122,7 +122,7 @@ Kopie jedes festgeschriebenen PDFs in einem Dokumentensystem
 | `PAPERLESS_ANSICHT_URL` | `PAPERLESS_URL` | Adresse aus Sicht des Browsers für den Link zum Dokument. Im Container setzen, weil `paperless:8000` nur im Compose-Netz gilt. |
 | `PAPERLESS_TOKEN` | leer | API-Token eines Paperless-Benutzers (`manage.py drf_create_token <benutzer>` im Paperless-Container). |
 | `PAPERLESS_TIMEOUT` | `10` | Timeout je Request in Sekunden. |
-| `PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN` | `False` | Festschreiben wartet auf die Dokumentnummer. Aus: Die Nummer setzt `manage.py belege_archivieren`, der dann regelmäßig laufen muss. Gilt nur für Belege. |
+| `PAPERLESS_WARTEN_BEIM_FESTSCHREIBEN` | `False` | Festschreiben wartet auf die Dokumentnummer. Aus: Die Nummer setzt `manage.py belege_archivieren`, der dann regelmäßig laufen muss. Gilt nur für Belege; für Dokumente von Lieferanten läuft `manage.py eingang_archivieren`. |
 | `PAPERLESS_WARTEZEIT` | `15` | Höchste Wartezeit auf die Dokumentnummer in Sekunden. |
 | `PAPERLESS_SPEICHERPFAD` | `Buchführung` | Name des Speicherpfads in Paperless für Belege; leer setzt keinen. |
 

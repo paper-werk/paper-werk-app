@@ -7,8 +7,6 @@ Ereignis ``fremdangebot.hochgeladen`` aus, das Ergebnis übernimmt
 """
 
 import hashlib
-import logging
-import re
 from decimal import Decimal
 
 from django.core.files.base import ContentFile
@@ -25,6 +23,7 @@ from faktura.models import steuersatz as steuersatz_tabelle
 from faktura.services import position_hinzufuegen
 
 from ..models import Fremdangebot, Fremdangebotsposition
+from .ablage import Ablageart, datei_loeschen, dateiname_sauber
 from .eingang import _lieferant_fuer_uebertrag, projekt_aus_referenz
 from .fehler import (
     AngebotGeprueft,
@@ -33,8 +32,6 @@ from .fehler import (
     NichtsAbzurechnen,
     ZielUngeeignet,
 )
-
-logger = logging.getLogger(__name__)
 
 #: Name der Ereignisquelle und Aktion (``docs/webhooks.md``).
 QUELLE = 'fremdangebot'
@@ -100,19 +97,15 @@ def _anlegen(daten, pruefsumme, dateiname, projekt, **weitere
     angebot = Fremdangebot(
         projekt=projekt, pdf_sha256=pruefsumme, dateiname=dateiname[:200],
         **weitere)
-    stamm = re.sub(r'[^\w-]+', '_', dateiname.rsplit('.', 1)[0])[:60]
-    angebot.pdf.save(f'{stamm or "angebot"}.pdf', ContentFile(daten),
-                     save=False)
+    angebot.pdf.save(f'{dateiname_sauber(dateiname, "angebot")}.pdf',
+                     ContentFile(daten), save=False)
     angebot.save()
     return angebot
 
 
 @receiver(post_delete, sender=Fremdangebot)
 def _datei_loeschen(sender, instance, **kwargs):
-    """Löscht das PDF mit dem Datensatz. Eine archivierte Kopie bleibt."""
-    if instance.pdf:
-        datei = instance.pdf
-        transaction.on_commit(lambda: datei.storage.delete(datei.name))
+        datei_loeschen(instance.pdf)
 
 
 # ── Einlesen ──────────────────────────────────────────────────────────────
@@ -240,60 +233,7 @@ def pruefung_abschliessen(angebot_id: int) -> Fremdangebot:
         angebot.lieferant = _lieferant_fuer_uebertrag(
             angebot.lieferant_gelesen, herkunft='aus einem Angebot')
         angebot.save(update_fields=['lieferant'])
-    transaction.on_commit(lambda: _archivierung_anstossen(angebot.pk))
-    return angebot
-
-
-def _archivierung_anstossen(angebot_id: int) -> None:
-    """Fängt jede Exception wie bei den Belegen: Die Prüfung ist gespeichert,
-    den Upload holt ``fremdangebote_archivieren`` nach."""
-    try:
-        angebot_archivieren(angebot_id)
-    except Exception:
-        logger.exception('Archivierung von Fremdangebot %s gescheitert.',
-                         angebot_id)
-
-
-def offene_archivierung():
-    """Geprüfte Angebote ohne Dokument im Archiv."""
-    return Fremdangebot.objects.filter(
-        geprueft=True, archiv_id__isnull=True).exclude(pdf='')
-
-
-def angebot_archivieren(angebot_id: int) -> Fremdangebot:
-    """Lädt das PDF ins Archiv oder fragt eine offene Aufgabe einmal ab.
-    Idempotent wie ``faktura.services.beleg_archivieren``."""
-    angebot = Fremdangebot.objects.select_related(
-        'lieferant', 'projekt').get(pk=angebot_id)
-    if (not archiv.ist_eingerichtet() or angebot.archiv_id is not None
-            or not angebot.geprueft or not angebot.pdf):
-        return angebot
-
-    if angebot.archiv_aufgabe:
-        zustand, nummer, meldung = archiv.aufgabe_abfragen(
-            angebot.archiv_aufgabe)
-        if zustand == 'success':
-            return _archiv_vermerken(angebot, archiv_id=nummer)
-        if zustand == 'failure':
-            # Nur dann erzeugt ein neuer Upload kein Duplikat.
-            _archiv_vermerken(angebot)
-            raise archiv.ArchivFehler(
-                f'{angebot}: Das Archiv hat abgelehnt; {meldung}')
-        return angebot
-
-    with angebot.pdf.open('rb') as datei:
-        inhalt = datei.read()
-    ablage = archiv.ablegen(
-        angebot.pdf.name.rsplit('/', 1)[-1], inhalt, metadaten_fuer(angebot),
-        bezeichnung=str(angebot))
-    return _archiv_vermerken(angebot, archiv_id=ablage.archiv_id,
-                             aufgabe=ablage.aufgabe)
-
-
-def _archiv_vermerken(angebot, *, archiv_id=None, aufgabe='') -> Fremdangebot:
-    Fremdangebot.objects.filter(pk=angebot.pk).update(
-        archiv_id=archiv_id, archiv_aufgabe=aufgabe)
-    angebot.archiv_id, angebot.archiv_aufgabe = archiv_id, aufgabe
+    ABLAGE.anstossen(angebot.pk)
     return angebot
 
 
@@ -307,6 +247,11 @@ def metadaten_fuer(angebot: Fremdangebot) -> archiv.Metadaten:
         korrespondent=angebot.lieferantenname,
         projektnummer=projekt.nummer if projekt else '',
         projekt=projekt.bezeichnung if projekt else '')
+
+
+#: Archiviert wird nach der Prüfung.
+ABLAGE = Ablageart(modell=Fremdangebot, datei='pdf',
+                   metadaten=metadaten_fuer, bereit={'geprueft': True})
 
 
 # ── Übernahme ins eigene Angebot ──────────────────────────────────────────
