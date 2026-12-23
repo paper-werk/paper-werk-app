@@ -373,7 +373,9 @@ class Lieferantenrabatt(ErhoehtElternversion):
         verbose_name='Lieferant')
     rabattgruppe = models.CharField(
         'Rabattgruppe', max_length=50, blank=True, default='',
-        help_text='Wie in der Preisliste. Leer: alle übrigen Artikel.')
+        help_text='Wie in der Preisliste, etwa „1“ aus der Spalte '
+                  '„Rabattgruppe“. Leer: gilt für alle Gruppen ohne eigene '
+                  'Zeile.')
     rabatt = ProzentFeld(
         'Rabatt (%)', validators=[MinValueValidator(Decimal('0')),
                                   MaxValueValidator(Decimal('100'))])
