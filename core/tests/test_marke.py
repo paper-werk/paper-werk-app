@@ -272,7 +272,8 @@ def test_zertifikatshinweis_nennt_den_eigenen_namen(verwaltung, client, settings
 # --- Systemprüfung -----------------------------------------------------------
 
 def _warnungen():
-    return [f for f in run_checks() if f.id == 'paperwerk.W002']
+    # Ohne Datenbanken wie in test_anpassung.py.
+    return [f for f in run_checks(databases=[]) if f.id == 'paperwerk.W002']
 
 
 def test_pruefung_meldet_ein_logo_ohne_datei(settings, medienordner):
