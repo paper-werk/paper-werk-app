@@ -151,10 +151,12 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 
 ## Nicht geprüft
 
-- **Schematron.** `drafthorse` prüft gegen das XSD, die eigenen Tests prüfen
-  Pflichtfelder und Beträge. Die Schematron-Regeln (EN 16931 und BR-DE)
-  laufen nur im KoSIT-Validator. Vor dem ersten echten Versand einer
-  Installation eine erzeugte Datei dort prüfen.
+- **Schematron im Testlauf.** `drafthorse` prüft gegen das XSD, die eigenen
+  Tests prüfen Pflichtfelder und Beträge. Die Schematron-Regeln (EN 16931 und
+  BR-DE) laufen nur im KoSIT-Validator, der nicht Teil von Paper-Werk ist.
+  Nach Änderungen an `faktura/facturx.py` erzeugte Dateien aller Belegarten
+  und Steuerfälle in beiden Profilen dort prüfen, ebenso vor dem ersten
+  echten Versand einer Installation eine Datei daraus.
 - **Annahme durch Portale.** Ob ein Eingangsportal das reine XML annimmt, wie
   Paper-Werk es bei XRechnung verschickt, ist je Portal zu klären; ein PDF
   mit eingebetteter XRechnung wird nicht verschickt.

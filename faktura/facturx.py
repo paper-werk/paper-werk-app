@@ -154,6 +154,7 @@ def mit_bt(beschriftung: str, feldname: str, tabelle: dict) -> str:
 #: Steuerkategorien nach UNTDID 5305.
 KATEGORIE_STANDARD = 'S'      # Regelbesteuerung
 KATEGORIE_BEFREIT = 'E'       # steuerbefreit, Grund ist anzugeben
+KATEGORIE_NICHT_STEUERBAR = 'O'  # Leistungsort im Ausland
 
 #: Zahlungsart 58 = SEPA-Überweisung.
 ZAHLUNGSART_UEBERWEISUNG = '58'
@@ -335,7 +336,9 @@ def xml_erzeugen(beleg) -> bytes:
     vorzeichen = -1 if typcode(beleg) == '381' else 1
 
     def betrag(wert: Decimal) -> Decimal:
-        return rechnen.auf_cent(wert * vorzeichen)
+        # Plus 0 macht aus -0.00 ein 0.00: Decimal behält beim Negieren einer
+        # Null das Vorzeichen, und "-0.00" in BT-110 verstößt gegen BR-CO-14.
+        return rechnen.auf_cent(wert * vorzeichen) + Decimal('0')
 
     doc = Document()
     doc.context.guideline_parameter.id = (
@@ -452,8 +455,13 @@ def xml_erzeugen(beleg) -> bytes:
         # BR-IC-12: Bei innergemeinschaftlicher Lieferung das Zielland. Eine
         # Lieferanschrift ist nicht erfasst; verwendet wird das Land des
         # Empfängers.
-        doc.trade.delivery.ship_to.address.country_id = (
-            beleg.empfaenger_land or 'DE')
+        lieferort = doc.trade.delivery.ship_to.address
+        lieferort.country_id = beleg.empfaenger_land or 'DE'
+        if xrechnung:
+            # BR-DE-10, BR-DE-11: Mit Lieferanschrift sind Ort und PLZ
+            # Pflicht (BT-77, BT-78).
+            lieferort.postcode = plz
+            lieferort.city_name = ort
 
     # --- Positionen ---
     # Ohne Titel und Text, weil eine Position Menge und Preis braucht und
@@ -489,7 +497,10 @@ def xml_erzeugen(beleg) -> bytes:
         kategorie, satz = _kategorie(position.steuersatz_dezimal, firma, regel)
         zeile.settlement.trade_tax.type_code = 'VAT'
         zeile.settlement.trade_tax.category_code = kategorie
-        zeile.settlement.trade_tax.rate_applicable_percent = satz
+        # BR-O-05: Bei "nicht steuerbar" fehlt der Satz an der Position
+        # (BT-152). None lässt das Element weg.
+        zeile.settlement.trade_tax.rate_applicable_percent = (
+            None if kategorie == KATEGORIE_NICHT_STEUERBAR else satz)
         if position.leistung_von and position.leistung_bis:
             # BG-26, BT-134/135: der Zeitraum dieser Position.
             zeile.settlement.period.start = position.leistung_von
