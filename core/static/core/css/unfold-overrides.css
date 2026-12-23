@@ -19,6 +19,44 @@
     color: var(--color-base-900); /* dunkler Text auf hellem Blau */
 }
 
+/* --- Meldungen ausblenden (templates/unfold/helpers/messages.html) ---
+ *
+ * Der Button liegt über dem Kasten. Vorlage der Meldung und Button sind
+ * Geschwister, deshalb steht die Farbe als Klasse am Button. */
+.pw-meldung {
+    position: relative;
+}
+
+.pw-meldung:has(> button) > div {
+    padding-right: 2.75rem;
+}
+
+.pw-meldung > button {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.5rem;
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: var(--border-radius, 6px);
+    cursor: pointer;
+}
+
+.pw-meldung > button:is(:hover, :focus-visible) {
+    background: color-mix(in oklab, currentColor 15%, transparent);
+}
+
+/* --- Inline ohne eigene Überschrift ---
+ *
+ * Schließt an die Feldgruppe davor an und bildet mit ihr eine Rubrik (Rabatte
+ * unter „Format der Preisliste“). Hebt den Abstand gap-6 des Formulars auf. */
+.pw-angeschlossen > h2 {
+    display: none;
+}
+
+fieldset.pw-angeschlossen {
+    margin-top: calc(-1.5rem - 1px);
+}
+
 /* --- DARK MODE --- */
 html.dark .module h2.bg-base-100 {
     background-color: var(--color-primary-500);

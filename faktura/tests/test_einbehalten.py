@@ -7,7 +7,7 @@ gemahnt bis zur Auszahlung, mit dem Ende der Frist (R-217) und der Auszahlung
 in einem Schritt (R-218).
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -180,6 +180,18 @@ class TestEinbehaltAnDerSchlussrechnung:
         einbehalt, = services.einbehalte(date(2099, 1, 1))
 
         assert (einbehalt.tage, einbehalt.ist_frei) == (None, False)
+
+    def test_zahl_im_menue(self, zahlung):
+        """Gezählt wird, wo etwas zu tun ist: Frist fehlt oder abgelaufen."""
+        from faktura.zaehler import einbehalte_mit_handlung
+
+        heute = timezone.localdate()
+        zuordnung = zahlung.zuordnungen.get()
+        for bis, erwartet in ((None, '1'), (heute - timedelta(days=1), '1'),
+                              (heute, ''), (heute + timedelta(days=900), '')):
+            Zahlungszuordnung.objects.filter(pk=zuordnung.pk).update(
+                einbehalten_bis=bis)
+            assert einbehalte_mit_handlung(None) == erwartet
 
     def test_die_kennzahl_nennt_den_freien_teil(self, projekt, zahlung,
                                                 monkeypatch):

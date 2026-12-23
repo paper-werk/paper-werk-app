@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
             name='Lieferantenrabatt',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('rabattgruppe', models.CharField(blank=True, default='', help_text='Wie in der Preisliste. Leer: alle übrigen Artikel.', max_length=50, verbose_name='Rabattgruppe')),
+                ('rabattgruppe', models.CharField(blank=True, default='', help_text='Wie in der Preisliste, etwa „1“ aus der Spalte „Rabattgruppe“. Leer: gilt für alle Gruppen ohne eigene Zeile.', max_length=50, verbose_name='Rabattgruppe')),
                 ('rabatt', core.felder.ProzentFeld(decimal_places=6, max_digits=10, validators=[django.core.validators.MinValueValidator(Decimal('0')), django.core.validators.MaxValueValidator(Decimal('100'))], verbose_name='Rabatt (%)')),
                 ('lieferant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='rabatte', to='faktura.kontakt', verbose_name='Lieferant')),
             ],
