@@ -145,7 +145,6 @@ ERWARTET = [
             ("API-Schlüssel", "key", "admin:authtoken_tokenproxy_changelist"),
             ("Anmeldesperren", "lock_person", "admin:axes_accessattempt_changelist"),
             ("Ereignisse", "campaign", "admin:core_ereignisregel_changelist"),
-            ("Datenausgabe", "archive", "datenausgabe"),
         ],
     ),
     # Aus hilfe/apps.py.

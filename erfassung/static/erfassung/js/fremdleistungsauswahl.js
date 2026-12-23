@@ -3,7 +3,10 @@
  * Wie in der Erfassung (erfassungsauswahl.js): Jede Option hat ihr Projekt
  * als data-projekt (AuftragspositionsWidget), angezeigt werden nur die zum
  * Projekt der Zeile. Anders als dort hat die Eingangsrechnung viele Zeilen
- * mit eigenem Projekt, und "Weitere hinzufügen" fügt neue an.
+ * mit eigenem Projekt. Alle Optionen stehen deshalb nur in der Vorlagenzeile
+ * (ZeilenPositionsWidget); jede Zeile bekommt Kopien der Optionen ihres
+ * Projekts. In der Einzelmaske gibt es keine Vorlagenzeile, dort werden die
+ * übrigen Optionen ausgeblendet.
  *
  * Das Projektfeld ist ein Select2-Autocomplete, das Änderungen über jQuery
  * meldet, nicht als natives Event. Deshalb ein delegierter Handler über
@@ -26,14 +29,62 @@
         return document.querySelector(`select[name="${name}"]`);
     }
 
+    /* Optionen der Vorlagenzeile nach Projekt, null in der Einzelmaske. */
+    let vorrat = null;
+
+    function vorratLesen() {
+        const vorlage = document.querySelector(
+            'select[name$="-__prefix__-auftragsposition"]');
+        if (!vorlage) {
+            return;
+        }
+        vorrat = new Map();
+        for (const eintrag of vorlage.options) {
+            const vorhaben = eintrag.dataset.projekt;
+            if (vorhaben) {
+                vorrat.set(vorhaben,
+                    [...(vorrat.get(vorhaben) || []), eintrag]);
+            }
+        }
+    }
+
+    /* Leere Option und die Positionen des Projekts. Der gespeicherte Wert
+     * bleibt beim Laden auch ohne passendes Projekt stehen. */
+    function fuellen(position, vorhaben, zuruecksetzen) {
+        const gewaehlt = position.selectedOptions[0];
+        const wert = position.value;
+        const optionen = [...position.options].filter((o) => !o.value);
+        const neue = (vorrat.get(vorhaben) || []).map((o) => o.cloneNode(true));
+        const passt = neue.some((o) => o.value === wert);
+        if (wert && !passt && !zuruecksetzen) {
+            optionen.push(gewaehlt);
+        }
+        position.replaceChildren(...optionen, ...neue);
+        position.value = passt || !zuruecksetzen ? wert : '';
+        return Boolean(wert) && !position.value;
+    }
+
+    function anzeigeAktualisieren(position) {
+        // Select2 zeigte sonst weiter die entfernte Position.
+        if (window.django && window.django.jQuery) {
+            window.django.jQuery(position).trigger('change.select2');
+        }
+    }
+
     /* hidden und disabled wie in erfassungsauswahl.js: hidden entfernt die
      * Option aus der Liste, disabled aus der Tastaturbedienung. */
     function filtern(projektfeld, zuruecksetzen) {
         const position = positionsfeldZu(projektfeld);
-        if (!position) {
+        if (!position || position.name.includes('__prefix__')) {
             return;
         }
         const vorhaben = projektfeld.value;
+        if (vorrat) {
+            if (fuellen(position, vorhaben, zuruecksetzen)) {
+                anzeigeAktualisieren(position);
+            }
+            return;
+        }
         for (const eintrag of position.options) {
             if (!eintrag.value) {
                 continue;   // der leere Eintrag bleibt immer wählbar
@@ -45,10 +96,7 @@
         const gewaehlt = position.selectedOptions[0];
         if (zuruecksetzen && gewaehlt && gewaehlt.value && gewaehlt.disabled) {
             position.value = '';
-            // Select2 zeigte sonst weiter die entfernte Position.
-            if (window.django && window.django.jQuery) {
-                window.django.jQuery(position).trigger('change.select2');
-            }
+            anzeigeAktualisieren(position);
         }
     }
 
@@ -65,6 +113,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        vorratLesen();
         // Beim Laden nicht zurücksetzen, weil gespeicherte Zeilen gültig
         // sind.
         alleFiltern();

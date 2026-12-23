@@ -90,21 +90,6 @@ class Bericht:
         return sum(anzahl for _, _, anzahl in self.tabellen)
 
 
-@dataclass(frozen=True)
-class Umfang:
-    """Zeilen, Dokumente und deren Größe in Byte."""
-
-    zeilen: int
-    dokumente: int
-    groesse: int
-
-
-def dateiname(auswahl: Auswahl) -> str:
-    zeitraum = ''.join(f'-{wort}-{tag:%Y-%m-%d}' for wort, tag in
-                       (('ab', auswahl.von), ('bis', auswahl.bis)) if tag)
-    return f'paper-werk-daten-{timezone.localdate():%Y-%m-%d}{zeitraum}.zip'
-
-
 def _zeitpunkt(wert: datetime) -> str:
     if timezone.is_aware(wert):
         wert = timezone.localtime(wert)
@@ -214,23 +199,6 @@ def _dokumente(auswahl: Auswahl) -> Iterator[tuple]:
                 if name not in gesehen:
                     gesehen.add(name)
                     yield feld.storage, name, (rest[0] if rest else '')
-
-
-def umfang(auswahl: Auswahl) -> Umfang:
-    """Umfang einer Auswahl, ohne Zeilen und Dokumente zu laden."""
-    zeilen = protokoll([b.schluessel for b in auswahl.bereiche()],
-                       auswahl.von, auswahl.bis).count()
-    zeilen += sum(t.datensaetze(auswahl.von, auswahl.bis).count()
-                  for t in auswahl.tabellen())
-    anzahl = groesse = 0
-    if auswahl.dokumente:
-        for speicher, name, _ in _dokumente(auswahl):
-            anzahl += 1
-            try:
-                groesse += speicher.size(name)
-            except OSError:
-                pass
-    return Umfang(zeilen, anzahl, groesse)
 
 
 def _dokumente_schreiben(schreiber: _Schreiber, auswahl: Auswahl,
