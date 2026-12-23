@@ -216,7 +216,8 @@ class TestAusblenden:
         zehn[0].refresh_from_db()
         assert zehn[0].ausgeblendet_am == timezone.localdate()
         assert zahlen.ausgeblendet == [zehn[0]]
-        assert zehn[0].bezeichnung in zahlen.ausgeblendet_werte[0]
+        (_, werte), = zahlen.ausgeblendet_werte.zeilen
+        assert zehn[0].bezeichnung in [wert for wert, _ in werte]
         assert (zahlen.wiedererkannt, zahlen.bisher) == (9, 10)
 
     def test_datum_erreicht_bleibt_kuenftiges_wird_ersetzt(self, lieferant,
@@ -442,8 +443,8 @@ class TestMaske:
             lieferant=lieferant.pk, vollstaendig='on')
         assert vorschau.context['result'].uebersicht.ausgeblendet
         zeilen = [' '.join(z.diff) for z in vorschau.context['result'].rows]
-        assert '12,00 EUR' in zeilen[0] and '13,20 EUR' in zeilen[0]
-        assert 'Stk' in zeilen[1] and '8,40 EUR' in zeilen[1]
+        assert '12,00' in zeilen[0] and '13,20' in zeilen[0]
+        assert 'Stk' in zeilen[1] and '8,40' in zeilen[1]
         assert Katalogposition.objects.count() == 2
 
         # Ohne das Häkchen bleibt der Katalog unverändert.
@@ -469,7 +470,7 @@ class TestMaske:
         vorschau = _hochladen(
             leitung, _datei(('1', 'A', 'Stk', 1), ('2', 'B', 'Stk', 1),
                             ('9', 'C', 'Stk', 1)), lieferant=lieferant.pk)
-        assert [z.import_type for z in vorschau.context['zeilen']] == [
+        assert [art for art, _ in vorschau.context['vorschau'].zeilen] == [
             'update', 'new']
         assert vorschau.context['zeilen_gesamt'] == 3
 
@@ -507,7 +508,8 @@ class TestMaske:
             blatt = openpyxl.load_workbook(io.BytesIO(antwort.content)).active
             spalten = {zelle.value for zelle in blatt[1]}
             assert set(klasse.PFLICHTSPALTEN) <= spalten
-            assert spalten <= set(klasse.IMPORTSPALTEN)
+            assert spalten <= {*klasse.IMPORTSPALTEN, 'listenpreis',
+                               'rabattgruppe'}
         assert leitung.get(reverse('admin:faktura_katalogposition_vorlage',
                                    args=['x'])).status_code == 404
 

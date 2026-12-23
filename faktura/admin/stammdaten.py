@@ -40,6 +40,7 @@ from ..forms import (
     KatalogImportBestaetigung,
     KatalogImportForm,
     KatalogpositionForm,
+    KontaktForm,
     KontaktwegFormSet,
     MengeWidget,
     ProzentWidget,
@@ -65,6 +66,7 @@ from ..models import (
     Kontakt,
     Kontaktweg,
     Leistungsart,
+    Lieferantenrabatt,
     Projekt,
     Steuersatz,
     Textbaustein,
@@ -216,6 +218,31 @@ class PersonenkontaktInline(unfold_admin.TabularInline):
     verbose_name_plural = 'Kontaktdaten dieser Person'
 
 
+class LieferantenrabattInline(unfold_admin.TabularInline):
+    """Rabatte auf Listenpreise je Rabattgruppe, nur an Lieferanten und nur
+    für Benutzer mit Rechten an ``Lieferantenrabatt``."""
+
+    model = Lieferantenrabatt
+    extra = 0
+    fields = ['rabattgruppe', 'rabatt']
+    formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
+    verbose_name_plural = 'Preisliste'
+    #: Ohne ``__str__`` als eigene Zeile, das leere Feld erklärt sich selbst.
+    show_title = False
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        feld = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'rabattgruppe':
+            feld.widget.attrs['placeholder'] = 'leer = alle Gruppen'
+        return feld
+
+
+class RabattUnterFormatInline(LieferantenrabattInline):
+    """Ohne eigene Überschrift direkt unter „Format der Preisliste“."""
+
+    classes = ['pw-angeschlossen']
+
+
 class AnsprechpartnerInline(unfold_admin.TabularInline):
     """Ansprechpartner des Kunden als Übersicht.
 
@@ -264,6 +291,7 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
     resource_classes = [KontaktResource]
     import_form_class = ImportForm
     export_form_class = SelectableFieldsExportForm
+    form = KontaktForm
     formfield_overrides = {ProzentFeld: {'widget': ProzentWidget}}
 
     inlines = [AdresseInline, KundenkontaktInline, AnsprechpartnerInline]
@@ -311,6 +339,29 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
         }),
     ]
     autocomplete_fields = ['rechnungsempfaenger']
+
+    def get_inlines(self, request, obj):
+        """An Lieferanten die Rabatte zuerst, damit sie mit dem Format, der
+        letzten Gruppe der Felder, die Rubrik „Preisliste“ bilden."""
+        inlines = super().get_inlines(request, obj)
+        if obj is None or not obj.ist_lieferant:
+            return inlines
+        rabatte = (RabattUnterFormatInline if self._mit_format(obj)
+                   else LieferantenrabattInline)
+        return [rabatte, *inlines]
+
+    @staticmethod
+    def _mit_format(kontakt) -> bool:
+        """Ob die Maske das Format der Preisliste zeigt: an Lieferanten,
+        sofern eines installiert oder gewählt ist."""
+        return kontakt is not None and kontakt.ist_lieferant and bool(
+            kontakt.preislistenformat or erweiterungen.preislistenformate())
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if not self._mit_format(obj):
+            return fieldsets
+        return [*fieldsets, ('Preisliste', {'fields': ['preislistenformat']})]
 
     @unfold_action(
         description='Akte',
@@ -984,7 +1035,8 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
 
     @admin.display(description='Einheit', ordering='einheit')
     def einheit_text(self, position):
-        return position.einheit_anzeige
+        """Mit geschütztem Leerzeichen, damit „100 Stk“ nicht umbricht."""
+        return position.einheit_anzeige.replace(' ', '\xa0')
 
     @display(description='VK €', ordering='einzelpreis',
              formatting='price')
@@ -1082,7 +1134,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                 self._menue_vorlagen(request)]
         if result := antwort.context_data.get('result'):
             antwort.context_data.update({
-                'zeilen': vorschau_zeilen(result),
+                'vorschau': vorschau_zeilen(result),
                 'zeilen_gesamt': len(result.rows),
                 'fehlerzeilen_gesamt': len(result.invalid_rows),
             })

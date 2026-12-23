@@ -51,6 +51,7 @@ from .kalkulation import (
 from .katalog import (
     MAIL_PLATZHALTER,
     Katalogposition,
+    Lieferantenrabatt,
     Textbaustein,
     TextbausteinVerwendung,
 )
@@ -84,7 +85,8 @@ __all__ = [
     'Angebot', 'Anrede', 'Ansprechpartner', 'Auftrag', 'Beleg',
     'BelegNichtAenderbar', 'PreisFehlt', 'BelegStatus', 'BelegTyp', 'Belegfassung',
     'Belegposition', 'Einheit', 'Firma', 'Katalogposition', 'Kontaktart', 'Kontaktweg',
-    'Kontakt', 'Leistungsart', 'Zeilenart', 'Lieferschein', 'Mahnung', 'Projekt', 'Rechnung',
+    'Kontakt', 'Leistungsart', 'Zeilenart', 'Lieferantenrabatt', 'Lieferschein', 'Mahnung',
+    'Projekt', 'Rechnung',
     'Rechnungsart', 'Rechnungskorrektur', 'Regiebericht', 'Schlussrechnung', 'Steuerfall',
     'Steuersatz', 'Stornorechnung', 'Teilschlussrechnung', 'Textbaustein',
     'TextbausteinVerwendung',

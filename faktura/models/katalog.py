@@ -4,7 +4,7 @@ Spätere Änderungen wirken nicht auf bestehende Belege."""
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Round
@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from core import rechnen
 from core.felder import ProzentFeld
+from core.optimistic_locking import ErhoehtElternversion
 
 from . import einheit as einheit_tabelle
 from . import steuersatz as steuersatz_tabelle
@@ -355,3 +356,42 @@ class Katalogposition(models.Model):
     def erfassungsart(self) -> str:
         """Erfassungsart der Einheit (``Einheit.erfassungsart``)."""
         return einheit_tabelle.erfassungsart(self.einheit)
+
+
+class Lieferantenrabatt(ErhoehtElternversion):
+    """Rabatt auf den Listenpreis eines Lieferanten, je Rabattgruppe.
+
+    Gelesen beim Einlesen einer Preisliste mit Listenpreisen (R-210). Der
+    Katalog speichert weder Listenpreis noch Rabattgruppe; ein geänderter
+    Rabatt wirkt deshalb erst mit dem nächsten Import.
+    """
+
+    version_eltern = ('lieferant',)
+
+    lieferant = models.ForeignKey(
+        'faktura.Kontakt', on_delete=models.CASCADE, related_name='rabatte',
+        verbose_name='Lieferant')
+    rabattgruppe = models.CharField(
+        'Rabattgruppe', max_length=50, blank=True, default='',
+        help_text='Wie in der Preisliste, etwa „1“ aus der Spalte '
+                  '„Rabattgruppe“. Leer: gilt für alle Gruppen ohne eigene '
+                  'Zeile.')
+    rabatt = ProzentFeld(
+        'Rabatt (%)', validators=[MinValueValidator(Decimal('0')),
+                                  MaxValueValidator(Decimal('100'))])
+
+    class Meta:
+        verbose_name = 'Rabatt'
+        verbose_name_plural = 'Rabatte auf Listenpreise'
+        ordering = ['rabattgruppe']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['lieferant', 'rabattgruppe'],
+                name='ein_rabatt_je_rabattgruppe',
+                violation_error_message='Rabattgruppe ist schon '
+                                        'eingetragen.'),
+        ]
+
+    def __str__(self) -> str:
+        return (f'Rabattgruppe {self.rabattgruppe}' if self.rabattgruppe
+                else 'Alle Gruppen')

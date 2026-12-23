@@ -79,9 +79,11 @@ EINGESCHRAENKT = {'firma': ['view', 'change'], 'belegfassung': ['view'],
 NUR_LEITUNG = ['einkaufspreise_katalogposition']
 
 #: Modelle, die nur die Projektleitung sieht: Kalkulationen enthalten
-#: Einkaufspreise und Zuschläge.
+#: Einkaufspreise und Zuschläge, Rabatte führen vom Listenpreis zum
+#: Einkaufspreis.
 MODELLE_NUR_LEITUNG = ['positionskalkulation', 'kalkulationszeile',
-                       'kalkulationsvorlage', 'vorlagenzeile']
+                       'kalkulationsvorlage', 'vorlagenzeile',
+                       'lieferantenrabatt']
 
 #: Ausgenommen von den Rechten der Lesegruppe.
 #

@@ -55,6 +55,10 @@ _POSITIONSBEZUEGE: list[Callable] = []
 #: Links an Belegpositionen in der Belegmaske; siehe ``positionsverweise()``.
 _POSITIONSVERWEISE: list[Callable] = []
 
+#: Formate der Preislisten von Lieferanten, nach Schlüssel; siehe
+#: ``preislistenformat()``.
+_PREISLISTENFORMATE: dict[str, 'Preislistenformat'] = {}
+
 #: URL-Funktionen der Akten (Projekt, Auftrag, Rechnung, Kunde), nach
 #: Schlüssel; siehe ``akte_verweis()``.
 _AKTEN: dict[str, Callable] = {}
@@ -202,6 +206,35 @@ def verweise_je_position(request, positionen) -> dict[int, list]:
         for kennung, verweise in quelle(request, positionen).items():
             ergebnis.setdefault(kennung, []).extend(verweise)
     return ergebnis
+
+
+@dataclass(frozen=True)
+class Preislistenformat:
+    """Format, in dem ein Lieferant seine Preisliste verschickt."""
+
+    schluessel: str
+    name: str
+    leser: Callable
+
+
+def preislistenformat(schluessel: str, name: str, leser: Callable) -> None:
+    """Registriert ein Format für „Artikel importieren“, wählbar am
+    Lieferanten.
+
+    ``leser(dataset) -> faktura.preislisten.Preisliste`` erhält das
+    ``tablib.Dataset`` der Originaldatei, Zeile 1 in ``headers``. Passt die
+    Datei nicht zum Format, löst er ``faktura.preislisten.ImportAbgelehnt``
+    aus. Er liest nur die Datei; Rabatte, Einheiten und Abgleich mit dem
+    Katalog übernimmt der Import. Der ``schluessel`` wird am Lieferanten
+    gespeichert und darf sich nicht ändern.
+    """
+    _PREISLISTENFORMATE[schluessel] = Preislistenformat(
+        schluessel, name, leser)
+
+
+def preislistenformate() -> dict[str, Preislistenformat]:
+    """Registrierte Preislistenformate, nach Schlüssel."""
+    return dict(_PREISLISTENFORMATE)
 
 
 def akte_verweis(schluessel: str, verweis: Callable) -> None:

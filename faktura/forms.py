@@ -34,7 +34,7 @@ from unfold.widgets import (
     UnfoldBooleanWidget,
 )
 
-from . import formate
+from . import formate, preislisten
 from .models import (
     Beleg,
     Belegposition,
@@ -784,6 +784,17 @@ class BelegpositionFormSet(forms.BaseInlineFormSet):
             # Datenbank.
             formular.cleaned_data['position'] = nummer
             formular.instance.position = nummer
+
+
+class KontaktForm(forms.ModelForm):
+    """Kontakt mit Auswahl der registrierten Preislistenformate."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if feld := self.fields.get('preislistenformat'):
+            feld.widget = UnfoldAdminSelectWidget(
+                choices=preislisten.formatauswahl(
+                    self.instance.preislistenformat))
 
 
 class StandardZeileForm(forms.ModelForm):

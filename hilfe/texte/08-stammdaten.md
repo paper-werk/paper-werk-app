@@ -40,7 +40,13 @@ Kontakte aus einer Tabelle importieren und exportieren.
   anderer Kunde die Rechnungen bekommt, etwa eine Hausverwaltung,
   Konzernmutter oder Versicherung; dazu eine **Notiz**.
 
-Darunter drei Tabellen:
+- **Preisliste**, nur bei Lieferanten: das **Format der Preisliste** für die
+  Originaldatei des Lieferanten (siehe
+  [Preislisten der Lieferanten](#preisliste)) und je Rabattgruppe der Rabatt
+  auf Listenpreise. Das Format fehlt, wenn keine Formate installiert sind; die
+  Rabatte sieht nur die Projektleitung.
+
+Darunter die Tabellen:
 
 - **Anschriften**: je Zeile Verwendung (Rechnungs-, Post-, Lieferanschrift
   oder sonstige), Bezeichnung (etwa „Zentrale“), Zusatz, Straße, PLZ, Ort,
@@ -176,7 +182,9 @@ Spalten für Artikel eines Lieferanten:
 | bezeichnung | Pflicht |
 | langtext | |
 | einheit | Pflicht, Anzeige oder Code aus [Einheiten](#einheit), etwa „Stk“ oder „m“ |
-| einkaufspreis | Pflicht, netto je Einheit abzüglich Rabatt |
+| einkaufspreis | Pflicht, netto je Einheit abzüglich Rabatt. Entfällt mit listenpreis |
+| listenpreis | netto je Einheit vor Rabatt, siehe [Preislisten der Lieferanten](#preisliste) |
+| rabattgruppe | wie am Lieferanten eingetragen |
 | aufschlag | in Prozent, 20 für 20 %. Leer: vorhandener Aufschlag, bei neuen Artikeln der Standardaufschlag aus [Eigene Firma](#firma) |
 | vk_manuell | ersetzt EK + Aufschlag. Leer: vorhandener manueller VK bleibt |
 
@@ -195,6 +203,25 @@ Einen Import macht man so rückgängig:
 **Exportieren** gibt die gefilterte Liste mit wählbaren Spalten aus, etwa als
 Preisliste. Die Spalte „vk_aktuell“ enthält den Verkaufspreis, „vk_manuell“
 nur einen manuell eingetragenen.
+
+### Preislisten der Lieferanten {#preisliste}
+
+**Rabatte.** Nennt eine Liste statt des Einkaufspreises einen
+Listenpreis, zieht der Import den Rabatt ab, der am Lieferanten unter
+**Preisliste** steht: je Rabattgruppe eine Zeile, eine Zeile ohne
+Rabattgruppe gilt für alle übrigen Artikel. Ohne passenden Rabatt wird der
+Listenpreis zum Einkaufspreis. Die Vorschau zeigt je Artikel Listenpreis,
+Rabatt und den Einkaufspreis danach (EK), auf den der Aufschlag kommt. Preise
+stehen dort auf Cent; der genaue EK erscheint, wenn die Maus darauf steht. Ein geänderter Rabatt gilt für den Katalog erst, wenn die Liste
+erneut importiert ist.
+
+**Format der Preisliste.** Für manche Lieferanten ist ein Format installiert,
+das die Originaldatei liest. Es wird am Lieferanten gewählt. Danach nimmt
+**Artikel importieren** die Datei so, wie der Lieferant sie verschickt; eine
+Datei mit den Spalten der Vorlage geht weiterhin.
+
+**Gültigkeit.** Nennt die Liste ein Datum, steht es in der Vorschau. Die Preise
+gelten mit dem Import sofort, auch wenn die Liste erst später gilt.
 
 ## Kalkulationsvorlagen {#kalkulationsvorlage}
 
