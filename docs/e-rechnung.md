@@ -69,6 +69,26 @@ Warnung blockiert den Versand nicht.
   Abschnitt 8) und nicht in der Versandmaske, weil der Versender daran nichts
   ändern kann. Er ist als Bedingung formuliert.
 
+## Schlussrechnung
+
+§ 14 Abs. 5 Satz 2 UStG verlangt, in der Schlussrechnung die vereinnahmten
+Teilentgelte und die darauf entfallende Steuer abzusetzen. EN 16931 kennt dafür
+nur eine Summe.
+
+- **BT-113** enthält die abgesetzten Abschläge brutto, BT-109 und BT-112 die volle
+  Leistung.
+- **BT-22** führt jeden abgesetzten Abschlag mit Nummer, Datum, Netto, Steuersatz
+  und Steuer auf, darunter die Summe (`facturx.abschlagshinweis`).
+
+So lässt es das BMF bis zum 30. Juni 2030 zu (Schreiben vom 15. Oktober 2026,
+III C 5 - S 7287-a/00019/021/017, Rn. 3). Die Alternative nach Rn. 4, eine
+eingebettete Anlage mit Verweis im strukturierten Teil, entfällt, weil die
+XRechnung ohne PDF verschickt wird. Vor der E-Rechnungspflicht gestellte Abschläge
+dürfen auf Papier oder als PDF gestellt sein (Rn. 2).
+
+Abschlagsrechnungen haben kein BT-113. Ab der zweiten steht der Leistungsstand mit
+einer negativen Zeile je Vorgänger in den Positionen.
+
 ## Steuerfälle: § 13b, EU, Drittland
 
 Der Steuerfall ist am Kunden vorbelegt und am Beleg verbindlich
@@ -160,7 +180,7 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 | Schnittstelle: XML abrufen, Filter | `faktura/api/anbindung.py` |
 | E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` |
 | Weg zum Steuerberater | `paper-werk/n8n/sub-duo-versand-paperwerk.json`, Kanal `duo_paperwerk` |
-| Beträge im XML | Rechenregister R-136 |
+| Beträge im XML | Rechenregister R-136, R-222 |
 
 ## Tests
 

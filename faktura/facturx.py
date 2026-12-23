@@ -347,10 +347,13 @@ def xml_erzeugen(beleg) -> bytes:
     doc.header.type_code = typcode(beleg)
     doc.header.issue_date_time = beleg.belegdatum
 
-    if beleg.betreff:
-        notiz = IncludedNote()
-        notiz.content = beleg.betreff
-        doc.header.notes.add(notiz)
+    # BT-22, mehrfach erlaubt.
+    for text in (beleg.betreff, abschlagshinweis(beleg, voll, summen,
+                                                 vorzeichen)):
+        if text:
+            notiz = IncludedNote()
+            notiz.content = text
+            doc.header.notes.add(notiz)
 
     # --- Verkäufer ---
     verkaeufer = doc.trade.agreement.seller
@@ -561,6 +564,41 @@ def xml_erzeugen(beleg) -> bytes:
 
     # serialize() validiert gegen das XSD und wirft bei Verstößen.
     return doc.serialize(schema='FACTUR-X_EN16931')
+
+
+def abschlagshinweis(beleg, voll, summen, vorzeichen: int) -> str:
+    """Text für BT-22 mit den abgesetzten Abschlägen, leer ohne Abzug (R-222).
+
+    § 14 Abs. 5 Satz 2 UStG verlangt die Teilentgelte und ihre Steuer in der
+    Schlussrechnung. EN 16931 hat dafür nur die Summe in BT-113; die
+    Einzelheiten gehören in BT-22 (BMF vom 15.10.2026, III C 5 - S
+    7287-a/00019/021/017, Rn. 3). In der XRechnung stünden sie sonst nirgends,
+    weil es kein PDF gibt.
+
+    Die Steuer steht je Abschlag wie auf dessen Rechnung. Die Summe ist
+    BT-113 und kann davon um Cent abweichen, weil die Schlussrechnung je Satz
+    über alles rundet.
+    """
+    from . import services
+    from .formate import geld, prozent
+
+    zeilen = []
+    for abzug in services.abzugsblock(beleg.positionen.all()):
+        netto = rechnen.auf_cent(-abzug.betrag * vorzeichen)
+        steuer = rechnen.auf_cent(
+            netto * abzug.steuersatz_dezimal / Decimal('100'))
+        zeilen.append(
+            f'{abzug.bezeichnung}: netto {geld(netto)} EUR, '
+            f'{prozent(abzug.steuersatz_dezimal)} USt. {geld(steuer)} EUR')
+    if not zeilen:
+        return ''
+    summe = [rechnen.auf_cent((ganz - rest) * vorzeichen) for ganz, rest in (
+        (voll.netto, summen.netto), (voll.steuer, summen.steuer),
+        (voll.brutto, summen.brutto))]
+    return '\n'.join([
+        'Bereits berechnete und abgesetzte Abschläge:', *zeilen,
+        'Zusammen netto {} EUR, USt. {} EUR, brutto {} EUR'.format(
+            *(geld(wert) for wert in summe))])
 
 
 def zahlungshinweis(beleg) -> str:
