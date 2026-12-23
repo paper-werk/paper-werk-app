@@ -258,8 +258,8 @@ Die Abschnitte:
   Position. Was darüber liegt, ist rot. Geplante Stunden sind die Zeilen unter
   „Löhne“ mit der Einheit Std. In der Summe steht der Vergleich über alle
   Positionen mit geplanten Stunden, ohne optionale. Erfasste Zeiten zählen
-  alle, auch nicht abrechenbare. Zeiten lassen sich auf Positionen in Std und
-  auf Pauschalen erfassen. Nur mit dem Recht „Kalkulation: ansehen“.
+  alle, auch Aufwand und nicht abrechenbare. Nur mit dem Recht „Kalkulation:
+  ansehen“.
 - **Abnahmen**: die Abnahmen zu diesem Auftrag mit Datum, Leistungsdatum,
   Stand und Rechnung. Hier steht der Knopf **Abnahme erfassen**.
 - **Fortschritt**, **Auftrag und Nachträge** und **Rechnungen auf diesen

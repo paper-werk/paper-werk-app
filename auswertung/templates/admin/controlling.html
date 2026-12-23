@@ -343,8 +343,8 @@
   {% if auslastung %}
     <div class="mb-6">
       {% component "unfold/components/card.html" with title="Zeitaufteilung" %}
-        {% comment %} Drei Abschnitte in einem gestapelten Balken, weil Anteile an
-           einem Ganzen gezeigt werden. Verworfen: drei getrennte Balken.
+        {% comment %} Ein gestapelter Balken, weil Anteile an einem Ganzen gezeigt
+           werden. Verworfen: getrennte Balken.
 
            Die Lücke von 2px trennt die Flächen auch bei ähnlich
            wahrgenommenen Farben. {% endcomment %}
@@ -387,6 +387,10 @@
           <span class="flex gap-2 items-center text-font-subtle-light dark:text-font-subtle-dark">
             <span class="h-2.5 rounded-sm w-2.5" style="background: var(--pw-reihe-3)"></span>
             Erbracht, noch offen
+          </span>
+          <span class="flex gap-2 items-center text-font-subtle-light dark:text-font-subtle-dark">
+            <span class="h-2.5 rounded-sm w-2.5" style="background: var(--pw-reihe-4)"></span>
+            Auf Pauschalen und Mengen
           </span>
           <span class="flex gap-2 items-center text-font-subtle-light dark:text-font-subtle-dark">
             <span class="h-2.5 rounded-sm w-2.5" style="background: var(--pw-gedaempft)"></span>

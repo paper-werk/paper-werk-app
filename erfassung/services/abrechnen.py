@@ -77,6 +77,8 @@ class Abrechnungsposition:
     grundlage: object
     zeilen: list
     menge: Decimal
+    #: Abgerechnete Zeit, 0 auf Positionen, die nicht in Stunden abgerechnet
+    #: werden.
     minuten: int
 
     @property
@@ -366,6 +368,7 @@ class Uebernahmevorschau:
 #: Gründe, aus denen eine Zeile nicht übernommen wird; sie werden je Zeile
 #: angezeigt.
 GRUND_NICHT_ABRECHENBAR = 'nicht abrechenbar'
+GRUND_AUFWAND = 'Aufwand, abgerechnet wird die Menge'
 GRUND_SCHON_ABGERECHNET = 'bereits abgerechnet'
 GRUND_OHNE_UMFANG = 'ohne Zeit und ohne Menge'
 GRUND_OHNE_WERT = 'ohne Menge oder ohne Betrag'
@@ -541,6 +544,8 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
         elif zeile.abgerechnet_in_id and not (
                 entwuerfe_zaehlen and _liegt_auf_einem_entwurf(zeile)):
             uebergangen.append((zeile, GRUND_SCHON_ABGERECHNET))
+        elif zeile.ist_aufwand:
+            uebergangen.append((zeile, GRUND_AUFWAND))
         elif _abzurechnende_menge(zeile) <= 0:
             uebergangen.append((zeile, GRUND_OHNE_UMFANG))
         else:
@@ -583,8 +588,9 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
     positionen = []
     for gruppe in nach_grundlage.values():
         erste = gruppe[0]
-        minuten = sum(z.dauer_minuten for z in gruppe)
+        minuten = 0
         if erste.leistungsart == Leistungsart.ZEIT:
+            minuten = sum(z.dauer_minuten for z in gruppe)
             menge = aufgerundete_stunden(minuten)
         else:
             menge = sum((z.menge or Decimal('0') for z in gruppe), Decimal('0'))

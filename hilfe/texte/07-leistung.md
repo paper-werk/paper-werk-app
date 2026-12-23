@@ -23,12 +23,12 @@ alle und hat zusätzlich das Feld **Person** und den Filter nach Person.
 |---|---|
 | Datum, Von, Bis | wann gearbeitet wurde |
 | Dauer | aus Von und Bis gerechnet |
-| Umfang | Dauer oder Menge mit Einheit |
+| Umfang | Menge mit Einheit |
 | Projekt | |
 | Position / Leistung | Auftragsnummer und Auftragsposition mit Positionsnummer, sonst die Katalogleistung |
 | Person | nur mit dem Recht für andere |
 | Beschreibung | |
-| Zustand | offen, abgerechnet oder nicht abrechenbar |
+| Zustand | offen, abgerechnet, Aufwand oder nicht abrechenbar |
 
 Die Filter: **Sortierung** (Neueste zuerst; Nachweis: Projekt, Art,
 Datum; Tagebuch: Projekt, Datum, Art; Auftrag: Projekt, Position, Datum;
@@ -57,18 +57,17 @@ Sie wählen:
 4. **Leistung aus dem Katalog**: nur, wenn Sie keine Auftragsposition
    wählen, für Arbeit ohne Auftrag. Zur Wahl stehen die kontierbaren
    Katalogpositionen.
-5. Je nach Erfassungsart der Einheit der Position (siehe [Einheiten](#einheit)):
-   - **Zeit**: **Von** und **Bis**. Getippt wird etwa „0830“; die Dauer
-     rechnet Paper-Werk. Bis muss nach Von liegen, am selben Tag; eine
-     Schicht über Mitternacht teilen Sie auf zwei Zeilen auf.
-   - **Menge**: die **Menge** in der Einheit der Leistung, etwa Kilometer
-     einer Anfahrt.
-   - **Pauschale**: keine Menge, sie ist immer 1. Tragen Sie Von und Bis
-     ein, gilt die Zeile als Aufwand fürs Controlling und wird **nicht
-     abrechenbar**. Die Pauschale zum Abrechnen erfassen Sie einmal ohne
-     Uhrzeiten. Ein Hinweis unter den Feldern sagt das.
-6. **Beschreibung**: was getan wurde; erscheint im Leistungsnachweis.
-7. **Abrechenbar** (nur mit dem Recht für andere): ausschalten für
+5. **Von** und **Bis**: getippt wird etwa „0830“; die Dauer rechnet
+   Paper-Werk. Bis muss nach Von liegen, am selben Tag; eine Schicht über
+   Mitternacht teilen Sie auf zwei Zeilen auf.
+6. **Menge**: in der Einheit der Position, etwa m² oder die Kilometer einer
+   Anfahrt, bei einer Pauschale 1. Auf Positionen in Std fehlt das Feld.
+   Abgerechnet wird immer in der Einheit der Position. Auf Positionen in m²,
+   Stk oder pauschal ist das die Menge; Von und Bis sind dort Aufwand für
+   Controlling und Nachkalkulation und kommen nicht auf die Rechnung. Eine
+   der beiden Angaben genügt, beide zusammen gehen auch.
+7. **Beschreibung**: was getan wurde; erscheint im Leistungsnachweis.
+8. **Abrechenbar** (nur mit dem Recht für andere): ausschalten für
    Gewährleistung oder Kulanz. Die Zeile zählt dann in der
    Nachkalkulation, kommt aber nie auf eine Rechnung.
 
@@ -89,7 +88,8 @@ nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt.
 |---|---|
 | Offen | abrechenbar und auf keiner Rechnung |
 | Abgerechnet | steht auf einer Rechnung, auch auf einem Rechnungsentwurf |
-| Nicht abrechenbar | „Abrechenbar“ ausgeschaltet oder Pauschale mit Uhrzeiten |
+| Aufwand | nur Von und Bis auf einer Position, die nicht in Std abgerechnet wird |
+| Nicht abrechenbar | „Abrechenbar“ ausgeschaltet |
 
 Eine Zeile, die auf einer Rechnung steht, auch auf einem Entwurf, lässt
 sich nicht mehr ändern. Soll sie geändert werden, nehmen Sie die Position
@@ -107,7 +107,8 @@ Monat, alle Zeilen der Seite mit dem Häkchen oben) und wählen Sie unter
 
 - **Leistungsnachweis als PDF (mit Uhrzeit)**: je Zeile Datum, Von, Bis,
   Leistung, Umfang, Person und Beschreibung, darunter die Summe der
-  Stunden und was davon ohne Berechnung ist.
+  Stunden, was davon ohne Berechnung ist und was im Preis einer Pauschale
+  oder Mengenposition enthalten ist.
 - **Leistungsnachweis als PDF (kompakt)**: ohne Von und Bis, für Kunden,
   die nur die Stunden je Tag sehen wollen.
 
@@ -118,11 +119,10 @@ neu zieht, bekommt den Stand von morgen. An den Zeilen ändert er nichts.
 
 **Leistungsnachweis zur Rechnung.** An einer Rechnung öffnet der Knopf
 **Leistungsnachweis** die Zeilen, die auf dieser Rechnung abgerechnet
-sind, nach Positionsnummer geordnet. Pauschalen stehen dort mit
-„1 psch“, ohne Uhrzeiten und ohne Stunden. Erfassungen mit Uhrzeiten
-auf eine Pauschale werden in diesem Nachweis nicht aufgeführt. Mit
-Stunden erscheinen sie nur im Leistungsnachweis aus der Erfassungsliste,
-wenn sie dort ausgewählt sind, und im Controlling des Projekts.
+sind, nach Positionsnummer geordnet. Mengen und Pauschalen stehen dort
+ohne Uhrzeiten und ohne Stunden, Aufwand wird nicht aufgeführt. Mit
+Stunden erscheint er nur im Leistungsnachweis aus der Erfassungsliste,
+wenn er dort ausgewählt ist, und im Controlling des Projekts.
 
 ### In Rechnung übernehmen {#in-rechnung-uebernehmen}
 
@@ -166,7 +166,7 @@ als in einem Durchgang.
 
 Nach der Bestätigung meldet Paper-Werk, wie viele Zeilen als wie viele
 Positionen übernommen wurden, mit Verweis auf die Rechnung. Zeilen, die
-nicht abrechenbar oder schon abgerechnet sind, werden übergangen; die
+nicht abrechenbar, Aufwand oder schon abgerechnet sind, werden übergangen; die
 Meldung nennt sie.
 
 Die Auswahl muss zu genau einem Projekt gehören. Für das Übernehmen

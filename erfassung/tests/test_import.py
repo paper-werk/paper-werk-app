@@ -99,15 +99,19 @@ class TestWasAusEinerDateiHereinkommt:
 
         assert Erfassungszeile.objects.get().menge == Decimal('23.5')
 
-    def test_eine_pauschale_hat_immer_menge_eins(
+    def test_menge_einer_pauschale(
             self, projekt, pauschalleistung, mitarbeiter):
-        """Eine Pauschale hat Menge eins, unabhängig von der Spalte, wie in der
-    Maske."""
-        daten = _tabelle(_zeile(leistung='Kleinmaterial', menge='5'))
+        """Die Menge aus der Spalte; ohne Angabe eins, mit Uhrzeiten keine."""
+        daten = _tabelle(
+            _zeile(leistung='Kleinmaterial', menge='5'),
+            _zeile(leistung='Kleinmaterial'),
+            _zeile(leistung='Kleinmaterial', von='8:00', bis='9:00'))
 
         _einlesen(daten, mitarbeiter)
 
-        assert Erfassungszeile.objects.get().menge == Decimal('1')
+        assert list(Erfassungszeile.objects.order_by('pk')
+                    .values_list('menge', flat=True)) == [
+            Decimal('5'), Decimal('1'), None]
 
     def test_ohne_person_gilt_wer_einliest(self, projekt, zeitleistung,
                                            mitarbeiter):

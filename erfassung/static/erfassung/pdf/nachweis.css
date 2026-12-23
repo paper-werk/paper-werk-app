@@ -31,7 +31,7 @@ table.nachweissummen tr.ohne-berechnung th {
   font-style: italic;
 }
 
-table.nachweiszeilen .vermerk::before { content: " \2013 "; }
+table.nachweiszeilen .mit-text::before { content: " · "; }
 table.nachweiszeilen .vermerk { white-space: nowrap; }
 
 /* Fremdleistungen zur Rechnung, ohne Überschrift unter den Stunden. */

@@ -33,9 +33,10 @@ def zeile_erfassen(*, projekt: Projekt, benutzer, beschreibung: str,
     """Erfasst eine Leistung auf ein Projekt.
 
     Grundlage ist eine Auftragsposition oder eine Katalogleistung, nie
-    beides (``Erfassungszeile._pruefe_grundlage``). ``von`` und ``bis`` sind
-    optional; fehlt eines, ist die Dauer null und die Zeile kann später
-    ergänzt werden. Abgeschlossene Projekte werden abgelehnt.
+    beides (``Erfassungszeile._pruefe_grundlage``). Auf einer Position in
+    Stunden sind ``von`` und ``bis`` Pflicht, auf jeder anderen ``menge``,
+    eine Zeit oder beides; eine Pauschale ohne jede Angabe zählt mit der
+    Menge 1. Abgeschlossene Projekte werden abgelehnt.
     """
     if benutzer is None or not getattr(benutzer, 'pk', None):
         raise PersonFehlt(
@@ -60,7 +61,8 @@ def zeile_erfassen(*, projekt: Projekt, benutzer, beschreibung: str,
         beschreibung=beschreibung,
         von=von,
         bis=bis,
-        menge=_menge(_art_von(leistung, auftragsposition), menge),
+        menge=_menge(_art_von(leistung, auftragsposition), menge,
+                     mit_zeit=von is not None and bis is not None),
         abrechenbar=abrechenbar,
     )
     if datum is not None:
@@ -137,6 +139,8 @@ class Zeitaufstellung:
     bis: date | None
     minuten: int
     minuten_ohne_berechnung: int
+    #: Zeit auf Positionen, die nach Menge oder pauschal abgerechnet werden.
+    minuten_im_preis: int
     mengen: list
     projekt: object | None
     kunde: object | None
@@ -155,6 +159,10 @@ class Zeitaufstellung:
     @property
     def hat_unberechnetes(self) -> bool:
         return self.minuten_ohne_berechnung > 0
+
+    @property
+    def summe_im_preis(self) -> str:
+        return dauer_zeigen(self.minuten_im_preis)
 
 
 def zeitaufstellung(zeilen) -> Zeitaufstellung:
@@ -192,6 +200,9 @@ def zeitaufstellung(zeilen) -> Zeitaufstellung:
         # für den Kunden sichtbar ist.
         minuten_ohne_berechnung=sum(
             z.dauer_minuten for z in zeilen if not z.abrechenbar),
+        minuten_im_preis=sum(
+            z.dauer_minuten for z in zeilen
+            if z.abrechenbar and z.zeit_ist_aufwand),
         mengen=sorted((Mengensumme(einheit_tabelle.anzeige(code), menge)
                        for code, menge in mengen.items()),
                       key=lambda summe: summe.einheit),
@@ -212,9 +223,8 @@ def nachweis_zur_rechnung(beleg) -> Zeitaufstellung:
     gegen die Rechnung prüfen lässt.
 
     Projekt und Anschrift kommen vom Beleg, der Zeitraum umfasst beide
-    Quellen. Die Stundensumme enthält nur Zeitleistungen, weil eine
-    Pauschale als Stück abgerechnet wird und die darauf gebuchte Zeit
-    Aufwand ist.
+    Quellen. Die Stundensumme enthält nur Zeitleistungen; Zeit auf anderen
+    Positionen ist Aufwand und nicht Teil der Rechnung.
     """
     from faktura.services import anschriftgeber
 
@@ -243,6 +253,7 @@ def nachweis_zur_rechnung(beleg) -> Zeitaufstellung:
         minuten=sum(z.dauer_minuten for z in zeit),
         minuten_ohne_berechnung=sum(
             z.dauer_minuten for z in zeit if not z.abrechenbar),
+        minuten_im_preis=0,
         projekt=beleg.projekt if beleg.projekt_id else a.projekt,
         kunde=anschriftgeber(beleg) or a.kunde,
         von=min(tage, default=None), bis=max(tage, default=None))
@@ -326,11 +337,14 @@ def _art_von(leistung, auftragsposition) -> str:
     return grundlage.erfassungsart
 
 
-def _menge(art: str, menge):
-    """Menge passend zur Art: bei Zeit keine (die Dauer steht separat), bei
-    Pauschale eins, bei Menge der angegebene Wert oder keiner."""
+def _menge(art: str, menge, *, mit_zeit: bool):
+    """Menge passend zur Art: bei Zeit keine (die Dauer steht separat), sonst
+    der angegebene Wert. Eine Pauschale ohne Menge und ohne Zeit zählt
+    einmal."""
     if art == Leistungsart.ZEIT:
         return None
-    if art == Leistungsart.PAUSCHALE:
+    if menge is not None:
+        return Decimal(str(menge))
+    if art == Leistungsart.PAUSCHALE and not mit_zeit:
         return Decimal('1')
-    return Decimal(str(menge)) if menge is not None else None
+    return None

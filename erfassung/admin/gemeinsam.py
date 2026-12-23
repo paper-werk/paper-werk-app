@@ -157,7 +157,7 @@ class LeistungsartFilter(admin.SimpleListFilter):
 
 
 class ZustandFilter(admin.SimpleListFilter):
-    """Filter nicht abrechenbar, offen, abgerechnet über
+    """Filter nach dem Zustand über
     ``ErfassungszeileQuerySet.im_zustand``."""
 
     title = 'Zustand'

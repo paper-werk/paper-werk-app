@@ -486,7 +486,8 @@ class FremdZustandFilter(admin.SimpleListFilter):
     parameter_name = 'zustand'
 
     def lookups(self, request, model_admin):
-        return [(z.value, z.label) for z in Zustand]
+        # Aufwand gibt es nur an eigener Zeit.
+        return [(z.value, z.label) for z in Zustand if z != Zustand.AUFWAND]
 
     def queryset(self, request, queryset):
         wert = self.value()

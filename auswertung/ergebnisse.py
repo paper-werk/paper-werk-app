@@ -379,9 +379,9 @@ def auftragsstand(auftrag, positionen=None) -> Auftragsstand:
     # Filter schließt Zeilen auf Rechnungsentwürfen ein, also muss die
     # Vorschau sie zählen.
     offene_zeilen = list(
-        Erfassungszeile.objects
+        Erfassungszeile.objects.abzurechnen()
         .filter(erfassung_services.NOCH_NICHT_ABGERECHNET,
-                auftragsposition__beleg=auftrag, abrechenbar=True)
+                auftragsposition__beleg=auftrag)
         .select_related('auftragsposition', 'benutzer',
                         'abgerechnet_in__beleg')
     )

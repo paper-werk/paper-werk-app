@@ -1,8 +1,8 @@
 """Modelle der Leistungserfassung.
 
-* ``Erfassungszeile``: eigene Leistung als Zeit (von/bis) oder Menge
-  (Kilometer, Stück), kontiert auf eine Auftragsposition oder ersatzweise
-  eine Katalogleistung.
+* ``Erfassungszeile``: eigene Leistung als Zeit (von/bis), Menge
+  (Kilometer, Stück) oder beides, kontiert auf eine Auftragsposition oder
+  ersatzweise eine Katalogleistung.
 * ``Eingangsrechnung`` und ``Fremdleistung``: zugekaufte Leistung zum
   Einkaufspreis, auf Projekte verteilt. Der Verkaufspreis entsteht in der
   Rechnung.
@@ -32,14 +32,17 @@ from .formate import MINUTEN_JE_TAG, dauer_zeigen
 
 
 class Zustand(models.TextChoices):
-    """Die drei Zustände einer Zeile, abgeleitet aus ``abrechenbar`` und
-    ``abgerechnet_in`` und nicht gespeichert.
+    """Zustand einer Zeile, abgeleitet und nicht gespeichert
+    (``Erfassungszeile.zustand``).
 
     Auch nicht abrechenbare Leistung (Gewährleistung, Kulanz) wird erfasst,
-    weil sie Kosten verursacht und in die Nachkalkulation gehört.
+    weil sie Kosten verursacht und in die Nachkalkulation gehört. Aufwand ist
+    Zeit auf einer Position, die nach Menge oder pauschal abgerechnet wird
+    (``Erfassungszeile.ist_aufwand``).
     """
 
     NICHT_ABRECHENBAR = 'nicht_abrechenbar', 'Nicht abrechenbar'
+    AUFWAND = 'aufwand', 'Aufwand'
     OFFEN = 'offen', 'Offen'
     ABGERECHNET = 'abgerechnet', 'Abgerechnet'
 
@@ -63,16 +66,38 @@ def wurde_geaendert(instanz) -> bool:
     return any(getattr(instanz, name) != alt[name] for name in namen)
 
 
+def zeit_ist_aufwand_bedingung() -> models.Q:
+    """``Erfassungszeile.zeit_ist_aufwand`` in SQL."""
+    zeitcodes = einheit_tabelle.codes_der_art(Leistungsart.ZEIT)
+    return (models.Q(dauer_minuten__gt=0)
+            & ~models.Q(auftragsposition__einheit__in=zeitcodes)
+            & ~models.Q(leistung__einheit__in=zeitcodes))
+
+
+def aufwand_bedingung() -> models.Q:
+    """``Erfassungszeile.ist_aufwand`` in SQL."""
+    return (zeit_ist_aufwand_bedingung()
+            & (models.Q(menge__isnull=True) | models.Q(menge=0)))
+
+
 class ErfassungszeileQuerySet(models.QuerySet):
 
+    def abzurechnen(self):
+        """Zeilen, die auf eine Rechnung gehören oder auf einer stehen: ohne
+        nicht abrechenbare und ohne Aufwand."""
+        return self.filter(abrechenbar=True).exclude(aufwand_bedingung())
+
     def im_zustand(self, zustand: str):
-        """Filtert auf einen der drei Zustände, dieselbe Regel wie
-        ``Erfassungszeile.zustand`` in SQL; "nicht abrechenbar" hat Vorrang.
-        Ein Test prüft, dass beide übereinstimmen."""
+        """Filtert auf einen Zustand, dieselbe Regel wie
+        ``Erfassungszeile.zustand`` in SQL. Ein Test prüft, dass beide
+        übereinstimmen."""
         if zustand == Zustand.NICHT_ABRECHENBAR:
             return self.filter(abrechenbar=False)
+        if zustand == Zustand.AUFWAND:
+            return self.filter(aufwand_bedingung(), abrechenbar=True,
+                               abgerechnet_in__isnull=True)
         if zustand == Zustand.OFFEN:
-            return self.filter(abrechenbar=True, abgerechnet_in__isnull=True)
+            return self.abzurechnen().filter(abgerechnet_in__isnull=True)
         if zustand == Zustand.ABGERECHNET:
             return self.filter(abrechenbar=True, abgerechnet_in__isnull=False)
         raise ValueError(f'Unbekannter Zustand: {zustand!r}')
@@ -85,10 +110,13 @@ class Erfassungszeile(models.Model):
     Ortszeit ist: "8:00 bis 12:00" sind vier Stunden, auch am Tag der
     Zeitumstellung.
 
-    Zwei Umfangsfelder: Zeit in ganzen Minuten (eine Drittelstunde ist als
-    Dezimalzahl nicht exakt), Menge als Decimal. Welches gilt, bestimmt die
-    Leistungsart. Beim Übernehmen in die Rechnung wird die Zeit in Stunden
-    umgerechnet und auf die Viertelstunde aufgerundet.
+    Zwei Umfangsfelder mit je einer Bedeutung: Zeit in ganzen Minuten (eine
+    Drittelstunde ist als Dezimalzahl nicht exakt) ist die geleistete
+    Arbeitszeit, Menge als Decimal die Leistung in der Einheit der Position.
+    Abgerechnet wird in der Einheit der Position: auf einer Position in
+    Stunden die Zeit, umgerechnet in Stunden und auf die Viertelstunde
+    aufgerundet, auf jeder anderen die Menge. Zeit auf einer solchen Position
+    ist Aufwand für Controlling und Nachkalkulation.
     """
 
     datum = models.DateField('Datum', default=timezone.localdate)
@@ -136,8 +164,8 @@ class Erfassungszeile(models.Model):
 
     # ── Zeitleistungen ───────────────────────────────────────────────────
     #
-    # In der Datenbank optional, weil eine Anfahrt keine Uhrzeiten hat; bei
-    # einer Zeitleistung verlangt ``_pruefe_umfang`` sie.
+    # In der Datenbank optional; auf einer Position in Stunden verlangt
+    # ``_pruefe_umfang`` sie.
     von = models.TimeField(
         'Von', null=True, blank=True,
         db_comment='Wanduhrzeit, kein Zeitpunkt, deshalb time und nicht '
@@ -158,20 +186,20 @@ class Erfassungszeile(models.Model):
         db_comment='BERECHNET aus von/bis, nie eingegeben. Ganze Minuten, '
                    'weil eine Drittelstunde als Dezimalzahl nur gerundet zu '
                    'haben ist (0,333 h weichen je Zeile um 1,2 Sekunden ab). '
-                   'Gilt nur bei Leistungen der Art "zeit"; bei Mengen- und '
-                   'Pauschalleistungen steht hier 0.',
+                   'Auf einer Position in Stunden die abzurechnende Zeit, '
+                   'auf jeder anderen Aufwand; abgerechnet wird dort menge.',
     )
 
     # ── Mengenleistungen ─────────────────────────────────────────────────
     #
     # Dieselbe Genauigkeit wie Belegposition.menge. NULL bedeutet keine
-    # Menge, nicht null Stück; bei einer Mengenleistung verlangt
-    # ``_pruefe_umfang`` sie.
+    # Menge, nicht null Stück; ohne Menge verlangt ``_pruefe_umfang`` eine
+    # Zeit.
     menge = MengenFeld(
         'Menge', null=True, blank=True,
-        db_comment='EINGEGEBEN, freiwillig. NULL heißt "keine Menge"; bei '
-                   'Zeitleistungen gibt es keine, bei Mengenleistungen ohne '
-                   'Angabe fehlt sie noch. Zusammen mit dauer_minuten die '
+        db_comment='EINGEGEBEN, freiwillig. NULL heißt "keine Menge": bei '
+                   'Zeitleistungen gibt es keine, sonst enthält die Zeile '
+                   'nur Aufwand. Zusammen mit dauer_minuten die '
                    'zweite Mengenspalte: die eine wird getippt, die andere '
                    'gerechnet. In einer Spalte vereint wäre die Dauer wieder '
                    'eingebbar, neben von/bis, und die beiden liefen '
@@ -187,7 +215,7 @@ class Erfassungszeile(models.Model):
 
     # ── Abrechnung ───────────────────────────────────────────────────────
     #
-    # Zwei Felder ergeben drei Zustände (siehe Zustand); kein Statusfeld.
+    # Der Zustand ist abgeleitet (siehe ``zustand``); kein Statusfeld.
     abrechenbar = models.BooleanField(
         'Abrechenbar', default=True,
         db_comment='Kaufmännische Entscheidung, keine Erfassungsangabe, '
@@ -247,28 +275,7 @@ class Erfassungszeile(models.Model):
         """Setzt die Dauer. In ``save()``, weil auch Service, Import und Shell
         darüber schreiben."""
         self.dauer_minuten = self.berechnete_dauer()
-        self._pauschale_angleichen()
         super().save(*args, **kwargs)
-
-    def _pauschale_angleichen(self) -> None:
-        """Behandelt Uhrzeiten auf einer Pauschale als Aufwand.
-
-        Das Controlling zeigt so die Zeit, die in einer Pauschale steckt. Eine
-        Zeile mit Uhrzeiten wird nicht abrechenbar und hat keine Menge, sonst
-        stünde die Pauschale je Zeitzeile auf der Rechnung. Die Stunden zählen
-        als Personalkosten. Abgerechnet wird die Pauschale über eine Zeile
-        ohne Uhrzeit mit Menge 1.
-
-        Werden die Uhrzeiten entfernt, bleibt "abrechenbar" aus, weil das
-        Modell nicht unterscheiden kann, ob es vorher absichtlich aus war.
-        """
-        if not self.grundlage or self.leistungsart != Leistungsart.PAUSCHALE:
-            return
-        if self.dauer_minuten:
-            self.abrechenbar = False
-            self.menge = None
-        elif self.menge is None:
-            self.menge = Decimal('1')
 
     def _pruefe_grundlage(self) -> None:
         """Prüft, dass genau eine Grundlage gesetzt ist und zum Projekt gehört.
@@ -309,11 +316,12 @@ class Erfassungszeile(models.Model):
                 })
 
     def _pruefe_umfang(self) -> None:
-        """Prüft den Umfang je nach Leistungsart.
+        """Prüft den Umfang.
 
-        * **Zeit:** von und bis; eine Menge wird nicht verwendet.
-        * **Menge:** Menge ungleich null.
-        * **Pauschale:** keine Angabe, die Menge ist immer 1.
+        * **Position in Stunden:** von und bis; eine Menge wird nicht
+          verwendet.
+        * **Jede andere Position:** Menge ungleich null, von und bis oder
+          beides.
 
         Ohne Grundlage entfällt die Prüfung, weil ``_pruefe_grundlage`` den
         Fehler meldet. Kein Constraint, weil die Art in einer anderen Tabelle
@@ -323,9 +331,10 @@ class Erfassungszeile(models.Model):
         if not self.grundlage:
             return
 
-        art = self.leistungsart
+        if self.berechnete_dauer():
+            return
 
-        if art == Leistungsart.ZEIT and not self.berechnete_dauer():
+        if self.leistungsart == Leistungsart.ZEIT:
             raise ValidationError({
                 'von': 'Ohne Von und Bis hat diese Zeile keine Dauer und '
                        'damit nichts, was sich nachweisen oder abrechnen '
@@ -333,11 +342,10 @@ class Erfassungszeile(models.Model):
                        'nach; eine leere Zeile hilft niemandem.',
             })
 
-        if art == Leistungsart.MENGE and not self.menge:
+        if not self.menge:
+            einheit = f' in {self.einheit_anzeige}' if self.einheit else ''
             raise ValidationError({
-                'menge': f'Bei "{self.leistungsbezeichnung}" gehört eine '
-                         f'Menge dazu ({self.einheit_anzeige}), sonst steht '
-                         f'die Zeile ohne Umfang in Nachweis und Abrechnung.',
+                'menge': f'Menge{einheit} oder Von und Bis eintragen.',
             })
 
     @property
@@ -387,10 +395,28 @@ class Erfassungszeile(models.Model):
         return bool(self.grundlage) and self.leistungsart == Leistungsart.ZEIT
 
     @property
+    def zeit_ist_aufwand(self) -> bool:
+        """Ob die Zeile Zeit auf einer Position enthält, die nicht in Stunden
+        abgerechnet wird, mit oder ohne Menge."""
+        return self.dauer_minuten > 0 and not self.ist_zeitleistung
+
+    @property
+    def ist_aufwand(self) -> bool:
+        """Ob die Zeile nur Aufwand enthält: Zeit ohne Menge auf einer
+        Position, die nicht in Stunden abgerechnet wird. In SQL
+        ``aufwand_bedingung``."""
+        return self.zeit_ist_aufwand and not self.menge
+
+    @property
     def dauer_anzeige(self) -> str:
-        """Dauer zur Anzeige: bei einer Anfahrt leer, bei Stunden auf einer
-        Pauschale die Stunden."""
+        """Dauer zur Anzeige, leer ohne Zeit auf einer Position, die nicht in
+        Stunden abgerechnet wird."""
         return self.dauer if self.ist_zeitleistung or self.dauer_minuten else ''
+
+    @property
+    def umfang_gesamt(self) -> str:
+        """Dauer und Menge in einer Angabe, etwa "4:00 · 30 m²"."""
+        return ' · '.join(t for t in (self.dauer_anzeige, self.umfang) if t)
 
     @property
     def umfang(self) -> str:
@@ -408,6 +434,8 @@ class Erfassungszeile(models.Model):
             return Zustand.NICHT_ABRECHENBAR
         if self.abgerechnet_in_id:
             return Zustand.ABGERECHNET
+        if self.ist_aufwand:
+            return Zustand.AUFWAND
         return Zustand.OFFEN
 
     @property

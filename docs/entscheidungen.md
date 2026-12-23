@@ -369,6 +369,15 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
 
 ## Erfassung
 
+- Zeit und Menge einer Erfassungszeile haben je eine Bedeutung: geleistete
+  Arbeitszeit und Leistung in der Einheit der Position. Abgerechnet wird in
+  der Einheit der Position. Zeit auf einer Position, die nach Menge oder
+  pauschal abgerechnet wird, ist Aufwand (`Erfassungszeile.zeit_ist_aufwand`)
+  und zählt in Personalkosten, Nachkalkulation und produktiver Quote.
+  Verworfen: solche Zeilen beim Speichern auf „nicht abrechenbar“ zu setzen,
+  weil das Feld eine Entscheidung der Leitung (Kulanz, Gewährleistung)
+  festhält und bezahlte Arbeit sonst als unproduktiv gilt; ein eigenes Feld
+  für die Art der Zeile, weil sie sich aus Position, Zeit und Menge ergibt.
 - Eine Fremdleistung ist ein Einkauf: centgenauer Zeilenbetrag
   `einkauf_netto` (BT-131), kein Verkaufspreis. Zugeordnet wird in der
   Eingangsrechnung oder per Sammelaktion in der Liste (`erfassung/models.py`).

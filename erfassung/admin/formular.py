@@ -4,9 +4,7 @@ Speichern."""
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django import forms
-from django.contrib import admin
 from django.db.models import Q
-from django.utils.html import format_html
 from unfold.widgets import INPUT_CLASSES
 
 from core.adminhilfen import mit_suche
@@ -61,10 +59,9 @@ class FormularMixin:
 
     #: Sichtbarkeit der Felder; Unfold setzt die Ausdrücke als ``x-show``
     #: (Alpine). ``erfassungsart()`` steht in erfassungsart.js, weil Alpine
-    #: nur die Feldwerte sieht, nicht die Art der gewählten Leistung. Eine
-    #: Anfahrt hat kein "von". Eine Pauschale nimmt Uhrzeiten als Aufwand
-    #: für das Controlling (``Erfassungszeile._pauschale_angleichen``), aber
-    #: keine Menge, die ist immer 1.
+    #: nur die Feldwerte sieht, nicht die Art der gewählten Leistung. Von und
+    #: Bis nimmt jede Position, eine Menge jede außer der in Stunden
+    #: (``Erfassungszeile._pruefe_umfang``).
     conditional_fields = {
         # Projekt vor Position, weil die Positionen auf das Projekt
         # eingeschränkt werden.
@@ -73,29 +70,10 @@ class FormularMixin:
         # erfassungsauswahl.js leert das Feld, weil ein ausgeblendetes Feld
         # sonst mitgesendet würde.
         'leistung': 'projekt && !auftragsposition',
-        'von': "(auftragsposition || leistung) && "
-               "['zeit', 'pauschale'].includes(erfassungsart())",
-        'bis': "(auftragsposition || leistung) && "
-               "['zeit', 'pauschale'].includes(erfassungsart())",
-        'menge': "(auftragsposition || leistung) && erfassungsart() == 'menge'",
-        'hinweis_pauschale': "(auftragsposition || leistung) && "
-                             "erfassungsart() == 'pauschale'",
+        'von': "auftragsposition || leistung",
+        'bis': "auftragsposition || leistung",
+        'menge': "(auftragsposition || leistung) && erfassungsart() != 'zeit'",
     }
-
-    #: Hinweistext unter Von und Bis als readonly field, damit Unfold ihn wie
-    #: ein Feld ein- und ausblendet.
-    readonly_fields = ['hinweis_pauschale']
-
-    @admin.display(description='')
-    def hinweis_pauschale(self, obj=None):
-        """Hinweis an den Uhrzeitfeldern, dass eine Zeile mit Uhrzeiten auf
-        einer Pauschale nicht abrechenbar wird
-        (``Erfassungszeile._pauschale_angleichen``)."""
-        return format_html(
-            '<span class="pw-hinweis">{}</span>',
-            'Auftragspositionen vom Typ pauschal mit Zeitangaben erhalten '
-            'den Zustand „Nicht abrechenbar“. Für die Abrechnung einmal '
-            'ohne Zeitangaben erfassen.')
 
     def get_fields(self, request, obj=None):
         """Person und "abrechenbar" nur mit dem Recht, für andere zu erfassen.
@@ -104,8 +82,7 @@ class FormularMixin:
         nicht setzen; das ist die Rechteprüfung.
         """
         felder = ['datum', 'projekt', 'auftragsposition', 'leistung',
-                  ('von', 'bis'), 'hinweis_pauschale', 'menge',
-                  'beschreibung']
+                  ('von', 'bis'), 'menge', 'beschreibung']
         if self._darf_fremde(request):
             # Als erstes Feld, weil beim Abtippen eines fremden
             # Stundenzettels die Person für alle Zeilen gilt.
@@ -191,6 +168,8 @@ class FormularMixin:
         if feld is not None and db_field.name == 'menge':
             # Der Spinner springt um ganze Einheiten.
             feld.widget.attrs['step'] = '1'
+            feld.help_text = ('Abgerechnet wird die Menge. Von und Bis sind '
+                              'Aufwand.')
         if feld is not None and hasattr(feld.widget, 'can_add_related'):
             erlaubt = self.KNOEPFE.get(db_field.name, set())
             for schalter in ('can_add_related', 'can_change_related',

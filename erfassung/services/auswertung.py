@@ -34,7 +34,12 @@ from faktura.models import einheit as einheit_tabelle
 from faktura.services.summen import POSITIONSNETTO
 
 from ..formate import dauer_zeigen, personenname
-from ..models import Erfassungszeile, Fremdleistung, Kostensatz
+from ..models import (
+    Erfassungszeile,
+    Fremdleistung,
+    Kostensatz,
+    zeit_ist_aufwand_bedingung,
+)
 from .abrechnen import NOCH_NICHT_ABGERECHNET, abrechnungsvorschau
 
 
@@ -48,8 +53,8 @@ def offene_leistung_je_projekt(*, projekte=None) -> dict[int, Decimal]:
     zählen mit.
     """
     zeilen = (
-        Erfassungszeile.objects
-        .filter(NOCH_NICHT_ABGERECHNET, abrechenbar=True)
+        Erfassungszeile.objects.abzurechnen()
+        .filter(NOCH_NICHT_ABGERECHNET)
         .select_related('leistung', 'auftragsposition', 'projekt',
                         'abgerechnet_in__beleg')
     )
@@ -90,8 +95,8 @@ def personalkosten_je_projekt(*, nur_laufende: bool = True,
                               projekte=None) -> Personalkosten:
     """Erfasste Zeit mal dem am Tag gültigen Kostensatz.
 
-    Ungerundete Zeit, einschließlich nicht abrechenbarer Stunden, nur
-    Zeitleistungen (eine Anfahrt ist Sachaufwand). Der Satz gilt zum Datum
+    Ungerundete Zeit auf jeder Position, einschließlich nicht abrechenbarer
+    Stunden und Aufwand; Mengen zählen nicht. Der Satz gilt zum Datum
     der Zeile, eine Lohnerhöhung im Juli verteuert den Juni nicht.
     ``projekte`` (Primärschlüssel) schränkt ein.
 
@@ -246,8 +251,8 @@ def aufwand_je_person(projekt, auftrag=None) -> list[Aufwandszeile]:
 
 
 def aufwand_je_leistung(projekt) -> list[Aufwandszeile]:
-    """Aufwand am Vorhaben je Leistung: Zeitleistungen mit Dauer, andere mit
-    Menge, ungerundet."""
+    """Aufwand am Vorhaben je Leistung: Dauer und, außer bei
+    Zeitleistungen, Menge, ungerundet."""
     zeilen: dict[tuple, dict] = {}
     for zeile in (Erfassungszeile.objects
                   .filter(projekt=projekt)
@@ -346,8 +351,8 @@ def aeltester_offener_posten_je_projekt() -> dict[int, "date"]:
     aeltestes: dict[int, date] = {}
 
     zeilen = (
-        Erfassungszeile.objects
-        .filter(NOCH_NICHT_ABGERECHNET, abrechenbar=True)
+        Erfassungszeile.objects.abzurechnen()
+        .filter(NOCH_NICHT_ABGERECHNET)
         .values('projekt_id')
         .annotate(aeltestes=Min('datum'))
     )
@@ -425,19 +430,22 @@ def stunden_je_projekt(*, nur_laufende: bool = True) -> dict[int, Decimal]:
 
 @dataclass(frozen=True)
 class Auslastung:
-    """Aufteilung der Zeit einer Person in abgerechnet, abrechenbar offen und
-    nicht abrechenbar; überschneidungsfrei, zusammen die erfasste Zeit."""
+    """Aufteilung der Zeit einer Person, überschneidungsfrei, zusammen die
+    erfasste Zeit. Abgerechnet und offen ist nur Zeit auf Positionen in
+    Stunden."""
 
     benutzer_id: int
     name: str
     minuten_abgerechnet: int
     minuten_offen: int
+    #: Zeit auf Positionen, die nach Menge oder pauschal abgerechnet werden.
+    minuten_aufwand: int
     minuten_nicht_abrechenbar: int
 
     @property
     def minuten_gesamt(self) -> int:
         return (self.minuten_abgerechnet + self.minuten_offen
-                + self.minuten_nicht_abrechenbar)
+                + self.minuten_aufwand + self.minuten_nicht_abrechenbar)
 
     @property
     def stunden_gesamt(self) -> Decimal:
@@ -446,12 +454,14 @@ class Auslastung:
 
     @property
     def minuten_verkaufbar(self) -> int:
-        """Abgerechnet plus abrechenbar offen."""
-        return self.minuten_abgerechnet + self.minuten_offen
+        """Alles außer nicht abrechenbar. Aufwand zählt mit, weil der Kunde
+        ihn mit der Menge oder der Pauschale bezahlt."""
+        return (self.minuten_abgerechnet + self.minuten_offen
+                + self.minuten_aufwand)
 
     @property
     def quote(self) -> int | None:
-        """Abrechenbarer Anteil in Prozent ("produktive Quote", üblich etwa
+        """Verkaufbarer Anteil in Prozent ("produktive Quote", üblich etwa
         70 bis 85). None ohne erfasste Zeit."""
         if self.minuten_gesamt <= 0:
             return None
@@ -472,19 +482,26 @@ def auslastung_je_person(*, seit: date | None = None) -> list[Auslastung]:
     if seit is not None:
         zeilen = zeilen.filter(datum__gte=seit)
 
-    # Drei Kategorien in einer Abfrage, damit ihre Summe die Gesamtzeit
+    # Alle Kategorien in einer Abfrage, damit ihre Summe die Gesamtzeit
     # ergibt. "Abgerechnet" ist die Negation von NOCH_NICHT_ABGERECHNET; eine
-    # Zeile auf einem Entwurf ist offen.
+    # Zeile auf einem Entwurf ist offen. ``When`` prüft der Reihe nach, der
+    # Aufwand steht deshalb zuerst.
+    aufwand = zeit_ist_aufwand_bedingung()
     summen = (
         zeilen
         .values('benutzer_id', 'benutzer__first_name', 'benutzer__last_name',
                 'benutzer__username')
         .annotate(
             abgerechnet=Sum(Case(
+                When(aufwand, then=0),
                 When(Q(abrechenbar=True) & ~NOCH_NICHT_ABGERECHNET,
                      then='dauer_minuten'),
                 default=0, output_field=IntegerField())),
+            aufwand=Sum(Case(
+                When(Q(abrechenbar=True) & aufwand, then='dauer_minuten'),
+                default=0, output_field=IntegerField())),
             offen=Sum(Case(
+                When(aufwand, then=0),
                 When(Q(abrechenbar=True) & NOCH_NICHT_ABGERECHNET,
                      then='dauer_minuten'),
                 default=0, output_field=IntegerField())),
@@ -502,6 +519,7 @@ def auslastung_je_person(*, seit: date | None = None) -> list[Auslastung]:
                 zeile['benutzer__username']),
             minuten_abgerechnet=zeile['abgerechnet'] or 0,
             minuten_offen=zeile['offen'] or 0,
+            minuten_aufwand=zeile['aufwand'] or 0,
             minuten_nicht_abrechenbar=zeile['unverkaeuflich'] or 0,
         )
         for zeile in summen
@@ -544,8 +562,8 @@ def offene_leistung_nach_alter(
     heute = stichtag or timezone.localdate()
 
     zeilen = list(
-        Erfassungszeile.objects
-        .filter(NOCH_NICHT_ABGERECHNET, abrechenbar=True)
+        Erfassungszeile.objects.abzurechnen()
+        .filter(NOCH_NICHT_ABGERECHNET)
         .select_related('leistung', 'auftragsposition', 'projekt',
                         'abgerechnet_in__beleg')
     )

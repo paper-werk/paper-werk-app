@@ -294,7 +294,7 @@ class TestDieAuslastung:
     def test_ohne_erfasste_zeit_ist_die_quote_unbestimmt(self):
         leer = erfassung_services.Auslastung(
             benutzer_id=1, name='Niemand', minuten_abgerechnet=0,
-            minuten_offen=0, minuten_nicht_abrechenbar=0)
+            minuten_offen=0, minuten_aufwand=0, minuten_nicht_abrechenbar=0)
 
         assert leer.quote is None
 

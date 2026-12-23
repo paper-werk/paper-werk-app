@@ -462,8 +462,8 @@ def _kundenzeilen(lage) -> list[dict]:
 def _auslastungszeilen(lage) -> list[dict]:
     """Aufteilung der Zeit je Person als gestapelter Balken.
 
-    Ein Balken mit drei Abschnitten, weil die Anteile an der Gesamtzeit
-    gezeigt werden; die Länge des Balkens ist die Gesamtzeit.
+    Ein Balken mit einem Abschnitt je Zustand, weil die Anteile an der
+    Gesamtzeit gezeigt werden; die Länge des Balkens ist die Gesamtzeit.
     """
     zeilen = []
     for person in lage.auslastung:
@@ -484,6 +484,12 @@ def _auslastungszeilen(lage) -> list[dict]:
                     'breite': f'{person.minuten_offen / gesamt * 100:.1f}',
                     'farbe': 'var(--pw-reihe-3)',
                     'stunden': round(person.minuten_offen / 60, 1),
+                },
+                {
+                    'titel': 'Auf Pauschalen und Mengen',
+                    'breite': f'{person.minuten_aufwand / gesamt * 100:.1f}',
+                    'farbe': 'var(--pw-reihe-4)',
+                    'stunden': round(person.minuten_aufwand / 60, 1),
                 },
                 {
                     'titel': 'Nicht abrechenbar',

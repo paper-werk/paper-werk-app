@@ -222,7 +222,8 @@ class ErfassungszeileResource(resources.ModelResource):
 
         instance.menge = _menge(
             _art_von(instance.leistung, instance.auftragsposition),
-            instance.menge)
+            instance.menge,
+            mit_zeit=instance.von is not None and instance.bis is not None)
 
         if fehler:
             raise ValidationError(fehler)

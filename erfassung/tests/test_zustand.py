@@ -1,7 +1,7 @@
-"""Die drei Zustände einer Erfassungszeile.
+"""Die Zustände einer Erfassungszeile.
 
-Nicht abrechenbar, abrechenbar und offen, abgerechnet (wie in clockodo).
-Festgeschrieben wird nur bei der Übernahme in eine Rechnung.
+Nicht abrechenbar, Aufwand, offen, abgerechnet. Festgeschrieben wird nur bei
+der Übernahme in eine Rechnung.
 """
 
 from datetime import time
@@ -24,7 +24,7 @@ def zeile(projekt, zeitleistung, mitarbeiter):
 
 @pytest.mark.django_db
 class TestDerZustandWirdAbgeleitet:
-    """Der Zustand wird aus zwei Feldern abgeleitet, ohne Statusfeld."""
+    """Der Zustand ist abgeleitet, ohne Statusfeld."""
 
     def test_neu_erfasst_ist_offen(self, zeile):
         assert zeile.zustand == Zustand.OFFEN
@@ -60,9 +60,17 @@ class TestDieAbfrageSagtDasselbeWieDieEigenschaft:
     """
 
     @pytest.fixture
-    def bestand(self, projekt, zeitleistung, mitarbeiter,
+    def bestand(self, projekt, zeitleistung, mengenleistung, mitarbeiter,
                 entwurfsposition, festgeschriebene_position):
-        """Alle vier Kombinationen der beiden Felder."""
+        """Alle Kombinationen von "abrechenbar" und Beleg, dazu Zeit und
+        Menge auf einer Position, die nicht in Stunden abgerechnet wird."""
+        for umfang in ({'von': time(8), 'bis': time(9)}, {'menge': 3},
+                       {'von': time(8), 'bis': time(9), 'menge': 3}):
+            for abrechenbar in (True, False):
+                services.zeile_erfassen(
+                    projekt=projekt, leistung=mengenleistung,
+                    benutzer=mitarbeiter, beschreibung='Fahrt',
+                    abrechenbar=abrechenbar, **umfang)
         for abrechenbar, beleg in (
             (True, None),
             (False, None),

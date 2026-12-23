@@ -23,7 +23,7 @@ from django.urls import reverse
 
 from core.blaettern import nachbarn_im_admin
 from erfassung import services as erfassung_services
-from erfassung.models import Erfassungszeile
+from erfassung.models import Erfassungszeile, Zustand
 from faktura import services as faktura_services
 from faktura.admin import adresse_im_admin
 from faktura.formate import euro
@@ -287,9 +287,9 @@ def _erfassung(auftrag) -> dict:
     # Rechnungsentwurf zählt als offen, wie in der Karte "Erfasst, nicht
     # berechnet".
     offen = [z for z in zeilen
-             if z.abrechenbar and (not z.abgerechnet_in_id
-                                   or z.abgerechnet_in.beleg.status
-                                   == BelegStatus.ENTWURF)]
+             if z.zustand == Zustand.OFFEN
+             or (z.zustand == Zustand.ABGERECHNET
+                 and z.abgerechnet_in.beleg.status == BelegStatus.ENTWURF)]
 
     return {
         'zeilen': zeilen[:ZEILEN_IN_DER_AKTE],
