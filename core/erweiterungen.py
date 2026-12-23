@@ -70,6 +70,14 @@ _AKTEN: dict[str, Callable] = {}
 #: ``fachliche_app()``.
 _FACHLICHE_APPS: list[str] = []
 
+#: Regeln der Datenausgabe, nach Modell ("faktura.beleg"); siehe
+#: ``datenausgabe()``.
+_AUSGABEREGELN: dict[str, 'Ausgaberegel'] = {}
+
+#: Zusätzliche Dateien der Datenausgabe, nach App-Label; siehe
+#: ``ausgabedatei()``.
+_AUSGABEDATEIEN: dict[str, list[Callable]] = {}
+
 #: DRF-Endpunkte unter ``/api/v1/``, nach Präfix; siehe ``api_endpoint()``.
 #: Je Eintrag ``(viewset, basename, ersetzt, weitere)``.
 _API_ENDPUNKTE: dict[str, tuple[type, str, bool, dict[str, str]]] = {}
@@ -295,6 +303,75 @@ def fachliche_app(app_label: str) -> None:
 def fachliche_apps() -> list[str]:
     """Registrierte fachliche App-Labels."""
     return list(_FACHLICHE_APPS)
+
+
+@dataclass(frozen=True)
+class BerechneteSpalte:
+    """Spalte der Datenausgabe, die kein Feld des Modells ist."""
+
+    name: str
+    bezeichnung: str
+    beschreibung: str
+
+
+@dataclass(frozen=True)
+class Berechnung:
+    """Berechnete Spalten eines Modells.
+
+    ``werte(datensaetze) -> dict[pk, tuple]`` liefert je Datensatz die Werte
+    in der Reihenfolge von ``spalten``, für alle Datensätze in wenigen
+    Abfragen. Ein fehlender Schlüssel ergibt leere Zellen.
+    """
+
+    spalten: tuple[BerechneteSpalte, ...]
+    werte: Callable
+
+
+@dataclass(frozen=True)
+class Ausgaberegel:
+    """Ausgabe eines Modells in ``core.datenausgabe``.
+
+    ``datum`` ist der Lookup, nach dem der Zeitraum filtert, etwa
+    ``beleg__belegdatum``; ohne ihn enthält jede Ausgabe alle Datensätze.
+    ``ohne`` nimmt Felder aus, ``nur`` beschränkt auf die genannten,
+    ``zahlen`` nennt Textfelder mit Zahlen, etwa Steuersätze. Für ein Modell
+    mit ``HistoricalRecords`` gilt die Regel auch für die Historie.
+    """
+
+    datum: str = ''
+    ohne: tuple[str, ...] = ()
+    nur: tuple[str, ...] = ()
+    zahlen: tuple[str, ...] = ()
+    berechnet: Berechnung | None = None
+
+
+def datenausgabe(modell: str, regel: Ausgaberegel) -> None:
+    """Registriert die Regel eines Modells, ``modell`` wie "faktura.beleg".
+
+    Nötig nur für Zeitraum, Ausnahmen und berechnete Spalten. Ohne Regel wird
+    ein Modell mit allen Feldern ausgegeben.
+    """
+    _AUSGABEREGELN[modell] = regel
+
+
+def ausgaberegel(modell: str) -> Ausgaberegel:
+    """Regel eines Modells, ohne Registrierung die Vorgabe."""
+    return _AUSGABEREGELN.get(modell) or Ausgaberegel()
+
+
+def ausgabedatei(app_label: str, erzeugen: Callable) -> None:
+    """Registriert weitere Dateien der Datenausgabe.
+
+    ``erzeugen(auswahl) -> Iterable[tuple[str, str, bytes]]`` liefert Pfad im
+    ZIP, Titel für ``LIESMICH.txt`` und Inhalt. Aufgerufen wird sie, wenn der
+    Bereich der App gewählt ist.
+    """
+    _AUSGABEDATEIEN.setdefault(app_label, []).append(erzeugen)
+
+
+def ausgabedateien(app_label: str) -> list[Callable]:
+    """Registrierte Erzeuger weiterer Dateien einer App."""
+    return list(_AUSGABEDATEIEN.get(app_label, []))
 
 
 def api_endpoint(prefix: str, viewset: type, basename: str, *,

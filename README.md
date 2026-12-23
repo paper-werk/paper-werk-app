@@ -205,6 +205,15 @@ Ist die Nextcloud nicht erreichbar, gilt das Festschreiben trotzdem;
 `manage.py belege_archivieren` und `manage.py arbeitszeit_archivieren`
 holen die Ablage nach.
 
+## Datenausgabe
+
+Der Befehl gibt alle Daten als ZIP aus: je Modell eine CSV-Datei, dazu die
+Dokumente, ein Verzeichnis der Belege als HTML und SHA-256-Prüfsummen.
+
+```bash
+python manage.py daten_ausgeben daten.zip --von 2026-01-01 --bis 2026-12-31
+```
+
 ## Dokumentation
 
 In [docs/](docs/): Konfiguration (alle Umgebungsvariablen), Rechenregister,

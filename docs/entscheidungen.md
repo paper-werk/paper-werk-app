@@ -467,6 +467,18 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   Kunden und Kontakte. Ein Zusatz kann Endpunkte ergänzen oder einen
   vorhandenen mit `ersetzt=True` ersetzen (`core/schnittstelle/`,
   `faktura/api/`).
+- **Datenausgabe** (`core/datenausgabe/`): Alle Modelle der fachlichen Apps
+  und der Zusätze gehen mit allen Feldern als CSV in ein ZIP, dazu die
+  Dokumente und Prüfsummen. Die Tabellen entstehen aus den Modellen, damit ein
+  neues Feld nicht vergessen wird; Zeitraum und berechnete Beträge
+  registriert die App als `Ausgaberegel`. Felder mit Zugangsdaten entfallen
+  nach ihrem Namen (`GEHEIM`), weil Zusätze ohne eigene Regel mitgehen; ein
+  Feld mit Token oder Passwort muss deshalb so heißen. Verworfen: von Hand gepflegte
+  Spaltenlisten (veralten unbemerkt), Excel statt CSV (an Zeilenzahl und
+  Programm gebunden) und eine Beschreibungsdatei `index.xml` für
+  Prüfprogramme, solange kein Betrieb sie braucht. Eine Seite im Admin
+  gibt es nicht: Die Datei enthält Preise, Personal- und Kundendaten, wird
+  selten gebraucht und entsteht auf dem Server (`manage.py daten_ausgeben`).
 - Auswertungen liegen in der App `auswertung`, nicht im Projektpaket. Tests
   liegen in Paketen, keine Testdatei im Wurzelverzeichnis.
 - Die Version steht nur in `pyproject.toml`, Schema `0.x.y`

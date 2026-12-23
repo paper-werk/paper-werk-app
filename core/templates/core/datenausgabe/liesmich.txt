@@ -1,0 +1,47 @@
+{% load l10n %}{% autoescape off %}Datenausgabe aus Paper-Werk {{ app_version }}
+Erstellt am {{ jetzt|date:"d.m.Y" }} um {{ jetzt|date:"H:i" }} Uhr
+
+UMFANG
+
+{% if auswahl.von or auswahl.bis %}Zeitraum:{% if auswahl.von %} ab {{ auswahl.von|date:"d.m.Y" }}{% endif %}{% if auswahl.bis %} bis {{ auswahl.bis|date:"d.m.Y" }}{% endif %}
+Belege nach Belegdatum, ohne Entwürfe ohne Datum; Zahlungen, Stunden und
+Eingangsrechnungen nach ihrem Datum. Stammdaten sind vollständig.
+{% else %}Zeitraum: alle Daten, einschließlich Entwürfe.
+{% endif %}Bereiche: {% for bereich in bereiche %}{{ bereich.titel }}{% if not forloop.last %}, {% endif %}{% endfor %}
+{{ bericht.tabellen|length }} Tabellen mit {{ bericht.zeilen }} Zeilen, {% if auswahl.dokumente %}{{ bericht.dokumente }} Dokumente{% else %}ohne Dokumente{% endif %}
+
+INHALT
+
+{% for pfad, titel in bericht.weitere %}{{ pfad|ljust:21 }} {{ titel }}
+{% endfor %}tabellen/             je Tabelle eine CSV-Datei
+spalten.csv           Bedeutung jeder Spalte
+dokumente/            PDF- und XML-Dateien
+pruefsummen.sha256    SHA-256 jeder Datei, prüfen mit: sha256sum -c pruefsummen.sha256
+
+FORMAT DER TABELLEN
+
+CSV, UTF-8, Trennzeichen Semikolon, Dezimalkomma, Datum TT.MM.JJJJ.
+Spalten auf _id verweisen auf die Spalte id der Tabelle, die in spalten.csv
+unter "verweis" steht.
+Ein Text, den eine Tabellenkalkulation als Formel lesen würde, beginnt mit
+einem Hochkomma.
+Stornierte Belege sind enthalten, Spalte status.
+
+NICHT ENTHALTEN
+
+Passwörter, API-Schlüssel und Einstellungen der Installation.
+Dateien der Eingangsrechnungen: Sie liegen im Archiv, die Nummer dort steht
+in der Spalte archiv_id.
+{% if bericht.fehlend or bericht.abweichend %}
+AUFFÄLLIGKEITEN
+{% if bericht.fehlend %}
+Eingetragen, aber nicht im Speicher:
+{% for pfad in bericht.fehlend %}  {{ pfad }}
+{% endfor %}{% endif %}{% if bericht.abweichend %}
+Prüfsumme weicht vom gespeicherten Wert ab:
+{% for pfad in bericht.abweichend %}  {{ pfad }}
+{% endfor %}{% endif %}{% endif %}
+TABELLEN
+
+{% for pfad, titel, zeilen in bericht.tabellen %}{{ pfad|ljust:52 }} {{ zeilen|unlocalize|rjust:8 }}  {{ titel }}
+{% endfor %}{% endautoescape %}

@@ -16,6 +16,7 @@ class CoreConfig(AppConfig):
         check`` die Prüfungen nicht. ``core/tests/test_allgemein.py`` sichert das über
         ``run_checks()`` ab, ``tests/test_seitenleiste.py`` die Seitenleiste.
         """
+
         from . import (
             checks,  # noqa: F401
             erweiterungen,
@@ -24,6 +25,11 @@ class CoreConfig(AppConfig):
 
         # Versand an die Ereignisregeln (docs/webhooks.md).
         erweiterungen.ereignisempfaenger(webhooks.versenden)
+
+        # Benutzer in der Datenausgabe ohne Passwort und Rechte.
+        erweiterungen.datenausgabe("core.user", erweiterungen.Ausgaberegel(
+            nur=("id", "username", "first_name", "last_name", "email",
+                 "personalnummer", "is_active")))
 
         erweiterungen.menue(
             "Übersicht",

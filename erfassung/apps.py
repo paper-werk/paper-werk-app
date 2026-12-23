@@ -23,6 +23,13 @@ class ZeitenConfig(AppConfig):
         # Für die API-Selbstauskunft (core.schnittstelle.views.IchAnsicht).
         erweiterungen.fachliche_app('erfassung')
 
+        # Zeiträume der Datenausgabe (core/datenausgabe).
+        for modell, datum in (('erfassungszeile', 'datum'),
+                              ('eingangsrechnung', 'datum'),
+                              ('fremdleistung', 'rechnung__datum')):
+            erweiterungen.datenausgabe(
+                f'erfassung.{modell}', erweiterungen.Ausgaberegel(datum=datum))
+
         # "eingangsrechnungen" gehört zur Archiv-Anbindung;
         # core/schnittstelle/urls.py importiert weder ViewSet noch Modell.
         erweiterungen.api_endpoint(

@@ -235,6 +235,9 @@ stehen die organisatorischen Antworten, die der Code nicht geben kann._
   wird [NIE / WANN, DURCH WEN].
 - **Wiederherstellung**: [Wie wird aus der Sicherung ein lauffähiges System?
   Zuletzt geprobt am DATUM.]
+- **Datenausgabe**: `manage.py daten_ausgeben` auf dem Server gibt Tabellen und Dokumente als ZIP aus. [Ob und in welchem
+  Umfang sie für den Datenzugriff nach § 147 Abs. 6 AO verwendet wird: MIT DEM
+  STEUERBERATER KLÄREN.]
 - **Mitarbeiterwechsel**: Konto deaktivieren (`is_active`), nicht löschen.
   [Wer, binnen welcher Frist?]
 - **Änderungen am System**: Updates und Vorlagenänderungen werden [WIE]
