@@ -476,9 +476,9 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   Feld mit Token oder Passwort muss deshalb so heißen. Verworfen: von Hand gepflegte
   Spaltenlisten (veralten unbemerkt), Excel statt CSV (an Zeilenzahl und
   Programm gebunden) und eine Beschreibungsdatei `index.xml` für
-  Prüfprogramme, solange kein Betrieb sie braucht. Die Seite begrenzt den
-  Umfang, weil gunicorn eine Antwort nach 30 s abbricht; darüber gilt
-  `manage.py daten_ausgeben`.
+  Prüfprogramme, solange kein Betrieb sie braucht. Eine Seite im Admin
+  gibt es nicht: Die Datei enthält Preise, Personal- und Kundendaten, wird
+  selten gebraucht und entsteht auf dem Server (`manage.py daten_ausgeben`).
 - Auswertungen liegen in der App `auswertung`, nicht im Projektpaket. Tests
   liegen in Paketen, keine Testdatei im Wurzelverzeichnis.
 - Die Version steht nur in `pyproject.toml`, Schema `0.x.y`

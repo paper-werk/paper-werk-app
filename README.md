@@ -207,9 +207,8 @@ holen die Ablage nach.
 
 ## Datenausgabe
 
-Administratoren laden unter Verwaltung, „Datenausgabe“ alle Daten als ZIP
-herunter: je Modell eine CSV-Datei, dazu die Dokumente, ein Verzeichnis der
-Belege als HTML und SHA-256-Prüfsummen. Große Bestände gibt der Befehl aus:
+Der Befehl gibt alle Daten als ZIP aus: je Modell eine CSV-Datei, dazu die
+Dokumente, ein Verzeichnis der Belege als HTML und SHA-256-Prüfsummen.
 
 ```bash
 python manage.py daten_ausgeben daten.zip --von 2026-01-01 --bis 2026-12-31
