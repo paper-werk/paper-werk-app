@@ -191,7 +191,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
     # core.erweiterungen.belegaktion() registrierten Detailaktionen stehen
     # (etwa "Erbrachte Leistungen hinzufügen" aus erfassung), die erst zur
     # Laufzeit bekannt sind. ``_belegaktionen_anhaengen`` setzt ihre Methoden
-    # einmalig auf die Klasse, weil Unfold sie über ``getattr(self, name)``
+    # einmalig auf die Klasse (``BelegAdmin``), weil Unfold sie über ``getattr(self, name)``
     # sucht.
     @property
     def actions_detail(self):
@@ -207,26 +207,6 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     'detail_korrigieren', 'detail_duplizieren',
                     'detail_anschrift'),
         ]
-
-    def _belegaktionen_anhaengen(self):
-        """Setzt registrierte Belegaktionen als Methoden auf ``RechnungAdmin``,
-        einmalig und idempotent (``hasattr`` verhindert Überschreiben).
-
-        Der Name der Rechteprüfung kommt aus ``aktion.allowed_permissions``
-        (gesetzt von ``@unfold_action(permissions=[...])``), unabhängig von
-        ``name``. "detail_leistungen" prüft etwa mit
-        ``permissions=['leistungen']`` und damit ``has_leistungen_permission``.
-        """
-        for name, (aktion, hat_recht) in erweiterungen.belegaktionen(
-                self.typ).items():
-            if not hasattr(RechnungAdmin, name):
-                setattr(RechnungAdmin, name, aktion)
-            if hat_recht is None:
-                continue
-            for berechtigung in getattr(aktion, 'allowed_permissions', ()):
-                attributname = f'has_{berechtigung}_permission'
-                if not hasattr(RechnungAdmin, attributname):
-                    setattr(RechnungAdmin, attributname, hat_recht)
 
     @unfold_action(
         description='Rechnung duplizieren',

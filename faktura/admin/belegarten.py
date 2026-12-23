@@ -92,12 +92,17 @@ class AngebotAdmin(AngebotsverfolgungMixin, KalkulationAmBelegMixin,
     # Vorn Versenden und PDF, der Rest in "Weitere …" in der Reihenfolge des
     # Regelfalls: erst Auftrag, dann direkt Rechnung. "Wieder öffnen" nur
     # bei Angebot und Auftrag. Unfold zeigt nur, was der Status erlaubt.
-    actions_detail = [
-        'detail_versenden', 'detail_pdf',
-        weitere('detail_erneut_versenden', 'detail_in_auftrag',
-                'detail_in_rechnung', 'detail_stand',
-                'detail_wiedereroeffnen', 'detail_duplizieren'),
-    ]
+    # Als Property wegen der registrierten Belegaktionen, wie an der Rechnung.
+    @property
+    def actions_detail(self):
+        self._belegaktionen_anhaengen()
+        return [
+            'detail_versenden', 'detail_pdf',
+            weitere(*erweiterungen.belegaktionen(self.typ),
+                    'detail_erneut_versenden', 'detail_in_auftrag',
+                    'detail_in_rechnung', 'detail_stand',
+                    'detail_wiedereroeffnen', 'detail_duplizieren'),
+        ]
 
     #: Im Angebot der geplante Ausführungszeitraum, keine Pflichtangabe
     #: nach § 14 UStG.

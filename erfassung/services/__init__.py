@@ -106,10 +106,14 @@ from .fremdangebot import (
     angebot_hochladen,
     angebot_melden,
     einleser_eingerichtet,
+    in_angebot_uebernehmen,
     lesefehler_vermerken,
+    nimmt_fremdangebot_auf,
     offene_archivierung,
     pruefung_abschliessen,
     rechenabweichungen,
+    uebernehmbare_angebote,
+    verkaufspreis,
 )
 from .zuordnung import (
     Zuordnungsbefund,
@@ -125,6 +129,8 @@ __all__ = [
     'angebot_hochladen', 'angebot_melden', 'einleser_eingerichtet',
     'lesefehler_vermerken',
     'offene_archivierung', 'pruefung_abschliessen', 'rechenabweichungen',
+    'in_angebot_uebernehmen', 'nimmt_fremdangebot_auf',
+    'uebernehmbare_angebote', 'verkaufspreis',
     'GRUND_AUFWAND', 'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',
     'GRUND_OHNE_AUFTRAGSPOSITION', 'GRUND_OHNE_UMFANG', 'GRUND_OHNE_WERT',
     'GRUND_SCHON_ABGERECHNET', 'NOCH_NICHT_ABGERECHNET', 'VIERTELSTUNDE',

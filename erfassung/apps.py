@@ -17,7 +17,11 @@ class ZeitenConfig(AppConfig):
 
         from . import api as erfassung_api
         from . import ereignisse, nachweis
-        from .admin import leistungen_hinzufuegen, nachweis_zur_rechnung
+        from .admin import (
+            fremdangebot_uebernehmen,
+            leistungen_hinzufuegen,
+            nachweis_zur_rechnung,
+        )
         from .services import hat_nachweis
 
         # Für die API-Selbstauskunft (core.schnittstelle.views.IchAnsicht).
@@ -51,6 +55,15 @@ class ZeitenConfig(AppConfig):
             leistungen_hinzufuegen.detail_leistungen,
             leistungen_hinzufuegen.has_leistungen_permission,
         )
+
+        # "Fremdangebot übernehmen" am Angebotsentwurf und der Rückverweis.
+        erweiterungen.belegaktion(
+            BelegTyp.ANGEBOT, 'detail_fremdangebot',
+            fremdangebot_uebernehmen.detail_fremdangebot,
+            fremdangebot_uebernehmen.has_fremdangebot_permission,
+        )
+        erweiterungen.positionsverweise(
+            fremdangebot_uebernehmen.fremdangebotsverweise)
 
         # Leistungsnachweis zur Rechnung: als Anlage in der Versandmaske und
         # als Vorschau an der Rechnung. Kein Beleg, wird nicht gespeichert.

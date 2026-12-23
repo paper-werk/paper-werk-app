@@ -19,12 +19,20 @@ from django.utils import timezone
 
 from core import erweiterungen, rechnen
 from faktura import archiv
-from faktura.models import Kontakt, Projekt
+from faktura.models import Beleg, Belegposition, BelegTyp, Kontakt, Projekt
 from faktura.models import einheit as einheit_tabelle
+from faktura.models import steuersatz as steuersatz_tabelle
+from faktura.services import position_hinzufuegen
 
 from ..models import Fremdangebot, Fremdangebotsposition
 from .eingang import _lieferant_fuer_uebertrag, projekt_aus_referenz
-from .fehler import AngebotGeprueft, AngebotUnvollstaendig, KeinPdf
+from .fehler import (
+    AngebotGeprueft,
+    AngebotUnvollstaendig,
+    KeinPdf,
+    NichtsAbzurechnen,
+    ZielUngeeignet,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -299,3 +307,59 @@ def metadaten_fuer(angebot: Fremdangebot) -> archiv.Metadaten:
         korrespondent=angebot.lieferantenname,
         projektnummer=projekt.nummer if projekt else '',
         projekt=projekt.bezeichnung if projekt else '')
+
+
+# ── Übernahme ins eigene Angebot ──────────────────────────────────────────
+
+def uebernehmbare_angebote(projekt):
+    """Geprüfte Fremdangebote eines Projekts."""
+    return Fremdangebot.objects.filter(
+        projekt=projekt, geprueft=True, positionen__isnull=False).distinct()
+
+
+def nimmt_fremdangebot_auf(beleg: Beleg) -> bool:
+    return (beleg.typ == BelegTyp.ANGEBOT and beleg.ist_aenderbar
+            and beleg.projekt_id is not None)
+
+
+def verkaufspreis(einkaufspreis: Decimal, aufschlag: Decimal) -> Decimal:
+    """Einkaufspreis plus Aufschlag in Prozent, auf Cent (R-226)."""
+    return rechnen.auf_cent(einkaufspreis * (1 + aufschlag / Decimal('100')))
+
+
+@transaction.atomic
+def in_angebot_uebernehmen(*, angebot_id: int, beleg_id: int, position_ids,
+                           aufschlag: Decimal) -> list[Belegposition]:
+    """Hängt Positionen eines geprüften Fremdangebots an den Entwurf eines
+    eigenen Angebots desselben Projekts, mit Aufschlag auf den Einkaufspreis.
+
+    Lieferant und Bezug bleiben intern (``Belegposition.lieferant``,
+    ``uebernommen_in``). Optionale Positionen bleiben optional.
+    """
+    beleg = Beleg.objects.select_for_update().get(pk=beleg_id)
+    angebot = Fremdangebot.objects.get(pk=angebot_id)
+    if not nimmt_fremdangebot_auf(beleg):
+        raise ZielUngeeignet(
+            f'{beleg} ist kein Angebotsentwurf mit Projekt.')
+    if not angebot.geprueft or angebot.projekt_id != beleg.projekt_id:
+        raise ZielUngeeignet(
+            f'{angebot} ist nicht geprüft oder gehört zu einem anderen '
+            f'Projekt.')
+    kennungen = set(position_ids)
+    auswahl = list(angebot.positionen.filter(pk__in=kennungen))
+    if not auswahl or len(auswahl) != len(kennungen):
+        raise NichtsAbzurechnen(
+            'Die Auswahl ist leer oder veraltet. Seite neu laden.')
+
+    angelegt = []
+    for fremd in auswahl:
+        position = position_hinzufuegen(
+            beleg=beleg, bezeichnung=fremd.bezeichnung,
+            langtext=fremd.langtext, menge=fremd.menge, einheit=fremd.einheit,
+            einzelpreis=verkaufspreis(fremd.einkaufspreis, aufschlag),
+            steuersatz=steuersatz_tabelle.vorgabe(),
+            optional=fremd.optional, lieferant=angebot.lieferant)
+        Fremdangebotsposition.objects.filter(pk=fremd.pk).update(
+            uebernommen_in=position)
+        angelegt.append(position)
+    return angelegt

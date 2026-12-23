@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% block content %}
+<div class="max-w-3xl">
+  <div class="font-semibold mb-6 text-2xl text-font-important-light dark:text-font-important-dark">
+    Fremdangebot übernehmen
+  </div>
+  {% component "unfold/components/card.html" %}
+    <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+      <tbody>
+        {% for angebot in angebote %}
+          <tr class="border-b border-base-200 dark:border-base-800">
+            <td class="py-2 pr-4"><a href="{{ angebot.dialog_url }}" class="text-primary-600 hover:underline dark:text-primary-500">{{ angebot }}</a></td>
+            <td class="py-2 pr-4 whitespace-nowrap">{{ angebot.datum|date:"d.m.Y" }}</td>
+            <td class="py-2 text-right whitespace-nowrap">{% if angebot.betrag_netto is not None %}{{ angebot.betrag_netto|geld }} €{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endcomponent %}
+  <div class="flex gap-3 justify-end mt-6">
+    {% component "unfold/components/button.html" with href=zurueck variant="default" %}Abbrechen{% endcomponent %}
+  </div>
+</div>
+{% endblock %}

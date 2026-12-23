@@ -71,6 +71,20 @@ Uploads nach und trägt die Dokumentnummer von Paperless ein.
 Kommt das Dokument aus Paperless und ist Paperless das Archiv, speichert Paper-Werk
 nur den Verweis.
 
+## Übernahme ins eigene Angebot
+
+„In Angebot übernehmen“ am geprüften Fremdangebot und „Fremdangebot übernehmen“ am
+Angebotsentwurf führen in denselben Dialog. Je ausgewählter Position entsteht eine
+Position mit Einkaufspreis plus Aufschlag (R-226). Ziel ist ein Entwurf desselben
+Projekts oder ein neues Angebot.
+
+- Die Positionen sind Kopien. Spätere Änderungen am Fremdangebot wirken nicht nach.
+- `Fremdangebotsposition.uebernommen_in` hält die zuletzt entstandene Position fest,
+  sperrt aber nichts, damit Varianten eines Angebots möglich sind.
+- Lieferant und Einkaufspreis stehen nur in der Maske, nicht im PDF.
+- Ein Nachlass des Lieferanten ist nicht vorausgewählt, weil er sonst als eigene Zeile
+  beim Kunden stünde.
+
 ## Verworfene Alternativen
 
 - **Einlesen allein über Paperless.** Installationen mit Nextcloud als Archiv könnten
