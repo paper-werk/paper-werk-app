@@ -295,8 +295,19 @@ Die Seite zeigt alle einbehaltenen Beträge, brutto. Oben stehen drei Summen:
   fordert die Schlussrechnung des Projekts.
 
 Darunter stehen die Einbehalte an Schlussrechnungen, die früheste Frist
-zuerst. Fehlt die Frist, führt **Datum eintragen** zur Zahlung, dort steht
-sie in der Zeile der Rechnung unter „Einbehalten bis“. Ist die Frist
+zuerst. Die Zahl neben „Einbehalte“ in der Seitenleiste zählt die, bei denen
+etwas zu tun ist: Die Frist fehlt oder ist abgelaufen.
+
+**Frist eintragen:**
+
+1. „Datum eintragen“ öffnet den Zahlungseingang, mit dem der Kunde die
+   Rechnung bezahlt hat.
+2. Ganz unten, unter „Zuordnung Rechnungen“, steht die Zeile der Rechnung.
+   Dort in der Spalte **Einbehalten bis** das Ende der Frist laut Vertrag
+   eintragen. Alle anderen Felder bleiben, wie sie sind.
+3. „Sichern“.
+
+Ist die Frist
 abgelaufen, steht der Einbehalt auch auf der [Startseite](#startseite).
 
 **Kunden anschreiben** öffnet die Versandmaske der Rechnung mit einem Text,
@@ -324,6 +335,8 @@ Sie **Abschläge absetzen** klicken.
 
 **Die Abzüge** stehen unter den Positionen in einem eigenen Block, je
 Abschlag eine Zeile, wie im PDF, und lassen sich dort nicht bearbeiten.
+In der E-Rechnung stehen sie als Summe und einzeln mit ihrer Steuer in den
+Anmerkungen.
 Abgesetzt wird jeder festgeschriebene, nicht stornierte Abschlag des
 Projekts, genau einmal. Abgesetzt wird aber nur, was bezahlt ist: Ein
 Abschlag über 50.000 €, auf den 40.000 € gezahlt sind, mindert die

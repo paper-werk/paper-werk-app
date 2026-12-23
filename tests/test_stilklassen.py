@@ -46,6 +46,8 @@ VORLAGEN = [
     'auswertung/templates/admin/faktura/rechnungsakte.html',
     'hilfe/templates/hilfe/seite.html',
     'hilfe/templates/hilfe/_verweis.html',
+    'templates/unfold/helpers/messages.html',
+    'templates/unfold/helpers/messages/_ausblenden.html',
     'templates/unfold/helpers/userlinks.html',
     # Ohne die Templates der Belegpositionen (templates/unfold/helpers/
     # edit_inline/), weil ihre übrigen Klassen von Unfold stammen oder
@@ -112,7 +114,9 @@ def _ist_definiert(klasse: str, stil: str) -> bool:
                 .replace('/', r'\/')
                 .replace('[', r'\[')
                 .replace(']', r'\]')
-                .replace('&', r'\&'))
+                .replace('&', r'\&')
+                .replace('*', r'\*')
+                .replace('!', r'\!'))
     return bool(re.search(
         r'(?<![\w\\-])\.' + re.escape(maskiert) + r'(?![\w-])', stil))
 
@@ -253,3 +257,16 @@ def test_die_pw_klassen_der_positionen_stehen_im_eigenen_css(vorlage):
     fehlend = sorted(k for k in klassen
                      if not re.search(r'\.' + re.escape(k) + r'(?![\w-])', css))
     assert not fehlend, f'{vorlage}: nicht in faktura_admin.css: {fehlend}'
+
+
+def test_kein_has_auf_die_positionszeile():
+    """Selektoren auf tbody und table verwenden die Klassen pw-position und
+    pw-positionskopf. Mit :has(tr.positionszeile) blockierte eine
+    Eingangsrechnung mit 106 Zeilen den Browser über 20 Sekunden."""
+    wurzel = Path(settings.BASE_DIR)
+    treffer = [
+        f'{datei.relative_to(wurzel).as_posix()}: {selektor}'
+        for datei in wurzel.glob('*/static/**/*.css')
+        for selektor in re.findall(r':has\(>?\s*tr\.positionszeile\)',
+                                   datei.read_text(encoding='utf-8'))]
+    assert not treffer, treffer
