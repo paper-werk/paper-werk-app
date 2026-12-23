@@ -1,10 +1,12 @@
 """Einlesen von E-Rechnungen, Gegenstück zu ``faktura/facturx.py``.
 
-``facturx.py`` erzeugt CII-XML nach EN 16931, dieses Modul liest es aus
-Rechnungen von Lieferanten, als reines XML oder eingebettet in ein PDF
-(ZUGFeRD/Factur-X).
+Gelesen werden Rechnungen nach EN 16931 als reines XML oder eingebettet in
+ein PDF (ZUGFeRD/Factur-X), in beiden Syntaxen der Norm: CII hier, UBL in
+``ubl.py``. Welche ein Lieferant verwendet, ist seine Wahl; im PDF ist es
+immer CII, als XRechnung verbreitet auch UBL. Dokumentenart, Währung und
+Zeilen behandeln beide Wege nach denselben Regeln in diesem Modul.
 
-Lesen und Schreiben verwenden dieselbe Bibliothek (``drafthorse``):
+CII lesen und schreiben verwenden dieselbe Bibliothek (``drafthorse``):
 
 * Die Feldnamen folgen der Norm;
   ``settlement.monetary_summation.tax_basis_total`` ist BT-109. Eigene
@@ -12,9 +14,6 @@ Lesen und Schreiben verwenden dieselbe Bibliothek (``drafthorse``):
   Norm schwer zu finden sind.
 * Datumsformate (``format="102"``), Dezimaltypen, Einheitencodes und
   Namespaces pflegt die Bibliothek, auch bei neuen Fassungen des Formats.
-
-Nur CII. XRechnung erlaubt auch UBL; ein zweiter Leseweg ohne Bedarf
-entfällt. Eine UBL-Datei wird mit einer Meldung abgelehnt (``_SYNTAX_UBL``).
 
 Das Modul validiert nicht gegen die Norm, es liest die vorhandenen Werte.
 Der Benutzer sieht sie im Formular, bevor gespeichert wird.
@@ -31,11 +30,23 @@ from core import rechnen
 from core.exceptions import FachlicherFehler
 from faktura.models import einheit as einheit_tabelle
 
-#: Rechnung nach UN/EDIFACT 1001, der einzige unterstützte Typ.
+#: Dokumentenarten nach UN/EDIFACT 1001 (BT-3), die eine Eingangsrechnung
+#: ergeben. 326 und 875 bis 877 erlaubt XRechnung (BR-DE-17), die letzten drei
+#: stehen für Bauleistungen.
 #
 # 381 (Gutschrift) wird abgelehnt, weil ``Eingangsrechnung`` keine
 # Gutschriften abbildet; ein negativer Betrag in "Rechnungsbetrag netto"
 # fiele erst in der Projektauswertung auf.
+RECHNUNGSARTEN = {
+    '380': 'Rechnung',
+    '326': 'Teilrechnung',
+    '386': 'Vorauszahlungsrechnung',
+    '875': 'Abschlagsrechnung (Bauleistung)',
+    '876': 'Teilschlussrechnung (Bauleistung)',
+    '877': 'Schlussrechnung (Bauleistung)',
+}
+
+#: Der Regelfall, in der Notiz nicht genannt.
 TYP_RECHNUNG = '380'
 
 #: Dateinamen des eingebetteten XML in einem PDF, in dieser Reihenfolge.
@@ -51,11 +62,6 @@ PDF_ANHANG_NAMEN = (
     'zugferd-invoice.xml',
     'xrechnung.xml',
 )
-
-#: Wurzelelement einer UBL-Rechnung, um sie mit Meldung abzulehnen.
-_SYNTAX_UBL = '{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice'
-_SYNTAX_UBL_GUTSCHRIFT = (
-    '{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote')
 
 #: Nachkommastellen eines Einkaufspreises, wie ``Fremdleistung.einkaufspreis``.
 VIER_STELLEN = Decimal('0.0001')
@@ -116,6 +122,10 @@ class GeleseneRechnung:
     betrag_brutto: Decimal | None = None
     #: Fälligkeit (BT-9) aus der ersten Zahlungsbedingung.
     faellig_am: date | None = None
+    #: Bereits abgesetzte Abschläge und Anzahlungen, brutto (BT-113).
+    #: ``betrag_netto`` enthält sie; sind sie schon als eigene
+    #: Eingangsrechnungen erfasst, stünden die Kosten doppelt am Projekt.
+    abgesetzt: Decimal = Decimal('0.00')
 
     @property
     def positionssumme(self) -> Decimal:
@@ -140,20 +150,28 @@ def lesen(daten: bytes) -> GeleseneRechnung:
     """Liest eine E-Rechnung als XML oder als PDF mit eingebettetem XML.
 
     Wirft ``ERechnungFehler`` bei ungültigem XML, PDF ohne eingebettete
-    Daten, UBL, Gutschrift, Fremdwährung oder fehlenden Pflichtangaben.
+    Daten, Gutschrift, Fremdwährung oder fehlenden Pflichtangaben.
     """
+    # Lokaler Import, weil ubl die Regeln dieses Moduls verwendet.
+    from . import ubl
+
     aus_pdf = ist_pdf(daten)
-    doc = _parsen(daten)
-    _typ_pruefen(doc)
-    _waehrung_pruefen(doc)
+    xml = _xml(daten)
+    wurzel = _wurzel(xml)
+    if wurzel.tag in ubl.WURZELN:
+        return ubl.lesen(wurzel, aus_pdf=aus_pdf)
+
+    doc = _parsen(xml)
+    typ_pruefen(_text(doc.header.type_code))
+    waehrung_pruefen(_text(doc.trade.settlement.currency_code))
 
     return GeleseneRechnung(
         aus_pdf=aus_pdf,
-        nummer=_pflicht(_text(doc.header.id), 'die Rechnungsnummer (BT-1)'),
-        datum=_pflicht(_zahl(doc.header.issue_date_time),
-                       'das Rechnungsdatum (BT-2)'),
-        lieferant=_pflicht(_text(doc.trade.agreement.seller.name),
-                           'der Name des Lieferanten (BT-27)'),
+        nummer=pflicht(_text(doc.header.id), 'die Rechnungsnummer (BT-1)'),
+        datum=pflicht(_zahl(doc.header.issue_date_time),
+                      'das Rechnungsdatum (BT-2)'),
+        lieferant=pflicht(_text(doc.trade.agreement.seller.name),
+                          'der Name des Lieferanten (BT-27)'),
         betrag_netto=_betrag_netto(doc),
         positionen=_positionen(doc),
         sonstiges=_sonstiges(doc),
@@ -161,6 +179,9 @@ def lesen(daten: bytes) -> GeleseneRechnung:
             doc.trade.agreement.procuring_project_type.id),
         betrag_brutto=_brutto(doc),
         faellig_am=_faellig_am(doc),
+        abgesetzt=rechnen.auf_cent(
+            _zahl(doc.trade.settlement.monetary_summation.prepaid_total)
+            or Decimal('0')),
     )
 
 
@@ -219,7 +240,7 @@ def _zahl(element):
     return _roh(element)
 
 
-def _pflicht(wert, was: str):
+def pflicht(wert, was: str):
     if not wert:
         raise ERechnungFehler(
             f'In der Datei fehlt {was}. Ohne diese Angabe lässt sich '
@@ -231,40 +252,27 @@ def _pflicht(wert, was: str):
 # Einzelschritte
 # ══════════════════════════════════════════════════════════════════════════
 
-def _parsen(daten: bytes) -> Document:
-    """Parst die Bytes zu einem Dokument oder wirft ``ERechnungFehler``.
+def _xml(daten: bytes) -> bytes:
+    """Das XML der Datei. Ein PDF ist der Regelfall: Eine E-Rechnung nach
+    Factur-X ist ein PDF mit eingebettetem XML."""
+    if not daten or not daten.strip():
+        raise ERechnungFehler('Die Datei ist leer.')
+    return _xml_aus_pdf(daten) if ist_pdf(daten) else daten
+
+
+def _parsen(xml: bytes) -> Document:
+    """Parst CII-XML zu einem Dokument oder wirft ``ERechnungFehler``.
 
     Mit ``strict=False``, weil fremde Erzeuger Elemente schreiben, die
     drafthorse nicht kennt (Profilerweiterungen, Extended-Felder, eigene
     Referenzen); mit ``strict=True`` wirft die Bibliothek dafür einen
     TypeError.
     """
-    if not daten or not daten.strip():
-        raise ERechnungFehler('Die Datei ist leer.')
-
-    # Ein PDF ist der Regelfall: Eine E-Rechnung nach Factur-X ist ein PDF
-    # mit eingebettetem XML, das hier extrahiert wird.
-    if ist_pdf(daten):
-        daten = _xml_aus_pdf(daten)
-
     try:
-        wurzel_tag = _wurzel_tag(daten)
+        return Document.parse(xml, strict=False)
     except Exception as fehler:
         raise ERechnungFehler(
-            f'Die Datei lässt sich nicht als XML lesen: {fehler}'
-        ) from fehler
-
-    if wurzel_tag in (_SYNTAX_UBL, _SYNTAX_UBL_GUTSCHRIFT):
-        raise ERechnungFehler(
-            'E-Rechnung in UBL-Syntax. Gelesen wird nur die CII-Syntax '
-            '(UN/CEFACT, wie im ZUGFeRD-PDF). Beim Lieferanten die '
-            'CII-Fassung anfordern.')
-
-    try:
-        return Document.parse(daten, strict=False)
-    except Exception as fehler:
-        raise ERechnungFehler(
-            f'Die Datei ist keine E-Rechnung in der CII-Syntax: {fehler}'
+            f'Die Datei ist keine E-Rechnung nach EN 16931: {fehler}'
         ) from fehler
 
 
@@ -277,9 +285,6 @@ def _xml_aus_pdf(daten: bytes) -> bytes:
     Gesucht wird zuerst unter den vorgeschriebenen Namen (``factur-x.xml``),
     danach in jedem Anhang, der mit XML beginnt, weil manche Erzeuger andere
     Namen verwenden; ob es eine Rechnung ist, zeigt das Parsen.
-
-    Ob das XML CII oder UBL ist, prüft danach ``_parsen``, damit ein PDF mit
-    UBL dieselbe Meldung erhält wie eine UBL-Datei.
     """
     xml = _xml_anhang(daten)
     if xml is not None:
@@ -320,37 +325,43 @@ def _xml_anhang(daten: bytes) -> bytes | None:
     return None
 
 
-def _wurzel_tag(daten: bytes) -> str:
-    """Wurzelelement zur Unterscheidung von CII und UBL.
+def _wurzel(xml: bytes):
+    """Wurzelelement, an dem CII und UBL zu unterscheiden sind.
 
     Mit lxml, weil drafthorse damit parst; eine zweite XML-Bibliothek
-    könnte Kodierung und Namespaces anders behandeln.
+    könnte Kodierung und Namespaces anders behandeln. Ohne Auflösung von
+    Entities, weil die Datei von außen kommt.
     """
     from lxml import etree
 
-    return etree.fromstring(daten).tag
+    try:
+        return etree.fromstring(xml, etree.XMLParser(
+            resolve_entities=False, no_network=True))
+    except Exception as fehler:
+        raise ERechnungFehler(
+            f'Die Datei lässt sich nicht als XML lesen: {fehler}'
+        ) from fehler
 
 
-def _typ_pruefen(doc: Document) -> None:
-    typ = _text(doc.header.type_code)
-    if typ == TYP_RECHNUNG:
+def typ_pruefen(typ: str) -> None:
+    """Lehnt Dokumentenarten ab, die keine Eingangsrechnung ergeben."""
+    if typ in RECHNUNGSARTEN:
         return
     if typ in ('381', '384', '389'):
         raise ERechnungFehler(
             f'Das Dokument ist eine Gutschrift oder Korrektur (Typ {typ}), '
             f'keine Rechnung. Bitte von Hand erfassen.')
     raise ERechnungFehler(
-        f'Unbekannte Dokumentenart "{typ}". Eingelesen wird nur die '
-        f'Rechnung (Typ {TYP_RECHNUNG}).')
+        f'Unbekannte Dokumentenart "{typ}". Bitte von Hand erfassen.')
 
 
-def _waehrung_pruefen(doc: Document) -> None:
+def waehrung_pruefen(waehrung: str) -> None:
     """Lehnt Rechnungen in anderer Währung als Euro ab.
 
     Das Modell hat kein Währungsfeld und rechnet in Euro; ohne Prüfung
     würden 800 Franken zu 800 Euro.
     """
-    waehrung = _text(doc.trade.settlement.currency_code).upper()
+    waehrung = waehrung.upper()
     if waehrung and waehrung != 'EUR':
         raise ERechnungFehler(
             f'Die Rechnung ist in {waehrung} ausgestellt. Eingelesen wird nur '
@@ -358,18 +369,20 @@ def _waehrung_pruefen(doc: Document) -> None:
 
 
 def _betrag_netto(doc: Document) -> Decimal:
-    """Nettobetrag aus BT-109, ersatzweise BT-106.
-
-    BT-109 (``TaxBasisTotalAmount``) ist die Bemessungsgrundlage der Steuer
-    einschließlich Zu- und Abschlägen auf Dokumentebene und entspricht dem
-    Betrag von ``Eingangsrechnung``. BT-106 (``LineTotalAmount``, Summe der
-    Zeilen) gilt nur, wenn BT-109 fehlt; beide weichen bei Skonto oder
-    Versandpauschale voneinander ab.
-    """
     summen = doc.trade.settlement.monetary_summation
-    betrag = _zahl(summen.tax_basis_total)
-    if betrag is None:
-        betrag = _zahl(summen.line_total)
+    return nettobetrag(_zahl(summen.tax_basis_total),
+                       _zahl(summen.line_total))
+
+
+def nettobetrag(bt_109: Decimal | None, bt_106: Decimal | None) -> Decimal:
+    """Nettobetrag der Rechnung aus BT-109, ersatzweise BT-106.
+
+    BT-109 ist die Bemessungsgrundlage der Steuer einschließlich Zu- und
+    Abschlägen auf Dokumentebene und entspricht dem Betrag von
+    ``Eingangsrechnung``. BT-106 (Summe der Zeilen) gilt nur, wenn BT-109
+    fehlt; beide weichen bei Rabatt oder Versandpauschale voneinander ab.
+    """
+    betrag = bt_109 if bt_109 is not None else bt_106
     if betrag is None:
         raise ERechnungFehler(
             'In der Datei steht kein Nettobetrag (BT-109 oder BT-106). '
@@ -394,7 +407,23 @@ def _faellig_am(doc: Document) -> date | None:
 
 
 def _positionen(doc: Document) -> list[GelesenePosition]:
-    """Zeilen des Dokuments ohne unvollständige.
+    """Zeilen des Dokuments ohne unvollständige."""
+    gelesen = []
+    for zeile in doc.trade.items.children:
+        menge = zeile.delivery.billed_quantity
+        gelesen.append(position(
+            bezeichnung=_text(zeile.product.name),
+            menge=_zahl(menge),
+            einheit=getattr(menge, '_unit_code', '') or '',
+            preis=_zahl(zeile.agreement.net.amount),
+            basis=_zahl(zeile.agreement.net.basis_quantity),
+            betrag=_zahl(zeile.settlement.monetary_summation.total_amount)))
+    return [p for p in gelesen if p is not None]
+
+
+def position(*, bezeichnung: str, menge, einheit: str, preis, basis,
+             betrag) -> GelesenePosition | None:
+    """Zeile aus den Werten des Dokuments oder ``None``.
 
     Übergangen wird eine Zeile ohne Menge oder Preis, weil daraus keine
     ``Fremdleistung`` entstehen kann. Die Rechnung wird trotzdem
@@ -408,59 +437,60 @@ def _positionen(doc: Document) -> list[GelesenePosition]:
       abzüglich 10 % sind 450,00. Maßgeblich ist deshalb der Zeilenbetrag
       (BT-131); fehlt er, gilt Menge mal Preis.
     """
-    gelesen = []
-    for zeile in doc.trade.items.children:
-        menge = _zahl(zeile.delivery.billed_quantity)
-        preis = _zahl(zeile.agreement.net.amount)
-        if menge is None or preis is None:
-            continue
-        menge = Decimal(menge)
-        basis = _zahl(zeile.agreement.net.basis_quantity)
-        if basis:
-            preis = Decimal(preis) / Decimal(basis)
-        einzelpreis = rechnen.auf_stufe(preis, VIER_STELLEN)
-        betrag = _zahl(zeile.settlement.monetary_summation.total_amount)
-        # BT-130 ist ein UN/ECE-Code wie ``Fremdleistung.einheit``; ein Code
-        # außerhalb der Codeliste bleibt leer. Gegen die Datei, nicht die
-        # Tabelle, damit das Lesen ohne Datenbank auskommt.
-        code = (getattr(zeile.delivery.billed_quantity, '_unit_code', '')
-                or '').strip().upper()
-        gelesen.append(GelesenePosition(
-            bezeichnung=_text(zeile.product.name) or 'Ohne Bezeichnung',
-            menge=menge,
-            einheit=code if code in einheit_tabelle.codes() else '',
-            einzelpreis=einzelpreis,
-            betrag=(rechnen.auf_cent(betrag) if betrag is not None
-                    else rechnen.auf_cent(menge * einzelpreis)),
-        ))
-    return gelesen
+    if menge is None or preis is None:
+        return None
+    menge = Decimal(menge)
+    if basis:
+        preis = Decimal(preis) / Decimal(basis)
+    einzelpreis = rechnen.auf_stufe(preis, VIER_STELLEN)
+    # BT-130 ist ein UN/ECE-Code wie ``Fremdleistung.einheit``; ein Code
+    # außerhalb der Codeliste bleibt leer. Gegen die Datei, nicht die
+    # Tabelle, damit das Lesen ohne Datenbank auskommt.
+    code = einheit.strip().upper()
+    return GelesenePosition(
+        bezeichnung=bezeichnung or 'Ohne Bezeichnung',
+        menge=menge,
+        einheit=code if code in einheit_tabelle.codes() else '',
+        einzelpreis=einzelpreis,
+        betrag=(rechnen.auf_cent(betrag) if betrag is not None
+                else rechnen.auf_cent(menge * einzelpreis)),
+    )
 
 
-def _sonstiges(doc: Document) -> dict[str, str]:
-    """Angaben des Dokuments ohne eigenes Feld.
+class Angaben(dict):
+    """Angaben des Dokuments ohne eigenes Feld, für
+    ``GeleseneRechnung.sonstiges``. Leere entfallen."""
 
-    Reihenfolge: Beträge (für die Zahlung gesucht), Fristen, Stammdaten des
-    Lieferanten, Referenzen. Leere Angaben entfallen.
-    """
-    handel = doc.trade
-    summen = handel.settlement.monetary_summation
-    verkaeufer = handel.agreement.seller
-
-    eintraege: dict[str, str] = {}
-
-    def merken(bezeichnung: str, wert) -> None:
+    def merken(self, bezeichnung: str, wert) -> None:
         if wert is None or wert == '':
             return
-        eintraege[bezeichnung] = (
+        self[bezeichnung] = (
             f'{wert:.2f}' if isinstance(wert, Decimal)
             else wert.strftime('%d.%m.%Y') if isinstance(wert, date)
             else str(wert)
         )
 
+    def dokumentenart(self, typ: str) -> None:
+        if typ != TYP_RECHNUNG:
+            self.merken('Dokumentenart', RECHNUNGSARTEN[typ])
+
+
+def _sonstiges(doc: Document) -> dict[str, str]:
+    """Reihenfolge: Dokumentenart, Beträge (für die Zahlung gesucht), Fristen,
+    Stammdaten des Lieferanten, Referenzen."""
+    handel = doc.trade
+    summen = handel.settlement.monetary_summation
+    verkaeufer = handel.agreement.seller
+
+    eintraege = Angaben()
+    merken = eintraege.merken
+
+    eintraege.dokumentenart(_text(doc.header.type_code))
     merken('Bruttobetrag', _zahl(summen.grand_total))
     merken('Umsatzsteuer', _umsatzsteuer(doc))
+    merken('Abgesetzte Abschläge', _zahl(summen.prepaid_total) or None)
     merken('Zahlbetrag', _zahl(summen.due_amount))
-    merken('Steuersaetze', _steuersaetze(doc))
+    merken('Steuersätze', _steuersaetze(doc))
 
     merken('Leistungsdatum', _zahl(handel.delivery.event.occurrence))
     for bedingung in handel.settlement.terms.children:
@@ -506,9 +536,14 @@ def _umsatzsteuer(doc: Document) -> Decimal | None:
 
 
 def _steuersaetze(doc: Document) -> str:
+    return steuersaetze_text(
+        _zahl(st.rate_applicable_percent)
+        for st in doc.trade.settlement.trade_tax.children)
+
+
+def steuersaetze_text(saetze) -> str:
     """Steuersätze als Text, etwa "19,00 %" oder "7,00 % / 19,00 %"."""
-    saetze = {_zahl(st.rate_applicable_percent)
-              for st in doc.trade.settlement.trade_tax.children}
+    saetze = set(saetze)
     vorhanden = sorted(Decimal(s) for s in saetze if s is not None)
     return ' / '.join(f'{s:.2f} %'.replace('.', ',') for s in vorhanden)
 
