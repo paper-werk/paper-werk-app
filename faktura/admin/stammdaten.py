@@ -326,9 +326,11 @@ class KontaktAdmin(Kopfleiste, VersionAdminMixin, ImportExportModelAdmin,
     autocomplete_fields = ['rechnungsempfaenger']
 
     def get_inlines(self, request, obj):
+        """An Lieferanten die Rabatte zuerst, damit sie direkt unter
+        „Preisliste“ stehen, der letzten Gruppe der Felder."""
         inlines = super().get_inlines(request, obj)
         if obj is not None and obj.ist_lieferant:
-            return [*inlines, LieferantenrabattInline]
+            return [LieferantenrabattInline, *inlines]
         return inlines
 
     def get_fieldsets(self, request, obj=None):
@@ -1111,7 +1113,7 @@ class KatalogpositionAdmin(Kopfleiste, OhneEinkaufspreise,
                 self._menue_vorlagen(request)]
         if result := antwort.context_data.get('result'):
             antwort.context_data.update({
-                'zeilen': vorschau_zeilen(result),
+                'vorschau': vorschau_zeilen(result),
                 'zeilen_gesamt': len(result.rows),
                 'fehlerzeilen_gesamt': len(result.invalid_rows),
             })

@@ -211,8 +211,9 @@ nur einen manuell eingetragenen.
 Listenpreis, zieht der Import den Rabatt ab, der am Lieferanten unter
 **Rabatte auf Listenpreise** steht: je Rabattgruppe eine Zeile, eine Zeile ohne
 Rabattgruppe gilt für alle übrigen Artikel. Ohne passenden Rabatt wird der
-Listenpreis zum Einkaufspreis; die Vorschau nennt die Rabattgruppen und die Zahl
-der Artikel. Ein geänderter Rabatt gilt für den Katalog erst, wenn die Liste
+Listenpreis zum Einkaufspreis. Die Vorschau zeigt je Artikel Listenpreis,
+Rabatt und den Einkaufspreis danach (EK), auf den der Aufschlag kommt. Preise
+stehen dort auf Cent; der genaue EK erscheint, wenn die Maus darauf steht. Ein geänderter Rabatt gilt für den Katalog erst, wenn die Liste
 erneut importiert ist.
 
 **Format der Preisliste.** Für manche Lieferanten ist ein Format installiert,
