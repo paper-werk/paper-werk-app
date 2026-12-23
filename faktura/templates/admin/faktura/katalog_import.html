@@ -19,7 +19,7 @@
       <ul class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
         {% if form.cleaned_data.lieferant %}<li>Lieferant: {{ form.cleaned_data.lieferant.name }}{% if zahlen.format %}, Format {{ zahlen.format }}{% endif %}</li>{% endif %}
         {% if zahlen.gueltig_ab or zahlen.gueltig_bis %}<li{% if zahlen.noch_nicht_gueltig or zahlen.abgelaufen %} class="font-semibold text-orange-700 dark:text-orange-400"{% endif %}>Gültig{% if zahlen.gueltig_ab %} ab {{ zahlen.gueltig_ab|date:"d.m.Y" }}{% endif %}{% if zahlen.gueltig_bis %} bis {{ zahlen.gueltig_bis|date:"d.m.Y" }}{% endif %}{% if zahlen.noch_nicht_gueltig %}. Die Preise gelten mit dem Import sofort.{% endif %}</li>{% endif %}
-        {% for gruppe in zahlen.mit_rabatt %}<li>{% if gruppe.name %}Rabattgruppe {{ gruppe.name }}{% else %}Ohne Rabattgruppe{% endif %}: {{ gruppe.rabatt|prozent }} Rabatt, {{ gruppe.artikel }} Artikel</li>{% endfor %}
+        {% for gruppe in zahlen.mit_rabatt %}<li>{% if gruppe.name %}Rabattgruppe {{ gruppe.name }}{% else %}Ohne Rabattgruppe{% endif %}: {{ gruppe.rabatt|prozent }} vom Listenpreis abgezogen, {{ gruppe.artikel }} Artikel</li>{% endfor %}
         {% if zahlen.ohne_rabatt %}<li class="font-semibold text-orange-700 dark:text-orange-400">{{ zahlen.artikel_ohne_rabatt }} Artikel zum Listenpreis, Rabatt fehlt{% if zahlen.gruppen_ohne_rabatt %} für Rabattgruppe {{ zahlen.gruppen_ohne_rabatt }}{% endif %}. <a class="underline" href="{% url "admin:faktura_kontakt_change" form.cleaned_data.lieferant.pk %}#rabatte-group">Rabatte eintragen</a></li>{% endif %}
         {% if zahlen.bisher %}<li{% if zahlen.viele_ausgeblendet %} class="font-semibold text-orange-700 dark:text-orange-400"{% endif %}>{{ zahlen.wiedererkannt }} von {{ zahlen.bisher }} bisherigen Artikeln wiedererkannt</li>{% endif %}
         {% if zahlen.einheiten %}<li>Einheiten neu zur Auswahl: {{ zahlen.einheiten|join:", " }}</li>{% endif %}
@@ -49,22 +49,23 @@
 
       {% if zahlen.ausgeblendet %}
         <h2 class="font-semibold mb-2 text-font-important-light dark:text-font-important-dark">
-          Artikel, die ausgeblendet werden{% if zahlen.ausgeblendet|length > zahlen.ausgeblendet_werte|length %} ({{ zahlen.ausgeblendet_werte|length }} von {{ zahlen.ausgeblendet|length }} angezeigt){% endif %}
+          Artikel, die ausgeblendet werden{% if zahlen.ausgeblendet|length > zahlen.ausgeblendet_werte.zeilen|length %} ({{ zahlen.ausgeblendet_werte.zeilen|length }} von {{ zahlen.ausgeblendet|length }} angezeigt){% endif %}
         </h2>
         <div class="border border-base-200 mb-6 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800" style="max-height: 24rem">
           <table class="border-spacing-none border-separate w-full">
             <thead class="text-important whitespace-nowrap">
-              <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
+              <tr class="*:font-semibold *:px-3 *:py-2">
                 <th></th>
-                {% for spalte in result.diff_headers %}<th>{{ spalte }}</th>{% endfor %}
-                <th>notizen</th>
+                {% for titel, rechts in zahlen.ausgeblendet_werte.spalten %}<th class="{% if rechts %}text-right{% else %}text-left{% endif %}">{{ titel }}</th>{% endfor %}
+                <th class="text-left">Notizen</th>
               </tr>
             </thead>
             <tbody>
-              {% for werte in zahlen.ausgeblendet_werte %}
-                <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
+              {% for notiz, werte in zahlen.ausgeblendet_werte.zeilen %}
+                <tr class="*:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:dark:border-base-800">
                   <td>{% include "unfold/helpers/label.html" with text="Ausblenden" variant="warning" %}</td>
-                  {% for wert in werte %}<td>{{ wert }}</td>{% endfor %}
+                  {% for wert, rechts in werte %}<td class="{% if rechts %}text-right whitespace-nowrap{% else %}text-left{% endif %}">{{ wert }}</td>{% endfor %}
+                  <td>{{ notiz }}</td>
                 </tr>
               {% endfor %}
             </tbody>
@@ -106,22 +107,22 @@
   {% endif %}
   {% include "admin/import_export/import_validation.html" %}
 {% elif result %}
-  {% if zeilen_gesamt > zeilen|length %}
-    <p class="mb-3 text-sm">{{ zeilen|length }} von {{ zeilen_gesamt }} Zeilen angezeigt, geänderte zuerst</p>
+  {% if zeilen_gesamt > vorschau.zeilen|length %}
+    <p class="mb-3 text-sm">{{ vorschau.zeilen|length }} von {{ zeilen_gesamt }} Zeilen angezeigt, geänderte zuerst</p>
   {% endif %}
   <div class="border border-base-200 mb-3 overflow-auto scrollbar-default w-full rounded-default shadow-xs dark:border-base-800">
-    <table class="import-preview-table border-spacing-none border-separate w-full">
+    <table class="import-preview-table border-spacing-none border-separate w-full" style="font-variant-numeric: tabular-nums">
       <thead class="text-important whitespace-nowrap">
-        <tr class="*:font-semibold *:px-3 *:py-2 *:text-left">
+        <tr class="*:font-semibold *:px-3 *:py-2">
           <th></th>
-          {% for spalte in result.diff_headers %}<th>{{ spalte }}</th>{% endfor %}
+          {% for titel, rechts in vorschau.spalten %}<th class="{% if rechts %}text-right{% else %}text-left{% endif %}">{{ titel }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
-        {% for zeile in zeilen %}
-          <tr class="data-row {{ zeile.import_type }} *:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:text-left *:dark:border-base-800">
-            <td>{% if zeile.import_type == 'new' %}{% include "unfold/helpers/label.html" with text="Neu" variant="success" %}{% elif zeile.import_type == 'update' %}{% include "unfold/helpers/label.html" with text="Geändert" variant="info" %}{% else %}Unverändert{% endif %}</td>
-            {% for wert in zeile.diff %}<td>{{ wert }}</td>{% endfor %}
+        {% for art, werte in vorschau.zeilen %}
+          <tr class="data-row {{ art }} *:border-t *:border-base-200 *:font-normal *:px-3 *:py-2 *:dark:border-base-800">
+            <td>{% if art == 'new' %}{% include "unfold/helpers/label.html" with text="Neu" variant="success" %}{% elif art == 'update' %}{% include "unfold/helpers/label.html" with text="Geändert" variant="info" %}{% else %}Unverändert{% endif %}</td>
+            {% for wert, rechts in werte %}<td class="{% if rechts %}text-right whitespace-nowrap{% else %}text-left{% endif %}">{{ wert }}</td>{% endfor %}
           </tr>
         {% endfor %}
       </tbody>
