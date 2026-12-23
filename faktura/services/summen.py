@@ -158,6 +158,15 @@ def bruttosummen(belege) -> dict[int, Decimal]:
     return brutto
 
 
+def nettosummen(belege) -> dict[int, Decimal]:
+    """Netto je Beleg einer Menge (R-004), ohne die Belege zu laden. Belege
+    ohne Positionen fehlen im Ergebnis."""
+    return {
+        pk: netto or Decimal('0.00') for pk, netto in
+        Belegposition.objects.filter(beleg__in=belege)
+        .values_list('beleg_id').annotate(netto=Sum(POSITIONSNETTO))}
+
+
 def summe_ueber(belege, *, als_umsatz: bool = False) -> Belegmengensumme:
     """Summe einer Belegmenge in einer Abfrage, für die Summenzeile unter
     einer gefilterten Belegliste.

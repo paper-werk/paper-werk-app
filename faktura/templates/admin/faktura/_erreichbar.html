@@ -1,0 +1,7 @@
+{% comment %} Ansprechpartner mit Telefon und E-Mail, sonst die Angaben des
+   Kunden. {% endcomment %}
+{% firstof person.telefon kunde.telefon as telefon %}
+{% firstof person.email kunde.email as email %}
+{% if person %}<div class="mt-1 text-font-subtle-light text-xs dark:text-font-subtle-dark">{{ person }}</div>{% endif %}
+{% if telefon %}<div class="mt-1 text-xs"><a href="tel:{{ telefon }}" class="text-primary-600 whitespace-nowrap hover:underline dark:text-primary-500">{{ telefon }}</a></div>{% endif %}
+{% if email %}<div class="mt-1 text-xs"><a href="mailto:{{ email }}" class="text-primary-600 hover:underline dark:text-primary-500">{{ email }}</a></div>{% endif %}

@@ -183,7 +183,7 @@ class TestDasAngebotImMenue:
         assert menues[0]['title'] == WEITERE
         assert menues[0]['items'] == [
             'detail_erneut_versenden', 'detail_in_auftrag',
-            'detail_in_rechnung', 'detail_wiedereroeffnen',
+            'detail_in_rechnung', 'detail_stand', 'detail_wiedereroeffnen',
             'detail_duplizieren', 'detail_verlauf']
 
     def test_am_entwurf_bleibt_im_menue_nur_duplizieren(self, buero, angebot):
@@ -192,7 +192,7 @@ class TestDasAngebotImMenue:
 
         assert 'detail_duplizieren' in namen
         assert not namen & {'detail_in_auftrag', 'detail_in_rechnung',
-                            'detail_wiedereroeffnen'}
+                            'detail_stand', 'detail_wiedereroeffnen'}
 
     def test_auftrag_und_rechnung(self):
         """Vorn Akte, Statusschritt und PDF; an der Rechnung die Zahlung als
@@ -222,7 +222,8 @@ class TestDasAngebotImMenue:
         namen = self._angeboten(person, angebot)
 
         assert {'detail_in_auftrag', 'detail_in_rechnung',
-                'detail_wiedereroeffnen', 'detail_duplizieren'} <= namen
+                'detail_stand', 'detail_wiedereroeffnen',
+                'detail_duplizieren'} <= namen
 
     def test_ohne_recht_zum_anlegen_kein_duplikat(self, db, angebot):
         """Ohne add-Recht kein Button zum Duplizieren, und die URL antwortet

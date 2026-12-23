@@ -42,6 +42,7 @@ ERWARTET = [
                 "engineering",
                 "admin:faktura_regiebericht_changelist",
             ),
+            ("Offene Angebote", "phone_in_talk", "offene_angebote"),
         ],
     ),
     (

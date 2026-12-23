@@ -29,6 +29,8 @@ ANSICHTEN = [
     'auswertung/kundenakte.py',
     'auswertung/controllingseite.py',
     'auswertung/liegengeblieben.py',
+    'auswertung/einbehalte.py',
+    'auswertung/angebote.py',
 ]
 
 #: Aufrufe, die in einer View eine eigene Berechnung beginnen.

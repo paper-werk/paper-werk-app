@@ -3,8 +3,8 @@
 Rechnet nichts selbst, wie ``dashboard.py``. Aus den Ergebnissen der
 Startseite (offene Posten, Projektergebnisse, Alter der nicht abgerechneten
 Leistung) werden die Fälle ausgewählt, die eine Handlung verlangen, und
-nach Dringlichkeit sortiert. Zusätzlich gibt es eine Abfrage: lange
-liegende Rechnungsentwürfe.
+nach Dringlichkeit sortiert. Eigene Abfragen gibt es für liegende
+Rechnungsentwürfe, freie Einbehalte und Angebote ohne Antwort.
 
 Jede Aufgabe verlinkt auf die Stelle, an der sie erledigt wird, eine
 gefilterte Liste oder eine Akte. Fehlt dem Benutzer das Recht für das Ziel,
@@ -113,6 +113,9 @@ def aufgaben(request, *, uebersicht, posten, alt_ueber_90) -> list[Aufgabe]:
                  if darf('erfassung.view_kostensatz') else ''),
         ))
 
+    if darf('faktura.view_angebot'):
+        liste.extend(_nachzufassende_angebote())
+
     entwurf = _liegende_entwuerfe()
     if entwurf is not None:
         anzahl, summe, aeltester = entwurf
@@ -167,6 +170,27 @@ def _freie_einbehalte() -> list[Aufgabe]:
         groesse=euro(sum((e.betrag for e in freie), Decimal('0.00'))),
         knopf='Auszahlung anfordern',
         url=reverse('einbehalte'),
+    )]
+
+
+def _nachzufassende_angebote() -> list[Aufgabe]:
+    """Angebote ohne Antwort oder mit erreichter Wiedervorlage als eine
+    Aufgabe (R-219)."""
+    faellig = [a for a in faktura_services.offene_angebote() if a.ist_faellig]
+    if not faellig:
+        return []
+    erstes = faellig[0]
+    anzahl = len(faellig)
+    return [Aufgabe(
+        schwere='grau',
+        titel=('Angebot ohne Antwort' if anzahl == 1
+               else f'{anzahl} Angebote ohne Antwort'),
+        text=(f'{"" if anzahl == 1 else "Zuerst "}'
+              f'{erstes.beleg.nummer} an {erstes.beleg.empfaenger_kurz}, '
+              f'vom {date_format(erstes.beleg.belegdatum, "SHORT_DATE_FORMAT")}'),
+        groesse=euro(sum((a.netto for a in faellig), Decimal('0.00'))),
+        knopf='Nachfassen',
+        url=reverse('offene_angebote'),
     )]
 
 

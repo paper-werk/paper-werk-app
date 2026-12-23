@@ -31,6 +31,7 @@ from ..models import (
     Regiebericht,
     Stornorechnung,
 )
+from .angebote import AngebotsstandFilter, AngebotsverfolgungMixin
 from .beleg import BelegAdmin
 from .gemeinsam import (
     DESCRIPTION_TEXT,
@@ -55,10 +56,13 @@ class AngebotspositionInline(KalkulationAnPositionMixin, BelegpositionInline):
 
 
 @admin.register(Angebot)
-class AngebotAdmin(KalkulationAmBelegMixin, BelegAdmin):
+class AngebotAdmin(AngebotsverfolgungMixin, KalkulationAmBelegMixin,
+                   BelegAdmin):
     typ = BelegTyp.ANGEBOT
     inlines = [AngebotspositionInline]
-    actions = ['action_festschreiben', 'action_in_auftrag', 'action_in_rechnung']
+    actions = ['action_festschreiben', 'action_in_auftrag',
+               'action_in_rechnung', 'action_stand']
+    list_filter = [*BelegAdmin.list_filter, AngebotsstandFilter]
 
     #: Eigenes Recht für Festschreiben, Versenden und Wiedereröffnen. Die
     #: Versandmaske schreibt bei jedem Button fest; ein Angebot verlässt das
@@ -80,7 +84,8 @@ class AngebotAdmin(KalkulationAmBelegMixin, BelegAdmin):
 
     #: Mit Projekt, weil Angebote meist nach Vorhaben gesucht werden.
     list_display = ['nummer_und_betreff', 'projekt_zeile', 'empfaenger_zeile',
-                    'belegdatum', 'summe_brutto', 'dokument', 'schloss']
+                    'belegdatum', 'summe_brutto', 'angebotsstand', 'dokument',
+                    'schloss']
     #: Vermeidet eine Abfrage je Zeile für den Projektnamen.
     list_select_related = ['projekt']
 
@@ -90,8 +95,8 @@ class AngebotAdmin(KalkulationAmBelegMixin, BelegAdmin):
     actions_detail = [
         'detail_versenden', 'detail_pdf',
         weitere('detail_erneut_versenden', 'detail_in_auftrag',
-                'detail_in_rechnung', 'detail_wiedereroeffnen',
-                'detail_duplizieren'),
+                'detail_in_rechnung', 'detail_stand',
+                'detail_wiedereroeffnen', 'detail_duplizieren'),
     ]
 
     #: Im Angebot der geplante Ausführungszeitraum, keine Pflichtangabe
@@ -107,11 +112,13 @@ class AngebotAdmin(KalkulationAmBelegMixin, BelegAdmin):
     @admin.display(description='Beleg', ordering='nummer')
     def nummer_und_betreff(self, beleg):
         """Betreff als zweite Zeile, damit die Liste keine Spalte verliert."""
+        nummer = format_html('<span class="whitespace-nowrap">{}</span>',
+                             str(beleg))
         if not beleg.betreff:
-            return str(beleg)
+            return nummer
         return format_html(
             '{}<span class="block font-normal text-font-subtle-light text-xs '
-            'dark:text-font-subtle-dark">{}</span>', str(beleg), beleg.betreff)
+            'dark:text-font-subtle-dark">{}</span>', nummer, beleg.betreff)
 
     @admin.action(description='Auftrag daraus erzeugen',
                   permissions=['nachgelagert'])

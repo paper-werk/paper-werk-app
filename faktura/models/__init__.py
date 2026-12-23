@@ -2,6 +2,7 @@
 
 ``stammdaten``  Firma, Kunde samt Adressen, Personen, Kontaktwegen; Projekt
 ``beleg``       Beleg, Positionen, frühere Fassungen, Proxy je Belegart
+``angebot``     Ergebnis und Wiedervorlage ausgegebener Angebote
 ``katalog``     Leistungskatalog und Textbausteine
 ``kalkulation`` Kalkulation einer Position und Kalkulationsvorlagen
 ``einheit``     Mengeneinheiten nach UN/ECE
@@ -13,6 +14,7 @@ Importiert wird weiter aus ``faktura.models``.
 
 from ..steuerfall import Steuerfall
 from .abnahme import Abnahme, Abnahmeart, Abnahmestand
+from .angebot import Angebotsergebnis, Angebotsverfolgung
 from .beleg import (
     MAHNTEXT,
     Abschlagsrechnung,
@@ -82,7 +84,8 @@ __all__ = [
     'KUNDENNUMMER_KREIS', 'KUNDENNUMMER_START', 'MAHNTEXT', 'MAIL_PLATZHALTER',
     'PROJEKTNUMMER_KREIS', 'STEUERFREI', 'Abnahme', 'Abnahmeart', 'Abnahmestand',
     'Abschlagsrechnung', 'Abzugsgrundlage', 'Adresse', 'Adressverwendung',
-    'Angebot', 'Anrede', 'Ansprechpartner', 'Auftrag', 'Beleg',
+    'Angebot', 'Angebotsergebnis', 'Angebotsverfolgung', 'Anrede',
+    'Ansprechpartner', 'Auftrag', 'Beleg',
     'BelegNichtAenderbar', 'PreisFehlt', 'BelegStatus', 'BelegTyp', 'Belegfassung',
     'Belegposition', 'Einheit', 'Firma', 'Katalogposition', 'Kontaktart', 'Kontaktweg',
     'Kontakt', 'Leistungsart', 'Zeilenart', 'Lieferantenrabatt', 'Lieferschein', 'Mahnung',

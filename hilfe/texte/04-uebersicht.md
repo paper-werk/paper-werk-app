@@ -23,6 +23,7 @@ und führt mit einem Knopf dorthin, wo es erledigt wird:
 | Leistung liegt länger als 90 Tage | Erfasste Stunden oder zugekaufte Leistung, die auf keiner Rechnung steht | Abrechnen |
 | Projekt über dem Auftrag | Geleistet wurde mehr als beauftragt | Zur Projektakte |
 | Kostensatz fehlt | Stunden einer Person ohne Kostensatz; das Ergebnis ist dann unvollständig | Kostensätze pflegen |
+| Angebot ohne Antwort | Ein Angebot ist seit 14 Tagen ohne Auftrag und ohne eingetragenes Ergebnis, oder seine Wiedervorlage ist erreicht | Nachfassen |
 | Rechnungsentwurf liegt | Ein Rechnungsentwurf ist älter als drei Tage | Fertigstellen |
 
 Liegt nichts an, steht dort: „Nichts liegt an“.

@@ -1,0 +1,138 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Ausgegebene Angebote ohne Auftrag (auswertung/angebote.py).
+   {% endcomment %}
+
+{% block content %}
+{% include "admin/_eigene_stile.html" %}
+<div>
+
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    Offene Angebote
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Ausgegeben, noch kein Auftrag. Beträge netto, ohne optionale Positionen.
+  </p>
+
+  <div class="grid grid-cols-1 gap-4 mb-8 md:grid-cols-3">
+    {% component "admin/_kennzahl.html" with titel="Nachfassen" icon="phone_in_talk" warnung=faellig %}
+      <div class="pw-kennzahl-wert{% if faellig %} pw-rot{% endif %}">{{ summe_faellig|geld }} €</div>
+      <div class="pw-kennzahl-text">{{ faellig }} Angebot{{ faellig|pluralize:"e" }}, {{ nachfassen_ab }} Tage ohne Antwort oder Wiedervorlage erreicht.</div>
+    {% endcomponent %}
+
+    {% component "admin/_kennzahl.html" with titel="Offen" icon="hourglass_empty" %}
+      <div class="pw-kennzahl-wert">{{ summe_offen|geld }} €</div>
+      <div class="pw-kennzahl-text">{{ zeilen|length }} Angebot{{ zeilen|length|pluralize:"e" }}.</div>
+    {% endcomponent %}
+
+    {% if erfolg %}
+      {% component "admin/_kennzahl.html" with titel="Angenommen, letzte zwölf Monate" icon="handshake" %}
+        <div class="pw-kennzahl-wert">{% if erfolg.quote is None %}&ndash;{% else %}{{ erfolg.quote }} %{% endif %}</div>
+        <div class="pw-kennzahl-text">{{ erfolg.angenommen.anzahl }} von {{ erfolg.entschieden }} entschiedenen Angeboten{% if erfolg.quote_netto is not None %}, {{ erfolg.quote_netto }} % des Betrags{% endif %}.</div>
+      {% endcomponent %}
+    {% endif %}
+  </div>
+
+  <div class="mb-8">
+    {% component "unfold/components/card.html" with title="Offen" %}
+      {% if zeilen %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+            <thead>
+              <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+                <th class="font-medium pb-2 pr-4 text-left whitespace-nowrap">Nachfassen am</th>
+                <th class="font-medium pb-2 pr-4 text-left">Angebot</th>
+                <th class="font-medium max-md:hidden pb-2 pr-4 text-left">Kunde</th>
+                <th class="font-medium max-md:hidden pb-2 pr-4 text-left whitespace-nowrap">Vom</th>
+                <th class="font-medium max-md:hidden pb-2 pr-4 text-right">Betrag</th>
+                <th class="max-md:hidden pb-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for zeile in zeilen %}
+                {% with a=zeile.angebot %}
+                <tr class="align-top border-b border-base-200 dark:border-base-800">
+                  <td class="py-3 pr-4 whitespace-nowrap">
+                    <span class="{% if a.ist_faellig %}font-medium text-red-600 dark:text-red-500{% endif %}">{{ a.nachfassen_am|date:"d.m.Y" }}</span>
+                    {% if a.wiedervorlage_am %}
+                      <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">Wiedervorlage</div>
+                    {% endif %}
+                  </td>
+                  <td class="py-3 pr-4">
+                    <a href="{% url 'admin:faktura_angebot_change' a.beleg.pk %}"
+                       class="font-medium text-primary-600 whitespace-nowrap hover:underline dark:text-primary-500">{{ a.beleg.nummer }}</a>
+                    <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">{% firstof a.beleg.betreff a.beleg.projekt.bezeichnung %}</div>
+                    <div class="mt-1 md:hidden">
+                      <div class="font-semibold text-font-important-light dark:text-font-important-dark">{{ a.netto|geld }} €</div>
+                      <div class="text-xs">{{ zeile.kunde|default:a.beleg.empfaenger_kurz }}</div>
+                      {% include "admin/faktura/_erreichbar.html" with person=zeile.person kunde=zeile.kunde %}
+                    </div>
+                    {% if a.verfolgung.notiz %}
+                      <div class="max-w-md mt-1 text-xs whitespace-pre-line">{{ a.verfolgung.notiz }}</div>
+                    {% endif %}
+                    {% if zeile.stand_url %}
+                      <div class="mt-2 text-xs md:hidden">
+                        <a href="{{ zeile.stand_url }}"
+                           class="text-primary-600 hover:underline dark:text-primary-500">Stand eintragen</a>
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td class="max-md:hidden py-3 pr-4">
+                    {{ zeile.kunde|default:a.beleg.empfaenger_kurz }}
+                    {% include "admin/faktura/_erreichbar.html" with person=zeile.person kunde=zeile.kunde %}
+                  </td>
+                  <td class="max-md:hidden py-3 pr-4 whitespace-nowrap">
+                    {{ a.beleg.belegdatum|date:"d.m.Y" }}
+                    <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">vor {{ a.tage }} Tag{{ a.tage|pluralize:"en" }}</div>
+                  </td>
+                  <td class="font-semibold max-md:hidden py-3 pr-4 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">{{ a.netto|geld }} €</td>
+                  <td class="max-md:hidden py-3 text-right text-xs whitespace-nowrap">
+                    {% if zeile.stand_url %}
+                      <a href="{{ zeile.stand_url }}"
+                         class="text-primary-600 hover:underline dark:text-primary-500">Stand eintragen</a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">Kein Angebot offen.</p>
+      {% endif %}
+    {% endcomponent %}
+  </div>
+
+  {% if erfolg and erfolg.entschieden %}
+    {% component "unfold/components/card.html" with title="Letzte zwölf Monate" %}
+      <div class="overflow-x-auto">
+        <table class="max-w-2xl text-sm w-full" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="font-medium pb-2 pr-4 text-left">Ergebnis</th>
+              <th class="font-medium pb-2 pr-4 text-right">Angebote</th>
+              <th class="font-medium pb-2 text-right">Betrag</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border-b border-base-200 dark:border-base-800">
+              <td class="font-medium py-3 pr-4 text-font-important-light dark:text-font-important-dark">Angenommen</td>
+              <td class="py-3 pr-4 text-right">{{ erfolg.angenommen.anzahl }}</td>
+              <td class="font-semibold py-3 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark">{{ erfolg.angenommen.netto|geld }} €</td>
+            </tr>
+            {% for grund in erfolg.gruende %}
+              <tr class="border-b border-base-200 dark:border-base-800">
+                <td class="py-3 pr-4">{{ grund.titel }}</td>
+                <td class="py-3 pr-4 text-right">{{ grund.anzahl }}</td>
+                <td class="py-3 text-right whitespace-nowrap">{{ grund.netto|geld }} €</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endcomponent %}
+  {% endif %}
+</div>
+{% endblock %}

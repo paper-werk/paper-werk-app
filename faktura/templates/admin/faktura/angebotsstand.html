@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Ergebnis oder Wiedervorlage ausgegebener Angebote
+   (AngebotsverfolgungMixin.ansicht_stand). {% endcomment %}
+
+{% block content %}
+  <div class="max-w-3xl">
+    <div class="font-semibold mb-6 text-2xl text-font-important-light dark:text-font-important-dark">
+      Stand eintragen
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="zurueck" value="{{ zurueck }}">
+
+      {% component "unfold/components/card.html" %}
+        {% if angebot %}
+          <div class="gap-4 grid grid-cols-1 mb-6 md:grid-cols-3">
+            <div>
+              <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Angebot</div>
+              <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ angebot.nummer }}</div>
+              <div class="mt-1 text-font-subtle-light text-xs dark:text-font-subtle-dark">{% firstof angebot.betreff angebot.projekt.bezeichnung %}</div>
+            </div>
+            <div>
+              <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Vom</div>
+              <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ angebot.belegdatum|date:"d.m.Y" }}</div>
+              <div class="mt-1 text-font-subtle-light text-xs dark:text-font-subtle-dark">vor {{ tage }} Tag{{ tage|pluralize:"en" }}</div>
+            </div>
+            <div>
+              <div class="text-font-subtle-light text-xs uppercase dark:text-font-subtle-dark">Kunde</div>
+              <div class="font-semibold mt-1 text-font-important-light dark:text-font-important-dark">{{ kunde|default:angebot.empfaenger_kurz }}</div>
+              {% include "admin/faktura/_erreichbar.html" with person=person kunde=kunde %}
+            </div>
+          </div>
+        {% else %}
+          <div class="mb-6 text-sm">
+            {{ angebote|length }} Angebote:
+            {% for eines in angebote %}{{ eines.nummer }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="flex flex-col gap-6">
+          {{ form.as_div }}
+        </div>
+      {% endcomponent %}
+
+      <div class="flex gap-3 justify-end mt-6">
+        {% component "unfold/components/button.html" with href=zurueck variant="default" %}
+          Abbrechen
+        {% endcomponent %}
+        {% component "unfold/components/button.html" with submit=1 %}
+          Sichern
+        {% endcomponent %}
+      </div>
+    </form>
+  </div>
+{% endblock %}

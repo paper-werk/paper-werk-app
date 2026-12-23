@@ -143,16 +143,51 @@ steuerliche Bedeutung. Wie die Positionen funktionieren, steht unter
 | Erneut versenden | Weitere … | nach dem Versand | Noch einmal schicken oder herunterladen; Recht „Kann Angebote festschreiben“ |
 | Auftrag erzeugen | Weitere … | festgeschrieben | Auftrag als Entwurf mit allen Positionen |
 | Rechnung erzeugen | Weitere … | festgeschrieben | Rechnung direkt aus dem Angebot, ohne Auftrag |
+| Stand eintragen | Weitere … | festgeschrieben | Ergebnis, Wiedervorlage und Notiz, siehe [Offene Angebote](#offene-angebote) |
 | Wieder öffnen | Weitere … | festgeschrieben | Zurück in den Entwurf, Nummer bleibt; Recht „Kann Angebote festschreiben“ |
 | Angebot duplizieren | Weitere … | immer | Neues Angebot mit denselben Positionen |
 | Verlauf | Weitere … | immer | Wer hat wann was getan |
 
-**Die Liste** zeigt Beleg, Projekt, Empfänger, Datum, Brutto, Dokument und
-das Schloss. Als Aktionen für mehrere Angebote gibt es „Ausgewählte Belege
-festschreiben“, „Auftrag daraus erzeugen“ und „Rechnung daraus erzeugen“.
+**Die Liste** zeigt Beleg, Projekt, Empfänger, Datum, Brutto, Stand,
+Dokument und das Schloss. Als Aktionen für mehrere Angebote gibt es
+„Ausgewählte Belege festschreiben“, „Auftrag daraus erzeugen“, „Rechnung
+daraus erzeugen“ und „Stand eintragen“.
 
 Angebote dürfen optionale Positionen enthalten, siehe [Optionale
 Positionen](#optionale-positionen).
+
+## Offene Angebote {#offene-angebote}
+
+Die Seite zeigt ausgegebene Angebote, zu denen es noch keinen Auftrag und
+kein Ergebnis gibt. Oben stehen die, bei denen nachzufassen ist: 14 Tage
+nach dem Belegdatum oder am Tag der Wiedervorlage. Telefon und E-Mail
+stammen vom Ansprechpartner des Angebots, sonst vom Kunden.
+
+**Stand eintragen** öffnet eine kurze Seite:
+
+- **Ergebnis:** angenommen, abgelehnt mit Grund, Vorhaben entfällt, keine
+  Antwort oder durch ein anderes Angebot ersetzt. „Offen“ nimmt ein
+  Ergebnis zurück.
+- **Wieder vorlegen am:** Bis zu diesem Tag steht das Angebot nicht unter
+  „Nachfassen“.
+- **Notiz:** nur intern, erscheint nicht auf dem Angebot.
+
+Der Stand in der Angebotsliste ergibt sich so:
+
+| Stand | Wann |
+|---|---|
+| angenommen | Aus dem Angebot ist ein Auftrag oder eine Rechnung entstanden, oder das Ergebnis ist eingetragen |
+| offen | Weder Auftrag noch Ergebnis |
+| nicht beauftragt | Absage eingetragen, Projekt abgeschlossen oder 180 Tage ohne Ergebnis, gerechnet ab dem Belegdatum oder der letzten Wiedervorlage |
+| ersetzt | Als ersetzt eingetragen |
+
+Entsteht später doch ein Auftrag aus dem Angebot, gilt es als angenommen,
+auch mit eingetragener Absage.
+
+**Letzte zwölf Monate** zählt die Angebote mit Belegdatum in diesem
+Zeitraum. Der Anteil „Angenommen“ bezieht sich auf die entschiedenen
+Angebote; offene und ersetzte zählen nicht mit. Dieser Teil erscheint nur
+mit dem Recht auf Auswertungen.
 
 ## Aufträge {#auftrag}
 
