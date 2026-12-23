@@ -42,19 +42,67 @@ class TestStammdatenImFormular:
             re.compile('Wohnbau Isartal'))
         expect(page.locator('#id_zahlungsziel_tage')).to_have_value('30')
 
-    def test_projektwahl_leert_den_kunden(self, live_server, page, chefin,
-                                         kunde):
-        """Die Wahl eines Projekts leert den Kunden, wie die Validierung des
-        Servers verlangt."""
+    def test_projekt_oder_kunde_das_andere_ist_gesperrt(
+            self, live_server, page, chefin, kunde):
+        """Gesperrt, solange das andere gewählt ist. Regression: Nach einem
+        Wechsel blieb der alte Empfänger stehen und wurde gespeichert."""
+        neuer = Kontakt.anlegen(
+            nummer='K-7001', name='Huber Bau GmbH', strasse='Ring 1',
+            plz='84030', ort='Ergolding', zahlungsziel_tage=21)
         Projekt.objects.create(
             nummer='2026-001', bezeichnung='Ludwigsplatz 9', kunde=kunde)
         _anmelden(page, live_server.url)
         page.goto(f'{live_server.url}/admin/faktura/angebot/add/')
-        _kunde_waehlen(page, 'Wohnbau')
-
         _suchen_und_waehlen(page, 'projekt', 'Ludwigsplatz')
+        empfaenger = page.locator('#id_empfaenger')
+        expect(empfaenger).to_have_value(re.compile('Wohnbau Isartal'))
+        expect(page.locator('#id_kunde')).to_be_disabled()
 
-        expect(page.locator('#id_kunde')).to_have_value('')
+        self._leeren(page, 'projekt')
+
+        expect(empfaenger).to_have_value('')
+        expect(page.locator('#id_kunde')).to_be_enabled()
+        _kunde_waehlen(page, 'Huber')
+        expect(empfaenger).to_have_value(re.compile('Huber Bau'))
+        expect(page.locator('#id_zahlungsziel_tage')).to_have_value('21')
+        expect(page.locator('#id_projekt')).to_be_disabled()
+        page.click('[name=_continue]')
+        page.wait_for_load_state('networkidle')
+        beleg = Beleg.objects.get()
+        assert (beleg.projekt, beleg.kunde, beleg.empfaenger_name) == (
+            None, neuer, 'Huber Bau GmbH')
+
+    def test_wechsel_am_gespeicherten_entwurf(self, live_server, page, chefin,
+                                              kunde):
+        """Übernommenes wird ersetzt, auch die strukturierte Anschrift, die am
+        Angebot nicht in der Maske steht; von Hand Geändertes bleibt."""
+        Kontakt.anlegen(nummer='K-7001', name='Huber Bau GmbH',
+                        strasse='Ring 1', plz='84030', ort='Ergolding',
+                        zahlungsziel_tage=21)
+        beleg = services.beleg_anlegen(kunde=kunde, typ=BelegTyp.ANGEBOT,
+                                       betreff='Probe')
+        Beleg.objects.filter(pk=beleg.pk).update(zahlungsziel_tage=77)
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/faktura/angebot/{beleg.pk}/change/')
+        page.wait_for_load_state('networkidle')
+
+        self._leeren(page, 'kunde')
+        expect(page.locator('#id_empfaenger')).to_have_value('')
+        _kunde_waehlen(page, 'Huber')
+        expect(page.locator('#id_empfaenger')).to_have_value(
+            re.compile('Huber Bau'))
+        page.click('[name=_continue]')
+        page.wait_for_load_state('networkidle')
+
+        beleg.refresh_from_db()
+        assert 'Huber Bau GmbH' in beleg.empfaenger
+        assert (beleg.empfaenger_name, beleg.empfaenger_ort,
+                beleg.zahlungsziel_tage) == ('Huber Bau GmbH', 'Ergolding', 77)
+
+    @staticmethod
+    def _leeren(page, feld):
+        page.locator(f'#id_{feld} + .select2 .select2-selection__clear').click()
+        page.keyboard.press('Escape')
 
     def test_kunde_aendern_oeffnet_die_maske_im_dialog(
             self, live_server, page, chefin, kunde):
