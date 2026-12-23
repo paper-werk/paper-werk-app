@@ -15,7 +15,7 @@ und reine Sortierungen. Für sie gelten die übrigen Tests.
 | `~` | Nur mittelbar geprüft: Ein Test durchläuft die Funktion, prüft aber etwas anderes. |
 | `-` | Kein Test nennt diese Funktion. |
 
-Derzeit tragen 195 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
+Derzeit tragen 196 Einträge `+`, 22 `~` und keiner `-`. Die mittelbar
 geprüften sind fast alle abgeleitete Aussagen wie `ist_klumpen`, `ist_knapp`
 oder `traegt`: ein Vergleich auf einer Zahl, die selbst geprüft ist.
 
@@ -339,6 +339,12 @@ Geprüft in `auswertung/tests/test_nachkalkulation.py`.
 | R-220 | Trefferquote | Angenommen / (angenommen + nicht beauftragt) × 100 auf ganze Prozent, nach Anzahl und nach Netto. Angebote mit Belegdatum im Zeitraum, heutiger Stand, ohne offene und ersetzte | `angebotserfolg`, `Angebotserfolg.quote`, `Angebotserfolg.quote_netto` | `+` |
 
 Geprüft in `faktura/tests/test_angebotsverfolgung.py`.
+
+| Nr | Größe | Rechenregel | Implementierung | Test |
+| --- | --- | --- | --- | --- |
+| R-221 | Regie ohne Rechnung | Offene Positionen ausgegebener Regieberichte, deren Tag, ohne ihn das Belegdatum, 28 Tage oder mehr vor dem Stichtag liegt: Anzahl der Berichte und Summe der Mengen in Stunden | `services.liegende_regie` | `+` |
+
+Geprüft in `faktura/tests/test_regieabrechnung.py`.
 
 ## L. Abnahme, Teilschlussrechnung und Absetzen von Abschlägen
 

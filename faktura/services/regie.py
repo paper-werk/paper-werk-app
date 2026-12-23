@@ -11,10 +11,13 @@ Schlussrechnung rechnen den Auftrag ab, Regie steht außerhalb davon.
 
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, QuerySet
+from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from ..models import (
     Beleg,
@@ -27,7 +30,7 @@ from ..models import (
 )
 from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
-from .anlegen import position_hinzufuegen
+from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus, StundensatzFehlt
 
 
@@ -51,12 +54,54 @@ def offene_regiepositionen(projekt=None) -> QuerySet[Belegposition]:
         regie_berechnet_in__isnull=True, nicht_berechnen=False)
 
 
+#: Tage nach der Leistung, ab denen offene Regie auf der Startseite steht.
+#: § 15 Abs. 4 VOB/B verlangt Stundenlohnrechnungen längstens alle vier Wochen.
+REGIE_ABRECHNEN_NACH_TAGEN = 28
+
+
+@dataclass(frozen=True)
+class LiegendeRegie:
+    """Offene Regieleistungen, die abzurechnen sind (R-221)."""
+
+    berichte: int
+    #: Nur Positionen in Stunden; Material hat andere Einheiten.
+    stunden: Decimal
+    aelteste: date
+
+
+def liegende_regie(stichtag: date | None = None) -> LiegendeRegie | None:
+    """Offene Regiepositionen, deren Leistung ``REGIE_ABRECHNEN_NACH_TAGEN``
+    oder länger zurückliegt, ``None`` ohne solche. Eine Position ohne Tag
+    zählt ab dem Belegdatum."""
+    stichtag = stichtag or timezone.localdate()
+    positionen = list(
+        offene_regiepositionen()
+        .annotate(tag=Coalesce('leistung_von', 'beleg__belegdatum'))
+        .filter(tag__lte=stichtag - timedelta(days=REGIE_ABRECHNEN_NACH_TAGEN)))
+    if not positionen:
+        return None
+    return LiegendeRegie(
+        berichte=len({p.beleg_id for p in positionen}),
+        stunden=sum((p.menge for p in positionen if ist_stunde(p)),
+                    Decimal('0')),
+        aelteste=min(p.tag for p in positionen))
+
+
 def nimmt_regie_auf(beleg: Beleg) -> bool:
     """Ob der Beleg Regiepositionen aufnimmt: Entwurf einer gewöhnlichen
     Rechnung mit Projekt."""
     return (beleg.typ == BelegTyp.RECHNUNG
             and beleg.rechnungsart == Rechnungsart.NORMAL
             and beleg.ist_aenderbar and beleg.projekt_id is not None)
+
+
+def rechnungsentwuerfe_fuer_regie(projekt) -> QuerySet[Beleg]:
+    """Entwürfe des Projekts, die Regiepositionen aufnehmen
+    (``nimmt_regie_auf``), neueste zuerst."""
+    return Beleg.objects.filter(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.NORMAL,
+        status=BelegStatus.ENTWURF).order_by('-erstellt_am')
 
 
 @dataclass(frozen=True)
@@ -160,6 +205,17 @@ def regie_uebernehmen(*, beleg_id: int, position_ids,
             regie_berechnet_in=position)
         angelegt.append(position)
     return angelegt
+
+
+@transaction.atomic
+def regie_in_neue_rechnung(*, projekt, **auswahl) -> Beleg:
+    """Legt einen Rechnungsentwurf des Projekts an und übernimmt die
+    Regiepositionen; ``auswahl`` wie bei ``regie_uebernehmen``. Schlägt die
+    Übernahme fehl, entsteht auch kein Entwurf."""
+    beleg = beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                          betreff=f'Regieleistungen {projekt}')
+    regie_uebernehmen(beleg_id=beleg.pk, **auswahl)
+    return beleg
 
 
 def ist_stunde(position: Belegposition) -> bool:
