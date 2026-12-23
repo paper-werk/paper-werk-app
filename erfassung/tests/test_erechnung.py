@@ -1002,6 +1002,68 @@ class TestMaske:
         assert 'passt zu keinem' in text
         assert Eingangsrechnung.objects.get().positionen.count() == 0
 
+    def _maske(self, client, rechnung):
+        """``(Adresse, Formset, POST-Daten wie vom Browser gesendet)``."""
+        adresse = reverse('admin:erfassung_eingangsrechnung_change',
+                          args=[rechnung.pk])
+        kontext = client.get(adresse).context
+        formset = kontext['inline_admin_formsets'][0].formset
+        kopf = kontext['adminform'].form
+        daten = {name: kopf[name].value() or '' for name in kopf.fields}
+        daten |= {f'positionen-{n}': wert for n, wert in
+                  formset.management_form.initial.items()}
+        for zeile in formset.forms:
+            for name in zeile.fields:
+                wert = zeile[name].value()
+                if wert not in (None, False):
+                    daten[zeile.add_prefix(name)] = (
+                        'on' if wert is True else wert)
+        return adresse, formset, daten
+
+    def test_positionen_ohne_projekt_stehen_zum_zuordnen_bereit(
+            self, als_leitung, projekt):
+        """Regression: Die gelesenen Positionen waren verloren und mussten
+        abgetippt werden."""
+        hochladen(als_leitung, cii(), projekt='')
+        rechnung = Eingangsrechnung.objects.get()
+        adresse, formset, daten = self._maske(als_leitung, rechnung)
+
+        assert [(z['bezeichnung'].value(), z['einkauf_netto'].value())
+                for z in formset.forms] == [
+            ('Paket B: Schwermetalle nach LAGA', Decimal('340.00')),
+            ('Probenahme vor Ort', Decimal('332.50'))]
+
+        # Projekt nur für die zweite: die erste bleibt vorgemerkt.
+        antwort = als_leitung.post(adresse, {
+            **daten, 'positionen-1-projekt': projekt.pk, '_continue': '1'})
+        assert antwort.status_code == 302, antwort.context['errors']
+        position = rechnung.positionen.get()
+        assert (position.bezeichnung, position.menge, position.einheit,
+                position.einkauf_netto) == (
+            'Probenahme vor Ort', Decimal('3.5'), 'HUR', Decimal('332.50'))
+
+        adresse, formset, daten = self._maske(als_leitung, rechnung)
+        neue = [z for z in formset.forms if z.instance.pk is None]
+        assert [z['bezeichnung'].value() for z in neue] == [
+            'Paket B: Schwermetalle nach LAGA']
+
+        antwort = als_leitung.post(adresse, {
+            **daten, 'positionen-1-projekt': projekt.pk, '_continue': '1'})
+        assert antwort.status_code == 302, antwort.context['errors']
+        rechnung.refresh_from_db()
+        assert rechnung.rest == Decimal('0.00')
+        # Danach wieder die eine leere Zeile.
+        _, formset, _ = self._maske(als_leitung, rechnung)
+        assert [z['bezeichnung'].value() for z in formset.extra_forms] in (
+            [''], [None])
+
+    def test_mit_projekt_wird_nichts_vorgemerkt(self, als_leitung, projekt):
+        hochladen(als_leitung, cii(), projekt=projekt.pk)
+        _, formset, _ = self._maske(
+            als_leitung, Eingangsrechnung.objects.get())
+        assert len(formset.extra_forms) == 1
+        assert not formset.extra_forms[0]['bezeichnung'].value()
+
     def test_die_meldung_sagt_was_gelesen_wurde(self, als_leitung, projekt):
         antwort = hochladen(als_leitung, cii(), projekt=projekt.pk)
 
