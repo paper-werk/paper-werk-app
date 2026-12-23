@@ -27,8 +27,10 @@ from faktura.models import (
     Belegposition,
     BelegStatus,
     BelegTyp,
+    Kalkulationszeile,
     Katalogposition,
     Kontakt,
+    Positionskalkulation,
     Projekt,
     Rechnungsart,
 )
@@ -708,6 +710,105 @@ class TestDieAnderenAkten:
 
         assert 'Leistungen' in inhalt
         assert '960,00' not in inhalt
+
+
+# ── Geplanter Aufwand ────────────────────────────────────────────────────────
+
+def _kalkulieren(position, *, stunden=None, material=None):
+    """Kalkulation je Einheit der Position. ``bulk_create``, weil ``save()``
+    am festgeschriebenen Auftrag gesperrt ist."""
+    kalkulation, = Positionskalkulation.objects.bulk_create([
+        Positionskalkulation(position=position, menge=position.menge,
+                             zuschlag_material=Decimal('20'))])
+    zeilen = []
+    if stunden is not None:
+        zeilen.append(Kalkulationszeile(
+            kalkulation=kalkulation, abschnitt='lohn', bezeichnung='Montage',
+            einheit='HUR', menge=Decimal(stunden), preis=Decimal('60')))
+    if material is not None:
+        zeilen.append(Kalkulationszeile(
+            kalkulation=kalkulation, abschnitt='material',
+            bezeichnung='Platte', preis=Decimal(material)))
+    Kalkulationszeile.objects.bulk_create(zeilen)
+    return kalkulation
+
+
+class TestGeplanterAufwand:
+    """Kalkulierte neben erfassten Stunden und Einkauf (R-208 bis R-212)."""
+
+    @pytest.fixture
+    def montage(self, labor):
+        """Pauschale; nur dort und in Stunden lässt sich Zeit erfassen."""
+        Belegposition.objects.filter(pk=labor.pk).update(
+            einheit='LS', menge=Decimal('1'))
+        labor.refresh_from_db()
+        return labor
+
+    def test_stunden_ueber_plan(self, projekt, montage, anna):
+        """Zeiten auf einer Pauschale sind nicht abrechenbar und zählen mit."""
+        _kalkulieren(montage, stunden='4')
+        _zeit(projekt, anna, stunden=3, position=montage)
+        zeile = _zeile(
+            zuordnung.fuer_auftrag(montage.beleg, mit_plan=True), montage)
+        assert (zeile.soll_minuten, zeile.minuten_ueber_plan) == (240, 0)
+
+        _zeit(projekt, anna, stunden=2, position=montage)
+        zeile = _zeile(zuordnung.fuer_projekt(projekt, mit_plan=True), montage)
+        assert zeile.minuten_ueber_plan == 60
+
+    def test_einkauf_ueber_plan(self, projekt, labor, lieferant):
+        """Geplant ohne Zuschlag: 40 × 90,00 = 3.600,00."""
+        _kalkulieren(labor, material='90')
+        _fremd(lieferant, projekt, menge='40', einkauf='96.00', position=labor)
+        zeile = _zeile(zuordnung.fuer_auftrag(labor.beleg, mit_plan=True), labor)
+        assert zeile.soll.einkauf == Decimal('3600.00')
+        assert zeile.einkauf_ueber_plan == Decimal('240.00')
+        assert zeile.soll_minuten is None and zeile.minuten_ueber_plan == 0
+
+    def test_summe_nur_ueber_kalkulierte_positionen(self, projekt, planung,
+                                                    montage, anna):
+        _kalkulieren(montage, stunden='4')
+        _zeit(projekt, anna, stunden=5, position=montage)
+        _zeit(projekt, anna, stunden=8, position=planung)
+        plan = zuordnung.fuer_projekt(projekt, mit_plan=True).plan
+        assert (plan.geplant, plan.erfasst, plan.ueber_plan) == (240, 300, 60)
+
+    def test_optionale_position_nicht_in_der_summe(self, projekt, planung,
+                                                   labor):
+        _kalkulieren(labor, stunden='0.1')
+        _kalkulieren(planung, stunden='1')
+        Belegposition.objects.filter(pk=planung.pk).update(optional=True)
+        uebersicht = zuordnung.fuer_auftrag(labor.beleg, mit_plan=True)
+        assert uebersicht.plan.geplant == 240
+        assert _zeile(uebersicht, planung).soll_minuten == 6000
+
+    def test_ohne_kalkulation_kein_vergleich(self, projekt, planung):
+        uebersicht = zuordnung.fuer_auftrag(planung.beleg, mit_plan=True)
+        assert uebersicht.plan is None
+        assert _zeile(uebersicht, planung).soll is None
+
+    @pytest.mark.parametrize('rechte, stunden, einkauf', [
+        (['view_auftrag'], False, False),
+        (['view_auftrag', 'view_rechnung'], False, False),
+        (['view_auftrag', 'view_positionskalkulation'], True, False),
+        (['view_auftrag', 'view_positionskalkulation', 'view_rechnung'],
+         True, True),
+    ])
+    def test_sichtbar_mit_dem_recht_auf_kalkulationen(
+            self, client, labor, rechte, stunden, einkauf):
+        kalkulation = _kalkulieren(labor, stunden='0.1', material='90')
+        person = User.objects.create_user(username='mo', is_staff=True)
+        person.user_permissions.set(
+            Permission.objects.filter(codename__in=rechte))
+        client.force_login(person)
+
+        inhalt = client.get(
+            reverse('auftragsakte', args=[labor.beleg_id])).content.decode()
+
+        ziel = reverse('admin:faktura_positionskalkulation_change',
+                       args=[kalkulation.pk])
+        assert (ziel in inhalt) is stunden
+        assert ('3.600,00' in inhalt) is einkauf
 
 
 # ── Kopf der Rechnungsakte ───────────────────────────────────────────────────

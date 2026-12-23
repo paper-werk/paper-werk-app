@@ -108,7 +108,8 @@ def akte(request, pk):
     # des Auftrags je Position, weil alle Positionen zu diesem Auftrag
     # gehören.
     zusammenhang.update({
-        'zuordnung': zuordnung.fuer_auftrag(auftrag),
+        'zuordnung': zuordnung.fuer_auftrag(
+            auftrag, mit_plan=request.user.has_perm(zuordnung.RECHT_PLAN)),
         'zuordnung_titel': 'Leistungen',
         'ohne_titel': '',
         'zuordnung_ohne_auftrag': True,

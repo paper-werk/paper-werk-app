@@ -308,6 +308,8 @@ in Projekt-, Auftrags- und Rechnungsakte.
 | R-162 | Abgerechnet je Auftragsposition | Menge nach R-008, netto über `POSITIONSNETTO` mit derselben Auswahl (ohne Abschläge) | `zuordnung._berechnetes_eintragen` | `+` |
 | R-163 | Anteil der Rechnung je Auftragsposition | Positionsnetto dieser Rechnung, gruppiert nach Auftragsposition; ohne Bezug in "ohne Auftragsbezug". Summe = Nettobetrag der Rechnung | `zuordnung.fuer_rechnung` | `+` |
 | R-164 | Herkunft des Rechnungsbetrags | Positionssumme (R-001) je Position: mit Zeiten: "aus Zeiten", sonst mit Fremdleistungen: "aus Fremdleistungen" (dazu deren Einkauf), sonst "ohne Nachweis". Die drei ergeben den Nettobetrag | `rechnungsakte.herkunft` | `+` |
+| R-211 | Stunden über Plan | Erfasste Minuten aller Zustände (R-158) − R-208, mindestens 0. In der Summe nur Positionen mit geplanten Stunden, ohne optionale; erfasst und geplant über dieselben Positionen | `Zuordnungszeile.minuten_ueber_plan`, `Zuordnung.plan` | `+` |
+| R-212 | Einkauf über Plan | Fremdleistung aller Zustände (R-160) − R-209, mindestens 0 | `Zuordnungszeile.einkauf_ueber_plan` | `+` |
 
 Geprüft in `auswertung/tests/test_zuordnung.py`, einschließlich der Frage, ob
 die Liste hinter jedem Verweis genau die gezählten Zeilen zeigt.
@@ -428,6 +430,9 @@ gerechnet wurde; sie folgt einer späteren Änderung der Position nicht.
 | R-203 | Summe der Kalkulation | Summe der gerundeten R-202, je Abschnitt und über alle | `kalkulation_berechnen` | `+` |
 | R-204 | Einheitspreis aus der Kalkulation | R-203 auf Cent. Beim Sichern der Kalkulation in `Belegposition.einzelpreis`, danach R-180. **Ohne Zeilen kein Schreiben** | `Kalkulationswerte.einheitspreis`, `kalkulationspreis_uebernehmen` | `+` |
 | R-205 | Abweichung vom Preis der Position | `Belegposition.einzelpreis` − R-204, nur Anzeige; ohne Zeilen 0 | `kalkulationsabweichung` | `+` |
+| R-206 | Einkauf je Einheit | Summe von R-202 über Material und Fremdleistung, **ohne jeden Zuschlag**. Zeilen ohne Einkaufspreis enthalten den Verkaufspreis | `einkauf_je_einheit` | `+` |
+| R-208 | Geplante Stunden einer Auftragsposition | Lohnzeilen mit Einheit `HUR`: R-200 × Positionsmenge, bei Bezug „gesamt“ geteilt durch die kalkulierte Menge. **Erst die Summe** gerundet, auf ganze Minuten. Ohne solche Zeilen keine Angabe | `sollwerte_berechnen` | `+` |
+| R-209 | Geplanter Einkauf einer Auftragsposition | R-206 × Positionsmenge, auf Cent. Ohne Material und Fremdleistung keine Angabe | `sollwerte_berechnen` | `+` |
 
 Ein Rechenansatz in Menge oder Preis (`core/rechenansatz.py`) wird mit Brüchen gerechnet und einmal
 gerundet: `1/3*6` ist 2.

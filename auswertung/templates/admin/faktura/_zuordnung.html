@@ -79,6 +79,11 @@
                 {% else %}
                   <span class="text-font-subtle-light dark:text-font-subtle-dark">&ndash;</span>
                 {% endif %}
+                {% if zeile.soll_minuten is not None %}
+                  <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
+                    <a href="{{ zeile.kalkulation_url }}" class="text-primary-600 hover:underline dark:text-primary-500">geplant {{ zeile.soll_minuten|dauer }} Std</a>{% if zeile.minuten_ueber_plan %} &middot; <span class="font-medium text-red-600 dark:text-red-500">{{ zeile.minuten_ueber_plan|dauer }} Std mehr</span>{% endif %}
+                  </div>
+                {% endif %}
               </td>
 
               {# ---- Fremdleistungen ---- #}
@@ -94,6 +99,11 @@
                   {% endif %}
                 {% else %}
                   <span class="text-font-subtle-light dark:text-font-subtle-dark">&ndash;</span>
+                {% endif %}
+                {% if darf_zahlen_sehen and zeile.soll.einkauf is not None %}
+                  <div class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
+                    geplant {{ zeile.soll.einkauf|geld }}&nbsp;&euro;{% if zeile.einkauf_ueber_plan %} &middot; <span class="font-medium text-red-600 dark:text-red-500">{{ zeile.einkauf_ueber_plan|geld }}&nbsp;&euro; mehr</span>{% endif %}
+                  </div>
                 {% endif %}
               </td>
 
@@ -139,7 +149,14 @@
         <tfoot>
           <tr class="font-medium text-font-important-light dark:text-font-important-dark">
             <td class="pt-3 pr-4">Summe</td>
-            <td class="pt-3 pr-4">{{ zuordnung.umfang.gesamt }}</td>
+            <td class="pt-3 pr-4">
+              {{ zuordnung.umfang.gesamt }}
+              {% with plan=zuordnung.plan %}{% if plan %}
+                <div class="font-normal text-font-subtle-light text-xs dark:text-font-subtle-dark">
+                  kalkulierte Positionen: {{ plan.erfasst|dauer }} von {{ plan.geplant|dauer }} Std{% if plan.ueber_plan %} &middot; <span class="font-medium text-red-600 dark:text-red-500">{{ plan.ueber_plan|dauer }} Std mehr</span>{% endif %}
+                </div>
+              {% endif %}{% endwith %}
+            </td>
             <td class="pt-3 pr-4">{% if darf_zahlen_sehen %}Einkauf {{ zuordnung.einkauf.gesamt|geld }}&nbsp;&euro;{% endif %}</td>
             <td class="pt-3 pr-4"></td>
             {% if darf_zahlen_sehen %}

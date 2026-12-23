@@ -1,5 +1,5 @@
-"""Kalkulation einer Position: Rechenregeln R-200 bis R-205, Übernahme des
-Einheitspreises, Vorlagen und Kopien.
+"""Kalkulation einer Position: Rechenregeln R-200 bis R-206, R-208 und R-209,
+Übernahme des Einheitspreises, Vorlagen und Kopien.
 
 ``kalkulation_berechnen`` ist die einzige Stelle der Rechenregeln und liest
 keine Datenbank, damit die Maske ungespeicherte Eingaben mit denselben Regeln
@@ -27,6 +27,7 @@ from ..models import (
     Vorlagenzeile,
     Zeilenart,
 )
+from ..models import einheit as einheit_tabelle
 from ..models.kalkulation import (
     MIT_KALKULATION,
     KalkulationBasis,
@@ -81,13 +82,21 @@ class Kalkulationswerte:
         return Decimal('0.00') if preis is None else einzelpreis - preis
 
 
-def zeilenwerte(zeile: KalkulationszeileBasis, *, zuschlag: Decimal,
-                kalkulierte_menge: Decimal) -> Zeilenwerte:
-    """R-200 bis R-202 für eine Zeile; ``zuschlag`` ist der des Abschnitts."""
-    if zeile.zuschlag is not None:
-        zuschlag = zeile.zuschlag
-    menge = rechnen.auf_stufe(
+def _ansatzmenge(zeile: KalkulationszeileBasis) -> Decimal:
+    """R-200."""
+    return rechnen.auf_stufe(
         zeile.menge * (HUNDERT + zeile.verschnitt) / HUNDERT, MENGE)
+
+
+def zeilenwerte(zeile: KalkulationszeileBasis, *, zuschlag: Decimal | None,
+                kalkulierte_menge: Decimal) -> Zeilenwerte:
+    """R-200 bis R-202 für eine Zeile. ``zuschlag`` ist der des Abschnitts;
+    ``None`` rechnet ohne jeden Zuschlag (R-206)."""
+    if zuschlag is None:
+        zuschlag = Decimal('0')
+    elif zeile.zuschlag is not None:
+        zuschlag = zeile.zuschlag
+    menge = _ansatzmenge(zeile)
     preis = rechnen.auf_stufe(
         zeile.preis * (HUNDERT + zuschlag) / HUNDERT, BETRAG)
     betrag = menge * preis
@@ -126,6 +135,71 @@ def kalkulationsabweichung(kalkulation: Positionskalkulation) -> Decimal:
     """R-205 für die gespeicherte Kalkulation."""
     return kalkulationswerte(kalkulation).abweichung(
         kalkulation.position.einzelpreis)
+
+
+@dataclass(frozen=True)
+class Sollwerte:
+    """Geplanter Aufwand einer Position für ihre ganze Menge."""
+
+    minuten: int | None
+    """Arbeitszeit (R-208); ``None`` ohne Lohnzeile in Stunden."""
+    einkauf: Decimal | None
+    """Einkauf von Material und Fremdleistung (R-209); ``None`` ohne solche
+    Zeilen."""
+    kalkulation_id: int | None = None
+
+
+def einkauf_je_einheit(zeilen: Iterable[KalkulationszeileBasis],
+                       kalkulierte_menge: Decimal) -> Decimal:
+    """Material und Fremdleistung je Einheit der Position ohne Zuschlag
+    (R-206)."""
+    return sum((zeilenwerte(zeile, zuschlag=None,
+                            kalkulierte_menge=kalkulierte_menge).betrag
+                for zeile in zeilen if zeile.abschnitt != Abschnitt.LOHN),
+               Decimal('0.0000'))
+
+
+def sollwerte_berechnen(kalkulation: Positionskalkulation,
+                        zeilen: Iterable[KalkulationszeileBasis],
+                        menge: Decimal) -> Sollwerte:
+    """R-208 und R-209 für ``menge`` Einheiten der Position, ohne
+    Datenbankzugriff.
+
+    Stunden werden erst in der Summe gerundet, auf ganze Minuten, weil sie
+    mit erfassten Minuten verglichen werden.
+    """
+    zeilen = list(zeilen)
+    lohn = [z for z in zeilen if z.abschnitt == Abschnitt.LOHN
+            and z.einheit == einheit_tabelle.STUNDE]
+    stunden = sum((_ansatzmenge(z) * menge
+                   / (kalkulation.menge if z.bezug == Bezug.GESAMT else 1)
+                   for z in lohn), Decimal('0'))
+    mit_einkauf = any(z.abschnitt != Abschnitt.LOHN for z in zeilen)
+    return Sollwerte(
+        minuten=int(rechnen.auf_stufe(stunden * 60, Decimal('1')))
+        if lohn else None,
+        einkauf=rechnen.auf_cent(
+            einkauf_je_einheit(zeilen, kalkulation.menge) * menge)
+        if mit_einkauf else None,
+        kalkulation_id=kalkulation.pk)
+
+
+def sollwerte(positionen: Iterable[Belegposition]) -> dict[int, Sollwerte]:
+    """Sollwerte je Positions-ID, zwei Abfragen für alle Positionen.
+
+    Positionen mit Menge 0 (optional) und Positionen ohne geplante Stunden und
+    geplanten Einkauf fehlen im Ergebnis.
+    """
+    mengen = {p.pk: p.menge for p in positionen if p.menge}
+    ergebnis = {}
+    for kalkulation in (Positionskalkulation.objects
+                        .filter(position_id__in=list(mengen))
+                        .prefetch_related('zeilen')):
+        soll = sollwerte_berechnen(kalkulation, kalkulation.zeilen.all(),
+                                   mengen[kalkulation.position_id])
+        if soll.minuten is not None or soll.einkauf is not None:
+            ergebnis[kalkulation.position_id] = soll
+    return ergebnis
 
 
 def kalkulationsmenge(position: Belegposition) -> Decimal:

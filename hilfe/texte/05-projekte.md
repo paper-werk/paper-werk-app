@@ -113,6 +113,8 @@ Darunter die Abschnitte:
   Ergebnis. Fehlt einer Person für erfasste Stunden der Kostensatz, steht
   dort „8 Std ohne Kostensatz“; diese Stunden zählen mit 0 € als eigene
   Arbeit.
+- **Leistungen**: wie in der [Auftragsakte](#auftragsakte), über alle
+  Aufträge des Projekts, dazu die Leistung ohne Auftragsposition.
 - **Belege**: alle Belege des Projekts mit Datum, Art, Nummer, Betreff,
   Status und Betrag; ein Klick öffnet den Beleg. Darüber steht „Regie ohne
   Rechnung“ mit Zahl und Stunden, wenn Regieleistungen offen sind.
@@ -249,6 +251,15 @@ Die Abschnitte:
   abgerechnete und offene Menge, ein Balken für den Stand und der
   Nettobetrag. Optionale Positionen sind gekennzeichnet; sie zählen nicht
   zum Auftragswert.
+- **Leistungen**: je Position die erfassten Zeiten und Mengen, die
+  zugekaufte Leistung und die Rechnungen dazu. Hat die Position eine
+  [Kalkulation](#positionskalkulation), stehen darunter die geplanten Stunden
+  und der geplante Einkauf ohne Zuschlag, umgerechnet auf die Menge der
+  Position. Was darüber liegt, ist rot. Geplante Stunden sind die Zeilen unter
+  „Löhne“ mit der Einheit Std. In der Summe steht der Vergleich über alle
+  Positionen mit geplanten Stunden, ohne optionale. Erfasste Zeiten zählen
+  alle, auch nicht abrechenbare. Zeiten lassen sich auf Positionen in Std und
+  auf Pauschalen erfassen. Nur mit dem Recht „Kalkulation: ansehen“.
 - **Abnahmen**: die Abnahmen zu diesem Auftrag mit Datum, Leistungsdatum,
   Stand und Rechnung. Hier steht der Knopf **Abnahme erfassen**.
 - **Fortschritt**, **Auftrag und Nachträge** und **Rechnungen auf diesen

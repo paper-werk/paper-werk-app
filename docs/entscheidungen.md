@@ -357,6 +357,12 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   ersten Sichern, damit ein Aufruf keine leeren Datensätze hinterlässt.
 - Eine Vorlage hat keine kalkulierte Menge. Ihre Zeilen mit Bezug „gesamt“ sind
   Ansätze, die beim Übernehmen unverändert bleiben.
+- Auftrags- und Projektakte stellen geplante Stunden und geplanten Einkauf den
+  erfassten gegenüber (`auswertung/zuordnung.py`), umgerechnet auf die Menge
+  der Position. Sichtbar nur mit dem Recht auf Kalkulationen. Verglichen wird
+  je Position; eine Prognose entfällt, weil der Baufortschritt nicht erfasst
+  ist. Die Rechnungsakte zeigt den Vergleich nicht, weil eine Rechnung einen
+  Teil der Position abrechnen kann.
 - Kalkulationen enthalten Einkaufspreise und Zuschläge. Die Rechte daran hat
   nur die Projektleitung (`faktura_rechte.MODELLE_NUR_LEITUNG`). Sie stehen
   weder im PDF noch in E-Rechnung oder Schnittstelle.

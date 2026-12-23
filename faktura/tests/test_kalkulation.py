@@ -1,4 +1,5 @@
-"""Kalkulation einer Position (R-200 bis R-205), Vorlagen und Kopien.
+"""Kalkulation einer Position (R-200 bis R-206, R-208, R-209), Vorlagen und
+Kopien.
 
 Sollwerte unabhängig vom Code gerechnet; die Beispiele A bis D stammen aus
 Kalkulationen der Praxis.
@@ -26,9 +27,11 @@ from faktura.models import (
     Vorlagenzeile,
     Zeilenart,
 )
+from faktura.services import kalkulation as kalkulation_service
 from faktura.services.fehler import FalscherStatus, UngueltigerBetrag
 from faktura.services.zuschlaege import zuschlagsbasis
 
+STD = 'HUR'
 M, L, F = Abschnitt.MATERIAL, Abschnitt.LOHN, Abschnitt.FREMDLEISTUNG
 E, G = Bezug.EINHEIT, Bezug.GESAMT
 
@@ -39,7 +42,7 @@ def _zeile(abschnitt, bezug, menge, preis, verschnitt='0', zuschlag=None):
         abschnitt=abschnitt, bezug=bezug, menge=auswerten(menge, 6),
         preis=auswerten(preis, 4), verschnitt=D(verschnitt),
         zuschlag=None if zuschlag is None else D(zuschlag),
-        bezeichnung='Zeile')
+        einheit=STD if abschnitt == L else 'C62', bezeichnung='Zeile')
 
 
 def _kopf(material='20', lohn='0', fremdleistung='20'):
@@ -161,7 +164,7 @@ def _speichern(kalkulation, zeilen):
             kalkulation=kalkulation, reihenfolge=nummer,
             **{f: getattr(vorlage, f) for f in (
                 'abschnitt', 'bezug', 'menge', 'preis', 'verschnitt',
-                'zuschlag', 'bezeichnung')})
+                'zuschlag', 'einheit', 'bezeichnung')})
 
 
 def _anlegen(position):
@@ -181,6 +184,67 @@ def kalkulation(position):
 
 def _preis(position):
     return Belegposition.objects.get(pk=position.pk).einzelpreis
+
+
+class TestSollwerte:
+    """Geplante Stunden und geplanter Einkauf (R-206, R-208, R-209)."""
+
+    @staticmethod
+    def _soll(zeilen, menge, kalkuliert=None):
+        kopf = _kopf()
+        kopf.menge = D(kalkuliert or menge)
+        return kalkulation_service.sollwerte_berechnen(
+            kopf, [z for z, _ in zeilen] if isinstance(zeilen[0], tuple)
+            else zeilen, D(menge))
+
+    @pytest.mark.parametrize(('zeilen', 'menge', 'stunden', 'einkauf'), [
+        # A: 6 + 2 + 3 + 1 Std. Einkauf 2,25 + 0,25 + 0,3375 = 2,8375 je Stück.
+        (A, '20', '12', '56.75'),
+        # B: 13,75 + 80 Std. Einkauf 1,05 × 630,00 = 661,50 je m³.
+        (B, '23.5', '93.75', '15545.25'),
+    ])
+    def test_beispiele(self, zeilen, menge, stunden, einkauf):
+        soll = self._soll(zeilen, menge)
+        assert soll.minuten == D(stunden) * 60
+        assert soll.einkauf == D(einkauf)
+
+    def test_andere_menge_als_kalkuliert(self):
+        """Stunden für 20 Stück ergeben für 30 Stück das Anderthalbfache,
+        je Einheit angesetzte die volle Menge."""
+        zeilen = [_zeile(L, G, '12', '60'), _zeile(L, E, '0,5', '60')]
+        assert self._soll(zeilen, '30', '20').minuten == (18 + 15) * 60
+
+    def test_gerundet_wird_die_summe(self):
+        """Dreimal 1/3 Std auf 1 Stück sind 60 Minuten, zwei Zeilen zu je
+        0,4 Minuten eine."""
+        assert self._soll([_zeile(L, E, '1/3', '60')] * 3, '1').minuten == 60
+        assert self._soll([_zeile(L, E, '0,4/60', '60')] * 2, '1').minuten == 1
+
+    def test_zuschlaege_und_loehne_zaehlen_nicht_zum_einkauf(self):
+        zeilen = [_zeile(M, E, '2', '10', verschnitt='10', zuschlag='50'),
+                  _zeile(F, G, '1', '40'), _zeile(L, G, '1', '60')]
+        # 2,2 × 10 + 40 / 4 = 32,00 je Stück.
+        assert self._soll(zeilen, '4').einkauf == D('128.00')
+
+    def test_ohne_angabe_ist_nicht_null(self):
+        """Lohn als Pauschale ergibt keine geplanten Stunden, Lohn allein
+        keinen geplanten Einkauf."""
+        pauschal = _zeile(L, G, '1', '500')
+        pauschal.einheit = 'LS'
+        assert self._soll([pauschal], '1').minuten is None
+        assert self._soll([_zeile(L, G, '3', '60')], '1').einkauf is None
+
+    @pytest.mark.django_db
+    def test_je_position_ohne_leere(self, position, kalkulation, django_assert_num_queries):
+        andere = services.position_hinzufuegen(
+            beleg=position.beleg, bezeichnung='Ohne Zeilen', menge=D('1'),
+            einzelpreis=D('10'), steuersatz='19.00')
+        _anlegen(andere)
+        with django_assert_num_queries(2):
+            soll = services.sollwerte([position, andere])
+        assert set(soll) == {position.pk}
+        assert soll[position.pk].minuten == 12 * 60
+        assert soll[position.pk].kalkulation_id == kalkulation.pk
 
 
 @pytest.mark.django_db

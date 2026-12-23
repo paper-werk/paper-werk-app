@@ -16,6 +16,9 @@ Die Zustände einer Zeit oder Fremdleistung (``Stand``):
 * **abgerechnet:** auf einer festgeschriebenen (oder stornierten) Rechnung,
 * **nicht abrechenbar:** Kulanz, eigener Fehler; Kosten ohne Erlös.
 
+Mit ``mit_plan`` steht neben dem Erfassten der geplante Aufwand aus der
+Kalkulation der Auftragsposition (R-208, R-209).
+
 Gerechnet wird in der Datenbank, eine Abfrage je Quelle. Offene Stunden in
 Euro laufen über ``abrechnungsvorschau``, damit sie mit der späteren
 Rechnung übereinstimmen (Viertelstunde je Gruppe, R-038).
@@ -49,6 +52,9 @@ ENTWURF = 'entwurf'
 ABGERECHNET = 'abgerechnet'
 NICHT_ABRECHENBAR = 'nicht_abrechenbar'
 ZUSTAENDE = (OFFEN, ENTWURF, ABGERECHNET, NICHT_ABRECHENBAR)
+
+#: Geplante Stunden sind Teil der Kalkulation und nur mit ihr sichtbar.
+RECHT_PLAN = 'faktura.view_positionskalkulation'
 
 
 def _zustand(abrechenbar: bool, belegstatus: str | None) -> str:
@@ -138,6 +144,18 @@ class Personenanteil:
     umfang: Umfang
 
 
+@dataclass(frozen=True)
+class Planvergleich:
+    """Geplante und erfasste Minuten derselben Positionen."""
+
+    geplant: int
+    erfasst: int
+
+    @property
+    def ueber_plan(self) -> int:
+        return max(self.erfasst - self.geplant, 0)
+
+
 @dataclass
 class Zuordnungszeile:
     """Zeile für eine Auftragsposition oder, mit ``auftragsposition=None``,
@@ -165,6 +183,9 @@ class Zuordnungszeile:
     rechnungen: list = field(default_factory=list)
     #: Nur in der Rechnungsakte: der Anteil dieser Rechnung, netto.
     auf_dieser_rechnung: Decimal = NULL
+    #: Geplanter Aufwand laut Kalkulation; ``None`` ohne Kalkulation.
+    soll: faktura_services.Sollwerte | None = None
+    kalkulation_url: str = ''
     #: Links auf die gefilterten Listen.
     zeiten_url: str = ''
     zeiten_offen_url: str = ''
@@ -211,9 +232,29 @@ class Zuordnungszeile:
         return position is not None and self.abgerechnete_menge > position.menge
 
     @property
+    def soll_minuten(self) -> int | None:
+        return self.soll.minuten if self.soll else None
+
+    @property
+    def minuten_ueber_plan(self) -> int:
+        """Erfasste Minuten über den geplanten (R-211), sonst 0. Ohne geplante
+        Stunden gibt es keine Überschreitung."""
+        if self.soll_minuten is None:
+            return 0
+        return max(self.umfang.gesamt.minuten - self.soll_minuten, 0)
+
+    @property
+    def einkauf_ueber_plan(self) -> Decimal:
+        """Einkauf über dem geplanten (R-212), sonst 0."""
+        if self.soll is None or self.soll.einkauf is None:
+            return NULL
+        return max(self.einkauf.gesamt - self.soll.einkauf, NULL)
+
+    @property
     def ist_leer(self) -> bool:
         return not (self.zeilen or self.fremdleistungen
-                    or self.abgerechnete_menge or self.auf_dieser_rechnung)
+                    or self.abgerechnete_menge or self.auf_dieser_rechnung
+                    or self.soll)
 
 
 @dataclass
@@ -255,6 +296,18 @@ class Zuordnung:
         return _personen(je_name)
 
     @property
+    def plan(self) -> 'Planvergleich | None':
+        """Stunden über alle Positionen mit geplanten Stunden (R-211), ohne
+        optionale, weil sie nicht zum Auftragsumfang zählen."""
+        zeilen = [z for z in self.zeilen if z.soll_minuten is not None
+                  and not z.auftragsposition.optional]
+        if not zeilen:
+            return None
+        return Planvergleich(
+            geplant=sum(z.soll_minuten for z in zeilen),
+            erfasst=sum(z.umfang.gesamt.minuten for z in zeilen))
+
+    @property
     def ist_leer(self) -> bool:
         return all(z.ist_leer for z in self.zeilen)
 
@@ -281,7 +334,7 @@ def _personen(je_name: dict) -> list[Personenanteil]:
 # Einstiegspunkte
 # ══════════════════════════════════════════════════════════════════════════
 
-def fuer_projekt(projekt) -> Zuordnung:
+def fuer_projekt(projekt, *, mit_plan: bool = False) -> Zuordnung:
     """Alle Positionen der festgeschriebenen Aufträge des Projekts und die
     Leistung ohne Auftragsposition."""
     positionen = list(
@@ -298,11 +351,11 @@ def fuer_projekt(projekt) -> Zuordnung:
         zeiten=Erfassungszeile.objects.filter(projekt=projekt),
         fremd=Fremdleistung.objects.filter(projekt=projekt),
         filter_basis={'projekt__id__exact': projekt.pk},
-        mit_ohne=True,
+        mit_ohne=True, mit_plan=mit_plan,
     )
 
 
-def fuer_auftrag(auftrag) -> Zuordnung:
+def fuer_auftrag(auftrag, *, mit_plan: bool = False) -> Zuordnung:
     """Positionen dieses Auftrags, ohne die Zeile "ohne Auftragsposition",
     die zum Projekt gehört."""
     positionen = list(auftrag.positionen
@@ -314,14 +367,15 @@ def fuer_auftrag(auftrag) -> Zuordnung:
         zeiten=Erfassungszeile.objects.filter(auftragsposition__beleg=auftrag),
         fremd=Fremdleistung.objects.filter(auftragsposition__beleg=auftrag),
         filter_basis={'auftragsposition__beleg__id__exact': auftrag.pk},
-        mit_ohne=False,
+        mit_ohne=False, mit_plan=mit_plan,
     )
 
 
 def fuer_rechnung(rechnung) -> Zuordnung:
     """Zeiten und Fremdleistungen der Rechnung, gruppiert nach der
     Auftragsposition, die sie abrechnen, mit dem Anteil dieser Rechnung und
-    dem Stand über alle Rechnungen.
+    dem Stand über alle Rechnungen. Ohne geplanten Aufwand, weil er für die
+    ganze Position gilt und eine Rechnung nur einen Teil enthalten kann.
 
     Die Zeile "ohne Auftragsbezug" enthält Positionen ohne Auftragsposition
     (Regie, Nebenkosten, Positionen von Hand).
@@ -366,7 +420,7 @@ def fuer_rechnung(rechnung) -> Zuordnung:
 # ══════════════════════════════════════════════════════════════════════════
 
 def _bauen(*, positionen, zeiten, fremd, filter_basis: dict, mit_ohne: bool,
-           offen_bewerten: bool = True) -> Zuordnung:
+           offen_bewerten: bool = True, mit_plan: bool = False) -> Zuordnung:
     zeilen = {p.pk: Zuordnungszeile(auftragsposition=p) for p in positionen}
     ohne = Zuordnungszeile(auftragsposition=None)
 
@@ -380,6 +434,8 @@ def _bauen(*, positionen, zeiten, fremd, filter_basis: dict, mit_ohne: bool,
     if offen_bewerten:
         _offen_bewerten(zeiten, zeile_zu)
     _berechnetes_eintragen(list(zeilen.values()))
+    if mit_plan:
+        _plan_eintragen(zeilen)
 
     ergebnis = list(zeilen.values())
     if mit_ohne:
@@ -506,6 +562,15 @@ def _berechnetes_eintragen(zeilen) -> None:
         zeile.abgerechnete_menge = mengen.get(kennung, Decimal('0'))
         zeile.berechnet_netto = betraege.get(kennung, NULL)
         zeile.rechnungen = rechnungen.get(kennung, [])
+
+
+def _plan_eintragen(zeilen: dict[int, Zuordnungszeile]) -> None:
+    for kennung, soll in faktura_services.sollwerte(
+            z.auftragsposition for z in zeilen.values()).items():
+        zeilen[kennung].soll = soll
+        zeilen[kennung].kalkulation_url = reverse(
+            'admin:faktura_positionskalkulation_change',
+            args=[soll.kalkulation_id])
 
 
 def _verweise_setzen(zeile: Zuordnungszeile, filter_basis: dict) -> None:
