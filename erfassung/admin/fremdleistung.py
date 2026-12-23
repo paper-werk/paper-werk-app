@@ -152,14 +152,30 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
     extra = 1
     # Nur der Einkaufspreis; der Verkaufspreis entsteht beim Übernehmen in
     # die Rechnung.
-    fields = ['projekt', 'auftragsposition', 'bezeichnung', 'leistungsdatum',
-              'einheit', 'menge', 'einkaufspreis', 'einkauf_netto',
+    fields = ['bezeichnung', 'projekt', 'auftragsposition', 'leistungsdatum',
+              'menge', 'einheit', 'einkaufspreis', 'einkauf_netto',
               'weiterberechenbar', 'abgerechnet']
     readonly_fields = ['abgerechnet']
+
+    #: Zwei Zeilen wie an den Positionen eines Belegs (tabular_group.html):
+    #: oben die Bezeichnung mit dem Stand, weil lange Bezeichnungen in einer
+    #: Spalte abgeschnitten sind und die Tabelle sonst breiter als der
+    #: Bildschirm wird.
+    show_title = False
+    positionszeile = True
+    ohne_nummernspalte = True
+    erste_zeile_felder = ['bezeichnung', 'weiterberechenbar', 'abgerechnet']
+    SPALTENKOEPFE = {'leistungsdatum': 'Datum', 'einkaufspreis': 'Preis netto'}
     autocomplete_fields = ['projekt']
 
     #: ``object_id`` in der URL ist die Eingangsrechnung.
     eigene_zeilen = 'fremdkontierungen__rechnung_id'
+
+    class Media:
+        css = {'all': [*AuftragspositionFeld.Media.css['all'],
+                       'faktura/css/faktura_admin.css',
+                       'erfassung/css/fremdleistungen.css']}
+        js = AuftragspositionFeld.Media.js
 
     def _positionswidget(self, request):
         """Ohne Recht zum Anlegen fehlt die Vorlagenzeile, aus der das Skript
@@ -167,6 +183,18 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
         if not self.has_add_permission(request, None):
             return super()._positionswidget(request)
         return ZeilenPositionsWidget(vorrat=Positionsvorrat())
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        feld = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == 'bezeichnung':
+            # Die obere Zeile hat keinen Spaltenkopf.
+            feld.widget.attrs['placeholder'] = (
+                'Bezeichnung wie auf der Rechnung des Lieferanten')
+        return feld
+
+    def get_formset(self, request, obj=None, **kwargs):
+        kwargs.setdefault('labels', self.SPALTENKOEPFE)
+        return super().get_formset(request, obj, **kwargs)
 
     @admin.display(description='Abgerechnet')
     def abgerechnet(self, obj):

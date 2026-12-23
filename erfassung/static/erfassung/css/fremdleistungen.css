@@ -1,0 +1,89 @@
+/* Zeilen der Eingangsrechnung, ergänzt faktura_admin.css (.positionszeile).
+ *
+ * Eine Fremdleistung hat zwei Zeilen: oben Bezeichnung, „Weiterberechenbar“
+ * und Abrechnungsstand, darunter Projekt, Auftragsposition und Einkauf. */
+
+/* faktura_admin.css blendet die obere Zeile an gespeicherten Positionen aus,
+ * weil dort die Katalogsuche steht. */
+tbody.form-group.original > tr.form-row-erste-zeile:not(:has(.errors)) {
+    display: revert;
+}
+
+tbody.form-group.original > tr.form-row-erste-zeile:not(:has(.errors)) + tr.form-row.positionszeile > td {
+    padding-top: calc(var(--pw-abstand) / 2);
+}
+
+.form-row-erste-zeile .pw-zusatzfelder {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.5rem;
+}
+
+.form-row-erste-zeile .field-bezeichnung {
+    flex: 1 1 20rem;
+    max-width: none;
+}
+
+.form-row-erste-zeile .field-bezeichnung :is(div, input, .readonly) {
+    width: 100%;
+    max-width: none;
+    font-weight: 500;
+}
+
+.form-row-erste-zeile .field-weiterberechenbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.form-row-erste-zeile .field-weiterberechenbar > .pw-zusatzbeschriftung {
+    display: inline;
+}
+
+/* Breit genug für „Rechnung RE-2026-0045“, damit die Schalter der Zeilen
+ * untereinander stehen. */
+.form-row-erste-zeile .field-abgerechnet {
+    min-width: 11rem;
+    font-size: 0.75rem;
+}
+
+.form-row-erste-zeile .field-abgerechnet .readonly {
+    padding: 0;
+}
+
+/* Projekt und Auftragsposition teilen sich den Platz, den die Zahlen
+ * übrig lassen, und behalten auf schmalen Bildschirmen eine lesbare Breite;
+ * die Tabelle scrollt dann. Unfold setzt min-w-52 am Autocomplete. */
+tr.form-row.positionszeile > td:is(.field-projekt, .field-auftragsposition) :is(div, .select2) {
+    min-width: 0;
+}
+
+@media (min-width: 64rem) {
+    tr.form-row.positionszeile > td:is(.field-projekt, .field-auftragsposition) {
+        width: 30%;
+        max-width: 0;
+    }
+}
+
+@media (width < 64rem) {
+    tr.form-row.positionszeile > td:is(.field-projekt, .field-auftragsposition) > div {
+        width: 14rem;
+    }
+}
+
+tr.form-row.positionszeile > td.field-leistungsdatum { width: 9rem; }
+tr.form-row.positionszeile > td:is(.field-einkaufspreis, .field-einkauf_netto) { width: 7rem; }
+
+table:has(tr.positionszeile) > thead th:is(.column-einkaufspreis, .column-einkauf_netto) {
+    text-align: right;
+}
+
+table:has(tr.positionszeile) > thead th:is(.column-einkaufspreis, .column-einkauf_netto) > span {
+    justify-content: flex-end;
+}
+
+tr.form-row.positionszeile > td:is(.field-einkaufspreis, .field-einkauf_netto) input {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

@@ -236,7 +236,6 @@ class KalkulationAdminBasis(Kopfleiste, VersionAdminMixin,
                 'admin/js/vendor/select2/i18n/de.js',
                 'admin/js/jquery.init.js',
                 skript_mit_stand('faktura/js/katalog_suche.js'),
-                skript_mit_stand('faktura/js/zweite_zeile.js'),
                 # Nach dem Formular, weil es dessen Felder liest.
                 Script(mit_stand('faktura/js/kalkulation.js'), defer=True),
             ])
