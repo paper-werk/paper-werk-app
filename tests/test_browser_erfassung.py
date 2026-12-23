@@ -126,7 +126,39 @@ class TestAuftragspositionDerFremdleistung:
         expect(self._option(page, 'positionen-0-auftragsposition',
                             bestand['labor_nord'])).to_be_enabled()
         expect(self._option(page, 'positionen-0-auftragsposition',
-                            bestand['labor_sued'])).to_be_disabled()
+                            bestand['labor_sued'])).to_have_count(0)
+
+    def test_projektwechsel_in_der_zeile(self, live_server, page, chefin,
+                                         bestand):
+        """Die Position des alten Projekts verschwindet aus dem Feld, gewählt
+        und gesichert wird die des neuen."""
+        fremd = bestand['fremd']
+        fremd.auftragsposition = bestand['labor_nord']
+        fremd.save()
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/erfassung/eingangsrechnung/'
+                  f'{bestand["rechnung"].pk}/change/')
+        page.wait_for_load_state('networkidle')
+        position = 'select[name="positionen-0-auftragsposition"]'
+        expect(page.locator(position)).to_have_value(
+            str(bestand['labor_nord'].pk))
+
+        page.locator('#id_positionen-0-projekt + .select2 '
+                     '.select2-selection').click()
+        page.locator('.select2-search__field').fill('Süd')
+        page.locator('.select2-results__option', has_text='Süd').first.click()
+
+        expect(page.locator(position)).to_have_value('')
+        expect(page.locator(f'{position} + .select2')
+               ).not_to_contain_text('Labor Nord')
+
+        page.locator(f'{position} + .select2 .select2-selection').click()
+        page.locator('.select2-results__option', has_text='Labor Süd').click()
+        page.get_by_role('button', name='Sichern', exact=True).click()
+        page.wait_for_load_state('networkidle')
+
+        fremd.refresh_from_db()
+        assert fremd.auftragsposition == bestand['labor_sued']
 
     LANGER_TEXT = ('Erarbeiten eines Konzepts zur Reduktion der notwendigen '
                    'Unterfangungsmaßnahmen an den angrenzenden Bauwerken '
