@@ -378,7 +378,7 @@ Regiebericht.
 ### Abrechnung der Regieberichte
 
 **In Rechnung übernehmen** steht am versendeten Regiebericht mit offenen
-Positionen und in der Liste unter den Aktionen, dort für mehrere Berichte eines
+Positionen unter „Weitere …“ und in der Liste unter den Aktionen, dort für mehrere Berichte eines
 Projekts. Unter **Rechnung** wählen Sie einen neuen Entwurf oder einen
 vorhandenen des Projekts. Nach dem Übernehmen öffnet sich der Entwurf.
 Stundensatz und Preise sind unter
@@ -395,6 +395,6 @@ Die Spalte **Abrechnung** der Liste zeigt den Stand:
 | wird nicht berechnet | alle Positionen sind von der Berechnung ausgenommen |
 
 Die Zahl neben „Regieberichte“ in der Seitenleiste zählt Berichte mit offenen
-Positionen. **Abrechnung** am versendeten Bericht zeigt den Stand je Position.
+Positionen. „Weitere …“, **Abrechnung** am versendeten Bericht zeigt den Stand je Position.
 Mit **Nicht berechnen** nehmen Sie eine Position aus der Auswahl, etwa
 Kleinmaterial; im Bericht und im PDF bleibt sie stehen.
