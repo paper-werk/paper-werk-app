@@ -21,6 +21,7 @@ from unfold.widgets import (
     UnfoldAdminSelectWidget,
 )
 
+from core import rechnen
 from core.adminhilfen import (
     AUSWAHL_KLASSEN,
     Kopfleiste,
@@ -95,7 +96,7 @@ class PreisWidget(UnfoldAdminDecimalFieldWidget):
             return super().format_value(value)
         gekuerzt = wert.normalize()
         return format(gekuerzt if -gekuerzt.as_tuple().exponent > 2
-                      else wert.quantize(Decimal('0.01')), 'f')
+                      else rechnen.auf_cent(wert), 'f')
 
 
 class FremdangebotspositionInline(MengeOhneNullen,
