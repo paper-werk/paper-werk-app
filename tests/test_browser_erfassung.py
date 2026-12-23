@@ -192,6 +192,54 @@ class TestAuftragspositionDerFremdleistung:
         expect(liste.locator('.select2-results__option',
                              has_text='Labor Süd')).to_have_count(0)
 
+    def test_die_tabelle_passt_auf_den_bildschirm(self, live_server, page,
+                                                  chefin, bestand):
+        """Regression: Betrag und Abrechnungsstand lagen rechts außerhalb,
+        und das Projekt schrumpfte auf wenige Pixel."""
+        page.set_viewport_size({'width': 1366, 'height': 900})
+        fremd = bestand['fremd']
+        fremd.bezeichnung = self.LANGER_TEXT
+        fremd.save()
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/erfassung/eingangsrechnung/'
+                  f'{bestand["rechnung"].pk}/change/')
+        page.wait_for_load_state('networkidle')
+
+        breite, platz = page.evaluate(
+            """() => {
+                const tabelle = document.querySelector(
+                    '[name="positionen-0-menge"]').closest('table');
+                return [tabelle.scrollWidth, tabelle.parentElement.clientWidth];
+            }""")
+        assert breite <= platz
+        assert page.locator('#id_positionen-0-projekt + .select2'
+                            ).bounding_box()['width'] > 120
+        assert page.locator('[name="positionen-0-bezeichnung"]'
+                            ).bounding_box()['width'] > 500
+
+    def test_entfernte_zeile_laesst_die_bezeichnungen_an_ihrer_zeile(
+            self, live_server, page, chefin, bestand):
+        """Die Bezeichnung steht in einer eigenen Tabellenzeile und rückt mit
+        der übrigen auf (zeile_entfernen.js)."""
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/erfassung/eingangsrechnung/'
+                  f'{bestand["rechnung"].pk}/change/')
+        page.wait_for_load_state('networkidle')
+        page.get_by_text('Fremdleistung hinzufügen').click()
+        for nummer in (1, 2):
+            page.fill(f'[name="positionen-{nummer}-bezeichnung"]',
+                      f'Paket {nummer}')
+            page.fill(f'[name="positionen-{nummer}-menge"]', str(nummer))
+
+        page.locator('tbody:has([name="positionen-1-menge"]) td.delete a, '
+                     'tbody:has([name="positionen-1-menge"]) td.delete div'
+                     ).first.click()
+
+        expect(page.locator('[name="positionen-1-bezeichnung"]')
+               ).to_have_value('Paket 2')
+        expect(page.locator('[name="positionen-1-menge"]')
+               ).to_have_value('2')
+
     def test_neue_zeile_hat_die_suchauswahl(self, live_server, page, chefin,
                                             bestand):
         _anmelden(page, live_server.url)

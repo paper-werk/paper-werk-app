@@ -361,7 +361,7 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: Felder in einer eigenen Zeile über die volle Breite über oder unter
     #: der Position; eigene Einstellungen, ausgewertet in
     #: ``templates/unfold/helpers/edit_inline/tabular_group.html``. Dazu
-    #: gehören die Regeln in faktura_admin.css und ``zweite_zeile.js``.
+    #: gehören die Regeln in faktura_admin.css.
     #: Die Katalogsuche steht oben, weil sie Platz für lange Bezeichnungen
     #: braucht und später weitere Angaben neben sich bekommen soll.
     #: Die Zeilenart steht links daneben und entfällt mit ihr nach dem

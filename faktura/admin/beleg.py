@@ -171,7 +171,6 @@ class BelegAdmin(
             skript_mit_stand('faktura/js/zeilensumme.js'),
             # Nötig, weil der Langtext sonst nach dem Löschen einer
             # ungespeicherten Zeile deren Nummer behält.
-            skript_mit_stand('faktura/js/zweite_zeile.js'),
             skript_mit_stand('faktura/js/zeilenart.js'),
             skript_mit_stand('faktura/js/zuschlag_auf.js'),
         ])

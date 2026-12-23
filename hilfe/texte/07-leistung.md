@@ -285,18 +285,19 @@ Lieferant und Datum als Zeitraum.
 
 **Von Hand erfassen:** „+“, dann **Lieferant** (ein Kontakt mit der Rolle
 Lieferant), **Rechnungsnummer** wie auf seinem Beleg, **Rechnungsdatum**
-und **Betrag netto**, unter „Weiteres“ eine Notiz. Darunter die Positionen,
-je Zeile:
+und **Betrag netto**, unter „Weiteres“ eine Notiz. Darunter die
+Fremdleistungen, jede in zwei Zeilen:
 
+- **Bezeichnung** wie auf der Lieferantenrechnung,
+- **Weiterberechenbar**: ausschalten, wenn Sie die Kosten selbst tragen.
+  Sie bleiben dann im Projektergebnis, kommen aber auf keine Rechnung,
 - **Projekt**, für das die Position angefallen ist,
 - **Auftragsposition**, freiwillig: die beauftragte Leistung, zu der der
   Einkauf gehört,
-- **Bezeichnung** wie auf der Lieferantenrechnung,
-- **Einheit**, **Menge**, **Einkaufspreis netto** je Einheit,
-- **Betrag netto**: leer lassen, dann gilt Menge mal Einkaufspreis;
-  abweichend eintragen bei Rabatt auf der Zeile,
-- **Weiterberechenbar**: ausschalten, wenn Sie die Kosten selbst tragen.
-  Sie bleiben dann im Projektergebnis, kommen aber auf keine Rechnung.
+- **Datum** der Leistung, **Menge**, **Einheit**, **Preis netto** je
+  Einheit,
+- **Betrag netto**: leer lassen, dann gilt Menge mal Preis; abweichend
+  eintragen bei Rabatt auf der Zeile.
 
 Ergeben die Positionen nicht den Rechnungsbetrag (Skonto, Rabatt), weist
 Paper-Werk darauf hin; der Rest bleibt offen, bis er verteilt ist. Eine
@@ -328,8 +329,8 @@ Schlussrechnung nehmen nur Fremdleistungen mit Auftragsposition und
 passender Einheit auf, siehe
 [Fremdleistungen in Abschlag und Schlussrechnung](#fremdleistung-zuordnen).
 
-Eine weiterberechnete Position lässt sich nicht mehr ändern; die Spalte
-„Abgerechnet“ nennt die Rechnung.
+Eine weiterberechnete Position lässt sich nicht mehr ändern; rechts neben
+der Bezeichnung steht die Rechnung.
 
 ### Fremdleistungen {#fremdleistung}
 

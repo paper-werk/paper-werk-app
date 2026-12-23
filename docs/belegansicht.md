@@ -34,8 +34,15 @@ Zuordnung einer Zahlung.
   (`:focus-within`): leichte Hintergrundfarbe in der Primärfarbe und ein
   schmaler Balken am linken Rand.
 - Das Löschsymbol ist grau und wird bei `:hover` rot.
+- Beim Entfernen einer ungesicherten Zeile behalten die folgenden ihre
+  Eingaben.
 
 Felder außerhalb von Tabellen, etwa im Belegkopf, haben immer einen Rahmen.
+
+Die Fremdleistungen einer Eingangsrechnung stehen zweizeilig wie die Positionen:
+oben Bezeichnung, „Weiterberechenbar“ und Abrechnungsstand, darunter Projekt,
+Auftragsposition und Einkauf. Als eine Zeile wäre die Tabelle 1.600 px breit, und
+die Bezeichnung bliebe auf 130 px abgeschnitten.
 
 ## Positionen
 
@@ -180,6 +187,8 @@ wie in der Maske; die Schlussrechnung zeigt je Abschlag eine Zeile.
 | Bereich | Datei |
 | --- | --- |
 | Tabellen mit Eingabefeldern, Fokuszeile, Select2 in Tabellen | `core/static/core/css/unfold-overrides.css` |
+| Entfernen ungesicherter Zeilen | `core/static/core/js/zeile_entfernen.js` |
+| Fremdleistungen der Eingangsrechnung | `erfassung/admin/fremdleistung.py`, `erfassung/static/erfassung/css/fremdleistungen.css` |
 | Positionen: Layout, Abstände, Breiten | `faktura/static/faktura/css/faktura_admin.css` |
 | Zusatzzeilen mit Zelle unter der Nummer | `templates/unfold/helpers/edit_inline/paperwerk_zusatzzeile.html` |
 | Spaltenköpfe mit BT-Nummer | `templates/unfold/helpers/edit_inline/tabular_heading.html` |
