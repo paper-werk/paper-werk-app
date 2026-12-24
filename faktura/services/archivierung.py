@@ -9,7 +9,6 @@ Archivierung nach.
 
 import hashlib
 import logging
-import time
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -17,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .. import archiv
-from ..archiv import ArchivFehler
+from ..archiv import ablauf
 from ..models import Beleg, BelegStatus, BelegTyp
 from .fehler import BereitsArchiviert, FalscherStatus
 
@@ -42,15 +41,8 @@ def _archivierung_anstossen(beleg_id: int) -> None:
 
 
 def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
-    """Lädt das Beleg-PDF ins Archiv und speichert die Dokumentnummer.
-
-    Idempotent aus jedem Zwischenzustand:
-
-    * ``archiv_id`` gesetzt: nichts zu tun.
-    * ``archiv_aufgabe`` gesetzt: Status abfragen, nie erneut hochladen,
-      weil Paperless die Datei ein zweites Mal ablegte.
-    * sonst: hochladen. Ein synchrones Archiv (Nextcloud) liefert die ID
-      sofort, ein asynchrones (Paperless) eine Aufgabe.
+    """Lädt das Beleg-PDF ins Archiv und speichert die Dokumentnummer
+    (``archiv.ablauf.archivieren``).
 
     ``warten=False`` kehrt nach dem Upload sofort zurück, für den Lauf über
     viele Belege; gilt nur für asynchrone Archive.
@@ -75,82 +67,12 @@ def beleg_archivieren(*, beleg_id: int, warten: bool = True) -> Beleg:
                      'archivieren.', beleg)
         return beleg
 
-    if beleg.archiv_id is not None:
-        return beleg
-
-    if beleg.archiv_aufgabe:
-        return _aufgabe_aufloesen(beleg)
-
-    ablage = archiv.hochladen(beleg)
-    if ablage.archiv_id is not None:
-        beleg = archivierung_vermerken(beleg_id=beleg.pk,
-                                       archiv_id=ablage.archiv_id)
-        logger.info('Beleg %s liegt im Archiv als Dokument %s.',
-                    beleg.nummer, ablage.archiv_id)
-        return beleg
-
-    _aufgabe_merken(beleg, ablage.aufgabe)
-    logger.info('Beleg %s ans Archiv übergeben (Aufgabe %s).',
-                beleg.nummer, ablage.aufgabe)
-
-    if not warten:
-        return beleg
-
-    return _aufgabe_aufloesen(beleg)
-
-
-def _aufgabe_merken(beleg: Beleg, aufgabe: str) -> None:
-    """Speichert die Task-ID über ``update()``, wie jedes Archivfeld."""
-    Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe=aufgabe)
-    beleg.archiv_aufgabe = aufgabe
-
-
-def _aufgabe_aufloesen(beleg: Beleg) -> Beleg:
-    """Fragt den Status eines offenen Tasks ab und speichert das Ergebnis.
-
-    Wartet bis ``PAPERLESS_WARTEZEIT``. Ohne Ergebnis bleibt die Task-ID
-    gesetzt, und der nächste Lauf fragt erneut.
-    """
-    grenze = time.monotonic() + settings.PAPERLESS_WARTEZEIT
-
-    while True:
-        zustand, nummer, meldung = archiv.aufgabe_abfragen(beleg.archiv_aufgabe)
-
-        if zustand == 'success':
-            Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe='')
-            beleg.archiv_aufgabe = ''
-            beleg = archivierung_vermerken(beleg_id=beleg.pk, archiv_id=nummer)
-            logger.info('Beleg %s liegt im Archiv als Dokument %s.',
-                        beleg.nummer, nummer)
-            return beleg
-
-        if zustand == 'failure':
-            # Nur nach einem fehlgeschlagenen Task ist ein neuer Upload
-            # sicher; deshalb wird die Task-ID nur hier gelöscht.
-            Beleg.objects.filter(pk=beleg.pk).update(archiv_aufgabe='')
-            beleg.archiv_aufgabe = ''
-            raise ArchivFehler(f'{beleg}: Das Archiv hat abgelehnt; {meldung}')
-
-        if zustand == 'unbekannt':
-            # Kein neuer Upload, weil ein von Paperless gelöschter Task nicht
-            # bedeutet, dass das Dokument fehlt.
-            logger.warning(
-                'Beleg %s: Das Archiv kennt Aufgabe %s nicht mehr. Bitte dort '
-                'nachsehen, ob das Dokument vorhanden ist, und den Vermerk von '
-                'Hand setzen.',
-                beleg.nummer, beleg.archiv_aufgabe,
-            )
-            return beleg
-
-        if time.monotonic() >= grenze:
-            logger.info(
-                'Beleg %s: Das Archiv verarbeitet noch (Aufgabe %s). Die '
-                'Dokumentnummer holt der nächste Lauf.',
-                beleg.nummer, beleg.archiv_aufgabe,
-            )
-            return beleg
-
-        time.sleep(1)
+    return ablauf.archivieren(
+        beleg, bezeichnung=str(beleg),
+        hochladen=lambda: archiv.hochladen(beleg),
+        vermerken=lambda nummer: archivierung_vermerken(
+            beleg_id=beleg.pk, archiv_id=nummer),
+        warten=warten)
 
 
 @transaction.atomic
