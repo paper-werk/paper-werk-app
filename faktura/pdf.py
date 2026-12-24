@@ -97,10 +97,6 @@ VORLAGE = 'faktura/pdf/{typ}.html'
 VORLAGE_BASIS = 'faktura/pdf/basis.html'
 
 
-class PdfFehler(Exception):
-    """Erzeugung aus fachlichen Gründen nicht möglich."""
-
-
 def beleg_als_html(beleg, *, entwurf_kennzeichnen: bool = True) -> str:
     """Beleg als HTML, für die Arbeit am Layout im Browser."""
     from django.template.loader import select_template

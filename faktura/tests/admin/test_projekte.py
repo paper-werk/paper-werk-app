@@ -329,7 +329,7 @@ class TestProjektAlsKlammer:
         from faktura import facturx
 
         rechnung = self._festgeschriebene_rechnung(projekt=projekt)
-        xml = facturx.xml_und_metadaten(rechnung)[0].read().decode()
+        xml = facturx.xml_erzeugen(rechnung).decode()
 
         assert '<ram:SpecifiedProcuringProject>' in xml
         assert f'<ram:ID>{projekt.nummer}</ram:ID>' in xml
@@ -341,7 +341,7 @@ class TestProjektAlsKlammer:
         from faktura import facturx
 
         rechnung = self._festgeschriebene_rechnung(kunde=kunde)
-        xml = facturx.xml_und_metadaten(rechnung)[0].read().decode()
+        xml = facturx.xml_erzeugen(rechnung).decode()
 
         assert 'SpecifiedProcuringProject' not in xml
 

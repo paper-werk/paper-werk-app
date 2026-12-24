@@ -168,7 +168,7 @@ class Tabelle:
 
 @dataclass(frozen=True)
 class Bereich:
-    """Tabellen einer App, in der Maske einzeln wählbar."""
+    """Tabellen einer App, einzeln wählbar über ``--nur``."""
 
     schluessel: str
     titel: str

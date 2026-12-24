@@ -562,14 +562,6 @@ class TestDieReihenfolge:
         assert [z.projekt.nummer for z in uebersicht.zeilen] == [
             '2026-001', '2026-002']
 
-    def test_nach_ergebnis_steht_das_schlechteste_oben(self, zwei_vorhaben):
-        uebersicht = ergebnisse.projektergebnisse()
-
-        zeilen = uebersicht.nach_ergebnis()
-
-        assert zeilen[0].projekt.nummer == '2026-002'
-        assert zeilen[0].ergebnis == Decimal('-500.00')
-
     def test_die_summen_zaehlen_alle_vorhaben(self, zwei_vorhaben):
         uebersicht = ergebnisse.projektergebnisse()
 
@@ -642,7 +634,7 @@ class TestDieUeberschreitung:
         uebersicht = ergebnisse.projektergebnisse()
 
         assert uebersicht.ueberschreitung == Decimal('180.00')
-        assert [z.projekt for z in uebersicht.ueberzogene] == [projekt]
+        assert [z.projekt for z in uebersicht.zeilen if z.ist_ueberzogen] == [projekt]
 
 
 class TestEinProjektWieInDerUebersicht:

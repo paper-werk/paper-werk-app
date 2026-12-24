@@ -14,11 +14,10 @@ unverändert. Die Gruppennamen stehen in
 ``core/gruppen.py``.
 """
 
-from django.contrib.auth.models import Group, Permission
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.contrib.auth.models import Permission
 
 from core import gruppen
+from core.rechtebefehl import RechteBefehl
 
 #: Gruppen, die Belege erstellen. Die Verwaltung fehlt, weil sie Superuser
 #: ist.
@@ -110,84 +109,27 @@ DIENST_ZUSAETZLICH = ['archivieren_beleg', 'kopf_aendern_beleg']
 NICHT_VERWALTET = ['angebot_festschreiben']
 
 
-class Command(BaseCommand):
+class Command(RechteBefehl):
     help = 'Setzt die Faktura-Rechte der paper-werk-Gruppen und von "Faktura Dienst".'
+    APP = 'faktura'
+    NICHT_VERWALTET = NICHT_VERWALTET
 
-    def add_arguments(self, parser):
-        parser.add_argument(
-            '--trocken', action='store_true',
-            help='Nur anzeigen, was sich ändern würde.',
-        )
+    def sollrechte(self):
+        return [
+            *((name, self._gewuenschte_rechte(name))
+              for name in ARBEITSGRUPPEN),
+            (GRUPPE_DIENST, self._dienstrechte()),
+            (gruppen.BELEGUEBERNAHME,
+             set(self.verwaltete().filter(codename='view_projekt'))),
+        ]
 
-    def handle(self, *args, **optionen):
-        geaendert = False
-
-        auftraege = [(name, self._gewuenschte_rechte(name))
-                     for name in ARBEITSGRUPPEN]
-        auftraege.append((GRUPPE_DIENST, self._dienstrechte()))
-        auftraege.append((gruppen.BELEGUEBERNAHME, set(Permission.objects.filter(
-            content_type__app_label='faktura', codename='view_projekt'))))
-        for name, soll in auftraege:
-            geaendert |= self._gruppe_stellen(name, soll, optionen['trocken'])
-
-        if optionen['trocken'] and geaendert:
-            self.stdout.write('Trockenlauf; nichts geändert.')
-
-    def _gruppe_stellen(self, name: str, soll: set, trocken: bool) -> bool:
-        """Setzt die Rechte einer Gruppe auf den Sollzustand. Gibt zurück, ob
-        sich etwas änderte."""
-        # Erst suchen, dann anlegen, damit ``--trocken`` nichts ändert.
-        gruppe = Group.objects.filter(name=name).first()
-        alle = set(gruppe.permissions.all()) if gruppe else set()
-        # Nur Rechte dieser App; Rechte anderer Apps und ``NICHT_VERWALTET``
-        # bleiben (siehe Modul-Docstring).
-        ist = {r for r in alle if r.content_type.app_label == 'faktura'
-               and r.codename not in NICHT_VERWALTET}
-
-        dazu = soll - ist
-        weg = ist - soll
-
-        if gruppe is None:
-            self.stdout.write(f'Gruppe "{name}" gibt es noch nicht.')
-
-        self._auflisten('kommt dazu', dazu, self.style.SUCCESS)
-        # Entfernte Rechte werden ausgegeben, weil der Befehl den Sollzustand
-        # auch durch Entziehen herstellt; ``--trocken`` zeigt sie vorab.
-        self._auflisten('fällt weg', weg, self.style.WARNING)
-
-        if not dazu and not weg:
-            self.stdout.write(self.style.SUCCESS(
-                f'Gruppe "{name}": {len(soll)} Rechte, nichts zu tun.'))
-            return False
-
-        if trocken:
-            return True
-
-        with transaction.atomic():
-            gruppe, _ = Group.objects.get_or_create(name=name)
-            gruppe.permissions.set((alle - ist) | soll)
-
-        self.stdout.write(self.style.SUCCESS(
-            f'Gruppe "{name}": {len(soll)} Rechte gesetzt.'))
-        return True
-
-    def _auflisten(self, titel, rechte, stil):
-        if not rechte:
-            return
-        self.stdout.write(stil(f'  {titel} ({len(rechte)}):'))
-        for recht in sorted(rechte, key=lambda r: r.codename):
-            self.stdout.write(f'    {recht.codename}')
-
-    @staticmethod
-    def _gewuenschte_rechte(gruppe: str) -> set:
+    def _gewuenschte_rechte(self, gruppe: str) -> set:
         """Die Rechte einer Arbeitsgruppe als Set von Permission-Objekten.
 
         Über ``content_type__model``, weil ein Codename auch zu einem Modell
         einer anderen App passen kann.
         """
-        gesucht = Permission.objects.filter(
-            content_type__app_label='faktura').exclude(
-            codename__in=NICHT_VERWALTET)
+        gesucht = self.verwaltete()
         if gruppe != gruppen.PROJEKTLEITUNG:
             gesucht = gesucht.exclude(codename__in=NUR_LEITUNG)
 

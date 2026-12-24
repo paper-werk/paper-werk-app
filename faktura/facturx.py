@@ -18,7 +18,6 @@ die fachliche Zusammenhänge über das Schema hinaus prüfen. Ein öffentlicher
 Validierungsdienst ist in der Dokumentation der Templates genannt.
 """
 
-import io
 import re
 from decimal import Decimal
 
@@ -624,18 +623,6 @@ def zahlungshinweis(beleg) -> str:
     teile = [f'Abzüglich {text}: {geld(wert)} EUR' for text, wert in zeilen]
     teile.append(f'Zahlbetrag {geld(services.zahlbetrag(beleg))} EUR')
     return '. '.join(teile) + '.'
-
-
-def xml_und_metadaten(beleg) -> tuple["io.BytesIO", bytes]:
-    """Liefert das XML als Datenstrom und die zugehörigen XMP-Metadaten.
-
-    Ohne die XMP-Erweiterung ist das PDF kein Factur-X; Leseprogramme
-    entscheiden anhand dieser Metadaten, ob sie nach einem XML suchen.
-
-    Das Einbetten als ``Attachment`` erfolgt in pdf.py, damit dieses Modul
-    nicht von WeasyPrint abhängt.
-    """
-    return io.BytesIO(xml_erzeugen(beleg)), xmp_metadaten(beleg)
 
 
 def xmp_metadaten(beleg=None) -> bytes:

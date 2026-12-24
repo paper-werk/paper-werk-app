@@ -156,10 +156,6 @@
         }
 
         ereignis.preventDefault();
-        /* In der Capture-Phase, damit htmx den Dialog nicht öffnet, weil
-         * Aktionen mit Dialog die Seite nicht verlassen und der Browser
-         * dann nicht warnt. */
-        ereignis.stopPropagation();
 
         if (verweis.target === '_blank') {
             imNeuenReiterNachDemSichern(formular, pfad, ziel.href);

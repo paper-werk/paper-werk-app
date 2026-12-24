@@ -189,19 +189,8 @@ class Ergebnisuebersicht:
         """Summe der Überschreitungen aller Vorhaben."""
         return sum((z.ueberschreitung for z in self.zeilen), NULL)
 
-    @property
-    def ueberzogene(self) -> list:
-        return [z for z in self.zeilen if z.ist_ueberzogen]
-
     def je_projekt(self) -> dict[int, Projektergebnis]:
         return {z.projekt.pk: z for z in self.zeilen}
-
-    def nach_ergebnis(self) -> list:
-        """Dieselben Zeilen, nach Ergebnis aufsteigend sortiert.
-
-        Die Startseite sortiert nach offenem Auftragsbestand.
-        """
-        return sorted(self.zeilen, key=lambda z: (z.ergebnis, z.projekt.nummer))
 
 
 def projektergebnisse(*, nur_laufende: bool = True,
