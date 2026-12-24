@@ -302,6 +302,14 @@ def _anschrift_zerlegen(empfaenger: str) -> tuple[str, str, str, str]:
 def xml_erzeugen(beleg) -> bytes:
     """Erzeugt das Factur-X-XML und prüft es gegen das amtliche XSD."""
     firma = Firma.aktuelle()
+    _pflichtangaben_pruefen(beleg, firma)
+    # serialize() validiert gegen das XSD und wirft bei Verstößen.
+    return _Rechnungsdokument(beleg, firma).aufbauen().serialize(
+        schema='FACTUR-X_EN16931')
+
+
+def _pflichtangaben_pruefen(beleg, firma) -> None:
+    """Angaben, ohne die kein gültiges XML entsteht."""
     if firma is None:
         raise FacturxFehler(
             'Für die E-Rechnung fehlen die eigenen Firmendaten. '
@@ -317,167 +325,205 @@ def xml_erzeugen(beleg) -> bytes:
             'Für die E-Rechnung wird das Leistungsdatum gebraucht '
             '(§ 14 Abs. 4 Nr. 6 UStG).'
         )
-
-    xrechnung = ist_xrechnung(beleg)
-    if xrechnung:
+    if ist_xrechnung(beleg):
         _xrechnung_pruefen(beleg, firma)
-    regel = steuerfall_modul.regel(beleg.steuerfall)
-    if regel:
+    if regel := steuerfall_modul.regel(beleg.steuerfall):
         _steuerfall_pruefen(beleg, firma, regel)
 
-    summen = services.belegsummen(beleg)
-    # Volle Leistung ohne abgesetzte Abschläge, die im XML als BT-113 stehen.
-    # Ohne Abzugszeilen gleich ``summen``.
-    voll = services.leistungssummen(beleg)
 
-    # Gutschriften mit positiven Beträgen, weil der Dokumenttyp 381 die
-    # Richtung angibt. Intern sind Storno und Korrektur negativ, damit sich
-    # eine Belegkette aufsummieren lässt.
-    vorzeichen = -1 if typcode(beleg) == '381' else 1
+class _Rechnungsdokument:
+    """Baut das XML eines Belegs, je Abschnitt der CII-Struktur eine Methode.
 
-    def betrag(wert: Decimal) -> Decimal:
+    Die Beträge kommen aus ``services`` und werden hier nur mit dem
+    Vorzeichen des Dokumenttyps versehen (``_betrag``).
+    """
+
+    def __init__(self, beleg, firma):
+        self.beleg = beleg
+        self.firma = firma
+        self.doc = Document()
+        self.xrechnung = ist_xrechnung(beleg)
+        self.typcode = typcode(beleg)
+        self.regel = steuerfall_modul.regel(beleg.steuerfall)
+        self.ohne_ust_id = bool(self.regel and self.regel.ohne_ust_id)
+        self.anschrift = self._anschrift()
+        self.summen = services.belegsummen(beleg)
+        # Volle Leistung ohne abgesetzte Abschläge, die im XML als BT-113
+        # stehen. Ohne Abzugszeilen gleich ``summen``.
+        self.voll = services.leistungssummen(beleg)
+        # Gutschriften mit positiven Beträgen, weil der Dokumenttyp 381 die
+        # Richtung angibt. Intern sind Storno und Korrektur negativ, damit
+        # sich eine Belegkette aufsummieren lässt.
+        self.vorzeichen = -1 if self.typcode == '381' else 1
+
+    def aufbauen(self) -> Document:
+        self._kopf()
+        self._verkaeufer()
+        self._kaeufer()
+        self._bezuege()
+        self._leistungszeit()
+        for nummer, position in enumerate(self._leistungen(), start=1):
+            self.doc.trade.items.add(self._zeile(nummer, position))
+        self._steuern()
+        self._zahlungsmittel()
+        self._zahlungsbedingungen()
+        self._summen()
+        return self.doc
+
+    def _betrag(self, wert: Decimal) -> Decimal:
         # Plus 0 macht aus -0.00 ein 0.00: Decimal behält beim Negieren einer
         # Null das Vorzeichen, und "-0.00" in BT-110 verstößt gegen BR-CO-14.
-        return rechnen.auf_cent(wert * vorzeichen) + Decimal('0')
+        return rechnen.auf_cent(wert * self.vorzeichen) + Decimal('0')
 
-    doc = Document()
-    doc.context.guideline_parameter.id = (
-        PROFIL_XRECHNUNG if xrechnung else PROFIL)
-    if xrechnung:
-        doc.context.business_parameter.id = GESCHAEFTSPROZESS_XRECHNUNG
+    def _anschrift(self) -> tuple[str, str, str, str]:
+        """Name, Straße, PLZ und Ort des Empfängers."""
+        beleg = self.beleg
+        # Zuerst die strukturierten Felder, beim Anlegen aus den Stammdaten
+        # kopiert. Nur wenn sie leer sind (Altdaten), wird das freie
+        # Empfängerfeld heuristisch zerlegt.
+        if beleg.empfaenger_name:
+            return (beleg.empfaenger_name, beleg.empfaenger_strasse,
+                    beleg.empfaenger_plz, beleg.empfaenger_ort)
+        return _anschrift_zerlegen(beleg.empfaenger)
 
-    doc.header.id = beleg.nummer
-    doc.header.type_code = typcode(beleg)
-    doc.header.issue_date_time = beleg.belegdatum
+    def _kopf(self) -> None:
+        beleg, doc = self.beleg, self.doc
+        doc.context.guideline_parameter.id = (
+            PROFIL_XRECHNUNG if self.xrechnung else PROFIL)
+        if self.xrechnung:
+            doc.context.business_parameter.id = GESCHAEFTSPROZESS_XRECHNUNG
 
-    # BT-22, mehrfach erlaubt.
-    for text in (beleg.betreff, abschlagshinweis(beleg, voll, summen,
-                                                 vorzeichen)):
-        if text:
-            notiz = IncludedNote()
-            notiz.content = text
-            doc.header.notes.add(notiz)
+        doc.header.id = beleg.nummer
+        doc.header.type_code = self.typcode
+        doc.header.issue_date_time = beleg.belegdatum
 
-    # --- Verkäufer ---
-    verkaeufer = doc.trade.agreement.seller
-    verkaeufer.name = firma.name
-    verkaeufer.address.line_one = firma.strasse
-    verkaeufer.address.postcode = firma.plz
-    verkaeufer.address.city_name = firma.ort
-    verkaeufer.address.country_id = firma.land
+        # BT-22, mehrfach erlaubt.
+        for text in (beleg.betreff, abschlagshinweis(
+                beleg, self.voll, self.summen, self.vorzeichen)):
+            if text:
+                notiz = IncludedNote()
+                notiz.content = text
+                doc.header.notes.add(notiz)
 
-    if xrechnung:
-        # BR-DE-2: Ansprechpartner mit Telefon und E-Mail (BG-6). Dazu BT-34,
-        # die elektronische Adresse des Verkäufers, seit XRechnung 3.0
-        # Pflicht.
-        verkaeufer.contact.person_name = firma.geschaeftsfuehrung or firma.name
-        verkaeufer.contact.telephone.number = firma.telefon
-        verkaeufer.contact.email.address = firma.email
-        verkaeufer.electronic_address.uri_ID = (ADRESSSCHEMA_EMAIL, firma.email)
+    def _verkaeufer(self) -> None:
+        firma, doc = self.firma, self.doc
+        verkaeufer = doc.trade.agreement.seller
+        verkaeufer.name = firma.name
+        verkaeufer.address.line_one = firma.strasse
+        verkaeufer.address.postcode = firma.plz
+        verkaeufer.address.city_name = firma.ort
+        verkaeufer.address.country_id = firma.land
 
-    # Bei "nicht steuerbar" keine USt-IdNr. im XML (BR-O-02); die
-    # Steuernummer bleibt.
-    ohne_ust_id = bool(regel and regel.ohne_ust_id)
-    if firma.ust_id and not ohne_ust_id:
-        _steuerkennung(verkaeufer, 'VA', firma.ust_id)
-    if firma.steuernummer:
-        _steuerkennung(verkaeufer, 'FC', firma.steuernummer)
-    if ohne_ust_id:
-        # BR-CO-26: Ohne USt-IdNr. über die Handelsregisternummer (BT-30),
-        # sonst eine Kennung (BT-29). _steuerfall_pruefen stellt sicher, dass
-        # eines vorhanden ist.
-        if firma.handelsregister:
-            verkaeufer.legal_organization.id = firma.handelsregister
-        else:
-            verkaeufer.id = firma.steuernummer
+        if self.xrechnung:
+            # BR-DE-2: Ansprechpartner mit Telefon und E-Mail (BG-6). Dazu BT-34,
+            # die elektronische Adresse des Verkäufers, seit XRechnung 3.0
+            # Pflicht.
+            verkaeufer.contact.person_name = firma.geschaeftsfuehrung or firma.name
+            verkaeufer.contact.telephone.number = firma.telefon
+            verkaeufer.contact.email.address = firma.email
+            verkaeufer.electronic_address.uri_ID = (ADRESSSCHEMA_EMAIL, firma.email)
 
-    # --- Käufer ---
-    # Zuerst die strukturierten Felder, beim Anlegen aus den Stammdaten
-    # kopiert. Nur wenn sie leer sind (Altdaten), wird das freie
-    # Empfängerfeld heuristisch zerlegt.
-    if beleg.empfaenger_name:
-        name, strasse, plz, ort = (
-            beleg.empfaenger_name, beleg.empfaenger_strasse,
-            beleg.empfaenger_plz, beleg.empfaenger_ort,
-        )
-    else:
-        name, strasse, plz, ort = _anschrift_zerlegen(beleg.empfaenger)
-    kaeufer = doc.trade.agreement.buyer
-    kaeufer.name = name
-    kaeufer.address.line_one = strasse
-    kaeufer.address.postcode = plz
-    kaeufer.address.city_name = ort
-    kaeufer.address.country_id = beleg.empfaenger_land or 'DE'
-    if beleg.empfaenger_ust_id and not ohne_ust_id:
-        _steuerkennung(kaeufer, 'VA', beleg.empfaenger_ust_id)
-    if xrechnung:
-        # BT-49, seit XRechnung 3.0 Pflicht. Die Leitweg-ID, weil sie bei
-        # jeder XRechnung vorhanden ist (BR-DE-15) und das Rechnungsportal
-        # darüber zustellt.
-        kaeufer.electronic_address.uri_ID = (
-            ADRESSSCHEMA_LEITWEG, beleg.leitweg_id)
+        # Bei "nicht steuerbar" keine USt-IdNr. im XML (BR-O-02); die
+        # Steuernummer bleibt.
+        if firma.ust_id and not self.ohne_ust_id:
+            _steuerkennung(verkaeufer, 'VA', firma.ust_id)
+        if firma.steuernummer:
+            _steuerkennung(verkaeufer, 'FC', firma.steuernummer)
+        if self.ohne_ust_id:
+            # BR-CO-26: Ohne USt-IdNr. über die Handelsregisternummer (BT-30),
+            # sonst eine Kennung (BT-29). _steuerfall_pruefen stellt sicher, dass
+            # eines vorhanden ist.
+            if firma.handelsregister:
+                verkaeufer.legal_organization.id = firma.handelsregister
+            else:
+                verkaeufer.id = firma.steuernummer
 
-    # Bei öffentlichen Auftraggebern ist die Leitweg-ID die Referenz, ohne
-    # die die Rechnung im Rechnungseingangsportal nicht zugeordnet wird.
-    if beleg.leitweg_id:
-        doc.trade.agreement.buyer_reference = beleg.leitweg_id
-    if beleg.bestellnummer:
-        doc.trade.agreement.buyer_order.issuer_assigned_id = beleg.bestellnummer
+    def _kaeufer(self) -> None:
+        beleg, doc = self.beleg, self.doc
+        kaeufer = doc.trade.agreement.buyer
+        name, strasse, plz, ort = self.anschrift
+        kaeufer.name = name
+        kaeufer.address.line_one = strasse
+        kaeufer.address.postcode = plz
+        kaeufer.address.city_name = ort
+        kaeufer.address.country_id = beleg.empfaenger_land or 'DE'
+        if beleg.empfaenger_ust_id and not self.ohne_ust_id:
+            _steuerkennung(kaeufer, 'VA', beleg.empfaenger_ust_id)
+        if self.xrechnung:
+            # BT-49, seit XRechnung 3.0 Pflicht. Die Leitweg-ID, weil sie bei
+            # jeder XRechnung vorhanden ist (BR-DE-15) und das Rechnungsportal
+            # darüber zustellt.
+            kaeufer.electronic_address.uri_ID = (
+                ADRESSSCHEMA_LEITWEG, beleg.leitweg_id)
 
-    # BT-11 "Project reference", über die der Empfänger die Belege eines
-    # Vorhabens zuordnet. Nummer als ID, Bezeichnung als Name.
-    if beleg.projekt_id:
-        projekt = doc.trade.agreement.procuring_project_type
-        projekt.id = beleg.projekt.nummer
-        projekt.name = beleg.projekt.bezeichnung
+    def _bezuege(self) -> None:
+        """Referenz des Käufers, Bestellung, Projekt und berichtigter Beleg."""
+        beleg, doc = self.beleg, self.doc
+        # Bei öffentlichen Auftraggebern ist die Leitweg-ID die Referenz, ohne
+        # die die Rechnung im Rechnungseingangsportal nicht zugeordnet wird.
+        if beleg.leitweg_id:
+            doc.trade.agreement.buyer_reference = beleg.leitweg_id
+        if beleg.bestellnummer:
+            doc.trade.agreement.buyer_order.issuer_assigned_id = beleg.bestellnummer
 
-    # BG-3 "Preceding invoice reference": Storno und Rechnungskorrektur
-    # verweisen auf den berichtigten Beleg (§ 31 Abs. 5 UStDV; bei 384
-    # BR-DE-26). Bei XRechnung ist das XML das Original, der Verweis im
-    # Betreff genügt dort nicht. Im CII höchstens einmal.
-    if beleg.typ in GEGENBELEGE and beleg.vorgaenger_id:
-        bezug = doc.trade.settlement.invoice_referenced_document
-        bezug.issuer_assigned_id = beleg.vorgaenger.nummer
-        bezug.issue_date_time = beleg.vorgaenger.belegdatum
+        # BT-11 "Project reference", über die der Empfänger die Belege eines
+        # Vorhabens zuordnet. Nummer als ID, Bezeichnung als Name.
+        if beleg.projekt_id:
+            projekt = doc.trade.agreement.procuring_project_type
+            projekt.id = beleg.projekt.nummer
+            projekt.name = beleg.projekt.bezeichnung
 
-    # --- Leistungsdatum und -zeitraum ---
-    # BT-72 ist das Ende, nicht der Beginn; beim Abschlag fehlt es. Die
-    # Regeln stehen an ``Beleg.steuerliches_leistungsdatum``.
-    leistungsdatum = beleg.steuerliches_leistungsdatum
-    if leistungsdatum:
-        doc.trade.delivery.event.occurrence = leistungsdatum
-    zeitraum = beleg.leistungszeitraum
-    if zeitraum:
-        # BG-14, BT-73/74.
-        doc.trade.settlement.period.start, doc.trade.settlement.period.end = (
-            zeitraum)
-    if regel and regel.mit_lieferland:
-        # BR-IC-12: Bei innergemeinschaftlicher Lieferung das Zielland. Eine
-        # Lieferanschrift ist nicht erfasst; verwendet wird das Land des
-        # Empfängers.
-        lieferort = doc.trade.delivery.ship_to.address
-        lieferort.country_id = beleg.empfaenger_land or 'DE'
-        if xrechnung:
-            # BR-DE-10, BR-DE-11: Mit Lieferanschrift sind Ort und PLZ
-            # Pflicht (BT-77, BT-78).
-            lieferort.postcode = plz
-            lieferort.city_name = ort
+        # BG-3 "Preceding invoice reference": Storno und Rechnungskorrektur
+        # verweisen auf den berichtigten Beleg (§ 31 Abs. 5 UStDV; bei 384
+        # BR-DE-26). Bei XRechnung ist das XML das Original, der Verweis im
+        # Betreff genügt dort nicht. Im CII höchstens einmal.
+        if beleg.typ in GEGENBELEGE and beleg.vorgaenger_id:
+            bezug = doc.trade.settlement.invoice_referenced_document
+            bezug.issuer_assigned_id = beleg.vorgaenger.nummer
+            bezug.issue_date_time = beleg.vorgaenger.belegdatum
 
-    # --- Positionen ---
-    # Ohne Titel und Text, weil eine Position Menge und Preis braucht und
-    # sie null betrügen. Der Zuschlag ist eine gewöhnliche Position (Menge 1,
-    # sein Betrag).
-    leistungen = [p for p in beleg.positionen.all()
-                  if not p.ist_abzug
-                  and p.zeilenart not in Zeilenart.ohne_betrag()]
-    # Ab dem 2. Abschlag dieselben Zeilen wie im PDF: Leistungsstand und je
-    # Vorgänger eine negative Zeile, weil der Bildteil keine abweichende
-    # Leistungsbeschreibung enthalten darf (R-185). Ihre Summe je Satz ist
-    # das Netto des Abschlags, BT-113 bleibt leer.
-    kumuliert = services.kumulierter_abschlag(beleg)
-    if kumuliert is not None:
-        leistungen = kumuliert.xml_zeilen()
-    for nummer, position in enumerate(leistungen, start=1):
+    def _leistungszeit(self) -> None:
+        """Leistungsdatum, Zeitraum und Lieferland."""
+        beleg, doc = self.beleg, self.doc
+        # BT-72 ist das Ende, nicht der Beginn; beim Abschlag fehlt es. Die
+        # Regeln stehen an ``Beleg.steuerliches_leistungsdatum``.
+        leistungsdatum = beleg.steuerliches_leistungsdatum
+        if leistungsdatum:
+            doc.trade.delivery.event.occurrence = leistungsdatum
+        zeitraum = beleg.leistungszeitraum
+        if zeitraum:
+            # BG-14, BT-73/74.
+            doc.trade.settlement.period.start, doc.trade.settlement.period.end = (
+                zeitraum)
+        if self.regel and self.regel.mit_lieferland:
+            # BR-IC-12: Bei innergemeinschaftlicher Lieferung das Zielland. Eine
+            # Lieferanschrift ist nicht erfasst; verwendet wird das Land des
+            # Empfängers.
+            lieferort = doc.trade.delivery.ship_to.address
+            lieferort.country_id = beleg.empfaenger_land or 'DE'
+            if self.xrechnung:
+                # BR-DE-10, BR-DE-11: Mit Lieferanschrift sind Ort und PLZ
+                # Pflicht (BT-77, BT-78).
+                _, _, lieferort.postcode, lieferort.city_name = self.anschrift
+
+    def _leistungen(self) -> list:
+        """Positionen, die als Zeilen im XML stehen."""
+        beleg = self.beleg
+        # Ab dem 2. Abschlag dieselben Zeilen wie im PDF: Leistungsstand und je
+        # Vorgänger eine negative Zeile, weil der Bildteil keine abweichende
+        # Leistungsbeschreibung enthalten darf (R-185). Ihre Summe je Satz ist
+        # das Netto des Abschlags, BT-113 bleibt leer.
+        kumuliert = services.kumulierter_abschlag(beleg)
+        if kumuliert is not None:
+            return kumuliert.xml_zeilen()
+        # Ohne Titel und Text, weil eine Position Menge und Preis braucht und
+        # sie null betrügen. Der Zuschlag ist eine gewöhnliche Position
+        # (Menge 1, sein Betrag).
+        return [p for p in beleg.positionen.all()
+                if not p.ist_abzug
+                and p.zeilenart not in Zeilenart.ohne_betrag()]
+
+    def _zeile(self, nummer: int, position) -> LineItem:
         zeile = LineItem()
         # BT-126: die Nummer wie im PDF, bei einem Leistungsverzeichnis die
         # Ordnungszahl ("01.01.0010").
@@ -488,13 +534,14 @@ def xml_erzeugen(beleg) -> bytes:
         # negativer Wert (Nachlass als Position) trägt das Minus in der Menge
         # (BT-129), wo es erlaubt ist; Menge mal Preis bleibt der
         # Zeilenbetrag.
-        preis = position.einzelpreis * vorzeichen
+        preis = position.einzelpreis * self.vorzeichen
         menge = position.menge
         if preis < 0:
             preis, menge = -preis, -menge
         zeile.agreement.net.amount = preis
         zeile.delivery.billed_quantity = (menge, einheit_code(position.einheit))
-        kategorie, satz = _kategorie(position.steuersatz_dezimal, firma, regel)
+        kategorie, satz = _kategorie(
+            position.steuersatz_dezimal, self.firma, self.regel)
         zeile.settlement.trade_tax.type_code = 'VAT'
         zeile.settlement.trade_tax.category_code = kategorie
         # BR-O-05: Bei "nicht steuerbar" fehlt der Satz an der Position
@@ -505,76 +552,79 @@ def xml_erzeugen(beleg) -> bytes:
             # BG-26, BT-134/135: der Zeitraum dieser Position.
             zeile.settlement.period.start = position.leistung_von
             zeile.settlement.period.end = position.leistung_bis
-        zeile.settlement.monetary_summation.total_amount = betrag(
+        zeile.settlement.monetary_summation.total_amount = self._betrag(
             services.positionssumme(
                 menge=position.menge, einzelpreis=position.einzelpreis
             )
         )
-        doc.trade.items.add(zeile)
+        return zeile
 
-    # --- Steuern je Satz ---
-    doc.trade.settlement.currency_code = 'EUR'
-    for anteil in voll.anteile:
-        kategorie, satz = _kategorie(anteil.satz, firma, regel)
-        steuer = ApplicableTradeTax()
-        steuer.calculated_amount = betrag(anteil.steuer)
-        steuer.type_code = 'VAT'
-        steuer.basis_amount = betrag(anteil.netto)
-        steuer.category_code = kategorie
-        steuer.rate_applicable_percent = satz
-        if regel:
-            # Befreiungsgrund und Code wie im PDF (BT-120, BT-121), Pflicht bei
-            # AE, K, G und O (BR-AE-10, BR-IC-10, BR-G-10, BR-O-10).
-            steuer.exemption_reason = regel.vermerk
-            steuer.exemption_reason_code = regel.befreiungscode
-        elif kategorie == KATEGORIE_BEFREIT:
-            steuer.exemption_reason = _befreiungsgrund(firma)
-        doc.trade.settlement.trade_tax.add(steuer)
+    def _steuern(self) -> None:
+        """Steuern je Satz."""
+        doc, regel = self.doc, self.regel
+        doc.trade.settlement.currency_code = 'EUR'
+        for anteil in self.voll.anteile:
+            kategorie, satz = _kategorie(anteil.satz, self.firma, regel)
+            steuer = ApplicableTradeTax()
+            steuer.calculated_amount = self._betrag(anteil.steuer)
+            steuer.type_code = 'VAT'
+            steuer.basis_amount = self._betrag(anteil.netto)
+            steuer.category_code = kategorie
+            steuer.rate_applicable_percent = satz
+            if regel:
+                # Befreiungsgrund und Code wie im PDF (BT-120, BT-121), Pflicht bei
+                # AE, K, G und O (BR-AE-10, BR-IC-10, BR-G-10, BR-O-10).
+                steuer.exemption_reason = regel.vermerk
+                steuer.exemption_reason_code = regel.befreiungscode
+            elif kategorie == KATEGORIE_BEFREIT:
+                steuer.exemption_reason = _befreiungsgrund(self.firma)
+            doc.trade.settlement.trade_tax.add(steuer)
 
-    # --- Zahlungsbedingungen ---
-    if firma.iban and beleg.typ == BelegTyp.RECHNUNG:
-        mittel = PaymentMeans()
-        mittel.type_code = ZAHLUNGSART_UEBERWEISUNG
-        mittel.payee_account.iban = firma.iban
-        if firma.bic:
-            mittel.payee_institution.bic = firma.bic
-        doc.trade.settlement.payment_means.add(mittel)
-    elif xrechnung:
-        # BR-DE-1: Eine XRechnung hat immer eine Zahlungsanweisung (BG-16),
-        # auch die Gutschrift. Dort zahlt der Aussteller, deshalb "nicht
-        # festgelegt" und keine Überweisung auf das eigene Konto.
-        mittel = PaymentMeans()
-        mittel.type_code = ZAHLUNGSART_OFFEN
-        doc.trade.settlement.payment_means.add(mittel)
+    def _zahlungsmittel(self) -> None:
+        beleg, firma, doc = self.beleg, self.firma, self.doc
+        if firma.iban and beleg.typ == BelegTyp.RECHNUNG:
+            mittel = PaymentMeans()
+            mittel.type_code = ZAHLUNGSART_UEBERWEISUNG
+            mittel.payee_account.iban = firma.iban
+            if firma.bic:
+                mittel.payee_institution.bic = firma.bic
+            doc.trade.settlement.payment_means.add(mittel)
+        elif self.xrechnung:
+            # BR-DE-1: Eine XRechnung hat immer eine Zahlungsanweisung (BG-16),
+            # auch die Gutschrift. Dort zahlt der Aussteller, deshalb "nicht
+            # festgelegt" und keine Überweisung auf das eigene Konto.
+            mittel = PaymentMeans()
+            mittel.type_code = ZAHLUNGSART_OFFEN
+            doc.trade.settlement.payment_means.add(mittel)
 
-    # BT-20: Umlage nach Steuer und Einbehalt (R-189 bis R-191). EN 16931
-    # kennt keinen Abzug nach der Steuer, BT-115 bleibt nach BR-CO-16 das
-    # Brutto abzüglich BT-113; der Zahlbetrag steht hier im Text wie im PDF.
-    hinweis = zahlungshinweis(beleg)
-    if beleg.faellig_am or hinweis:
-        bedingung = PaymentTerms()
-        if hinweis:
-            bedingung.description = hinweis
-        if beleg.faellig_am:
-            bedingung.due = beleg.faellig_am
-        doc.trade.settlement.terms.add(bedingung)
+    def _zahlungsbedingungen(self) -> None:
+        beleg, doc = self.beleg, self.doc
+        # BT-20: Umlage nach Steuer und Einbehalt (R-189 bis R-191). EN 16931
+        # kennt keinen Abzug nach der Steuer, BT-115 bleibt nach BR-CO-16 das
+        # Brutto abzüglich BT-113; der Zahlbetrag steht hier im Text wie im PDF.
+        hinweis = zahlungshinweis(beleg)
+        if beleg.faellig_am or hinweis:
+            bedingung = PaymentTerms()
+            if hinweis:
+                bedingung.description = hinweis
+            if beleg.faellig_am:
+                bedingung.due = beleg.faellig_am
+            doc.trade.settlement.terms.add(bedingung)
 
-    # --- Summen ---
-    gesamt = doc.trade.settlement.monetary_summation
-    gesamt.line_total = betrag(voll.netto)
-    gesamt.tax_basis_total = betrag(voll.netto)
-    gesamt.tax_total = (betrag(voll.steuer), 'EUR')
-    gesamt.grand_total = betrag(voll.brutto)
-    if voll.brutto != summen.brutto:
-        # BT-113: abgesetzte Abschläge brutto, als Differenz, damit BR-CO-16
-        # (BT-115 = BT-112 minus BT-113) auf den Cent stimmt; die Steuer wird
-        # je Satz auf die Summe gerechnet.
-        gesamt.prepaid_total = betrag(voll.brutto) - betrag(summen.brutto)
-    # BT-115: Zahlbetrag wie im PDF, ohne Abzüge nach der Steuer (BT-20).
-    gesamt.due_amount = betrag(summen.brutto)
-
-    # serialize() validiert gegen das XSD und wirft bei Verstößen.
-    return doc.serialize(schema='FACTUR-X_EN16931')
+    def _summen(self) -> None:
+        doc, voll, summen = self.doc, self.voll, self.summen
+        gesamt = doc.trade.settlement.monetary_summation
+        gesamt.line_total = self._betrag(voll.netto)
+        gesamt.tax_basis_total = self._betrag(voll.netto)
+        gesamt.tax_total = (self._betrag(voll.steuer), 'EUR')
+        gesamt.grand_total = self._betrag(voll.brutto)
+        if voll.brutto != summen.brutto:
+            # BT-113: abgesetzte Abschläge brutto, als Differenz, damit BR-CO-16
+            # (BT-115 = BT-112 minus BT-113) auf den Cent stimmt; die Steuer wird
+            # je Satz auf die Summe gerechnet.
+            gesamt.prepaid_total = self._betrag(voll.brutto) - self._betrag(summen.brutto)
+        # BT-115: Zahlbetrag wie im PDF, ohne Abzüge nach der Steuer (BT-20).
+        gesamt.due_amount = self._betrag(summen.brutto)
 
 
 def abschlagshinweis(beleg, voll, summen, vorzeichen: int) -> str:
