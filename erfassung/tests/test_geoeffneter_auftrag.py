@@ -8,6 +8,7 @@ from datetime import date, time
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from erfassung.models import Eingangsrechnung, Erfassungszeile, Fremdleistung
@@ -99,3 +100,31 @@ def test_zuordnung_laesst_sich_entfernen(admin_client, position,
 
     fremdleistung.refresh_from_db()
     assert fremdleistung.auftragsposition is None
+
+
+@pytest.mark.parametrize('art', ['fremdleistung', 'zeile'])
+def test_modell_prueft_den_bezug_ohne_maske(
+        art, position, fremdleistung, zeile):
+    """``full_clean`` außerhalb der Masken: gespeicherter Bezug bleibt gültig,
+    ein neuer zum geöffneten Auftrag nicht."""
+    datensatz = {'fremdleistung': fremdleistung, 'zeile': zeile}[art]
+    services.beleg_wiedereroeffnen(beleg_id=position.beleg_id)
+    datensatz.refresh_from_db()
+    datensatz.full_clean()
+
+    datensatz.pk = None
+    datensatz._state.adding = True
+    with pytest.raises(ValidationError) as fehler:
+        datensatz.full_clean()
+    assert list(fehler.value.message_dict) == ['auftragsposition']
+
+
+def test_nur_leistung_aus_einem_auftrag(fremdleistung, projekt):
+    angebot = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.ANGEBOT)
+    fremdleistung.auftragsposition = services.position_hinzufuegen(
+        beleg=angebot, bezeichnung='Montage', menge=Decimal('1'),
+        einheit='HUR', einzelpreis=Decimal('68.00'), steuersatz='19.00')
+
+    with pytest.raises(ValidationError) as fehler:
+        fremdleistung.full_clean()
+    assert list(fehler.value.message_dict) == ['auftragsposition']
