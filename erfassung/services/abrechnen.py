@@ -740,6 +740,25 @@ NEU_ANLEGBAR = (Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG,
                 Rechnungsart.SCHLUSS)
 
 
+def _sperren(auswahl, modell):
+    """Sperrt die Datensätze der Auswahl bis zum Ende der Transaktion und
+    gibt die Auswahl mit dem Stand danach zurück.
+
+    Wartet der Aufruf auf eine andere Übernahme, enthält der Stand deren
+    ``abgerechnet_in``. Gesperrt wird in der Reihenfolge der IDs, damit zwei
+    Übernahmen keinen Deadlock erzeugen.
+    """
+    ist_abfrage = hasattr(auswahl, 'select_related')
+    kennungen = (list(auswahl.order_by().values_list('pk', flat=True))
+                 if ist_abfrage else [z.pk for z in auswahl or ()])
+    list(modell.objects.filter(pk__in=kennungen).order_by('pk')
+         .select_for_update().values_list('pk', flat=True))
+    if ist_abfrage:
+        return auswahl.all()
+    bestand = modell.objects.in_bulk(kennungen)
+    return [bestand[k] for k in kennungen if k in bestand]
+
+
 @transaction.atomic
 def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
                             beleg: Beleg | None = None,
@@ -756,6 +775,9 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
     Eine neue Schlussrechnung setzt die gestellten Abschläge ab, wie die aus
     einer Abnahme, damit sie den Betrag nicht doppelt fordert (§ 14 Abs. 5
     Satz 2 UStG).
+
+    Beleg und Auswahl sind bis zum Ende der Transaktion gesperrt, damit zwei
+    gleichzeitige Aufrufe dieselbe Leistung nicht zweimal berechnen.
     """
     from faktura.models import BelegTyp
     from faktura.services import (
@@ -770,6 +792,14 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
             f'Eine {Rechnungsart(rechnungsart).label} entsteht hier nicht.'
             if rechnungsart in Rechnungsart.values
             else f'Unbekannte Rechnungsart "{rechnungsart}".')
+
+    if beleg is not None:
+        # Neu geladen, weil der Beleg inzwischen festgeschrieben sein kann.
+        beleg = Beleg.objects.select_for_update().filter(pk=beleg.pk).first()
+        if beleg is None:
+            raise ZielUngeeignet('Die gewählte Rechnung gibt es nicht mehr.')
+    zeilen = _sperren(zeilen, Erfassungszeile)
+    fremdleistungen = _sperren(fremdleistungen, Fremdleistung)
 
     art = beleg.rechnungsart if beleg is not None else rechnungsart
     gegen_auftrag = art in Rechnungsart.gegen_auftrag()
