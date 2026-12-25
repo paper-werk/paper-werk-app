@@ -12,7 +12,9 @@
  * Neuer Tab (PDF anzeigen, target="_blank"): Gespeichert wird per fetch
  * (derselbe POST mit "_danach"), dann öffnet sich das Ziel im neuen Tab, und
  * die Maske wird neu geladen, weil das nächste Speichern sonst mit der
- * alten Version am Optimistic Locking scheiterte. Der Tab wird im
+ * alten Version am Optimistic Locking scheiterte. Vom Klick bis zum
+ * Neuladen ist die Maske gesperrt (core/js/maske_sperren.js), weil auf einem
+ * langsamen Server sonst genau das passierte. Der Tab wird im
  * Klick-Handler geöffnet, damit der Popup-Blocker nicht greift; schlägt das
  * Speichern fehl (Validierung), schließt er sich, und das Formular wird
  * normal gesendet, um die Fehler anzuzeigen.
@@ -43,11 +45,25 @@
         feld.value = wert;
     }
 
+    /* Nach einem Validierungsfehler (errornote) ist die Seite die Antwort auf
+     * einen POST, den reload() mit der alten Version wiederholte. replace()
+     * lädt per GET, ohne Fragment, weil es sonst nur scrollt. Im Normalfall
+     * reload(), weil es Reiter und Scroll-Position erhält. */
+    function neuLaden() {
+        if (document.querySelector('.errornote')) {
+            window.location.replace(
+                window.location.pathname + window.location.search);
+        } else {
+            window.location.reload();
+        }
+    }
+
     function imNeuenReiterNachDemSichern(formular, pfad, ziel) {
         var reiter = window.open('about:blank', '_blank');
         var daten = new FormData(formular);
         daten.set('_danach', pfad);
         daten.set('_continue', '1');
+        window.pwMaske.sperren();
 
         fetch(formular.action || window.location.href, {
             method: 'POST',
@@ -66,16 +82,18 @@
                 /* Unfold entfernt seine Warnung "Webseite verlassen?" beim
                  * submit-Event; gespeichert ist bereits. */
                 formular.dispatchEvent(new Event('submit', {cancelable: true}));
-                window.location.reload();
+                neuLaden();
                 return;
             }
             if (reiter) {
                 reiter.close();
             }
+            window.pwMaske.freigeben();
             setzeFeld(formular, '_continue', '1');
             formular.requestSubmit();
         }).catch(function (fehler) {
             console.warn('aktion_erst_speichern: Sichern gescheitert', fehler);
+            window.pwMaske.freigeben();
             if (reiter) {
                 reiter.close();
             }
