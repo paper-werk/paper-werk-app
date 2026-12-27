@@ -6,6 +6,8 @@ Eingangsrechnungen; beide werden in dieselbe Projektrechnung übernommen.
 """
 
 
+from decimal import Decimal
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
@@ -200,6 +202,11 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
         kwargs.setdefault('labels', self.SPALTENKOEPFE)
         return super().get_formset(request, obj, **kwargs)
 
+    def get_extra(self, request, obj=None, **kwargs):
+        """Je vorgemerkter Position eine Zeile."""
+        return (len(vorgemerkte_positionen(request, obj))
+                or super().get_extra(request, obj, **kwargs))
+
     @admin.display(description='Abgerechnet')
     def abgerechnet(self, obj):
         """Rechnung, auf der die Zeile abgerechnet ist; deshalb ist sie nicht
@@ -215,6 +222,45 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
             'projekt', 'auftragsposition__beleg', 'abgerechnet_in__beleg')
+
+
+# ── Vorgemerkte Positionen ───────────────────────────────────────────────
+#
+# Eine ``Fremdleistung`` braucht ein Projekt. Findet das Einlesen einer
+# E-Rechnung keines, stehen ihre Positionen als ungesicherte Zeilen in der
+# Maske, und der Benutzer wählt je Zeile das Projekt. Bis dahin liegen sie in
+# der Session. Verworfen: das Projekt an ``Fremdleistung`` freigeben, weil
+# Akten und Auswertungen jede Zeile einem Projekt zuordnen.
+
+#: In der Session als Text, weil sie JSON ist.
+_ZAHLEN = ('menge', 'einkaufspreis', 'einkauf_netto')
+
+
+def _vormerkung(rechnung) -> str:
+    return f'erechnung_positionen_{rechnung.pk}'
+
+
+def vorgemerkte_positionen(request, rechnung) -> list[dict]:
+    """Gelesene Positionen ohne Projekt, als Initialwerte neuer Zeilen.
+
+    Zahlen als ``Decimal``; mit Text gälte eine unberührte Zeile beim
+    Vergleich mit der Eingabe als geändert.
+    """
+    if rechnung is None or rechnung.pk is None:
+        return []
+    return [{name: Decimal(wert) if name in _ZAHLEN else wert
+             for name, wert in werte.items()}
+            for werte in request.session.get(_vormerkung(rechnung), [])]
+
+
+def positionen_vormerken(request, rechnung, positionen: list[dict]) -> None:
+    """Ersetzt die Vormerkung; eine leere Liste entfernt sie."""
+    if positionen:
+        request.session[_vormerkung(rechnung)] = [
+            {name: str(wert) for name, wert in werte.items()}
+            for werte in positionen]
+    else:
+        request.session.pop(_vormerkung(rechnung), None)
 
 
 #: Höchstgröße einer Rechnungsdatei. Ein PDF mit Logo und Schriften hat
@@ -400,6 +446,24 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
 
     # ── E-Rechnung einlesen ──────────────────────────────────────────────
 
+    def get_formset_kwargs(self, request, obj, inline, prefix):
+        """Vorgemerkte Positionen als Initialwerte. Auch beim POST, damit eine
+        Zeile ohne gewähltes Projekt als unverändert gilt und kein Fehler
+        ist."""
+        angaben = super().get_formset_kwargs(request, obj, inline, prefix)
+        if vorgemerkt := vorgemerkte_positionen(request, obj):
+            angaben['initial'] = vorgemerkt
+        return angaben
+
+    def save_formset(self, request, form, formset, change):
+        """Behält die Positionen, für die noch kein Projekt gewählt ist."""
+        super().save_formset(request, form, formset, change)
+        if vorgemerkt := vorgemerkte_positionen(request, form.instance):
+            positionen_vormerken(request, form.instance, [
+                werte for werte, zeile in zip(
+                    vorgemerkt, formset.extra_forms, strict=False)
+                if not zeile.has_changed()])
+
     @unfold_action(
         description='E-Rechnung einlesen',
         icon='upload_file',
@@ -436,6 +500,14 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
             return self._erechnung_maske(request, formular)
 
         self._erechnung_melden(request, rechnung, gelesen)
+        if gelesen.positionen and not rechnung.positionen.exists():
+            positionen_vormerken(request, rechnung, [{
+                'bezeichnung': p.bezeichnung[:300],
+                'menge': p.menge,
+                'einheit': p.einheit,
+                'einkaufspreis': p.einzelpreis,
+                'einkauf_netto': p.betrag,
+            } for p in gelesen.positionen])
         if gewaehlt is None:
             self._projektreferenz_melden(request, rechnung, gelesen)
         return HttpResponseRedirect(reverse(
@@ -458,6 +530,10 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
         """
         referenz = gelesen.projektreferenz
         if not referenz:
+            if gelesen.positionen:
+                self.message_user(
+                    request, 'Projekt je Position wählen und sichern.',
+                    level=messages.WARNING)
             return
         erste = rechnung.positionen.select_related('projekt').first()
         if erste is not None:
@@ -469,8 +545,8 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
         else:
             self.message_user(request, format_html(
                 'Die Projektreferenz der Rechnung ({}) passt zu keinem '
-                'laufenden Projekt eindeutig. Bitte die Positionen von Hand '
-                'zuordnen.', referenz,
+                'laufenden Projekt eindeutig. Projekt je Position wählen und '
+                'sichern.', referenz,
             ), level=messages.WARNING)
 
     def _erechnung_melden(self, request, rechnung, gelesen) -> None:
