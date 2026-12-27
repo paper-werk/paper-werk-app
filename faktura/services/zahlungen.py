@@ -303,8 +303,10 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
     Teilschlussrechnung: der vereinbarte, später fällige Einbehalt mit dem
     Ende seiner Frist. Zahlung und Zuordnung entstehen in einer Transaktion.
     """
-    beleg = Beleg.objects.select_related('kunde', 'projekt__kunde').get(
-        pk=beleg_id)
+    # Row Lock, damit zwei gleichzeitige Aufrufe nicht denselben offenen
+    # Betrag lesen und die Zahlung zweimal verbuchen.
+    beleg = (Beleg.objects.select_for_update(of=('self',))
+             .select_related('kunde', 'projekt__kunde').get(pk=beleg_id))
 
     if beleg.typ != BelegTyp.RECHNUNG:
         raise FalscherStatus(
