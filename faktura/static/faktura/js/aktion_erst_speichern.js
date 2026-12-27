@@ -80,7 +80,13 @@
                     window.open(ziel, '_blank');
                 }
                 /* Unfold entfernt seine Warnung "Webseite verlassen?" beim
-                 * submit-Event; gespeichert ist bereits. */
+                 * submit-Event; gespeichert ist bereits. preventDefault(),
+                 * weil Firefox das Formular auch bei einem Event aus einem
+                 * Skript sendet. Der zweite POST mit der alten Version
+                 * scheiterte am Optimistic Locking. */
+                formular.addEventListener('submit', function (ereignis) {
+                    ereignis.preventDefault();
+                }, {once: true});
                 formular.dispatchEvent(new Event('submit', {cancelable: true}));
                 neuLaden();
                 return;

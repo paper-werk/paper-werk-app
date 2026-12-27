@@ -1,5 +1,8 @@
 """Masken auf einem langsamen Server: Klicks, während ein Request läuft.
 
+Die CI führt diese Datei zusätzlich mit ``--browser firefox`` aus, weil
+Firefox ein ``submit``-Event aus einem Skript anders behandelt als Chromium.
+
 Gebremst wird im Server, nicht mit ``page.route``, weil dessen Handler im
 Thread des Tests läuft und die Klicks mit anhielte. Geklickt wird per Maus,
 weil ``Locator.click`` auf laufende Navigationen wartet.
@@ -69,6 +72,23 @@ def _warte_auf(page, bremse, art, anzahl=1):
 
 @pytest.mark.django_db(transaction=True)
 class TestPdfAnzeigen:
+
+    def test_ohne_weiteren_klick(self, page, maske, bremse):
+        """Nach einer Eingabe wird einmal gespeichert und die Maske per GET
+        neu geladen, ohne die Warnung "Webseite verlassen?"."""
+        dialoge = []
+        page.on('dialog', lambda d: (dialoge.append(d.type), d.accept()))
+        page.fill('#id_betreff', 'Neuer Betreff')
+
+        with page.expect_navigation(timeout=15000):
+            _knopf(page, f'/auftrag/{maske.pk}/pdf-ansehen/').click()
+
+        assert bremse.anfragen.count(('POST', 'change')) == 1
+        assert ('GET', 'change') in bremse.anfragen
+        assert KONFLIKT not in page.content()
+        assert dialoge == []
+        maske.refresh_from_db()
+        assert maske.betreff == 'Neuer Betreff'
 
     @pytest.mark.parametrize('danach', ['sichern', 'pdf'])
     def test_klick_vor_dem_neuladen(self, page, maske, bremse, danach):
