@@ -93,6 +93,7 @@ UNFOLD = {
     'SCRIPTS': [
         lambda request: static('core/js/diagramme.js'),
         lambda request: static('core/js/scroll_nach_speichern.js'),
+        lambda request: static('core/js/maske_sperren.js'),
         lambda request: static('core/js/menue_offen.js'),
         lambda request: static('core/js/zeile_entfernen.js'),
     ],
