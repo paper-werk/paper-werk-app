@@ -190,7 +190,7 @@ class RegieInRechnungMixin:
                 and request.user.has_perm('faktura.view_regiebericht')):
             return ''
         return format_html_join(', ', '<a class="underline" href="{}">{}</a>', (
-            (adresse_im_admin(b), f'Entwurf {b.pk}')
+            (adresse_im_admin(b), b.nummer or f'Entwurf {b.pk}')
             for b in services.regieberichte_im_entwurf(beleg.projekt)))
 
     def _regie_ohne_preis(self, beleg) -> str:
