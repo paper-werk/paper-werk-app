@@ -4,6 +4,7 @@
 ``erfassen``    Zeilen erfassen und ändern, Leistungsnachweis
 ``abrechnen``   Vorschau und Übernahme in Rechnungen
 ``eingang``     Eingangsrechnungen aus Archiv und E-Rechnung
+``fremdangebot`` Angebote von Lieferanten: Upload, Einlesen, Archiv
 ``auswertung``  Kosten, Stunden, offene Leistung, Auslastung, Altersstaffel
 ``zuordnung``   Fremdleistungen zu Auftragspositionen, auch über den
                 Fremdschlüssel
@@ -82,7 +83,10 @@ from .erfassen import (
     zeitsumme,
 )
 from .fehler import (
+    AngebotGeprueft,
+    AngebotUnvollstaendig,
     ErfassungError,
+    KeinPdf,
     LeistungNichtKontierbar,
     LieferantFehlt,
     MehrereProjekte,
@@ -95,6 +99,18 @@ from .fehler import (
     ZeileAbgerechnet,
     ZielUngeeignet,
 )
+from .fremdangebot import (
+    angebot_archivieren,
+    angebot_aus_paperless,
+    angebot_einlesen,
+    angebot_hochladen,
+    angebot_melden,
+    einleser_eingerichtet,
+    lesefehler_vermerken,
+    offene_archivierung,
+    pruefung_abschliessen,
+    rechenabweichungen,
+)
 from .zuordnung import (
     Zuordnungsbefund,
     auftragsposition_setzen,
@@ -104,6 +120,11 @@ from .zuordnung import (
 )
 
 __all__ = [
+    'AngebotGeprueft', 'AngebotUnvollstaendig', 'KeinPdf',
+    'angebot_archivieren', 'angebot_aus_paperless', 'angebot_einlesen',
+    'angebot_hochladen', 'angebot_melden', 'einleser_eingerichtet',
+    'lesefehler_vermerken',
+    'offene_archivierung', 'pruefung_abschliessen', 'rechenabweichungen',
     'GRUND_AUFWAND', 'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',
     'GRUND_OHNE_AUFTRAGSPOSITION', 'GRUND_OHNE_UMFANG', 'GRUND_OHNE_WERT',
     'GRUND_SCHON_ABGERECHNET', 'NOCH_NICHT_ABGERECHNET', 'VIERTELSTUNDE',

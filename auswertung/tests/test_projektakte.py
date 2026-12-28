@@ -15,7 +15,12 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from erfassung import services as erfassung_services
-from erfassung.models import Eingangsrechnung, Fremdleistung, Kostensatz
+from erfassung.models import (
+    Eingangsrechnung,
+    Fremdangebot,
+    Fremdleistung,
+    Kostensatz,
+)
 from faktura import services
 from faktura.models import (
     Beleg,
@@ -773,3 +778,20 @@ def test_offene_regie(buero, kunde):
         beleg_id=bericht.pk,
         position_ids=[p.pk for p in bericht.positionen.all()])
     assert buero.get(adresse).context['offene_regie'] is None
+
+
+def test_fremdangebote(buero, als_monteur, kunde):
+    """Fremdangebote stehen mit Dokument in der Akte, nur mit Leserecht."""
+    projekt = Projekt.objects.create(
+        nummer='2026-091', bezeichnung='Fenster', kunde=kunde)
+    angebot = Fremdangebot.objects.create(
+        projekt=projekt, lieferant_gelesen='Fenster Huber', nummer='A-17',
+        pdf='fremdangebote/a.pdf')
+    dokument = reverse('admin:erfassung_fremdangebot_pdf', args=[angebot.pk])
+
+    antwort = als_monteur.get(_akte(projekt))
+    assert antwort.status_code == 200
+    assert dokument not in antwort.content.decode()
+
+    buero.force_login(User.objects.create_superuser('admin'))
+    assert dokument in buero.get(_akte(projekt)).content.decode()

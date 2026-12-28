@@ -57,8 +57,8 @@ def test_das_buero_sieht_keine_einkaufspreise(konto):
 
 @pytest.mark.django_db
 def test_die_beleguebernahme_darf_genau_das_noetige(rollenrechte):
-    """Der n8n-Zugang für Eingangsrechnungen darf anlegen, ansehen und
-    Projekte lesen, aber keine Fremdleistungen und keine Belege."""
+    """Der n8n-Zugang für Eingangsrechnungen und Fremdangebote darf anlegen,
+    ansehen und Projekte lesen, aber keine Fremdleistungen und keine Belege."""
     from django.contrib.auth.models import Group
 
     gruppe = Group.objects.get(name=gruppen.BELEGUEBERNAHME)
@@ -66,5 +66,7 @@ def test_die_beleguebernahme_darf_genau_das_noetige(rollenrechte):
               for r in gruppe.permissions.select_related('content_type')}
 
     assert rechte == {'erfassung.add_eingangsrechnung',
+                      'erfassung.add_fremdangebot',
+                      'erfassung.view_fremdangebot',
                       'erfassung.view_eingangsrechnung',
                       'faktura.view_projekt'}

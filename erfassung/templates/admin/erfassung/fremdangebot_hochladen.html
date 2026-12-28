@@ -1,0 +1,63 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls unfold %}
+
+{% comment %} Fremdangebot hochladen: PDF und Projekt. {% endcomment %}
+
+{% block extrahead %}
+  {{ block.super }}
+  {{ formular.media }}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    Angebot einlesen
+  </div>
+
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Legt ein Fremdangebot an. Nach dem Einlesen die Angaben prüfen.
+  </p>
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    {% component "unfold/components/card.html" %}
+      {% for feld in formular %}
+        <div class="group mb-6 last:mb-0 {% if feld.errors %}errors{% endif %}">
+          <label for="{{ feld.id_for_label }}"
+                 class="block font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark">
+            {{ feld.label }}
+            {% if feld.field.required %}
+              <span class="text-red-600 dark:text-red-500">*</span>
+            {% endif %}
+          </label>
+
+          {{ feld }}
+
+          {% if feld.help_text %}
+            <p class="mt-2 text-font-subtle-light text-xs dark:text-font-subtle-dark">
+              {{ feld.help_text }}
+            </p>
+          {% endif %}
+
+          {% for fehler in feld.errors %}
+            <p class="mt-2 text-red-600 text-xs dark:text-red-500">{{ fehler }}</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    {% endcomponent %}
+
+    {% url opts|admin_urlname:'changelist' as liste_url %}
+
+    <div class="flex gap-3 justify-end mt-6">
+      {% component "unfold/components/button.html" with href=liste_url variant="default" %}
+        Abbrechen
+      {% endcomponent %}
+
+      {% component "unfold/components/button.html" with submit=1 %}
+        Einlesen
+      {% endcomponent %}
+    </div>
+  </form>
+</div>
+{% endblock %}

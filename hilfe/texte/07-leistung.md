@@ -272,6 +272,34 @@ denn ein Entwurf fordert noch nichts.
 Rechnungen, deren Positionen nicht ganz auf Projekte verteilt sind, mit
 dem Rest. Ein Klick öffnet die Eingangsrechnung.
 
+## Fremdangebote {#fremdangebot}
+
+Fremdangebote sind Angebote von Lieferanten und Subunternehmern zu einem
+Projekt.
+
+**Angebot einlesen:** Der Knopf über der Liste und der Link in der
+Projektakte nehmen das PDF und das Projekt. Ist ein Einleser eingerichtet,
+stehen nach etwa einer Minute Lieferant, Nummer, Datum, Gültigkeit, Summe und
+alle Positionen im Fremdangebot. Ohne Einleser tragen Sie die Angaben von Hand
+ein. Dasselbe PDF wird nur einmal angelegt.
+
+**Prüfen:** „Dokument ansehen“ öffnet das PDF daneben. Oben steht, wenn
+
+- der Lieferant nicht unter den Kontakten ist,
+- die Positionen nicht die Angebotssumme ergeben, etwa wegen eines Nachlasses,
+- bei einer Position Menge mal Preis nicht den Betrag ergibt.
+
+**Optional** steht an Bedarfs- und Alternativpositionen; sie zählen nicht zur
+Summe. Mit **Geprüft** wird ein unbekannter Lieferant als Kontakt angelegt und
+das PDF im Archiv abgelegt. Projekt und Lieferant müssen dafür feststehen.
+
+„Weitere …“, „Erneut einlesen“ ersetzt alle Angaben außer dem Projekt, solange
+das Angebot nicht geprüft ist.
+
+Angebote aus Paperless übernimmt dort der Ablauf „Fremdangebot einlesen“.
+
+In Auswertungen und Kosten zählen Fremdangebote nicht.
+
 ## Eingangsrechnungen {#eingangsrechnung}
 
 Eingangsrechnungen sind Rechnungen von Lieferanten und Subunternehmern,

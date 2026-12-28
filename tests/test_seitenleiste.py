@@ -92,6 +92,11 @@ ERWARTET = [
             ),
             ("Nicht abgerechnet", "savings", "liegengeblieben"),
             (
+                "Fremdangebote",
+                "request_quote",
+                "admin:erfassung_fremdangebot_changelist",
+            ),
+            (
                 "Eingangsrechnungen",
                 "receipt_long",
                 "admin:erfassung_eingangsrechnung_changelist",
