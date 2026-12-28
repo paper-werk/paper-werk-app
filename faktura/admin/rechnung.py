@@ -127,8 +127,8 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     messages.WARNING)
             if im_entwurf := self._regie_im_entwurf(request, beleg):
                 self.message_user(request, format_html(
-                    'Regiebericht im Entwurf: {}. Zum Übernehmen '
-                    'festschreiben.', im_entwurf), messages.INFO)
+                    'Zum Übernehmen festschreiben: {}.', im_entwurf),
+                    messages.INFO)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
                     request, f'Ohne Preis: Position {ohne_preis}. Preis '
