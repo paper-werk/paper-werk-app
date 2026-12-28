@@ -28,7 +28,7 @@ from core import rechnen
 from core.felder import MengenFeld
 from core.optimistic_locking import ErhoehtElternversion, MitVersion
 from faktura.formate import geld
-from faktura.models import Leistungsart
+from faktura.models import BelegStatus, BelegTyp, Leistungsart, Zeilenart
 from faktura.models import einheit as einheit_tabelle
 
 from .formate import MINUTEN_JE_TAG, dauer_zeigen
@@ -67,6 +67,37 @@ def wurde_geaendert(instanz) -> bool:
     if alt is None:
         return True
     return any(getattr(instanz, name) != alt[name] for name in namen)
+
+
+def pruefe_auftragsposition(zeile) -> None:
+    """Prüft den Bezug einer Erfassungszeile oder Fremdleistung auf eine
+    Auftragsposition: Leistung aus einem Auftrag desselben Projekts.
+
+    Festgeschrieben muss der Auftrag nur bei einem neuen oder geänderten
+    Bezug sein. Ein gespeicherter bleibt gültig, wenn der Auftrag wieder
+    geöffnet wird (wie ``Belegposition.clean``). Deshalb hier und nicht als
+    ``limit_choices_to``, das auch unveränderte Werte ablehnt.
+    """
+    position = zeile.auftragsposition
+    if position is None:
+        return
+    auftrag = position.beleg
+    if (auftrag.typ != BelegTyp.AUFTRAG
+            or position.zeilenart != Zeilenart.LEISTUNG):
+        raise ValidationError({
+            'auftragsposition': 'Leistung aus einem Auftrag wählen.'})
+    if zeile.projekt_id and auftrag.projekt_id != zeile.projekt_id:
+        raise ValidationError({
+            'auftragsposition': f'{auftrag} gehört zu einem anderen '
+                                f'Projekt.'})
+    if auftrag.status == BelegStatus.FESTGESCHRIEBEN:
+        return
+    gespeichert = (type(zeile)._base_manager.filter(pk=zeile.pk)
+                   .values_list('auftragsposition_id', flat=True).first()
+                   if zeile.pk else None)
+    if gespeichert != position.pk:
+        raise ValidationError({
+            'auftragsposition': f'{auftrag} ist nicht festgeschrieben.'})
 
 
 def zeit_ist_aufwand_bedingung() -> models.Q:
@@ -139,11 +170,6 @@ class Erfassungszeile(models.Model):
         'faktura.Belegposition',
         on_delete=models.PROTECT,
         null=True, blank=True,
-        limit_choices_to={'beleg__typ': 'auftrag',
-                          'beleg__status': 'festgeschrieben',
-                          # Auf einen Titel, Text oder Zuschlag wird nicht
-                          # gearbeitet.
-                          'zeilenart': 'leistung'},
         related_name='kontierungen',
         verbose_name='Auftragsposition',
         db_comment='Der Regelfall. Preis und Einheit kommen von hier, also '
@@ -304,19 +330,7 @@ class Erfassungszeile(models.Model):
 
         # Verhindert Leistung auf dem Auftrag und der Rechnung eines anderen
         # Kunden.
-        if self.auftragsposition_id:
-            if self.auftragsposition.zeilenart != 'leistung':
-                raise ValidationError({
-                    "auftragsposition": "Auf einen Titel, Text oder "
-                                        "Zuschlag wird nicht gearbeitet; "
-                                        "bitte eine Leistung wählen.",
-                })
-            auftrag = self.auftragsposition.beleg
-            if auftrag.projekt_id != self.projekt_id:
-                raise ValidationError({
-                    "auftragsposition": f"{auftrag} gehört zu einem "
-                                        f"anderen Projekt.",
-                })
+        pruefe_auftragsposition(self)
 
     def _pruefe_umfang(self) -> None:
         """Prüft den Umfang.
@@ -685,11 +699,6 @@ class Fremdleistung(ErhoehtElternversion):
         'faktura.Belegposition',
         on_delete=models.PROTECT,
         null=True, blank=True,
-        limit_choices_to={'beleg__typ': 'auftrag',
-                          'beleg__status': 'festgeschrieben',
-                          # Auf einen Titel, Text oder Zuschlag wird nicht
-                          # gearbeitet.
-                          'zeilenart': 'leistung'},
         related_name='fremdkontierungen',
         verbose_name='Auftragsposition',
         help_text='Optional. Beim Übernehmen in die Rechnung gilt ihr Preis, '
@@ -829,15 +838,8 @@ class Fremdleistung(ErhoehtElternversion):
     def clean(self):
         super().clean()
 
-        # Verhindert Einkauf auf dem Auftrag eines anderen Kunden, wie bei
-        # der Erfassungszeile.
-        if self.auftragsposition_id and self.projekt_id:
-            auftrag = self.auftragsposition.beleg
-            if auftrag.projekt_id != self.projekt_id:
-                raise ValidationError({
-                    'auftragsposition': f'{auftrag} gehört zu einem anderen '
-                                        f'Projekt.',
-                })
+        # Verhindert Einkauf auf dem Auftrag eines anderen Kunden.
+        pruefe_auftragsposition(self)
 
         if self.einkaufspreis is not None and self.einkaufspreis < 0:
             raise ValidationError({

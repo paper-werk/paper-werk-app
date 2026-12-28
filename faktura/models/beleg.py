@@ -5,8 +5,8 @@ Invarianten:
 
 1. **Entwurf und festgeschriebener Beleg.** Ein Entwurf hat keine Nummer
    und ist änderbar. Das Festschreiben vergibt die Nummer und sperrt den
-   Beleg. Angebot und Auftrag lassen sich wieder öffnen; sie werden wieder
-   Entwurf und behalten die Nummer.
+   Beleg. Angebot, Auftrag und Regiebericht lassen sich wieder öffnen; sie
+   werden wieder Entwurf und behalten die Nummer.
 2. **Stammdaten werden kopiert.** Anschrift, Steuersatz, Preise und Texte
    stehen als Werte am Beleg, damit eine alte Rechnung die damalige
    Anschrift zeigt.
@@ -1385,9 +1385,10 @@ class Belegposition(ErhoehtElternversion):
                                         'in Prozent.'})
         if self.zeilenart in Zeilenart.ohne_betrag():
             return
-        if (self.menge is not None and self.menge <= 0 and not self.optional
-                and not (self.menge == 0 and (self._menge_darf_fehlen()
-                                              or self._null_uebernommen()))):
+        # Negative Mengen meldet der Validator des Felds.
+        if (self.menge == 0 and not self.optional
+                and not self._menge_darf_fehlen()
+                and not self._null_uebernommen()):
             raise ValidationError({
                 'menge': 'Mindestens 0,001; nur eine optionale Position '
                          'darf die Menge 0 haben.'})

@@ -9,6 +9,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Ein neuer Push auf einen Pull Request bricht den Lauf davor ab.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   pruefen:
     runs-on: ubuntu-24.04
@@ -44,7 +49,7 @@ jobs:
       - name: Abhängigkeiten
         run: |
           uv sync
-          uv run playwright install --with-deps chromium
+          uv run playwright install --with-deps chromium firefox
 
       - name: ruff
         run: uv run ruff check .
@@ -55,7 +60,11 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
 
       - name: Tests
-        run: uv run pytest -q
+        # Ein Prozess je Kern, jeder mit eigener Testdatenbank.
+        run: uv run pytest -q -n auto
+
+      - name: Speichern in Firefox
+        run: uv run pytest -q tests/test_browser_langsam.py --browser firefox
 
   nur_kern:
     # Beweist, dass core, faktura und erfassung ohne die weglassbaren Apps
@@ -101,4 +110,4 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
 
       - name: Tests (nur Kern)
-        run: uv run pytest -q core faktura erfassung arbeitszeit
+        run: uv run pytest -q -n auto core faktura erfassung arbeitszeit
