@@ -44,7 +44,7 @@ jobs:
       - name: Abhängigkeiten
         run: |
           uv sync
-          uv run playwright install --with-deps chromium
+          uv run playwright install --with-deps chromium firefox
 
       - name: ruff
         run: uv run ruff check .
@@ -56,6 +56,9 @@ jobs:
 
       - name: Tests
         run: uv run pytest -q
+
+      - name: Speichern in Firefox
+        run: uv run pytest -q tests/test_browser_langsam.py --browser firefox
 
   nur_kern:
     # Beweist, dass core, faktura und erfassung ohne die weglassbaren Apps
