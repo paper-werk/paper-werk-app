@@ -28,7 +28,13 @@ from core import rechnen
 from core.felder import MengenFeld
 from core.optimistic_locking import ErhoehtElternversion, MitVersion
 from faktura.formate import geld
-from faktura.models import BelegStatus, BelegTyp, Leistungsart, Zeilenart
+from faktura.models import (
+    Belegposition,
+    BelegStatus,
+    BelegTyp,
+    Leistungsart,
+    Zeilenart,
+)
 from faktura.models import einheit as einheit_tabelle
 
 from .formate import MINUTEN_JE_TAG, dauer_zeigen
@@ -80,9 +86,12 @@ def pruefe_auftragsposition(zeile) -> None:
     nicht mehr sichern. Deshalb hier und nicht als ``limit_choices_to``, das
     auch unveränderte Werte ablehnt.
     """
-    position = zeile.auftragsposition
-    if position is None:
+    if zeile.auftragsposition_id is None:
         return
+    # Aus der Datenbank, weil ``beleg`` im Speicher nach dem Festschreiben
+    # über die Services noch Entwurf sein kann.
+    position = Belegposition.objects.select_related('beleg').get(
+        pk=zeile.auftragsposition_id)
     auftrag = position.beleg
     if zeile.projekt_id and auftrag.projekt_id != zeile.projekt_id:
         raise ValidationError({
