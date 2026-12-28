@@ -293,6 +293,15 @@ ein. Dasselbe PDF wird nur einmal angelegt.
 Summe. Mit **Geprüft** wird ein unbekannter Lieferant als Kontakt angelegt und
 das PDF im Archiv abgelegt. Projekt und Lieferant müssen dafür feststehen.
 
+**Ins eigene Angebot übernehmen:** „In Angebot übernehmen“ am geprüften
+Fremdangebot oder im Angebotsentwurf „Weitere …“, „Fremdangebot übernehmen“.
+Wählen Sie das Angebot oder „Neues Angebot“, die Positionen und den
+**Aufschlag in %**. Der Aufschlag gilt für alle gewählten Positionen; für
+verschiedene Aufschläge übernehmen Sie in mehreren Durchgängen. Nicht
+vorausgewählt sind optionale Positionen, Nachlässe und was schon in einem
+Angebot steht. Im Angebot steht an der Position, aus welchem Fremdangebot und
+zu welchem Einkaufspreis sie kommt; der Kunde sieht das nicht.
+
 „Weitere …“, „Erneut einlesen“ ersetzt alle Angaben außer dem Projekt, solange
 das Angebot nicht geprüft ist.
 

@@ -449,6 +449,7 @@ offene Posten, Schlussrechnung mit Restzeile, PDF, XML, Maske).
 | R-223 | Positionssumme eines Fremdangebots | Summe der Beträge aller Positionen ohne optionale | `Fremdangebot.positionssumme` | `+` |
 | R-224 | Abweichung eines Fremdangebots | Angebotssumme laut Dokument minus R-223; 0, wenn eines von beiden fehlt. Nur Hinweis | `Fremdangebot.abweichung` | `+` |
 | R-225 | Gelesene Position eines Fremdangebots | Betrag laut Dokument auf Cent, sonst Menge × Preis (R-001). Fehlt der Preis: Betrag / Menge auf vier Nachkommastellen. Fehlt die Menge: 1 | `services.fremdangebot._position_anlegen` | `+` |
+| R-226 | Verkaufspreis aus einem Fremdangebot | Einkaufspreis × (1 + Aufschlag / 100) auf Cent. Einkaufspreis ist der Preis laut Dokument, bei Rabatt auf der Zeile Betrag / Menge auf vier Nachkommastellen. Der Dialog rechnet zur Anzeige dasselbe in JavaScript mit BigInt (`fremdangebot_uebernehmen.js`) | `services.fremdangebot.verkaufspreis`, `Fremdangebotsposition.einkaufspreis` | `+` |
 | R-199 | Verkaufspreis | Die erste zutreffende Zeile: manueller VK; Einkaufspreis × (1 + Aufschlag / 100), kaufmännisch auf Cent; Einkaufspreis, kaufmännisch auf Cent; sonst **kein Preis** (`NULL`), auch bei einem Aufschlag ohne Einkaufspreis. Ein manueller VK von 0,00 gilt. Berechnet von der Datenbank; für nicht gespeicherte Werte dieselbe Regel in Python | `katalog.VERKAUFSPREIS`, `katalog.verkaufspreis` | `+` |
 
 ## O. Kalkulation

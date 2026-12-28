@@ -24,6 +24,7 @@ from django.db import models
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
+from core import rechnen
 from core.felder import MengenFeld
 from core.optimistic_locking import ErhoehtElternversion, MitVersion
 from faktura.formate import geld
@@ -977,6 +978,12 @@ class Fremdangebotsposition(ErhoehtElternversion):
     optional = models.BooleanField(
         'Optional', default=False,
         help_text='Bedarfs- oder Alternativposition, zählt nicht zur Summe.')
+    #: Zuletzt daraus entstandene Position eines eigenen Angebots. Sperrt
+    #: nichts, weil es Varianten eines Angebots geben kann.
+    uebernommen_in = models.ForeignKey(
+        'faktura.Belegposition', on_delete=models.SET_NULL, null=True,
+        blank=True, editable=False, related_name='fremdangebotspositionen',
+        verbose_name='Übernommen in')
 
     class Meta:
         verbose_name = 'Position'
@@ -987,9 +994,23 @@ class Fremdangebotsposition(ErhoehtElternversion):
         return f'{self.position} {self.bezeichnung}'.strip()
 
     @property
+    def einheit_anzeige(self) -> str:
+        return einheit_tabelle.anzeige(self.einheit)
+
+    @property
     def errechnet(self) -> Decimal:
         """Menge mal Preis auf Cent (R-001)."""
         return _positionssumme(menge=self.menge, einzelpreis=self.einzelpreis)
+
+    @property
+    def einkaufspreis(self) -> Decimal:
+        """Preis je Einheit nach Rabatt auf der Zeile: der Einzelpreis, wenn
+        er mit der Menge den Betrag ergibt, sonst Betrag durch Menge auf vier
+        Nachkommastellen."""
+        if self.betrag_netto == self.errechnet or not self.menge:
+            return self.einzelpreis
+        return rechnen.auf_stufe(self.betrag_netto / self.menge,
+                                 Decimal('0.0001'))
 
     def save(self, *args, **kwargs):
         if self.betrag_netto is None:

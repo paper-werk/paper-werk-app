@@ -182,7 +182,7 @@ class TestDasAngebotImMenue:
         assert len(menues) == 1
         assert menues[0]['title'] == WEITERE
         assert menues[0]['items'] == [
-            'detail_erneut_versenden', 'detail_in_auftrag',
+            'detail_fremdangebot', 'detail_erneut_versenden', 'detail_in_auftrag',
             'detail_in_rechnung', 'detail_stand', 'detail_wiedereroeffnen',
             'detail_duplizieren', 'detail_verlauf']
 

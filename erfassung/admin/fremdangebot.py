@@ -38,6 +38,7 @@ from faktura.models import einheit as einheit_tabelle
 
 from .. import services
 from ..models import Fremdangebot, Fremdangebotsposition
+from .fremdangebot_uebernehmen import InAngebotMixin
 
 #: Größer als bei E-Rechnungen, weil Angebote oft gescannt sind.
 MAX_DATEIGROESSE = 20 * 1024 * 1024
@@ -153,12 +154,13 @@ class StandFilter(admin.SimpleListFilter):
 
 
 @admin.register(Fremdangebot)
-class FremdangebotAdmin(Kopfleiste, VersionAdminMixin,
+class FremdangebotAdmin(InAngebotMixin, Kopfleiste, VersionAdminMixin,
                         unfold_admin.ModelAdmin):
     form = FremdangebotForm
     inlines = [FremdangebotspositionInline]
     actions_list = ['liste_hochladen']
-    actions_detail = ['detail_pdf', weitere('detail_einlesen')]
+    actions_detail = ['detail_in_angebot', 'detail_pdf',
+                      weitere('detail_einlesen')]
 
     list_display = ['bezeichnung', 'projekt', 'datum', 'gueltig_bis',
                     'betrag', 'stand_anzeige', 'dokument']
