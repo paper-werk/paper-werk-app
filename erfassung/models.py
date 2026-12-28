@@ -71,33 +71,34 @@ def wurde_geaendert(instanz) -> bool:
 
 def pruefe_auftragsposition(zeile) -> None:
     """Prüft den Bezug einer Erfassungszeile oder Fremdleistung auf eine
-    Auftragsposition: Leistung aus einem Auftrag desselben Projekts.
+    Auftragsposition: Leistung aus einem festgeschriebenen Auftrag desselben
+    Projekts.
 
-    Festgeschrieben muss der Auftrag nur bei einem neuen oder geänderten
-    Bezug sein. Ein gespeicherter bleibt gültig, wenn der Auftrag wieder
-    geöffnet wird (wie ``Belegposition.clean``). Deshalb hier und nicht als
-    ``limit_choices_to``, das auch unveränderte Werte ablehnt.
+    Bei unverändertem Bezug gilt nur das Projekt. Er bleibt gültig, wenn der
+    Auftrag wieder geöffnet und die Position dort zu Titel oder Text wird, wie
+    in ``Belegposition.clean``; sonst ließe sich die ganze Eingangsrechnung
+    nicht mehr sichern. Deshalb hier und nicht als ``limit_choices_to``, das
+    auch unveränderte Werte ablehnt.
     """
     position = zeile.auftragsposition
     if position is None:
         return
     auftrag = position.beleg
-    if (auftrag.typ != BelegTyp.AUFTRAG
-            or position.zeilenart != Zeilenart.LEISTUNG):
-        raise ValidationError({
-            'auftragsposition': 'Leistung aus einem Auftrag wählen.'})
     if zeile.projekt_id and auftrag.projekt_id != zeile.projekt_id:
         raise ValidationError({
             'auftragsposition': f'{auftrag} gehört zu einem anderen '
                                 f'Projekt.'})
-    if auftrag.status == BelegStatus.FESTGESCHRIEBEN:
+    if (auftrag.typ != BelegTyp.AUFTRAG
+            or position.zeilenart != Zeilenart.LEISTUNG):
+        fehler = 'Leistung aus einem Auftrag wählen.'
+    elif auftrag.status != BelegStatus.FESTGESCHRIEBEN:
+        fehler = f'{auftrag} ist nicht festgeschrieben.'
+    else:
         return
-    gespeichert = (type(zeile)._base_manager.filter(pk=zeile.pk)
-                   .values_list('auftragsposition_id', flat=True).first()
-                   if zeile.pk else None)
-    if gespeichert != position.pk:
-        raise ValidationError({
-            'auftragsposition': f'{auftrag} ist nicht festgeschrieben.'})
+    unveraendert = zeile.pk and type(zeile)._base_manager.filter(
+        pk=zeile.pk, auftragsposition=position).exists()
+    if not unveraendert:
+        raise ValidationError({'auftragsposition': fehler})
 
 
 def zeit_ist_aufwand_bedingung() -> models.Q:
