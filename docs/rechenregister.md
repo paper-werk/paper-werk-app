@@ -40,11 +40,11 @@ vergleicht beide.
 | R-004 | Netto gesamt | Summe über alle Satzanteile | `services.belegsummen` | `+` |
 | R-005 | Brutto gesamt | Netto plus Steuer | `services.belegsummen` | `+` |
 | R-007 | Steuersatz als Zahl | Der gespeicherte Text als Dezimalzahl | `Belegposition.steuersatz_dezimal` | `+` |
-| R-008 | Abgerechnete Menge je Auftragsposition | Summe der Rechnungspositionen mit Bezug auf sie; nur festgeschrieben, nur `normal` und `schluss`: **ein Abschlag zählt nicht** | `services.abgerechnete_mengen` | `+` |
+| R-008 | Abgerechnete Menge je Auftragsposition | Summe der Rechnungspositionen mit Bezug auf sie und in ihrer Einheit; nur festgeschrieben, nur `normal` und `schluss`: **ein Abschlag zählt nicht** | `services.abgerechnete_mengen` | `+` |
 | R-009 | Abgerechnete Menge, einzeln | Dieselbe Regel für eine Position | `Belegposition.abgerechnete_menge` | `+` |
 | R-010 | Offene Menge | Beauftragte minus abgerechnete Menge, **nie negativ** | `Belegposition.offene_menge` | `+` |
 | R-011 | Abrechnungsstand | "60 von 100 Std abgerechnet": Text aus R-009 und der Menge; darüber hinaus mit ", 2 mehr als beauftragt" | `Belegposition.abrechnungsstand` | `+` |
-| R-157 | Mengenüberschreitung | Je Auftragsposition: R-008 plus die Mengen dieser Rechnung mit Bezug auf sie, minus beauftragt; gemeldet, wenn größer null. Nur `normal` und `schluss`. **Nie an einer optionalen Auftragsposition** (R-178): beauftragt ist dort der Preis, nicht die Menge. Ein Hinweis, festgeschrieben wird mit Bestätigung | `services.mengenueberschreitungen` | `+` |
+| R-157 | Mengenüberschreitung | Je Auftragsposition: R-008 plus die Mengen dieser Rechnung mit Bezug auf sie und in ihrer Einheit, minus beauftragt; gemeldet, wenn größer null. Nur `normal` und `schluss`. **Nie an einer optionalen Auftragsposition** (R-178): beauftragt ist dort der Preis, nicht die Menge. Ein Hinweis, festgeschrieben wird mit Bestätigung | `services.mengenueberschreitungen` | `+` |
 | R-012 | Abschlagsnummer | Der wievielte Abschlag des Vorhabens, nach Belegdatum. Die Neufassung eines stornierten Abschlags trägt dessen Nummer | `Beleg.abschlagsnummer` | `+` |
 | R-013 | Nachtragsnummer | Der wievielte Nachtrag zu diesem Auftrag | `Beleg.nachtragsnummer` | `+` |
 | R-014 | Summe über eine Belegmenge, netto | In SQL: Positionsnetto gerundet, gruppiert nach Beleg und Satz, dann summiert; Lieferscheine und Regieberichte bleiben draußen | `services.summe_ueber` | `+` |

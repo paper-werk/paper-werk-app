@@ -1,0 +1,336 @@
+"""Auftragsbezug und Zuschläge bei Neufassung, Umwandlung, Schlussrechnung und
+Rechnungen über mehrere Aufträge. Sollwerte von Hand gerechnet."""
+
+from datetime import date, time
+from decimal import Decimal as D
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from erfassung.models import Eingangsrechnung, Erfassungszeile, Fremdleistung
+from erfassung.services import in_rechnung_uebernehmen, zeile_erfassen
+from faktura import services
+from faktura.models import (
+    Abnahme,
+    Abnahmeart,
+    Beleg,
+    BelegTyp,
+    Firma,
+    Kontakt,
+    Projekt,
+    Rechnungsart,
+    Zeilenart,
+)
+
+pytestmark = pytest.mark.django_db
+
+TAG = date(2026, 11, 2)
+
+
+@pytest.fixture
+def projekt(db):
+    Firma.objects.create(
+        name='Zimmerei Beispiel GmbH', strasse='Weg 1', plz='84028',
+        ort='Landshut', steuernummer='132/218/40391')
+    kunde = Kontakt.anlegen(nummer='K-9100', name='Bauherr GmbH',
+                            strasse='Am Platz 1', plz='84028', ort='Landshut')
+    return Projekt.objects.create(nummer='2026-900', bezeichnung='Halle',
+                                  kunde=kunde)
+
+
+@pytest.fixture
+def person(db):
+    return get_user_model().objects.create_user(username='monteur')
+
+
+def _position(beleg, nummer, menge, preis, einheit='HUR', text=None, **felder):
+    return services.position_hinzufuegen(
+        beleg=beleg, position=nummer, bezeichnung=text or f'Leistung {nummer}',
+        menge=D(menge), einzelpreis=D(preis), steuersatz='19.00',
+        einheit=einheit, **felder)
+
+
+def _zuschlag(beleg, nummer, text, prozent, auf=''):
+    return _position(beleg, nummer, '1', '0', einheit='', text=text,
+                     zeilenart=Zeilenart.ZUSCHLAG, zuschlag_prozent=D(prozent),
+                     zuschlag_auf=auf)
+
+
+def _fest(beleg):
+    return services.beleg_festschreiben(beleg_id=beleg.pk)
+
+
+def _netto(beleg):
+    return services.belegsummen(Beleg.objects.get(pk=beleg.pk)).netto
+
+
+def _zahlen(beleg):
+    services.zahlung_verbuchen(beleg_id=beleg.pk, datum=TAG,
+                               betrag=services.offener_betrag(beleg))
+
+
+@pytest.fixture
+def auftrag(projekt):
+    """10 Std zu 100, Planung pauschal 18.000, dazu 3 % Nebenkosten."""
+    beleg = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+    _position(beleg, '10', '10', '100')
+    _position(beleg, '20', '1', '18000', einheit='LS')
+    _zuschlag(beleg, '90', 'Nebenkosten', '3')
+    return _fest(beleg)
+
+
+def _abschlag(auftragsposition, menge, preis, nebenkosten=False):
+    beleg = services.beleg_anlegen(
+        projekt=auftragsposition.beleg.projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+        leistungsdatum_bis=TAG)
+    _position(beleg, auftragsposition.position, menge, preis,
+              einheit=auftragsposition.einheit,
+              text=auftragsposition.bezeichnung,
+              auftragsposition=auftragsposition)
+    if nebenkosten:
+        _zuschlag(beleg, '90', 'Nebenkosten', '3')
+    return _fest(beleg)
+
+
+def _schluss(projekt):
+    beleg = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+    services.abschlaege_absetzen(beleg_id=beleg.pk)
+    return beleg
+
+
+def _stunden(person, auftragsposition, tag, bis=10):
+    return zeile_erfassen(
+        projekt=auftragsposition.beleg.projekt, benutzer=person,
+        auftragsposition=auftragsposition, datum=date(2026, 10, tag),
+        von=time(8), bis=time(bis), beschreibung='Montage')
+
+
+def _uebernehmen(*zeilen, **felder):
+    return in_rechnung_uebernehmen(
+        zeilen=Erfassungszeile.objects.filter(pk__in=[z.pk for z in zeilen]),
+        **felder)[0]
+
+
+class TestNeufassung:
+
+    def test_teilbetrag_in_der_schlussrechnung(self, auftrag, projekt):
+        """5.000 von 18.000 als Abschlag, neu gefasst und bezahlt:
+        18.000 + 540 Nebenkosten - 5.000."""
+        planung = auftrag.positionen.get(position='20')
+        _, neu = services.rechnung_korrigieren(
+            beleg_id=_abschlag(planung, '1', '5000').pk)
+        _zahlen(_fest(neu))
+
+        assert _netto(_schluss(projekt)) == D('13540.00')
+
+    def test_teilschlussrechnung_setzt_sie_ab(self, auftrag):
+        planung = auftrag.positionen.get(position='20')
+        _, neu = services.rechnung_korrigieren(
+            beleg_id=_abschlag(planung, '1', '5000').pk)
+        _zahlen(_fest(neu))
+        abnahme = Abnahme.objects.create(
+            auftrag=auftrag, art=Abnahmeart.TEIL, abgenommen_am=TAG)
+        abnahme.positionen.add(planung)
+
+        rechnung = services.rechnung_aus_abnahme(abnahme_id=abnahme.pk)
+
+        assert _netto(rechnung) == D('13540.00')
+
+    def test_zaehlt_weiter_gegen_den_auftrag(self, auftrag, projekt):
+        montage = auftrag.positionen.get(position='10')
+        rechnung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG, leistungsdatum=TAG)
+        _position(rechnung, '10', '10', '100', auftragsposition=montage)
+        storno, neu = services.rechnung_korrigieren(
+            beleg_id=_fest(rechnung).pk)
+        _fest(neu)
+
+        assert montage.abgerechnete_menge == 10
+        assert not storno.positionen.filter(
+            auftragsposition__isnull=False).exists()
+
+
+def test_auftrag_zweimal_in_rechnung_wird_gemeldet(auftrag):
+    def rechnung():
+        beleg = services.beleg_umwandeln(beleg_id=auftrag.pk,
+                                         neuer_typ=BelegTyp.RECHNUNG)
+        beleg.leistungsdatum = TAG
+        beleg.save()
+        return beleg
+
+    _fest(rechnung())
+    with pytest.raises(services.MengeUeberschritten):
+        _fest(rechnung())
+
+
+class TestAbgesetzterAbschlag:
+
+    @pytest.mark.parametrize('festgeschrieben', [False, True])
+    def test_storno_wird_abgelehnt(self, auftrag, projekt, festgeschrieben):
+        abschlag = _abschlag(auftrag.positionen.get(position='10'),
+                             '6', '100')
+        schluss = _schluss(projekt)
+        if festgeschrieben:
+            _fest(schluss)
+
+        with pytest.raises(services.FalscherStatus):
+            services.rechnung_korrigieren(beleg_id=abschlag.pk)
+
+    def test_storno_nach_loeschen_des_entwurfs(self, auftrag, projekt):
+        abschlag = _abschlag(auftrag.positionen.get(position='10'),
+                             '6', '100')
+        _schluss(projekt).delete()
+
+        _, neu = services.rechnung_korrigieren(beleg_id=abschlag.pk)
+
+        assert neu.ist_entwurf
+
+
+class TestSchlussrechnung:
+
+    def test_zuschlag_einmal_bei_erfasster_leistung(
+            self, auftrag, projekt, person):
+        """Abschlag 2 Std + 3 % = 206, dann 2 Std in die Schlussrechnung:
+        400 + 12 - 206."""
+        montage = auftrag.positionen.get(position='10')
+        abschlag = _uebernehmen(_stunden(person, montage, 6),
+                                rechnungsart=Rechnungsart.ABSCHLAG)
+        abschlag.leistungsdatum = abschlag.leistungsdatum_bis = TAG
+        abschlag.save()
+        _zahlen(_fest(abschlag))
+
+        schluss = _uebernehmen(_stunden(person, montage, 7),
+                               rechnungsart=Rechnungsart.SCHLUSS)
+
+        assert _netto(schluss) == D('206.00')
+
+    def test_erneut_absetzen_mit_weiterem_abschlag(self, auftrag, projekt):
+        """600 + 400 Leistung mit 3 %, beide Abschläge bezahlt: Rest 0."""
+        montage = auftrag.positionen.get(position='10')
+        _zahlen(_abschlag(montage, '6', '100', nebenkosten=True))
+        schluss = _schluss(projekt)
+        _zahlen(_abschlag(montage, '4', '100', nebenkosten=True))
+
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+
+        assert _netto(schluss) == D('0.00')
+
+    def test_erneut_absetzen_mit_weiterem_teilbetrag(self, auftrag, projekt):
+        """Zweimal 5.000 von 18.000: 18.540 - 10.000."""
+        planung = auftrag.positionen.get(position='20')
+        _zahlen(_abschlag(planung, '1', '5000'))
+        schluss = _schluss(projekt)
+        _zahlen(_abschlag(planung, '1', '5000'))
+
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+
+        assert _netto(schluss) == D('8540.00')
+
+
+def test_stornierte_rechnung_wird_nicht_dupliziert(projekt, buero):
+    rechnung = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.RECHNUNG, leistungsdatum=TAG)
+    _position(rechnung, '10', '1', '100')
+    rechnung = _fest(rechnung)
+    services.rechnung_korrigieren(beleg_id=rechnung.pk)
+
+    with pytest.raises(services.FalscherStatus):
+        services.beleg_duplizieren(beleg_id=rechnung.pk)
+    url = reverse('admin:faktura_rechnung_detail_duplizieren',
+                  args=[rechnung.pk])
+    assert buero.get(url).status_code == 403
+
+
+class TestZuschlaegeMehrererPositionen:
+    """Übernahme erfasster Leistung mit den Zuschlägen des Auftrags."""
+
+    def _mengen(self, person, *positionen):
+        return [Erfassungszeile.objects.create(
+            projekt=p.beleg.projekt, auftragsposition=p, benutzer=person,
+            menge=p.menge, beschreibung='x') for p in positionen]
+
+    @pytest.mark.parametrize('nacheinander', [False, True])
+    def test_gleicher_name_je_titel(self, projekt, person, nacheinander):
+        """1.000 - 10 % und 2.000 - 5 %: 900 + 1.900."""
+        auftrag = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+        a = _position(auftrag, '01.10', '10', '100', einheit='MTK')
+        _zuschlag(auftrag, '01.90', 'Nachlass', '-10', '01')
+        b = _position(auftrag, '02.10', '10', '200', einheit='MTK')
+        _zuschlag(auftrag, '02.90', 'Nachlass', '-5', '02')
+        _fest(auftrag)
+        erste, zweite = self._mengen(person, a, b)
+
+        if nacheinander:
+            rechnung = _uebernehmen(erste)
+            _uebernehmen(zweite, beleg=rechnung)
+        else:
+            rechnung = _uebernehmen(erste, zweite)
+
+        assert _netto(rechnung) == D('2800.00')
+
+    def _auftrag_und_nachtrag(self, projekt, zuschlag_haupt, zuschlag_nach):
+        haupt = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+        a = _position(haupt, '10', '10', '100', einheit='MTK')
+        if zuschlag_haupt:
+            _zuschlag(haupt, '20', *zuschlag_haupt)
+        nachtrag = services.nachtrag_anlegen(beleg_id=_fest(haupt).pk)
+        b = _position(nachtrag, '10', '1', '50', einheit='MTK')
+        if zuschlag_nach:
+            _zuschlag(nachtrag, '20', *zuschlag_nach)
+        _fest(nachtrag)
+        return a, b
+
+    def test_zuschlag_folgt_der_neuen_nummer(self, projekt, person):
+        """1.000 und 50 mit 50 % Eilzuschlag darauf: 1.075. Beide Positionen
+        haben in ihrem Auftrag die 10."""
+        a, b = self._auftrag_und_nachtrag(
+            projekt, None, ('Eilzuschlag', '50', '10'))
+
+        rechnung = _uebernehmen(*self._mengen(person, a, b))
+
+        assert _netto(rechnung) == D('1075.00')
+        assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
+
+    def test_hinweis_bei_nachlass_nur_im_hauptauftrag(self, projekt, person):
+        a, b = self._auftrag_und_nachtrag(projekt, ('Nachlass', '-5'), None)
+
+        rechnung = _uebernehmen(*self._mengen(person, a, b))
+
+        nachlass, = services.zuschlaege_auf_fremdem_auftrag(rechnung)
+        assert nachlass.bezeichnung == 'Nachlass'
+
+    def test_kein_hinweis_bei_gleichem_zuschlag(self, projekt, person):
+        """3 % auf 1.050."""
+        a, b = self._auftrag_und_nachtrag(
+            projekt, ('Nebenkosten', '3'), ('Nebenkosten', '3'))
+
+        rechnung = _uebernehmen(*self._mengen(person, a, b))
+
+        assert _netto(rechnung) == D('1081.50')
+        assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
+
+
+def test_fremdleistung_in_anderer_einheit_verbraucht_nichts(projekt):
+    """3 Stk zu einer Position über 40 m²: offen bleiben 40."""
+    auftrag = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+    position = _position(auftrag, '10', '40', '50', einheit='MTK')
+    _fest(auftrag)
+    eingang = Eingangsrechnung.objects.create(
+        lieferant=Kontakt.objects.create(
+            name='Lieferant', ist_kunde=False, ist_lieferant=True),
+        nummer='1', datum=TAG, betrag_netto=D('30'))
+    fremd = Fremdleistung.objects.create(
+        rechnung=eingang, projekt=projekt, auftragsposition=position,
+        bezeichnung='Anfahrt', menge=D('3'), einheit='C62',
+        einkaufspreis=D('10'))
+    rechnung, _ = in_rechnung_uebernehmen(
+        zeilen=Erfassungszeile.objects.none(), fremdleistungen=[fremd])
+    rechnung.leistungsdatum = TAG
+    rechnung.save()
+    _fest(rechnung)
+
+    assert position.offene_menge == 40

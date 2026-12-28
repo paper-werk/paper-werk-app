@@ -42,6 +42,54 @@ def gehoert_zu(nummer: str, anfang: str) -> bool:
     return nummer == anfang or nummer.startswith(anfang + '.')
 
 
+def hat_zuschlag(positionen, bezeichnung: str, ziele) -> bool:
+    """Ob ein Zuschlag dieser Bezeichnung schon auf eine der Positionsnummern
+    ``ziele`` rechnet. Groß- und Kleinschreibung zählen nicht. Ein gleich
+    benannter auf einen anderen Titel zählt nicht."""
+    name = bezeichnung.strip().casefold()
+    return any(p.zeilenart == Zeilenart.ZUSCHLAG
+               and p.bezeichnung.strip().casefold() == name
+               and any(gehoert_zu(nummer, p.zuschlag_auf) for nummer in ziele)
+               for p in positionen)
+
+
+def zuschlaege_auf_fremdem_auftrag(rechnung: Beleg) -> list[Belegposition]:
+    """Zuschläge der Rechnung, die auch auf Positionen eines Auftrags rechnen,
+    der diesen Zuschlag nicht vorsieht; für den Hinweis in der Maske.
+
+    Entsteht, wenn die Rechnung Positionen mehrerer Aufträge enthält, etwa
+    Hauptauftrag mit Nachlass auf alles und Nachtrag ohne. Automatisch
+    aufgeteilt wird nicht, weil „Zuschlag auf“ nur eine Nummer oder alles
+    bezeichnet.
+    """
+    positionen = list(Belegposition.objects.filter(beleg=rechnung)
+                      .select_related('auftragsposition'))
+    bezogen = [p for p in positionen
+               if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+               and p.auftragsposition_id]
+    auftraege = {p.auftragsposition.beleg_id for p in bezogen}
+    if len(auftraege) < 2:
+        return []
+    vereinbart = list(Belegposition.objects.filter(
+        beleg_id__in=auftraege, zeilenart=Zeilenart.ZUSCHLAG))
+
+    def vorgesehen(zuschlag, position) -> bool:
+        return any(
+            v.beleg_id == position.auftragsposition.beleg_id
+            and v.bezeichnung.strip().casefold()
+            == zuschlag.bezeichnung.strip().casefold()
+            and v.zuschlag_prozent == zuschlag.zuschlag_prozent
+            and gehoert_zu(position.auftragsposition.position, v.zuschlag_auf)
+            for v in vereinbart)
+
+    namen = {v.bezeichnung.strip().casefold() for v in vereinbart}
+    return [z for z in positionen
+            if z.zeilenart == Zeilenart.ZUSCHLAG and not z.optional
+            and z.bezeichnung.strip().casefold() in namen
+            and any(gehoert_zu(p.position, z.zuschlag_auf)
+                    and not vorgesehen(z, p) for p in bezogen)]
+
+
 def _netto(position: Belegposition) -> Decimal:
     return positionssumme(menge=position.menge,
                           einzelpreis=position.einzelpreis)

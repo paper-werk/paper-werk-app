@@ -199,8 +199,12 @@ Teilschluss- und Schlussrechnung.
    Auftrags. Steht dort eine Nummer, etwa 2.20 oder der Titel 2, kommt er
    nur mit, wenn diese Position oder eine Position unter diesem Titel
    übernommen wird.
-4. Die Rechnung hat noch keinen Zuschlag mit derselben Bezeichnung.
-   Groß- und Kleinschreibung zählen dabei nicht.
+4. Die Rechnung hat für diese Position noch keinen Zuschlag mit derselben
+   Bezeichnung. Groß- und Kleinschreibung zählen dabei nicht.
+
+Enthält eine Rechnung Positionen mehrerer Aufträge, etwa aus Hauptauftrag und
+Nachtrag, und gilt ein Zuschlag nur in einem davon, zeigt der Entwurf einen
+Hinweis. Tragen Sie dann bei „Zuschlag auf“ die gemeinte Nummer ein.
 
 **Betrag.** Der Betrag rechnet sich immer aus den Positionen der
 Rechnung, nicht aus der Auftragssumme. Im Auftrag stehen 2.10 Probenahme

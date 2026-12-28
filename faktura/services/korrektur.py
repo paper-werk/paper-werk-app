@@ -88,6 +88,7 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
             f'der Betrag zu hoch, genügt ein weiterer Nachlass.'
         )
 
+    _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
 
     storno = _beleg_kopieren(
@@ -111,6 +112,7 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
         vorgaenger=original,
         betreff=original.betreff,
         rechnungsart=original.rechnungsart or None,
+        mit_auftragsbezug=True,
     )
     if original.abnahme_id:
         neuer_entwurf.abnahme_id = original.abnahme_id
@@ -121,6 +123,24 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
     original.save()
 
     return storno, neuer_entwurf
+
+
+def _pruefe_nicht_abgesetzt(rechnung: Beleg) -> None:
+    """Storno eines Abschlags nur, solange ihn keine Rechnung absetzt, auch
+    kein Entwurf. Die Neufassung wäre dort nicht abgesetzt und würde neben der
+    Schlussrechnung ein zweites Mal gefordert."""
+    absetzend = (Beleg.objects
+                 .filter(typ=BelegTyp.RECHNUNG,
+                         status__in=(BelegStatus.ENTWURF,
+                                     BelegStatus.FESTGESCHRIEBEN),
+                         positionen__abgesetzte_position__beleg=rechnung)
+                 .order_by('pk').first())
+    if absetzend is None:
+        return
+    folge = ('Zuerst diesen Entwurf löschen' if absetzend.ist_entwurf
+             else 'Zuerst diese stornieren')
+    raise FalscherStatus(
+        f'{rechnung} ist in {absetzend} abgesetzt. {folge}.')
 
 
 def _pruefe_ohne_zahlung(rechnung: Beleg) -> None:

@@ -130,6 +130,13 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 self.message_user(request, format_html(
                     'Zum Übernehmen festschreiben: {}.', im_entwurf),
                     messages.INFO)
+            for zuschlag in services.zuschlaege_auf_fremdem_auftrag(beleg):
+                self.message_user(
+                    request, f'„{zuschlag.bezeichnung}“ (Position '
+                             f'{zuschlag.position}) rechnet auch auf '
+                             f'Positionen eines Auftrags ohne diesen '
+                             f'Zuschlag. „Zuschlag auf“ prüfen.',
+                    messages.WARNING)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
                     request, f'Ohne Preis: Position {ohne_preis}. Preis '

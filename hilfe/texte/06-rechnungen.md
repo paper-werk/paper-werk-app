@@ -62,9 +62,9 @@ Festschreiben sind Leistungsdatum und Empfängeranschrift.
 | Mahnung erzeugen | Weitere … | festgeschrieben, etwas offen | Mahnung der nächsten Stufe als Entwurf |
 | Nachlass gewähren | Weitere … | festgeschrieben, nicht am Abschlag | Rechnungskorrektur über einen Betrag |
 | E-Rechnung neu ausstellen | Weitere … | festgeschrieben | Neue Dateien bei gleicher Nummer, etwa nach Ablehnung durch ein Portal |
-| Stornieren und neu schreiben | Weitere … | festgeschrieben, Nachlass vorher storniert, keine Zahlung zugeordnet | Stornorechnung und neuer Entwurf |
+| Stornieren und neu schreiben | Weitere … | festgeschrieben, Nachlass vorher storniert, keine Zahlung zugeordnet, als Abschlag in keiner Schlussrechnung abgesetzt | Stornorechnung und neuer Entwurf |
 | Lieferschein erzeugen | Weitere … | festgeschrieben, nicht am Abschlag | Lieferschein mit den Positionen ohne Preise |
-| Rechnung duplizieren | Weitere … | immer | Neuer Entwurf mit denselben Positionen |
+| Rechnung duplizieren | Weitere … | nicht storniert | Neuer Entwurf mit denselben Positionen |
 | Verlauf | Weitere … | immer | Änderungen und Vorgänge |
 
 ### Erbrachte Leistungen hinzufügen
