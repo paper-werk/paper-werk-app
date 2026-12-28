@@ -292,6 +292,8 @@ class TestPositionenDarstellung:
         beleg = _beleg_mit_fuenf_positionen(kunde, BelegTyp.RECHNUNG)
         TestPositionenDarstellung()._oeffnen(page, live_server, beleg)
         page.locator('a', has_text='E-Rechnung').first.click()
+        # Der Reiter wechselt verzögert; vorher hat das Feld keine Maße.
+        expect(page.locator('#id_empfaenger_name')).to_be_visible()
 
         name = page.locator('#id_empfaenger_name').bounding_box()
         plz = page.locator('#id_empfaenger_plz').bounding_box()
