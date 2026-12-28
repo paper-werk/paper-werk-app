@@ -24,6 +24,23 @@ from .gemeinsam import (
 )
 
 
+def wiedereroeffnen_aktion(hinweis: str = ''):
+    """Decorator der Aktion „Wieder öffnen“; ``hinweis`` ergänzt den
+    Dialogtext um Folgen, die nur eine Belegart betreffen."""
+    return unfold_action(
+        description='Wieder öffnen',
+        icon='lock_open',
+        permissions=['wiedereroeffnen'],
+        url_path='wieder-oeffnen',
+        dialog={
+            'title': 'Beleg wieder öffnen?',
+            'description': 'Der Beleg wird wieder zum Entwurf, die Nummer '
+                           f'bleibt. {hinweis}'.strip(),
+            'form_submit_text': 'Wieder öffnen',
+        }, # type: ignore
+    )
+
+
 class BelegketteMixin:
     """Festschreiben, umwandeln, wieder öffnen als Detail- und Listenaktion."""
 
@@ -168,24 +185,14 @@ class BelegketteMixin:
             and beleg.status == BelegStatus.FESTGESCHRIEBEN
         )
 
-    @unfold_action(
-        description='Wieder öffnen',
-        icon='lock_open',
-        permissions=['wiedereroeffnen'],
-        url_path='wieder-oeffnen',
-        dialog={
-            'title': 'Beleg wieder öffnen?',
-            # Der Hinweis erklärt, warum die Positionen eines geöffneten
-            # Auftrags in der Erfassung fehlen.
-            'description': 'Der Beleg wird wieder zum Entwurf, die Nummer '
-                           'bleibt. Solange ein Auftrag offen ist, lassen '
-                           'sich keine Stunden darauf kontieren.',
-            'form_submit_text': 'Wieder öffnen',
-        }, # type: ignore
-    )
+    @wiedereroeffnen_aktion()
     def detail_wiedereroeffnen(self, request, form, object_id):
         """Setzt den Beleg in den Entwurf zurück. ``form`` verlangt Unfold bei
         Dialogen; es ist leer."""
+        return self._wiedereroeffnen(request, object_id)
+
+    def _wiedereroeffnen(self, request, object_id):
+        """Ohne Decorator, damit eine Belegart den Dialogtext ergänzen kann."""
         beleg = self._beleg_oder_none(object_id)
         if beleg is None:
             return self._zurueck_zum_beleg(request, object_id)
