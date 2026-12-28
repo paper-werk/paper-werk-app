@@ -54,6 +54,13 @@ class UngueltigerBetrag(FakturaError):
     pass
 
 
+class NichtZusammenfuegbar(FakturaError):
+    """Zwei Rechnungen lassen sich nicht zusammenfügen
+    (``services.zusammenfuegen``)."""
+
+    http_status = 409
+
+
 class StundensatzFehlt(FakturaError):
     """Übernahme von Regiestunden ohne Stundensatz."""
 

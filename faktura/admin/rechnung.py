@@ -46,6 +46,7 @@ from .gemeinsam import (
     verweis_auf,
 )
 from .regie import RegieInRechnungMixin
+from .zusammenfuegen import ZusammenfuegenMixin
 
 
 def _einbehalten_anzeige(zuordnung) -> str:
@@ -58,7 +59,7 @@ def _einbehalten_anzeige(zuordnung) -> str:
 
 
 @admin.register(Rechnung)
-class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
+class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
     typ = BelegTyp.RECHNUNG
     rechnungsart = Rechnungsart.NORMAL
     #: Die Liste verlinkt auf die Akte, wie bei den Kunden; zum Formular
@@ -177,7 +178,7 @@ class RechnungAdmin(RegieInRechnungMixin, BelegAdmin):
             return localtime(beleg.versendet_am).strftime('%d.%m.%Y')
         return ''
     actions = ['action_festschreiben', 'action_korrigieren', 'action_nachlass',
-               'action_mahnen', 'action_zahlung']
+               'action_mahnen', 'action_zahlung', 'action_zusammenfuegen']
 
     # Ohne Button "Festschreiben", weil Versenden festschreibt. Vorn Akte,
     # Versenden und PDF, alles andere in "Weitere …", dort die Zahlung zuerst.
@@ -757,7 +758,7 @@ class AbschlagsrechnungAdmin(RechnungAdmin):
     rechnungsart = Rechnungsart.ABSCHLAG
     # Kein Nachlass am Abschlag, siehe ``has_nachlass_permission``.
     actions = [aktion for aktion in RechnungAdmin.actions
-               if aktion != 'action_nachlass']
+               if aktion not in ('action_nachlass', 'action_zusammenfuegen')]
 
     #: Ein Abschlag ist eine Anzahlung auf unvollendete Leistung: ohne
     #: Leistungsdatum, mit Pflicht zum Zeitraum
@@ -812,6 +813,8 @@ class SchlussrechnungAdmin(RechnungAdmin):
     """
 
     rechnungsart = Rechnungsart.SCHLUSS
+    actions = [aktion for aktion in RechnungAdmin.actions
+               if aktion != 'action_zusammenfuegen']
     inlines = [SchlusspositionInline]
     #: Unter den Positionen die Abschläge wie im PDF, je Abschlag eine Zeile,
     #: schreibgeschützt.

@@ -71,6 +71,11 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   Auftrag ab, und ein Nachlass auf alle Leistungen des Auftrags beträfe sonst
   auch die Regie. Verworfen: Übernahme nur ganzer Regieberichte, weil
   Kleinmaterial oder strittige Positionen den ganzen Bericht blockierten.
+- **Rechnungen zusammenfügen verschiebt Positionen** (`services.zusammenfuegen`),
+  weil Stunden, Fremdleistungen und Regie auf die Rechnungsposition verweisen und
+  so berechnet bleiben. Nur Entwürfe gewöhnlicher Rechnungen desselben Kunden.
+  Ein Zuschlag auf alle Leistungen muss in beiden gleich sein, sonst änderte sich
+  sein Betrag. Verworfen: einzelne Positionen aus einer anderen Rechnung wählen.
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).
