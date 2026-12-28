@@ -183,10 +183,11 @@ class RegieInRechnungMixin:
                 and services.offene_regiepositionen(beleg.projekt).exists())
 
     def _regie_ohne_preis(self, beleg) -> str:
-        """Regiepositionen des Entwurfs mit Preis 0 für die Meldung an der
-        Rechnung."""
+        """Regiepositionen des Entwurfs mit einer Menge, aber ohne Preis, für
+        die Meldung an der Rechnung."""
         zeilen = (beleg.positionen
                   .filter(regiepositionen__isnull=False, einzelpreis=0)
+                  .exclude(menge=0)
                   .distinct())
         return ', '.join(f'{p.position} „{p.bezeichnung}“' for p in zeilen)
 
@@ -374,6 +375,10 @@ class RegieabrechnungMixin:
         for p in positionen:
             p.rechnung = (p.regie_berechnet_in.beleg
                           if p.regie_berechnet_in_id else None)
+            # Nach dem Wiederöffnen kann der Bericht von der Rechnung abweichen.
+            ziel = p.regie_berechnet_in
+            p.berechnet_anders = ziel if ziel and (
+                (ziel.menge, ziel.einheit) != (p.menge, p.einheit)) else None
             p.rechnung_url = (adresse_im_admin(p.rechnung)
                               if p.rechnung and request.user.has_perm(
                                   'faktura.view_rechnung') else '')

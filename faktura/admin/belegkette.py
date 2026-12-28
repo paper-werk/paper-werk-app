@@ -216,8 +216,8 @@ class BelegketteMixin:
         )
         self.message_user(
             request,
-            f'{beleg} ist wieder ein Entwurf und behält die Nummer '
-            f'{beleg.nummer}. Mit „Versenden" wird er erneut '
+            f'{beleg} ist wieder ein Entwurf und behält die Nummer. '
+            f'Mit „Versenden“ wird er erneut '
             f'festgeschrieben; das PDF entsteht dabei neu.{nachsatz}',
             messages.SUCCESS)
         return self._zurueck_zum_beleg(request, object_id)

@@ -115,7 +115,9 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
 - **Wiedereröffnen** führt Angebot, Auftrag und Regiebericht zurück in den
   Entwurf; die Nummer bleibt, einen dritten Zustand gibt es nicht. Der
   Regiebericht auch, wenn er schon berechnet ist, weil die Rechnung Kopien
-  seiner Positionen enthält. Lieferscheine lassen sich nicht wiedereröffnen.
+  seiner Positionen enthält. Eine berechnete Position lässt sich dann
+  ändern, aber nicht löschen, weil sie neu angelegt noch einmal berechnet
+  würde. Lieferscheine lassen sich nicht wiedereröffnen.
   Die Änderung steht in `geaendert_am` und
   `geaendert_von` (`BelegTyp.entsperrbar`, `services.beleg_wiedereroeffnen`).
   PDF und XML werden vom Beleg gelöst, damit „PDF anzeigen“ den Entwurf

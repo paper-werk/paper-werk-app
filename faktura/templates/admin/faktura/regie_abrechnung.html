@@ -35,6 +35,7 @@
                   {% elif p.rechnung %}{{ p.rechnung }}
                   {% elif p.nicht_berechnen %}wird nicht berechnet
                   {% else %}offen{% endif %}
+                  {% if p.berechnet_anders %}<div class="text-font-subtle-light dark:text-font-subtle-dark">berechnet {{ p.berechnet_anders.menge|menge }}&nbsp;{{ p.berechnet_anders.einheit_anzeige }}</div>{% endif %}
                 </td>
                 <td class="py-2 text-center">
                   {% if not p.rechnung %}<input type="checkbox" name="ausnehmen" value="{{ p.pk }}" aria-label="{{ p.bezeichnung }} nicht berechnen" {% if p.nicht_berechnen %}checked{% endif %} {% if not darf_aendern %}disabled{% endif %} class="border-base-300 rounded-sm dark:border-base-600">{% endif %}

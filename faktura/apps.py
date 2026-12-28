@@ -111,7 +111,7 @@ class FakturaConfig(AppConfig):
 
         # Zwischen "Erfassung" (erfassung/apps.py, rang 10) und "Nicht
         # abgerechnet" (auswertung/apps.py, rang 20). Hier mit Rang des
-        # Abschnitts, weil ``erfassung`` abschaltbar ist.
+        # Abschnitts, weil ``faktura`` die App ``erfassung`` nicht voraussetzt.
         erweiterungen.menue(
             "Leistung",
             collapsible=True,
