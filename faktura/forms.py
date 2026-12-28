@@ -526,6 +526,11 @@ class BelegpositionForm(forms.ModelForm):
             'menge': MengeWidget(attrs={'step': '1'}),
             'zuschlag_prozent': ProzentWidget,
         }
+        # Ohne Grenze, weil 0 nicht an jeder Belegart erlaubt ist
+        # (``Belegposition.clean``).
+        error_messages = {
+            'menge': {'min_value': 'Die Menge darf nicht negativ sein.'},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

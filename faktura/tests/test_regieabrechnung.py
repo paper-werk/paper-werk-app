@@ -506,6 +506,13 @@ class TestWiederGeoeffnet:
                       if p.berechnet_anders}
         assert abweichend == {'Balkenlage': Decimal('6.5')}
 
+    def test_vermerk_im_status(self, buero, offener_bericht):
+        antwort = buero.get(_url('change', offener_bericht))
+
+        felder = [f for _, optionen in antwort.context['adminform'].fieldsets
+                  for f in optionen['fields']]
+        assert 'aenderungsvermerk' in felder
+
     def test_oeffnen_verlangt_das_recht(self, client, django_user_model,
                                         bericht):
         person = django_user_model.objects.create_user(
