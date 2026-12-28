@@ -184,6 +184,7 @@ from .regie import (
     rechnungsentwuerfe_fuer_regie,
     regie_in_neue_rechnung,
     regie_uebernehmen,
+    regieberichte_im_entwurf,
     regiepositionen,
     stundensaetze,
 )
@@ -313,7 +314,7 @@ __all__ = [
     'zusammenfuegen_pruefen',
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
     'rechnungsentwuerfe_fuer_regie', 'regie_in_neue_rechnung',
-    'regie_uebernehmen', 'regiepositionen', 'stundensaetze',
+    'regie_uebernehmen', 'regieberichte_im_entwurf', 'regiepositionen', 'stundensaetze',
     'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',
     'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',
     'kalkulationsabweichung', 'kalkulationsmenge',

@@ -91,7 +91,8 @@ sie zuordnen, steht unter
 
 Am Entwurf einer gewöhnlichen Rechnung zeigt dieser Knopf die Positionen aller
 versendeten Regieberichte des Projekts, die auf keiner Rechnung stehen. Alle
-sind ausgewählt.
+sind ausgewählt. Liegt im Projekt noch ein Regiebericht mit offenen Positionen
+im Entwurf, steht oben in der Rechnung ein Link dorthin.
 
 - **Stundensatz**: gilt für alle Positionen in Stunden. Zur Auswahl stehen die
   eigenen Leistungen des Leistungskatalogs mit der Einheit Std. Gelten
