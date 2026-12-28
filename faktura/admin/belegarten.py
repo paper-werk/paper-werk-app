@@ -33,6 +33,7 @@ from ..models import (
 )
 from .angebote import AngebotsstandFilter, AngebotsverfolgungMixin
 from .beleg import BelegAdmin
+from .belegkette import wiedereroeffnen_aktion
 from .gemeinsam import (
     DESCRIPTION_TEXT,
     BelegpositionInline,
@@ -253,6 +254,13 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
         'leistungsdatum_bis': ('Ausführung bis', ''),
     }
 
+    # Der Hinweis erklärt, warum die Positionen eines geöffneten Auftrags in
+    # der Erfassung fehlen.
+    @wiedereroeffnen_aktion('Solange der Auftrag offen ist, lassen sich keine '
+                            'Stunden darauf kontieren.')
+    def detail_wiedereroeffnen(self, request, form, object_id):
+        return self._wiedereroeffnen(request, object_id)
+
     @unfold_action(
         description='Auftragsakte',
         icon='folder_open',
@@ -310,9 +318,9 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
         self._umwandeln(request, queryset, BelegTyp.LIEFERSCHEIN, 'Lieferschein')
 
 
-def fieldsets_ohne_preise(*termine) -> list:
+def fieldsets_ohne_preise(*termine, vermerk=()) -> list:
     """Fieldsets einer Belegart ohne Preise und Steuer; ``termine`` sind die
-    Zeilen des Abschnitts Termine."""
+    Zeilen des Abschnitts Termine, ``vermerk`` weitere Felder im Status."""
     return [
         ('Info', {
             'fields': [('projekt', 'kunde'), 'betreff'],
@@ -326,7 +334,8 @@ def fieldsets_ohne_preise(*termine) -> list:
         }),
         ('Status', {'fields': ['status', 'nummer', 'vorgaenger',
                                ('festgeschrieben_am', 'festgeschrieben_von'),
-                               'dokumentnachweis', 'archivverweis']}),
+                               *vermerk, 'dokumentnachweis',
+                               'archivverweis']}),
     ]
 
 
@@ -418,7 +427,8 @@ class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
     actions = ['action_in_rechnung', 'action_festschreiben']
 
     fieldsets = fieldsets_ohne_preise(
-        'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'))
+        'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'),
+        vermerk=['aenderungsvermerk'])
     add_fieldsets = add_fieldsets_ohne_preise(
         'belegdatum', ('leistungsdatum', 'leistungsdatum_bis'))
 
