@@ -59,8 +59,6 @@ class EingangsrechnungSerializer(serializers.ModelSerializer):
     zugeordnet = serializers.DecimalField(max_digits=12, decimal_places=2,
                                           read_only=True)
     archiv_adresse = serializers.CharField(read_only=True)
-    #: Früherer Name von ``archiv_id``, für vorhandene Workflows.
-    paperless_id = serializers.IntegerField(source='archiv_id', read_only=True)
     projekte = serializers.SerializerMethodField()
 
     class Meta:
@@ -84,7 +82,7 @@ class UebertragSerializer(serializers.Serializer):
     """
 
     paperless_id = serializers.IntegerField(
-        min_value=1, source='archiv_id',
+        min_value=1,
         help_text='Die Nummer des Dokuments in Paperless.')
     lieferant = serializers.CharField(
         max_length=200,
@@ -151,7 +149,7 @@ class ArchivERechnungSerializer(DateiSerializer):
     """Eingabe von n8n zur Übernahme einer E-Rechnung."""
 
     paperless_id = serializers.IntegerField(
-        min_value=1, source='archiv_id',
+        min_value=1,
         help_text='Die Nummer des Dokuments in Paperless.')
     projekt = serializers.CharField(
         max_length=30, required=False, allow_blank=True, default='',
@@ -160,14 +158,11 @@ class ArchivERechnungSerializer(DateiSerializer):
 
 
 class EingangsrechnungFilter(filters.FilterSet):
-    """Filter der Liste; ``paperless_id`` ist der frühere Name von
-    ``archiv_id`` und bleibt für vorhandene Workflows."""
-
-    paperless_id = filters.NumberFilter(field_name='archiv_id')
+    """Filter der Liste."""
 
     class Meta:
         model = Eingangsrechnung
-        fields = ['archiv_id', 'lieferant__name', 'nummer']
+        fields = ['archiv_id', 'paperless_id', 'lieferant__name', 'nummer']
 
 
 class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
@@ -262,7 +257,7 @@ class EingangsrechnungViewSet(CreateModelMixin, ReadOnlyModelViewSet,
 
         rechnung, neu = services.eingangsrechnung_aus_archiv_erechnung(
             daten=_datei_lesen(werte['datei']),
-            archiv_id=werte['archiv_id'],
+            paperless_id=werte['paperless_id'],
             projekt=werte['projekt'],
         )
 

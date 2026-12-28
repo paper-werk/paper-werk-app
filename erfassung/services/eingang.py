@@ -5,12 +5,16 @@ Angelegt wird nur der Einkauf. Weiterberechnung und Preis legt der Benutzer
 beim Übernehmen in die Rechnung fest.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 from faktura import archiv
@@ -18,6 +22,12 @@ from faktura.models import Kontakt, Projekt
 from faktura.models import einheit as einheit_tabelle
 
 from ..models import Eingangsrechnung, Fremdleistung
+from .ablage import (
+    Ablageart,
+    datei_loeschen,
+    dateiname_sauber,
+    paperless_bezug,
+)
 from .fehler import (
     LieferantFehlt,
     ProjektUnbekannt,
@@ -31,13 +41,13 @@ if TYPE_CHECKING:
 
 
 def eingangsrechnung_aus_archiv(
-    *, archiv_id: int, lieferant: str, nummer: str, datum,
+    *, paperless_id: int, lieferant: str, nummer: str, datum,
     betrag_netto, projekt: str = '', notiz: str = '',
 ) -> tuple[Eingangsrechnung, bool]:
     """Übernimmt eine Rechnung aus dem Archiv, anlegen oder aktualisieren.
 
     Ein Benutzer hat die Felder in Paperless geprüft, n8n sendet die Werte;
-    das PDF bleibt im Archiv (``archiv_id``). Rückgabe ``(rechnung, neu)``
+    das PDF bleibt in Paperless (``paperless_id``). Rückgabe ``(rechnung, neu)``
     für 201 oder 200. Regeln:
 
     * Eine wiederholte Übernahme ist ein Update; Korrekturen in Paperless
@@ -50,14 +60,15 @@ def eingangsrechnung_aus_archiv(
     Netto, weil die Projektauswertung netto rechnet.
     """
     vorhanden = Eingangsrechnung.objects.filter(
-        archiv_id=archiv_id).first()
+        paperless_id=paperless_id).first()
     if vorhanden is not None:
         _pruefe_uebertrag_erlaubt(vorhanden)
 
     ziel = _projekt_fuer_uebertrag(projekt)
 
     with transaction.atomic():
-        rechnung = vorhanden or Eingangsrechnung(archiv_id=archiv_id)
+        rechnung = vorhanden or Eingangsrechnung(
+            **paperless_bezug(paperless_id))
         rechnung.lieferant = _lieferant_fuer_uebertrag(lieferant)
         rechnung.nummer = nummer
         rechnung.datum = datum
@@ -179,8 +190,9 @@ def eingangsrechnung_aus_xml(*, daten: bytes, dateiname: str = '',
     Eingangsrechnung samt Positionen an.
 
     Unterschiede zur Übernahme aus dem Archiv: nur Anlegen, ein zweiter
-    Upload wird als Fehler gemeldet; keine ``archiv_id``; alle Positionen
-    der Rechnung an Stelle einer Summenzeile. ``projekt`` wählt der Benutzer;
+    Upload wird als Fehler gemeldet; die Datei bleibt an der Rechnung und
+    geht als PDF ins Archiv; alle Positionen der Rechnung an Stelle einer
+    Summenzeile. ``projekt`` wählt der Benutzer;
     ohne Auswahl gilt die Projektreferenz der Rechnung (BT-11), wenn sie
     eindeutig ist (``projekt_aus_referenz``). Rückgabe ``(rechnung,
     gelesen)``, damit der Aufrufer den Inhalt der Datei melden kann.
@@ -202,14 +214,17 @@ def eingangsrechnung_aus_xml(*, daten: bytes, dateiname: str = '',
             f'verdoppeln.')
 
     rechnung = _anlegen_aus_xml(gelesen, lieferant, projekt,
-                                notiz=erechnung.notiz_bauen(gelesen, dateiname))
+                                notiz=erechnung.notiz_bauen(gelesen, dateiname),
+                                daten=daten)
     return rechnung, gelesen
 
 
 def _anlegen_aus_xml(gelesen, lieferant: Kontakt, projekt, *, notiz: str,
-                     archiv_id: int | None = None) -> Eingangsrechnung:
+                     daten: bytes, bezug: dict | None = None
+                     ) -> Eingangsrechnung:
     """Legt Kopf und Positionen aus einer gelesenen E-Rechnung an, für
-    Upload und Archiv. Ohne Projekt gilt die Projektreferenz."""
+    Upload und Paperless (``bezug``). Ohne Projekt gilt die
+    Projektreferenz."""
     with transaction.atomic():
         rechnung = Eingangsrechnung.objects.create(
             lieferant=lieferant,
@@ -217,13 +232,57 @@ def _anlegen_aus_xml(gelesen, lieferant: Kontakt, projekt, *, notiz: str,
             datum=gelesen.datum,
             betrag_netto=gelesen.betrag_netto,
             notiz=notiz,
-            archiv_id=archiv_id,
+            **(bezug or {}),
         )
+        _datei_ablegen(rechnung, daten)
         if projekt is None:
             projekt = projekt_aus_referenz(gelesen.projektreferenz)
         if projekt is not None:
             _positionen_aus_xml(rechnung, gelesen, projekt)
     return rechnung
+
+
+def _datei_ablegen(rechnung: Eingangsrechnung, daten: bytes) -> None:
+    """Speichert die Datei an der Rechnung und übergibt ein PDF dem Archiv.
+
+    Nichts zu tun, wenn sie schon eine Datei hat oder das Dokument schon im
+    Archiv liegt. Ein XML bleibt nur in Paper-Werk, weil Archive es nicht
+    anzeigen.
+    """
+    if rechnung.datei or rechnung.archiv_id:
+        return
+    ist_pdf = b'%PDF-' in daten[:1024]
+    stamm = dateiname_sauber(
+        f'{rechnung.nummer} {rechnung.lieferant.name}.', 'rechnung')
+    rechnung.datei_sha256 = hashlib.sha256(daten).hexdigest()
+    rechnung.datei.save(f'{stamm}.{"pdf" if ist_pdf else "xml"}',
+                        ContentFile(daten), save=False)
+    rechnung.save(update_fields=['datei', 'datei_sha256'])
+    ABLAGE.anstossen(rechnung.pk)
+
+
+def metadaten_fuer(rechnung: Eingangsrechnung) -> archiv.Metadaten:
+    projekte = rechnung.projekte
+    projekt = projekte[0] if len(projekte) == 1 else None
+    return archiv.Metadaten(
+        titel=f'{DOKUMENTTYP} {rechnung.nummer} - {rechnung.lieferant.name}',
+        dokumenttyp=DOKUMENTTYP, belegart=DOKUMENTTYP, datum=rechnung.datum,
+        korrespondent=rechnung.lieferant.name, belegnummer=rechnung.nummer,
+        projektnummer=projekt.nummer if projekt else '',
+        projekt=projekt.bezeichnung if projekt else '')
+
+
+#: Dokumenttyp im Archiv; ``paperless_einrichten`` legt ihn an.
+DOKUMENTTYP = 'Eingangsrechnung'
+
+ABLAGE = Ablageart(modell=Eingangsrechnung, datei='datei',
+                   metadaten=metadaten_fuer,
+                   bereit={'datei__endswith': '.pdf'})
+
+
+@receiver(post_delete, sender=Eingangsrechnung)
+def _datei_mitloeschen(sender, instance, **kwargs):
+    datei_loeschen(instance.datei)
 
 
 @dataclass(frozen=True)
@@ -291,13 +350,13 @@ def erechnung_befund(daten: bytes) -> ERechnungBefund:
 
 
 def eingangsrechnung_aus_archiv_erechnung(
-    *, daten: bytes, archiv_id: int, projekt: str = '',
+    *, daten: bytes, paperless_id: int, projekt: str = '',
 ) -> tuple[Eingangsrechnung, bool]:
     """Übernimmt eine E-Rechnung aus dem Archiv mit ihren Positionen.
 
-    Die Werte kommen aus dem XML wie beim Upload, das PDF bleibt im Archiv
-    wie bei der Übernahme der Felder. Rückgabe ``(rechnung, neu)`` für 201
-    oder 200.
+    Die Werte kommen aus dem XML wie beim Upload. Das PDF bleibt in Paperless,
+    wenn es das Archiv ist, sonst wird es wie beim Upload gespeichert.
+    Rückgabe ``(rechnung, neu)`` für 201 oder 200.
 
     * ``projekt`` ist die in Paperless geprüfte Projektnummer und hat
       Vorrang vor der Projektreferenz; eine unbekannte Nummer ist ein
@@ -315,7 +374,7 @@ def eingangsrechnung_aus_archiv_erechnung(
     ziel = _projekt_fuer_uebertrag(projekt)
 
     vorhanden = Eingangsrechnung.objects.filter(
-        archiv_id=archiv_id).first()
+        paperless_id=paperless_id).first()
     if vorhanden is None:
         lieferant = _lieferant_fuer_uebertrag(
             gelesen.lieferant, herkunft='aus einer E-Rechnung')
@@ -325,20 +384,23 @@ def eingangsrechnung_aus_archiv_erechnung(
             rechnung = _anlegen_aus_xml(
                 gelesen, lieferant, ziel,
                 notiz=erechnung.notiz_bauen(
-                    gelesen, f'Archivdokument {archiv_id}'),
-                archiv_id=archiv_id)
+                    gelesen, f'Archivdokument {paperless_id}'),
+                daten=daten, bezug=paperless_bezug(paperless_id))
             return rechnung, True
-        if vorhanden.archiv_id is not None:
+        if vorhanden.paperless_id is not None:
             raise RechnungBereitsErfasst(
                 f'Die Rechnung {gelesen.nummer} von {lieferant.name} ist '
-                f'bereits aus dem Archivdokument {vorhanden.archiv_id} '
+                f'bereits aus dem Archivdokument {vorhanden.paperless_id} '
                 f'übernommen. Dasselbe Papier liegt offenbar zweimal im '
                 f'Archiv; eines davon gehört gelöscht.')
 
     with transaction.atomic():
-        if vorhanden.archiv_id is None:
-            vorhanden.archiv_id = archiv_id
-            vorhanden.save(update_fields=['archiv_id'])
+        if vorhanden.paperless_id is None:
+            bezug = paperless_bezug(paperless_id)
+            for name, wert in bezug.items():
+                setattr(vorhanden, name, wert)
+            vorhanden.save(update_fields=list(bezug))
+        _datei_ablegen(vorhanden, daten)
         if ziel is None:
             ziel = projekt_aus_referenz(gelesen.projektreferenz)
         if ziel is not None and not vorhanden.positionen.exists():

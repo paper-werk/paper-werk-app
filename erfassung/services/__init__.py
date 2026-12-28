@@ -3,6 +3,7 @@
 ``fehler``      die fachlichen Fehler
 ``erfassen``    Zeilen erfassen und ändern, Leistungsnachweis
 ``abrechnen``   Vorschau und Übernahme in Rechnungen
+``ablage``      Dokumente von Lieferanten im Archiv
 ``eingang``     Eingangsrechnungen aus Archiv und E-Rechnung
 ``fremdangebot`` Angebote von Lieferanten: Upload, Einlesen, Archiv
 ``auswertung``  Kosten, Stunden, offene Leistung, Auslastung, Altersstaffel
@@ -100,7 +101,6 @@ from .fehler import (
     ZielUngeeignet,
 )
 from .fremdangebot import (
-    angebot_archivieren,
     angebot_aus_paperless,
     angebot_einlesen,
     angebot_hochladen,
@@ -109,7 +109,6 @@ from .fremdangebot import (
     in_angebot_uebernehmen,
     lesefehler_vermerken,
     nimmt_fremdangebot_auf,
-    offene_archivierung,
     pruefung_abschliessen,
     rechenabweichungen,
     uebernehmbare_angebote,
@@ -125,10 +124,10 @@ from .zuordnung import (
 
 __all__ = [
     'AngebotGeprueft', 'AngebotUnvollstaendig', 'KeinPdf',
-    'angebot_archivieren', 'angebot_aus_paperless', 'angebot_einlesen',
+    'angebot_aus_paperless', 'angebot_einlesen',
     'angebot_hochladen', 'angebot_melden', 'einleser_eingerichtet',
     'lesefehler_vermerken',
-    'offene_archivierung', 'pruefung_abschliessen', 'rechenabweichungen',
+    'pruefung_abschliessen', 'rechenabweichungen',
     'in_angebot_uebernehmen', 'nimmt_fremdangebot_auf',
     'uebernehmbare_angebote', 'verkaufspreis',
     'GRUND_AUFWAND', 'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',

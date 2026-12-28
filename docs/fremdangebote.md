@@ -65,7 +65,7 @@ Der Dienstbenutzer braucht `erfassung.add_fremdangebot` und
 
 Das PDF liegt unter `MEDIA_ROOT/fremdangebote/` und wird nur mit Leserecht
 ausgeliefert. Nach der Prüfung geht eine Kopie ins Archiv, weil erst dann Lieferant,
-Datum und Nummer feststehen. `manage.py fremdangebote_archivieren` holt gescheiterte
+Datum und Nummer feststehen. `manage.py eingang_archivieren` holt gescheiterte
 Uploads nach und trägt die Dokumentnummer von Paperless ein.
 
 Kommt das Dokument aus Paperless und ist Paperless das Archiv, speichert Paper-Werk

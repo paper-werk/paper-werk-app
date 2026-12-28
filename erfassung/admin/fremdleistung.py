@@ -11,10 +11,11 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
-from django.http import HttpResponseRedirect
-from django.shortcuts import render
-from django.urls import reverse
+from django.http import FileResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from unfold import admin as unfold_admin
@@ -269,6 +270,14 @@ def positionen_vormerken(request, rechnung, positionen: list[dict]) -> None:
 MAX_DATEIGROESSE = 10 * 1024 * 1024
 
 
+def rechnungsdokument_adresse(rechnung: Eingangsrechnung) -> str:
+    """URL der E-Rechnung: die eigene Datei, sonst das Dokument im Archiv."""
+    if rechnung.datei:
+        return reverse('admin:erfassung_eingangsrechnung_datei',
+                       args=[rechnung.pk])
+    return rechnung.archiv_adresse
+
+
 class ERechnungForm(forms.Form):
     """Formular zum Einlesen einer E-Rechnung: Datei und Vorhaben.
 
@@ -372,33 +381,61 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
     #: von Hand geändert verwiese die Rechnung auf ein fremdes Dokument.
     readonly_fields = ['archivverweis']
 
-    @admin.display(description='Archiv')
+    @admin.display(description='Dokument')
     def archivverweis(self, rechnung):
-        """Link auf das Dokument im Archiv; ein PDF wird hier nicht
-        gespeichert (``Eingangsrechnung.archiv_id``).
-        """
-        if rechnung.pk is None or not rechnung.archiv_id:
+        """Link auf die eigene Datei oder das Dokument im Archiv."""
+        adresse = rechnungsdokument_adresse(rechnung)
+        if not adresse:
             # format_html verlangt Argumente.
             return mark_safe(
                 '<span class="text-font-subtle-light '
                 'dark:text-font-subtle-dark">Von Hand erfasst, kein '
-                'Dokument im Archiv.</span>')
+                'Dokument.</span>')
+        zusatz = (f', im Archiv Nr. {rechnung.archiv_id}'
+                  if rechnung.archiv_id else
+                  ', ans Archiv übergeben' if rechnung.archiv_aufgabe else '')
         return format_html(
             '<a href="{}" target="_blank" class="text-primary-600 '
-            'dark:text-primary-500">Dokument {} ansehen</a>',
-            rechnung.archiv_adresse, rechnung.archiv_id)
+            'dark:text-primary-500">Dokument ansehen</a>{}', adresse, zusatz)
 
-    @admin.display(description='Archiv', ordering='archiv_id')
+    @admin.display(description='Dokument', ordering='datum')
     def archiv_anzeige(self, rechnung):
-        """Symbol in der Liste, nur bei Rechnungen aus dem Archiv."""
-        if not rechnung.archiv_id:
+        """Symbol in der Liste, nur mit Dokument."""
+        adresse = rechnungsdokument_adresse(rechnung)
+        if not adresse:
             return ''
         return format_html(
-            '<a href="{}" target="_blank" title="Dokument {} im Archiv" '
+            '<a href="{}" target="_blank" title="Dokument ansehen" '
             'class="text-primary-600 dark:text-primary-500">'
             '<span class="material-symbols-outlined text-base!">'
-            'description</span></a>',
-            rechnung.archiv_adresse, rechnung.archiv_id)
+            'description</span></a>', adresse)
+
+    def get_urls(self):
+        return [
+            path('<int:pk>/datei/',
+                 self.admin_site.admin_view(self.ansicht_datei),
+                 name='erfassung_eingangsrechnung_datei'),
+            *super().get_urls(),
+        ]
+
+    def ansicht_datei(self, request, pk):
+        """Liefert die gespeicherte E-Rechnung; ``core.medien`` gibt den
+        Ordner nicht frei. Ein XML als Download, weil der Browser es ohne
+        Stylesheet unleserlich anzeigt."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        rechnung = get_object_or_404(Eingangsrechnung, pk=pk)
+        try:
+            datei = rechnung.datei.open('rb')
+        except (ValueError, FileNotFoundError):
+            self.message_user(request, 'Die Datei fehlt.', messages.ERROR)
+            return redirect(reverse('admin:erfassung_eingangsrechnung_change',
+                                    args=[pk]))
+        ist_xml = rechnung.datei.name.endswith('.xml')
+        return FileResponse(
+            datei, as_attachment=ist_xml,
+            content_type='application/xml' if ist_xml else 'application/pdf',
+            filename=rechnung.datei.name.rsplit('/', 1)[-1])
 
     def get_queryset(self, request):
         return (super().get_queryset(request)

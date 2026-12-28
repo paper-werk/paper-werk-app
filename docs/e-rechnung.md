@@ -186,6 +186,7 @@ E-Rechnung. Behördenportale lehnen es ab, weil die Leitweg-ID fehlt.
 | Nachweis am Beleg (Prüfsummen, „E-Rechnung im PDF“) | `faktura/admin/dokumente.py` |
 | Schnittstelle: XML abrufen, Filter | `faktura/api/anbindung.py` |
 | E-Rechnungen einlesen (Gegenrichtung) | `erfassung/erechnung.py` (CII und gemeinsame Regeln), `erfassung/ubl.py` (UBL) |
+| Datei einer eingelesenen E-Rechnung, Übergabe ans Archiv | `erfassung/services/ablage.py`, `eingang_archivieren` |
 | Weg zum Steuerberater | `paper-werk/n8n/sub-duo-versand-paperwerk.json`, Kanal `duo_paperwerk` |
 | Beträge im XML | Rechenregister R-136, R-222 |
 

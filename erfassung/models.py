@@ -563,14 +563,30 @@ class Eingangsrechnung(MitVersion):
                    'steht als Rest am Kopf.',
     )
     notiz = models.TextField('Notiz', blank=True, default='')
-    #: Dokument im Archiv, die einzige Verbindung zum PDF. Unique, damit eine
-    #: wiederholte Übernahme nichts doppelt anlegt; NULL bei von Hand
-    #: erfassten Rechnungen.
+    #: Eingelesene E-Rechnung im Original, PDF oder XML. Leer bei von Hand
+    #: erfassten Rechnungen und wenn Paperless das Archiv ist und das Dokument
+    #: von dort kommt.
+    datei = models.FileField(
+        'Dokument', upload_to='eingangsrechnungen/%Y/%m/', blank=True,
+        editable=False)
+    datei_sha256 = models.CharField(
+        'Prüfsumme', max_length=64, blank=True, default='', editable=False)
+    #: Dokument in Paperless, aus dem die Rechnung übernommen ist. Unique,
+    #: damit eine wiederholte Übernahme nichts doppelt anlegt. Getrennt von
+    #: ``archiv_id``, weil neben Nextcloud als Archiv ein Paperless zuarbeiten
+    #: kann.
+    paperless_id = models.PositiveIntegerField(
+        'Dokument in Paperless', null=True, blank=True, unique=True,
+        editable=False)
+    #: Wie am Beleg (faktura/archiv/).
     archiv_id = models.PositiveIntegerField(
         'Dokument im Archiv', null=True, blank=True, unique=True,
         help_text='Die Nummer des Dokuments im Archiv. Wird beim '
                   'Übertrag aus dem Archiv gesetzt und bleibt sonst leer.',
     )
+    archiv_aufgabe = models.CharField(
+        'Aufgabe im Archiv', max_length=64, blank=True, default='',
+        editable=False)
     erfasst_am = models.DateTimeField('Erfasst am', auto_now_add=True)
 
     class Meta:
@@ -619,18 +635,19 @@ class Eingangsrechnung(MitVersion):
 
     @property
     def archiv_adresse(self) -> str:
-        """URL des Dokuments im Archiv, leer ohne ID."""
-        if not self.archiv_id:
-            return ''
+        """URL des Dokuments im Archiv, sonst in Paperless, leer ohne
+        beides."""
         from faktura import archiv
 
+        if not self.archiv_id and self.paperless_id:
+            return archiv.paperless.adresse(self.paperless_id)
         return archiv.dokument_adresse(self)
 
     @property
     def kommt_aus_dem_archiv(self) -> bool:
-        """Ob die Rechnung aus dem Archiv übernommen wurde; nur dann darf ein
+        """Ob die Rechnung aus Paperless übernommen wurde; nur dann darf ein
         Workflow sie aktualisieren."""
-        return self.archiv_id is not None
+        return self.paperless_id is not None
 
 
 class Fremdleistung(ErhoehtElternversion):
