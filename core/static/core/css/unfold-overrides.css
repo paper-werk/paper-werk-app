@@ -412,3 +412,14 @@ nav.w-52:has(> a > .truncate) {
     min-width: 13rem;
     max-width: min(24rem, 90vw);
 }
+
+/* --- Gesperrte Maske (core/js/maske_sperren.js) ---
+ *
+ * Verzögert, damit die Maske auf einem schnellen Server nicht flackert. */
+html.pw-gesperrt {
+    cursor: progress;
+}
+html.pw-gesperrt body {
+    opacity: .6;
+    transition: opacity .15s .3s;
+}
