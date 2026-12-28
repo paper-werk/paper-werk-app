@@ -27,6 +27,7 @@ from ..forms import (
     BelegpositionForm,
     BelegpositionFormSet,
     RegiepositionForm,
+    RegiepositionFormSet,
 )
 from ..models import (
     STEUERFREI,
@@ -571,6 +572,7 @@ class RegiepositionInline(BelegpositionInline):
     Einheit Platz ist."""
 
     form = RegiepositionForm
+    formset = RegiepositionFormSet
     mit_zeitraum = True
     fields = ['katalog', 'position', 'bezeichnung', 'langtext', 'verweise',
               'menge', 'einheit', 'leistung_von', 'leistung_bis']

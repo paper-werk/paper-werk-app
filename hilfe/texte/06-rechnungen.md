@@ -99,7 +99,7 @@ sind ausgewählt.
 - **Preis netto**: je Position in anderen Einheiten. Stammt die Position aus dem
   Artikel eines Lieferanten, steht dessen Verkaufspreis schon im Feld. Ohne
   Eingabe steht die Position mit 0,00 € auf der Rechnung, und die Rechnung
-  nennt sie beim Öffnen als „Ohne Preis“.
+  nennt sie beim Öffnen als „Ohne Preis“, außer bei Menge 0.
 
 Jede Position nennt im Langtext Nummer und Tag des Regieberichts. Ist der
 Leistungszeitraum der Rechnung leer, wird er aus den Tagen der Positionen

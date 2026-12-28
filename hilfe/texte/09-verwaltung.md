@@ -71,7 +71,7 @@ Gruppen bündeln Rechte. Paper-Werk bringt diese Gruppen mit:
 | Belegübernahme | Automatisierung | Eingangsrechnungen aus dem Archiv anlegen |
 
 Zu den Rechten der Büro-Gruppe gehören auch das Controlling und das
-Wiederöffnen von Angebot und Aufträgen.
+Wiederöffnen von Aufträgen und Regieberichten.
 
 Die Namen der paper-werk-Gruppen sind zugleich die Namen der Rollen in
 Microsoft Entra ID und der Gruppen in Paperless: Wer einer Person in Entra

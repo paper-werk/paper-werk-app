@@ -111,7 +111,7 @@ Rechte auswählbar.
 | Beleg versenden, Auftrag festschreiben | Die jeweilige Belegart: ändern |
 | Angebot versenden oder festschreiben | Angebot: ändern; „Kann Angebote festschreiben“ |
 | Angebot wieder öffnen | „Kann Angebote festschreiben“ |
-| Auftrag wieder öffnen | „Kann Belege wieder öffnen“ |
+| Auftrag oder Regiebericht wieder öffnen | „Kann Belege wieder öffnen“ |
 | Aus Angebot Auftrag oder Rechnung, aus Auftrag Rechnung, Lieferschein oder Nachtrag, aus Rechnung Lieferschein erzeugen | Quellbeleg: ändern. Für die Bearbeitung des neuen Belegs zusätzlich Rechte an dessen Belegart |
 | Rechnung aus einer Abnahme erzeugen | Abnahme: ansehen; Rechnung: anlegen |
 
