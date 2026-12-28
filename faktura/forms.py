@@ -789,6 +789,22 @@ class BelegpositionFormSet(forms.BaseInlineFormSet):
             formular.instance.position = nummer
 
 
+class RegiepositionFormSet(BelegpositionFormSet):
+    """Eine berechnete Position lässt sich ändern, aber nicht löschen: Mit ihr
+    ginge ``regie_berechnet_in`` verloren, und die neu angelegte würde noch
+    einmal berechnet."""
+
+    def clean(self):
+        super().clean()
+        fehler = [
+            f'Position {f.instance.position} „{f.instance.bezeichnung}“ steht '
+            f'in {f.instance.regie_berechnet_in.beleg}. Ändern statt löschen.'
+            for f in self.initial_forms
+            if self._should_delete_form(f) and f.instance.regie_berechnet_in]
+        if fehler:
+            raise forms.ValidationError(fehler)
+
+
 class KontaktForm(forms.ModelForm):
     """Kontakt mit Auswahl der registrierten Preislistenformate."""
 
