@@ -67,7 +67,8 @@ def _schluss(auftrag):
         auftrag=auftrag, art=Abnahmeart.GESAMT, abgenommen_am=date(2026, 3, 1))
     rechnung = services.rechnung_aus_abnahme(abnahme_id=abnahme.pk)
     if not rechnung.positionen.exists():
-        _position(rechnung, '10000.00', auftrag.positionen.get())
+        position = auftrag.positionen.get()
+        _position(rechnung, position.einzelpreis, position)
     return services.beleg_festschreiben(beleg_id=rechnung.pk)
 
 
@@ -188,7 +189,7 @@ class TestDoppeltGesendet:
         url = reverse('admin:faktura_schlussrechnung_detail_zahlung',
                       args=[rechnung.pk])
         stand = buero.get(url).context['form'].initial['stand']
-        daten = {**self._daten('1.000,00', str(stand)), 'anwenden': '1'}
+        daten = {**self._daten('1000,00', str(stand)), 'anwenden': '1'}
 
         for _ in range(2):
             buero.post(url, daten)

@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 
 def _daten(betrag, *zeilen, vorhanden=0, **kopf):
     """POST-Daten; ``zeilen`` sind Felder je Zuordnung."""
-    daten = {'datum': '20.03.2026', 'betrag': betrag, 'erstattet': '0,00',
+    daten = {'datum': '20.03.2026', 'betrag': betrag, 'erstattet': '0.00',
              'zahlungsart': 'ueberweisung', 'kunde': '', 'zahlername': '',
              'verwendungszweck': '', 'referenz': '', 'notiz': '', **kopf,
              'zuordnungen-TOTAL_FORMS': str(len(zeilen)),
@@ -30,8 +30,8 @@ def _daten(betrag, *zeilen, vorhanden=0, **kopf):
              'zuordnungen-MIN_NUM_FORMS': '0',
              'zuordnungen-MAX_NUM_FORMS': '1000'}
     for i, zeile in enumerate(zeilen):
-        werte = {'betrag': '0,00', 'skonto': '0,00', 'kuerzung': '0,00',
-                 'einbehalten': '0,00', 'einbehalten_bis': '', 'notiz': '',
+        werte = {'betrag': '0.00', 'skonto': '0.00', 'kuerzung': '0.00',
+                 'einbehalten': '0.00', 'einbehalten_bis': '', 'notiz': '',
                  **zeile}
         daten |= {f'zuordnungen-{i}-{name}': str(wert)
                   for name, wert in werte.items()}
@@ -47,8 +47,8 @@ NEU = reverse('admin:faktura_zahlung_add')
 
 
 @pytest.mark.parametrize('gezahlt, betraege', [
-    ('100,00', ['119,00']),
-    ('119,00', ['119,00', '119,00']),
+    ('100.00', ['119.00']),
+    ('119.00', ['119.00', '119.00']),
 ])
 def test_mehr_als_gezahlt_wird_abgelehnt(buero, rechnungen, gezahlt, betraege):
     antwort = buero.post(NEU, _daten(gezahlt, *(
@@ -62,8 +62,8 @@ def test_mehr_als_gezahlt_wird_abgelehnt(buero, rechnungen, gezahlt, betraege):
 
 
 def test_genau_verteilt_geht(buero, rechnungen):
-    antwort = buero.post(NEU, _daten('238,00', *(
-        {'beleg': r.pk, 'betrag': '119,00'} for r in rechnungen)))
+    antwort = buero.post(NEU, _daten('238.00', *(
+        {'beleg': r.pk, 'betrag': '119.00'} for r in rechnungen)))
 
     assert antwort.status_code == 302
     assert [services.offener_betrag(r) for r in rechnungen] == [0, 0]
@@ -85,18 +85,16 @@ def test_frist_nachtragen_neben_abgerechnetem_abschlag(buero, kunde):  # noqa: F
     _schluss(auftrag)
     zahlung.refresh_from_db()
     url = reverse('admin:faktura_zahlung_change', args=[zahlung.pk])
-    version = buero.get(url).context['adminform'].form.initial
     zeilen = [
         {'id': a.pk, 'zahlung': zahlung.pk, 'beleg': abschlag.pk,
-         'betrag': '4.760,00'},
+         'betrag': '4760.00'},
         {'id': b.pk, 'zahlung': zahlung.pk, 'beleg': andere.pk,
-         'betrag': '11.305,00', 'einbehalten': '595,00',
+         'betrag': '11305.00', 'einbehalten': '595.00',
          'einbehalten_bis': '01.03.2031'}]
 
     antwort = buero.post(url, _daten(
-        '16.065,00', *zeilen, vorhanden=2,
-        version_beim_laden=version.get('version_beim_laden',
-                                       zahlung.version)))
+        '16065.00', *zeilen, vorhanden=2,
+        version_beim_laden=zahlung.version))
 
     assert antwort.status_code == 302, [
         f.formset.errors for f in antwort.context['inline_admin_formsets']]
