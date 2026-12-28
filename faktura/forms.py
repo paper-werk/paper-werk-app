@@ -526,6 +526,11 @@ class BelegpositionForm(forms.ModelForm):
             'menge': MengeWidget(attrs={'step': '1'}),
             'zuschlag_prozent': ProzentWidget,
         }
+        # Ohne Grenze, weil 0 nicht an jeder Belegart erlaubt ist
+        # (``Belegposition.clean``).
+        error_messages = {
+            'menge': {'min_value': 'Die Menge darf nicht negativ sein.'},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -787,6 +792,22 @@ class BelegpositionFormSet(forms.BaseInlineFormSet):
             # Datenbank.
             formular.cleaned_data['position'] = nummer
             formular.instance.position = nummer
+
+
+class RegiepositionFormSet(BelegpositionFormSet):
+    """Eine berechnete Position lässt sich ändern, aber nicht löschen: Mit ihr
+    ginge ``regie_berechnet_in`` verloren, und die neu angelegte würde noch
+    einmal berechnet."""
+
+    def clean(self):
+        super().clean()
+        fehler = [
+            f'Position {f.instance.position} „{f.instance.bezeichnung}“ steht '
+            f'in {f.instance.regie_berechnet_in.beleg}. Ändern statt löschen.'
+            for f in self.initial_forms
+            if self._should_delete_form(f) and f.instance.regie_berechnet_in]
+        if fehler:
+            raise forms.ValidationError(fehler)
 
 
 class KontaktForm(forms.ModelForm):

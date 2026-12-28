@@ -163,6 +163,9 @@ class TestMaske:
             _formular(projekt, {'bezeichnung': 'Balken', 'menge': '-1'}))
 
         assert antwort.status_code == 200
+        (formset,) = [f.formset for f in antwort.context[
+            'inline_admin_formsets']]
+        assert len(formset.forms[0].errors['menge']) == 1
         assert not Belegposition.objects.exists()
 
     def test_lieferschein_verlangt_weiter_eine_menge(self, verwaltung, projekt):
