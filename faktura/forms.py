@@ -686,8 +686,8 @@ class BelegpositionForm(forms.ModelForm):
 
 
 class RegiepositionForm(BelegpositionForm):
-    """Position eines Regieberichts. Eine leere Menge wird als 0 gespeichert
-    und wieder leer angezeigt (``BelegTyp.mit_offener_menge``)."""
+    """Position eines Regieberichts. Eine leere Menge wird als
+    ``menge_fehlt`` gespeichert und wieder leer angezeigt; 0 bleibt 0."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -696,13 +696,15 @@ class RegiepositionForm(BelegpositionForm):
             self.fields['menge'].required = False
             # Eine neue Zeile ohne den Default 1, damit eine fehlende Angabe
             # nicht als Menge 1 gespeichert wird.
-            if self.instance.pk is None or not self.instance.menge:
+            if self.instance.pk is None or self.instance.menge_fehlt:
                 self.initial['menge'] = None
 
     def clean(self):
         daten = super().clean()
-        if 'menge' not in self.errors and daten.get('menge') is None:
-            daten['menge'] = Decimal('0')
+        if 'menge' in self.fields and 'menge' not in self.errors:
+            self.instance.menge_fehlt = daten.get('menge') is None
+            if self.instance.menge_fehlt:
+                daten['menge'] = Decimal('0')
         return daten
 
 

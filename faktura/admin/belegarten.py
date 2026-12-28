@@ -33,6 +33,7 @@ from ..models import (
 )
 from .angebote import AngebotsstandFilter, AngebotsverfolgungMixin
 from .beleg import BelegAdmin
+from .belegkette import wiedereroeffnen_aktion
 from .gemeinsam import (
     DESCRIPTION_TEXT,
     BelegpositionInline,
@@ -248,6 +249,13 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
         'leistungsdatum_bis': ('Ausführung bis', ''),
     }
 
+    # Der Hinweis erklärt, warum die Positionen eines geöffneten Auftrags in
+    # der Erfassung fehlen.
+    @wiedereroeffnen_aktion('Solange der Auftrag offen ist, lassen sich keine '
+                            'Stunden darauf kontieren.')
+    def detail_wiedereroeffnen(self, request, form, object_id):
+        return self._wiedereroeffnen(request, object_id)
+
     @unfold_action(
         description='Auftragsakte',
         icon='folder_open',
@@ -393,7 +401,8 @@ class RegieberichtAdmin(RegieabrechnungMixin, BelegAdmin):
     actions_detail = [
         'detail_versenden', 'detail_pdf',
         weitere('detail_in_rechnung', 'detail_abrechnung',
-                'detail_erneut_versenden', 'detail_anschrift'),
+                'detail_erneut_versenden', 'detail_wiedereroeffnen',
+                'detail_anschrift'),
     ]
 
     LEISTUNGSFELDER = {

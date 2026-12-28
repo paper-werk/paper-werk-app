@@ -28,7 +28,7 @@ class LeistungsdatumFehlt(FakturaError):
 
 
 class MengeFehlt(FakturaError):
-    """Position ohne Menge beim Festschreiben
+    """Position ohne Menge, beim Festschreiben oder an einer anderen Belegart
     (``BelegTyp.mit_offener_menge``)."""
 
 

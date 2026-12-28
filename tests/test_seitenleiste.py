@@ -37,11 +37,6 @@ ERWARTET = [
                 "local_shipping",
                 "admin:faktura_lieferschein_changelist",
             ),
-            (
-                "Regieberichte",
-                "engineering",
-                "admin:faktura_regiebericht_changelist",
-            ),
             ("Offene Angebote", "phone_in_talk", "offene_angebote"),
         ],
     ),
@@ -90,6 +85,11 @@ ERWARTET = [
         True,
         [
             ("Erfassung", "schedule", "admin:erfassung_erfassungszeile_changelist"),
+            (
+                "Regieberichte",
+                "engineering",
+                "admin:faktura_regiebericht_changelist",
+            ),
             ("Nicht abgerechnet", "savings", "liegengeblieben"),
             (
                 "Eingangsrechnungen",

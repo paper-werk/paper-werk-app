@@ -47,7 +47,7 @@ Einige Vorgänge haben ein eigenes Recht:
 | Kann für andere Personen erfassen | Sieht die Stunden aller, erfasst für andere, entscheidet über „abrechenbar“ |
 | Kann die Auswertungen sehen | Kennzahlen der Startseite und Controlling |
 | Kann Angebote festschreiben | Angebote versenden, festschreiben, herunterladen und wieder öffnen; wird am Benutzer vergeben, siehe unten |
-| Kann Belege wieder öffnen | Festgeschriebene Aufträge zurück in den Entwurf |
+| Kann Belege wieder öffnen | Festgeschriebene Aufträge und Regieberichte zurück in den Entwurf |
 | Kann den Archivvermerk setzen | Nur für die Anbindung an das Archiv |
 | Kann Kopffelder über die API ändern | Nur für automatisierte Abläufe über die Schnittstelle |
 

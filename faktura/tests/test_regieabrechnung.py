@@ -5,6 +5,7 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from faktura import services
@@ -159,6 +160,51 @@ class TestUebernahme:
             preise={osb.pk: Decimal('12.00')})
 
         assert position.einzelpreis == Decimal('12.00')
+
+
+class TestNullStunden:
+    """Mehrere Tätigkeiten mit einer gemeinsamen Stundenzahl: Die übrigen
+    haben 0 und werden in der Rechnung von Hand verteilt."""
+
+    @pytest.fixture
+    def rechnung_mit_null(self, projekt, entwurf, satz):
+        _bericht(projekt, ('Holzdecke montiert', '15', 'HUR', TAG),
+                 ('Stützbock gebaut', '0', 'HUR', TAG))
+        _uebernehmen(entwurf, satz, projekt)
+        return entwurf
+
+    def test_uebernommen_und_speicherbar(self, rechnung_mit_null):
+        null = rechnung_mit_null.positionen.get(
+            bezeichnung='Stützbock gebaut')
+
+        assert null.menge == 0
+        null.full_clean()
+        assert services.belegsummen(rechnung_mit_null).netto == Decimal(
+            '937.50')
+
+    def test_andere_position_bleibt_bei_der_mindestmenge(
+            self, rechnung_mit_null):
+        position = rechnung_mit_null.positionen.get(
+            bezeichnung='Holzdecke montiert')
+        position.menge = Decimal('0')
+
+        with pytest.raises(ValidationError):
+            position.full_clean()
+
+    def test_geoeffneter_bericht_aendert_die_rechnung_nicht(
+            self, projekt, bericht, entwurf, satz):
+        _uebernehmen(entwurf, satz, projekt)
+        vorher = list(entwurf.positionen.values_list('bezeichnung', 'menge'))
+
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+        position = bericht.positionen.get(bezeichnung='Balkenlage')
+        position.menge = Decimal('2')
+        position.save()
+        services.beleg_festschreiben(beleg_id=bericht.pk)
+
+        assert list(entwurf.positionen.values_list(
+            'bezeichnung', 'menge')) == vorher
+        assert not services.offene_regiepositionen(projekt).exists()
 
 
 class TestZiel:
