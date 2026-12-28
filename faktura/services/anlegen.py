@@ -26,7 +26,7 @@ from ..models import (
 )
 from ..models import einheit as einheit_tabelle
 from ..positionsnummer import naechste_nummern
-from .fehler import FalscherStatus, UngueltigerBetrag
+from .fehler import FalscherStatus, MengeFehlt, UngueltigerBetrag
 from .kalkulation import kalkulationen_kopieren
 from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
 
@@ -216,7 +216,7 @@ def empfaenger_abweichungen(beleg: Beleg) -> list[str]:
 
 
 def position_hinzufuegen(
-    *, beleg: Beleg, bezeichnung: str, menge: Decimal,
+    *, beleg: Beleg, bezeichnung: str, menge: Decimal | None,
     einzelpreis: Decimal | None = None, steuersatz: str = '',
     einheit: str = einheit_tabelle.VORGABE,
     position: str | int | None = None,
@@ -230,6 +230,9 @@ def position_hinzufuegen(
     """Fügt eine Position an. Ohne Nummer bei ganzen Zahlen die höchste plus
     10, damit Positionen dazwischen passen; sonst die nächste nach
     ``positionsnummer.naechste_nummern``.
+
+    ``menge`` darf nur im Regiebericht ``None`` sein
+    (``Belegposition.menge_fehlt``), sonst ``MengeFehlt``.
 
     ``einzelpreis`` und ``steuersatz`` sind an Wertbelegen Pflicht, sonst
     ``PreisFehlt``; an Belegarten ohne Preise werden sie nicht gespeichert.
@@ -253,12 +256,16 @@ def position_hinzufuegen(
         else:
             (position,) = naechste_nummern(vergeben, 1)
 
+    if menge is None and beleg.typ not in BelegTyp.mit_offener_menge():
+        raise MengeFehlt(f'Position „{bezeichnung}“ braucht eine Menge.')
+
     neu = Belegposition.objects.create(
         beleg=beleg,
         position=position,
         bezeichnung=bezeichnung,
         langtext=langtext,
-        menge=menge,
+        menge=Decimal('0') if menge is None else menge,
+        menge_fehlt=menge is None,
         einheit=einheit,
         einzelpreis=einzelpreis,
         steuersatz=steuersatz,

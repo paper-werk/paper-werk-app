@@ -5,6 +5,10 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 
 from faktura import services
@@ -20,6 +24,7 @@ from faktura.models import (
     Regiebericht,
     proxy_fuer,
 )
+from faktura.tests.test_gleichzeitig import formulardaten
 
 pytestmark = pytest.mark.django_db
 
@@ -159,6 +164,51 @@ class TestUebernahme:
             preise={osb.pk: Decimal('12.00')})
 
         assert position.einzelpreis == Decimal('12.00')
+
+
+class TestNullStunden:
+    """Mehrere Tätigkeiten mit einer gemeinsamen Stundenzahl: Die übrigen
+    haben 0 und werden in der Rechnung von Hand verteilt."""
+
+    @pytest.fixture
+    def rechnung_mit_null(self, projekt, entwurf, satz):
+        _bericht(projekt, ('Holzdecke montiert', '15', 'HUR', TAG),
+                 ('Stützbock gebaut', '0', 'HUR', TAG))
+        _uebernehmen(entwurf, satz, projekt)
+        return entwurf
+
+    def test_uebernommen_und_speicherbar(self, rechnung_mit_null):
+        null = rechnung_mit_null.positionen.get(
+            bezeichnung='Stützbock gebaut')
+
+        assert null.menge == 0
+        null.full_clean()
+        assert services.belegsummen(rechnung_mit_null).netto == Decimal(
+            '937.50')
+
+    def test_andere_position_bleibt_bei_der_mindestmenge(
+            self, rechnung_mit_null):
+        position = rechnung_mit_null.positionen.get(
+            bezeichnung='Holzdecke montiert')
+        position.menge = Decimal('0')
+
+        with pytest.raises(ValidationError):
+            position.full_clean()
+
+    def test_geoeffneter_bericht_aendert_die_rechnung_nicht(
+            self, projekt, bericht, entwurf, satz):
+        _uebernehmen(entwurf, satz, projekt)
+        vorher = list(entwurf.positionen.values_list('bezeichnung', 'menge'))
+
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+        position = bericht.positionen.get(bezeichnung='Balkenlage')
+        position.menge = Decimal('2')
+        position.save()
+        services.beleg_festschreiben(beleg_id=bericht.pk)
+
+        assert list(entwurf.positionen.values_list(
+            'bezeichnung', 'menge')) == vorher
+        assert not services.offene_regiepositionen(projekt).exists()
 
 
 class TestZiel:
@@ -405,6 +455,97 @@ class TestMasken:
         assert set(verweise) == {p.pk for p in positionen}
 
 
+class TestWiederGeoeffnet:
+    """Der geöffnete Bericht mit Positionen, die schon auf einer Rechnung
+    stehen."""
+
+    @pytest.fixture
+    def offener_bericht(self, projekt, bericht, entwurf, satz):
+        offen = services.offene_regiepositionen(projekt)
+        balken = offen.get(bezeichnung='Balkenlage')
+        services.regie_uebernehmen(
+            beleg_id=entwurf.pk, position_ids=[balken.pk], stundensatz=satz,
+            preise={})
+        return services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+
+    def _loeschen(self, client, bericht, bezeichnung):
+        daten = formulardaten(client.get(_url('change', bericht)),
+                              'regiebericht')
+        position = bericht.positionen.get(bezeichnung=bezeichnung)
+        (zeile,) = [k.removesuffix('-id') for k, v in daten.items()
+                    if k.endswith('-id') and v == [str(position.pk)]]
+        daten[f'{zeile}-DELETE'] = 'on'
+        return client.post(_url('change', bericht), daten)
+
+    def test_berechnete_position_bleibt(self, buero, offener_bericht):
+        antwort = self._loeschen(buero, offener_bericht, 'Balkenlage')
+
+        assert antwort.status_code == 200
+        formset = antwort.context['inline_admin_formsets'][0].formset
+        assert formset.non_form_errors()
+        assert offener_bericht.positionen.count() == 3
+
+    def test_offene_position_laesst_sich_loeschen(
+            self, buero, offener_bericht):
+        antwort = self._loeschen(buero, offener_bericht, 'Dachlatten')
+
+        assert antwort.status_code == 302
+        assert not offener_bericht.positionen.filter(
+            bezeichnung='Dachlatten').exists()
+
+    def test_abrechnung_nennt_abweichende_menge(self, buero, offener_bericht):
+        """6,5 Std. berechnet, danach auf 9 geändert."""
+        offener_bericht.positionen.filter(bezeichnung='Balkenlage').update(
+            menge=Decimal('9'))
+        services.beleg_festschreiben(beleg_id=offener_bericht.pk)
+
+        antwort = buero.get(_url('detail_abrechnung', offener_bericht))
+
+        abweichend = {p.bezeichnung: p.berechnet_anders.menge
+                      for p in antwort.context['positionen']
+                      if p.berechnet_anders}
+        assert abweichend == {'Balkenlage': Decimal('6.5')}
+
+    def test_vermerk_im_status(self, buero, offener_bericht):
+        antwort = buero.get(_url('change', offener_bericht))
+
+        felder = [f for _, optionen in antwort.context['adminform'].fieldsets
+                  for f in optionen['fields']]
+        assert 'aenderungsvermerk' in felder
+
+    def test_oeffnen_verlangt_das_recht(self, client, django_user_model,
+                                        bericht):
+        person = django_user_model.objects.create_user(
+            username='ohne', password='x', is_staff=True)
+        person.user_permissions.set(Permission.objects.filter(
+            codename__in=['view_regiebericht', 'change_regiebericht']))
+        client.force_login(person)
+        url = _url('detail_wiedereroeffnen', bericht)
+        bestaetigt = {'_form_submitted': 'on'}
+
+        assert client.post(url, bestaetigt).status_code == 403
+        bericht.refresh_from_db()
+        assert bericht.status == BelegStatus.FESTGESCHRIEBEN
+
+        person.user_permissions.add(
+            Permission.objects.get(codename='beleg_wiedereroeffnen'))
+        client.post(url, bestaetigt)
+        bericht.refresh_from_db()
+        assert bericht.status == BelegStatus.ENTWURF
+
+
+def test_keine_preiswarnung_bei_menge_null(buero, projekt, entwurf, satz):
+    _bericht(projekt, ('Schrauben', '0', 'C62', TAG),
+             ('Winkel', '4', 'C62', TAG))
+    _uebernehmen(entwurf, satz, projekt, preis='0')
+
+    antwort = buero.get(_url('change', entwurf))
+
+    (meldung,) = [str(m) for m in antwort.context['messages']]
+    assert 'Winkel' in meldung
+    assert 'Schrauben' not in meldung
+
+
 class TestVomRegieberichtAus:
     """„In Rechnung übernehmen“ am Regiebericht und in der Liste."""
 
@@ -491,13 +632,35 @@ class TestVomRegieberichtAus:
 
     def test_ohne_recht_an_rechnungen(self, client, django_user_model,
                                       bericht):
-        from django.contrib.auth.models import Permission
         person = django_user_model.objects.create_user(
             'leser', password='x', is_staff=True)
         person.user_permissions.add(
             Permission.objects.get(codename='view_regiebericht'))
         client.force_login(person)
         assert client.get(self._adresse(bericht)).status_code == 403
+
+
+def test_migration_kennzeichnet_fehlende_mengen(projekt):
+    """Bis 0084 hieß Menge 0 im Entwurf „fehlt“, im festgeschriebenen Bericht
+    und an anderen Belegarten nicht."""
+    entwurf = _bericht(projekt, ('Dübel', '0', 'C62', TAG),
+                       ('Latten', '3', 'C62', TAG), fest=False)
+    fest = _bericht(projekt, ('Kran', '0', 'HUR', TAG))
+    try:
+        # Offene Constraint-Trigger verhindern ALTER TABLE.
+        with connection.cursor() as cursor:
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+        MigrationExecutor(connection).migrate(
+            [('faktura', '0084_angebotsverfolgung')])
+        MigrationExecutor(connection).migrate(
+            [('faktura', '0085_regie_menge_fehlt')])
+
+        assert dict(entwurf.positionen.values_list(
+            'bezeichnung', 'menge_fehlt')) == {'Dübel': True, 'Latten': False}
+        assert not fest.positionen.get().menge_fehlt
+    finally:
+        ausfuehrer = MigrationExecutor(connection)
+        ausfuehrer.migrate(ausfuehrer.loader.graph.leaf_nodes())
 
 
 def test_zaehler_der_seitenleiste(projekt, bericht, entwurf, satz):

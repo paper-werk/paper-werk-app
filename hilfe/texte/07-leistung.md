@@ -312,6 +312,10 @@ Projekt, das der Lieferant als Referenz angegeben hat, wenn es dazu
 passt. Die Meldung sagt, was übernommen wurde. Prüfen Sie danach die
 Zuordnung in den Positionen.
 
+Findet sich kein Projekt, stehen die Positionen als neue Zeilen in der
+Rechnung. Wählen Sie je Zeile das Projekt und sichern Sie. Zeilen ohne
+Projekt bleiben stehen, bis Sie sich abmelden.
+
 Eine Schlussrechnung nennt die volle Leistung und setzt die Abschläge ab.
 Haben Sie die Abschläge schon als Eingangsrechnungen erfasst, kürzen Sie den
 Rechnungsbetrag und die Positionen darum, sonst stehen die Kosten doppelt am

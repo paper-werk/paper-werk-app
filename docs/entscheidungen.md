@@ -56,9 +56,12 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   und Material nach; seine Positionen sind `Belegposition` mit dem Datum der
   Leistung in `leistung_von` und `leistung_bis`. Im Entwurf darf die Menge
   fehlen, weil Materialangaben von der Baustelle nicht immer eindeutig sind;
-  gespeichert wird sie als 0, das Festschreiben lehnt 0 ab
-  (`BelegTyp.mit_offener_menge`). Verworfen: `menge` nullable, weil jede
-  Berechnung über Positionen den leeren Wert behandeln müsste.
+  gespeichert wird sie als 0 mit dem Kennzeichen `menge_fehlt`, das
+  Festschreiben verlangt sie (`BelegTyp.mit_offener_menge`). Eine eingetragene
+  0 ist eine Angabe, etwa bei mehreren Tätigkeiten mit einer gemeinsamen
+  Stundenzahl; sie wird auch in die Rechnung übernommen. Verworfen: `menge`
+  nullable, weil jede Berechnung über Positionen den leeren Wert behandeln
+  müsste.
 - **Regie wird je Position berechnet** (`services.regie`). Die Regieposition
   zeigt mit `regie_berechnet_in` auf die Rechnungsposition (`SET_NULL`, wie
   `Erfassungszeile.abgerechnet_in`); „teilweise berechnet“ ergibt sich daraus
@@ -68,6 +71,11 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   Auftrag ab, und ein Nachlass auf alle Leistungen des Auftrags beträfe sonst
   auch die Regie. Verworfen: Übernahme nur ganzer Regieberichte, weil
   Kleinmaterial oder strittige Positionen den ganzen Bericht blockierten.
+- **Rechnungen zusammenfügen verschiebt Positionen** (`services.zusammenfuegen`),
+  weil Stunden, Fremdleistungen und Regie auf die Rechnungsposition verweisen und
+  so berechnet bleiben. Nur Entwürfe gewöhnlicher Rechnungen desselben Kunden.
+  Ein Zuschlag auf alle Leistungen muss in beiden gleich sein, sonst änderte sich
+  sein Betrag. Verworfen: einzelne Positionen aus einer anderen Rechnung wählen.
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).
@@ -109,9 +117,13 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   und Eingabefehler erst beim Kunden auffallen.
 - Festschreiben behält ein im Entwurf gesetztes Belegdatum
   (`services.beleg_festschreiben`).
-- **Wiedereröffnen** führt Angebot und Auftrag zurück in den Entwurf; die
-  Nummer bleibt, einen dritten Zustand gibt es nicht. Lieferscheine und
-  Regieberichte lassen sich nicht wiedereröffnen. Die Änderung steht in `geaendert_am` und
+- **Wiedereröffnen** führt Angebot, Auftrag und Regiebericht zurück in den
+  Entwurf; die Nummer bleibt, einen dritten Zustand gibt es nicht. Der
+  Regiebericht auch, wenn er schon berechnet ist, weil die Rechnung Kopien
+  seiner Positionen enthält. Eine berechnete Position lässt sich dann
+  ändern, aber nicht löschen, weil sie neu angelegt noch einmal berechnet
+  würde. Lieferscheine lassen sich nicht wiedereröffnen.
+  Die Änderung steht in `geaendert_am` und
   `geaendert_von` (`BelegTyp.entsperrbar`, `services.beleg_wiedereroeffnen`).
   PDF und XML werden vom Beleg gelöst, damit „PDF anzeigen“ den Entwurf
   zeigt; das Festschreiben erzeugt sie neu.

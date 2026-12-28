@@ -44,16 +44,35 @@ den Spaltenköpfen.
                 {% include "unfold/helpers/edit_inline/paperwerk_zusatzfelder.html" with teil="links" %}
             </div>
         </td>
+        {% if inline_admin_formset.opts.mit_optionen %}
+            {# "Optional" unter Menge und Einheit, der Fremdschlüssel unter Preis und USt.; als Zellen, weil der Browser die Spalten je Belegart anders verteilt. #}
+            <td class="pw-zusatzinhalt pw-optionsspalte" colspan="2">
+                <div class="pw-zusatzfelder">
+                    {% include "unfold/helpers/edit_inline/paperwerk_zusatzfelder.html" with teil="optional" %}
+                </div>
+            </td>
+            <td class="pw-zusatzinhalt pw-optionsspalte" colspan="2">
+                <div class="pw-zusatzfelder">
+                    {% include "unfold/helpers/edit_inline/paperwerk_zusatzfelder.html" with teil="fremdschluessel" %}
+                </div>
+            </td>
+        {% endif %}
         <td class="pw-zusatzinhalt pw-zusatzrest" colspan="100%">
             <div class="pw-zusatzfelder">
                 {% include "unfold/helpers/edit_inline/paperwerk_zusatzfelder.html" with teil="rest" %}
             </div>
         </td>
     {% else %}
+        {# Bei Belegpositionen in der Spalte der Bezeichnung, damit die Suche an derselben Kante endet. #}
+        {% if inline_admin_formset.opts.erste_zeile_in_spalte %}
+        <td class="pw-zusatzinhalt pw-textspalte">
+        {% else %}
         <td class="pw-zusatzinhalt" colspan="100%">
+        {% endif %}
             <div class="pw-zusatzfelder">
                 {% include "unfold/helpers/edit_inline/paperwerk_zusatzfelder.html" with teil="alle" %}
             </div>
         </td>
+        {% if inline_admin_formset.opts.erste_zeile_in_spalte %}<td class="pw-zusatzinhalt" colspan="100%"></td>{% endif %}
     {% endif %}
 </tr>

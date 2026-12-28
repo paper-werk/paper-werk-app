@@ -38,19 +38,19 @@ Die Nummer entsteht beim Festschreiben, lückenlos je Jahr und Kreis:
 Alle Rechnungsarten teilen sich einen Kreis, weil sie steuerlich Rechnungen
 sind. Ein gelöschter Entwurf reißt keine Lücke, er hatte noch keine Nummer.
 
-### Wieder öffnen
+### Wieder öffnen {#wieder-oeffnen}
 
-Angebot und Auftrag lassen sich nach dem Festschreiben wieder öffnen:
+Angebot, Auftrag und Regiebericht lassen sich nach dem Festschreiben wieder öffnen:
 „Weitere …“, **Wieder öffnen**. Der Beleg wird wieder Entwurf und behält
 seine Nummer; mit dem nächsten Versenden oder Festschreiben entsteht das
-PDF neu. Im Reiter „Status“ steht unter „Wiedereröffnet“, wer das wann
+PDF neu. Unter „Status“ steht bei „Wiedereröffnet“, wer das wann
 getan hat. Für diesen Knopf braucht es ein eigenes Recht; fehlt er,
 fragen Sie den Administrator.
 
 Solange ein Auftrag wieder offen ist, kann niemand Stunden auf ihn
 kontieren. Schreiben Sie ihn bald wieder fest.
 
-Rechnungen, Lieferscheine, Regieberichte und Mahnungen lassen sich nicht wieder öffnen.
+Rechnungen, Lieferscheine und Mahnungen lassen sich nicht wieder öffnen.
 Eine falsche Rechnung korrigieren Sie über „Stornieren und neu schreiben“
 oder einen Nachlass, siehe [Stornorechnungen](#stornorechnung) und
 [Rechnungskorrekturen](#rechnungskorrektur).

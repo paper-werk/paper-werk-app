@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% comment %} Wahl der Rechnung, die erhalten bleibt
+   (ZusammenfuegenMixin.ansicht_zusammenfuegen). {% endcomment %}
+
+{% block content %}
+  <div class="max-w-3xl">
+    <div class="font-semibold mb-6 text-2xl text-font-important-light dark:text-font-important-dark">
+      Rechnungen zusammenfügen
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+
+      {% component "unfold/components/card.html" %}
+        <div class="flex flex-col gap-6">
+          {{ form.as_div }}
+        </div>
+        <p class="mt-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+          Sie bekommt die Positionen der anderen, die andere wird gelöscht.
+          {% if zwei_projekte %}Die Projekte sind verschieden; es gilt das der Rechnung, die bleibt.{% endif %}
+        </p>
+      {% endcomponent %}
+
+      <div class="flex gap-3 justify-end mt-6">
+        {% component "unfold/components/button.html" with href=zurueck variant="default" %}
+          Abbrechen
+        {% endcomponent %}
+        {% component "unfold/components/button.html" with submit=1 %}
+          Zusammenfügen
+        {% endcomponent %}
+      </div>
+    </form>
+  </div>
+{% endblock %}

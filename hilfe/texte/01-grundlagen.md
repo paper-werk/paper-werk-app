@@ -17,10 +17,10 @@ Die Seitenleiste folgt dem Arbeitsablauf:
 | Gruppe | Einträge |
 |---|---|
 | Übersicht | Startseite, Controlling, Nachkalkulation |
-| Projekte | Projekte, Angebote, Aufträge, Abnahmen, Lieferscheine, Regieberichte, Offene Angebote |
+| Projekte | Projekte, Angebote, Aufträge, Abnahmen, Lieferscheine, Offene Angebote |
 | Rechnungen | Rechnungen, Abschlagsrechnungen, Schlussrechnungen, Mahnungen, Zahlungseingänge, Einbehalte |
 | Weitere Rechnungsarten | Teilschlussrechnungen, Stornorechnungen, Rechnungskorrekturen |
-| Leistung | Erfassung, Nicht abgerechnet, Eingangsrechnungen |
+| Leistung | Erfassung, Regieberichte, Nicht abgerechnet, Eingangsrechnungen |
 | Stammdaten | Kontakte, Leistungskatalog, Textbausteine, Kostensätze, Steuersätze, Eigene Firma |
 | Verwaltung | Benutzer, Gruppen, API-Schlüssel, Anmeldesperren, Ereignisse |
 | Hilfe | Bedienungsanleitung |

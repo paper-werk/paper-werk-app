@@ -57,6 +57,7 @@ django.jQuery(function ($) {
                     },
                 },
                 allowClear: true,
+                dropdownCssClass: 'pw-katalogtreffer',
                 language: 'de',
                 placeholder: 'Leistung oder Artikel suchen: Nummer, '
                     + 'Bezeichnung, Lieferant',
