@@ -60,10 +60,12 @@ die Bezeichnung bliebe auf 130 px abgeschnitten.
   Positionen liegt genau eine helle Linie. Eine Position ohne Langtext ist
   dadurch 77 px hoch.
 - Die Katalogsuche erscheint nur über neuen Zeilen, auch beim Lieferschein.
+  Sie endet an der Kante der Bezeichnung.
   Um eine gespeicherte Position zu ersetzen, wird sie gelöscht und neu
   gewählt. Ein Treffer hat zwei Zeilen: Nummer und Bezeichnung, darunter klein
   Lieferant, Artikelnummer, Einheit und Preis, am Lieferschein ohne Preis.
   Eigene Leistungen stehen vor den Artikeln der Lieferanten.
+- Der Fremdschlüssel (Angebot, Auftrag) füllt die Spalten Preis und USt.
 - Positionen mit Artikel zeigen unter dem Langtext klein und grau Lieferant,
   Artikelnummer und den heutigen Stand im Katalog, in Bearbeitungs- und
   Leseansicht. Die Zeile ist nicht editierbar und fehlt im PDF. Ohne Artikel

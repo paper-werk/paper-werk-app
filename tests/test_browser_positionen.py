@@ -349,6 +349,28 @@ class TestPositionenDarstellung:
                 'el => [el.scrollWidth, el.clientWidth]')
             assert voll <= breit, f'{feld} abgeschnitten'
 
+    @pytest.mark.parametrize('breite', [1366, 1920])
+    @pytest.mark.parametrize('typ', [BelegTyp.ANGEBOT, BelegTyp.AUFTRAG])
+    def test_fremdschluessel_fuellt_preis_und_steuer(
+            self, live_server, page, chefin, kunde, typ, breite):
+        """Fremdschlüssel bündig mit Preis und USt., die Suche über einer
+        neuen Zeile bündig mit der Bezeichnung."""
+        page.set_viewport_size({'width': breite, 'height': 900})
+        beleg = _beleg_mit_fuenf_positionen(kunde, typ)
+        self._oeffnen(page, live_server, beleg)
+
+        def kanten(auswahl):
+            box = page.locator(auswahl).bounding_box()
+            return box['x'], box['x'] + box['width']
+
+        for zeile in (0, 5):
+            feld = f'#id_positionen-{zeile}-'
+            links, rechts = kanten(feld + 'fremdschluessel')
+            assert links == pytest.approx(kanten(feld + 'einzelpreis')[0], abs=1)
+            assert rechts == pytest.approx(kanten(feld + 'steuersatz')[1], abs=1)
+        assert kanten('#id_positionen-5-katalog + .select2')[1] == pytest.approx(
+            kanten('#id_positionen-5-bezeichnung')[1], abs=1)
+
     def test_unter_vorhandenen_positionen_eine_leere_zeile(
             self, live_server, page, chefin, kunde):
         beleg = _beleg_mit_fuenf_positionen(kunde, BelegTyp.RECHNUNG)
