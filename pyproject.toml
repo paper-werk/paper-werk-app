@@ -94,6 +94,7 @@ dev = [
     # nichts. Gemessen wird, was zur Behauptung "alle Berechnungen sind
     # geprüft" gehört; alles andere wäre eine Zahl für den Bericht.
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.9.0",
 ]
 
 # Kein [build-system]: uv behandelt das Projekt damit als "virtuelles Projekt".

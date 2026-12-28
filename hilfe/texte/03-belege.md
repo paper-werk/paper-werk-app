@@ -43,7 +43,7 @@ sind. Ein gelöschter Entwurf reißt keine Lücke, er hatte noch keine Nummer.
 Angebot, Auftrag und Regiebericht lassen sich nach dem Festschreiben wieder öffnen:
 „Weitere …“, **Wieder öffnen**. Der Beleg wird wieder Entwurf und behält
 seine Nummer; mit dem nächsten Versenden oder Festschreiben entsteht das
-PDF neu. Im Reiter „Status“ steht unter „Wiedereröffnet“, wer das wann
+PDF neu. Unter „Status“ steht bei „Wiedereröffnet“, wer das wann
 getan hat. Für diesen Knopf braucht es ein eigenes Recht; fehlt er,
 fragen Sie den Administrator.
 
