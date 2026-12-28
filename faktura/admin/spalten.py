@@ -213,6 +213,8 @@ class SpaltenMixin:
         if beleg.pk is None:
             return '-'
         if not beleg.geaendert_am:
+            if beleg.ist_entwurf:
+                return '-'
             return mark_safe(
                 '<span style="color:#666">seit der Festschreibung '
                 'unverändert</span>')
