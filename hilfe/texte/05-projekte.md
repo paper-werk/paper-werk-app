@@ -377,8 +377,8 @@ wenn die Stunden mehrerer Tätigkeiten bei einer davon stehen.
 Danach ist der Bericht gesperrt. „Weitere …“, **Wieder öffnen** macht ihn
 wieder zum Entwurf, siehe [Wieder öffnen](#wieder-oeffnen). Positionen, die
 schon auf einer Rechnung stehen, ändern sich dort nicht mit und lassen sich im
-Bericht nicht löschen. Weicht die Menge danach ab, zeigt „Abrechnung“ auch die
-berechnete.
+Bericht nicht löschen. Weicht die Menge oder Einheit danach ab, zeigt „Abrechnung“
+auch die berechnete Menge.
 
 ### Abrechnung der Regieberichte
 
