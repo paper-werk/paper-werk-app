@@ -526,6 +526,11 @@ class BelegpositionForm(forms.ModelForm):
             'menge': MengeWidget(attrs={'step': '1'}),
             'zuschlag_prozent': ProzentWidget,
         }
+        # Ohne Grenze, weil 0 nicht an jeder Belegart erlaubt ist
+        # (``Belegposition.clean``).
+        error_messages = {
+            'menge': {'min_value': 'Die Menge darf nicht negativ sein.'},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -686,8 +691,8 @@ class BelegpositionForm(forms.ModelForm):
 
 
 class RegiepositionForm(BelegpositionForm):
-    """Position eines Regieberichts. Eine leere Menge wird als 0 gespeichert
-    und wieder leer angezeigt (``BelegTyp.mit_offener_menge``)."""
+    """Position eines Regieberichts. Eine leere Menge wird als
+    ``menge_fehlt`` gespeichert und wieder leer angezeigt; 0 bleibt 0."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -696,13 +701,15 @@ class RegiepositionForm(BelegpositionForm):
             self.fields['menge'].required = False
             # Eine neue Zeile ohne den Default 1, damit eine fehlende Angabe
             # nicht als Menge 1 gespeichert wird.
-            if self.instance.pk is None or not self.instance.menge:
+            if self.instance.pk is None or self.instance.menge_fehlt:
                 self.initial['menge'] = None
 
     def clean(self):
         daten = super().clean()
-        if 'menge' not in self.errors and daten.get('menge') is None:
-            daten['menge'] = Decimal('0')
+        if 'menge' in self.fields and 'menge' not in self.errors:
+            self.instance.menge_fehlt = daten.get('menge') is None
+            if self.instance.menge_fehlt:
+                daten['menge'] = Decimal('0')
         return daten
 
 
@@ -785,6 +792,22 @@ class BelegpositionFormSet(forms.BaseInlineFormSet):
             # Datenbank.
             formular.cleaned_data['position'] = nummer
             formular.instance.position = nummer
+
+
+class RegiepositionFormSet(BelegpositionFormSet):
+    """Eine berechnete Position lässt sich ändern, aber nicht löschen: Mit ihr
+    ginge ``regie_berechnet_in`` verloren, und die neu angelegte würde noch
+    einmal berechnet."""
+
+    def clean(self):
+        super().clean()
+        fehler = [
+            f'Position {f.instance.position} „{f.instance.bezeichnung}“ steht '
+            f'in {f.instance.regie_berechnet_in.beleg}. Ändern statt löschen.'
+            for f in self.initial_forms
+            if self._should_delete_form(f) and f.instance.regie_berechnet_in]
+        if fehler:
+            raise forms.ValidationError(fehler)
 
 
 class KontaktForm(forms.ModelForm):

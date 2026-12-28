@@ -39,8 +39,7 @@ def bericht(projekt):
 
 def _offen(bericht):
     return services.position_hinzufuegen(
-        beleg=bericht, bezeichnung='Material 10/16', menge=Decimal('0'),
-        leistung_von=TAG)
+        beleg=bericht, bezeichnung='Material 10/16', menge=None, leistung_von=TAG)
 
 
 def _formular(projekt, *zeilen, vorhanden=0, **felder):
@@ -80,13 +79,14 @@ class TestBelegart:
         summe = services.summe_ueber(Beleg.objects.all())
         assert (summe.anzahl, summe.ohne_wert) == (0, 1)
 
-    def test_eigener_nummernkreis_und_gesperrt(self, bericht):
+    def test_eigener_nummernkreis_und_wieder_oeffnen(self, bericht):
         fest = services.beleg_festschreiben(
             beleg_id=bericht.pk, belegdatum=TAG)
 
         assert fest.nummer == 'RB-2026-0001'
-        with pytest.raises(services.WiedereroeffnenGesperrt):
-            services.beleg_wiedereroeffnen(beleg_id=fest.pk)
+        offen = services.beleg_wiedereroeffnen(beleg_id=fest.pk)
+        assert (offen.status, offen.nummer) == (
+            BelegStatus.ENTWURF, 'RB-2026-0001')
 
 
 class TestOffeneMenge:
@@ -103,6 +103,24 @@ class TestOffeneMenge:
         position.save()
         services.beleg_festschreiben(beleg_id=bericht.pk)
 
+    def test_null_ist_eine_menge(self, bericht):
+        position = services.position_hinzufuegen(
+            beleg=bericht, bezeichnung='Stützbock', menge=Decimal('0'),
+            einheit='HUR')
+
+        assert not position.menge_fehlt
+        position.full_clean()
+        services.beleg_festschreiben(beleg_id=bericht.pk)
+        assert '<td class="menge">0</td>' in pdf.beleg_als_html(bericht)
+
+    def test_andere_belegart_verlangt_eine_menge(self, projekt):
+        beleg = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.LIEFERSCHEIN)
+
+        with pytest.raises(services.MengeFehlt):
+            services.position_hinzufuegen(
+                beleg=beleg, bezeichnung='Balken', menge=None)
+
 
 class TestMaske:
 
@@ -112,14 +130,17 @@ class TestMaske:
                 projekt,
                 {'bezeichnung': 'Balkenlage', 'menge': '6', 'einheit': 'HUR',
                  'leistung_von': '2026-09-01'},
-                {'bezeichnung': 'Material 10/16'}))
+                {'bezeichnung': 'Material 10/16'},
+                {'bezeichnung': 'Stützbock', 'menge': '0',
+                 'einheit': 'HUR'}))
 
         assert antwort.status_code == 302, antwort.context['errors']
         beleg = Regiebericht.objects.get()
         assert list(beleg.positionen.values_list(
-            'bezeichnung', 'menge', 'leistung_von')) == [
-                ('Balkenlage', Decimal('6'), TAG),
-                ('Material 10/16', Decimal('0'), None)]
+            'bezeichnung', 'menge', 'menge_fehlt', 'leistung_von')) == [
+                ('Balkenlage', Decimal('6'), False, TAG),
+                ('Material 10/16', Decimal('0'), True, None),
+                ('Stützbock', Decimal('0'), False, None)]
 
     def test_leere_menge_bleibt_leer_und_gilt_nicht_als_aenderung(
             self, verwaltung, bericht):
@@ -142,6 +163,9 @@ class TestMaske:
             _formular(projekt, {'bezeichnung': 'Balken', 'menge': '-1'}))
 
         assert antwort.status_code == 200
+        (formset,) = [f.formset for f in antwort.context[
+            'inline_admin_formsets']]
+        assert len(formset.forms[0].errors['menge']) == 1
         assert not Belegposition.objects.exists()
 
     def test_lieferschein_verlangt_weiter_eine_menge(self, verwaltung, projekt):
@@ -156,7 +180,7 @@ class TestMaske:
 class TestVersandseite:
 
     @pytest.mark.parametrize('typ, entsperrbar, mit_betrag', [
-        (BelegTyp.REGIEBERICHT, False, False),
+        (BelegTyp.REGIEBERICHT, True, False),
         (BelegTyp.LIEFERSCHEIN, False, False),
         (BelegTyp.RECHNUNG, False, True),
         (BelegTyp.ANGEBOT, True, True),

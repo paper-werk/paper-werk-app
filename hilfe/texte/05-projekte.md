@@ -371,9 +371,14 @@ Leistung; dauert sie länger, steht der letzte Tag unter **bis**. Im PDF erschei
 unten steht ein Feld für die Unterschrift des Auftraggebers.
 
 Ist eine Menge noch nicht bekannt, bleibt das Feld im Entwurf leer. Zum
-Versenden müssen alle Mengen eingetragen sein. Danach ist der Bericht gesperrt
-und lässt sich nicht wieder öffnen; Ergänzungen kommen in einen neuen
-Regiebericht.
+Versenden müssen alle Mengen eingetragen sein; 0 gilt als eingetragen, etwa
+wenn die Stunden mehrerer Tätigkeiten bei einer davon stehen.
+
+Danach ist der Bericht gesperrt. „Weitere …“, **Wieder öffnen** macht ihn
+wieder zum Entwurf, siehe [Wieder öffnen](#wieder-oeffnen). Positionen, die
+schon auf einer Rechnung stehen, ändern sich dort nicht mit und lassen sich im
+Bericht nicht löschen. Weicht die Menge oder Einheit danach ab, zeigt „Abrechnung“
+auch die berechnete Menge.
 
 ### Abrechnung der Regieberichte
 

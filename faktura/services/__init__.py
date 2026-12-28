@@ -20,6 +20,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
 ``regie``          Abrechnung von Regieberichten
 ``kalkulation``    Kalkulation einer Position und ihr Einheitspreis
+``zusammenfuegen`` zwei Rechnungsentwürfe zu einem
 
 Importiert wird über ``faktura.services``.
 """
@@ -112,6 +113,7 @@ from .fehler import (
     LeistungsdatumFehlt,
     MengeFehlt,
     MengeUeberschritten,
+    NichtZusammenfuegbar,
     StundensatzFehlt,
     UngueltigerBetrag,
     UnzulaessigerSteuersatz,
@@ -231,6 +233,11 @@ from .zahlungen import (
     zahlung_verbuchen,
     zahlungsstand,
 )
+from .zusammenfuegen import (
+    Zusammenfuegung,
+    rechnungen_zusammenfuegen,
+    zusammenfuegen_pruefen,
+)
 from .zuschlaege import (
     Titelsumme,
     Zusammenstellung,
@@ -302,6 +309,8 @@ __all__ = [
     'umsatz_je_kunde', 'versand_geht_hinaus', 'versandformat',
     'sicherheitseinbehalte', 'zahlung_verbuchen',
     'Regiestand', 'StundensatzFehlt', 'berechnung_ausnehmen', 'ist_stunde',
+    'NichtZusammenfuegbar', 'Zusammenfuegung', 'rechnungen_zusammenfuegen',
+    'zusammenfuegen_pruefen',
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
     'rechnungsentwuerfe_fuer_regie', 'regie_in_neue_rechnung',
     'regie_uebernehmen', 'regiepositionen', 'stundensaetze',

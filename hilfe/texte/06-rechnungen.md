@@ -99,7 +99,7 @@ sind ausgewählt.
 - **Preis netto**: je Position in anderen Einheiten. Stammt die Position aus dem
   Artikel eines Lieferanten, steht dessen Verkaufspreis schon im Feld. Ohne
   Eingabe steht die Position mit 0,00 € auf der Rechnung, und die Rechnung
-  nennt sie beim Öffnen als „Ohne Preis“.
+  nennt sie beim Öffnen als „Ohne Preis“, außer bei Menge 0.
 
 Jede Position nennt im Langtext Nummer und Tag des Regieberichts. Ist der
 Leistungszeitraum der Rechnung leer, wird er aus den Tagen der Positionen
@@ -108,6 +108,18 @@ wieder offen. Nach „Stornieren und neu schreiben“ gehört sie zur Neufassung
 
 Abschlags-, Teilschluss- und Schlussrechnung haben den Knopf nicht, weil sie den
 Auftrag abrechnen.
+
+### Rechnungen zusammenfügen {#rechnungen-zusammenfuegen}
+
+In der Liste der Rechnungen zwei Entwürfe anhaken und die Aktion **Rechnungen
+zusammenfügen** wählen. Auf der nächsten Seite wählen Sie, welche Rechnung
+erhalten bleibt. Ihre Kopfdaten und Texte bleiben, die Positionen der anderen
+kommen mit neuen Nummern dahinter, der Leistungszeitraum umfasst danach beide.
+Die andere wird gelöscht. Stunden, Fremdleistungen und Regie bleiben berechnet.
+
+Beide müssen Entwürfe gewöhnlicher Rechnungen an denselben Kunden sein und
+denselben Steuerfall haben. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
+gleich sein; er steht danach einmal in der Rechnung.
 
 ### E-Rechnung neu ausstellen
 

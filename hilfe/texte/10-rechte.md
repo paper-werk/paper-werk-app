@@ -47,7 +47,7 @@ Einige Vorgänge haben ein eigenes Recht:
 | Kann für andere Personen erfassen | Sieht die Stunden aller, erfasst für andere, entscheidet über „abrechenbar“ |
 | Kann die Auswertungen sehen | Kennzahlen der Startseite und Controlling |
 | Kann Angebote festschreiben | Angebote versenden, festschreiben, herunterladen und wieder öffnen; wird am Benutzer vergeben, siehe unten |
-| Kann Belege wieder öffnen | Festgeschriebene Aufträge zurück in den Entwurf |
+| Kann Belege wieder öffnen | Festgeschriebene Aufträge und Regieberichte zurück in den Entwurf |
 | Kann den Archivvermerk setzen | Nur für die Anbindung an das Archiv |
 | Kann Kopffelder über die API ändern | Nur für automatisierte Abläufe über die Schnittstelle |
 
@@ -93,6 +93,7 @@ Rechte auswählbar.
 | Textvorlagen im Beleg verwenden | zusätzlich Textbaustein: ansehen |
 | Anschrift aus Kunde oder Projekt vorbelegen | zusätzlich Kontakt: ansehen, Projekt: ansehen |
 | Erbrachte Leistungen in einen Entwurf übernehmen | Rechnung: ändern (Entwurf mit Projekt) |
+| Rechnungen zusammenfügen | Rechnung: ändern, löschen |
 | Regieleistungen in einen Entwurf übernehmen | Rechnung: ändern; Regiebericht: ansehen |
 | Regiebericht in eine Rechnung übernehmen | Rechnung: anlegen, ändern; Regiebericht: ansehen |
 | Regiepositionen von der Berechnung ausnehmen | Regiebericht: ändern |
@@ -110,7 +111,7 @@ Rechte auswählbar.
 | Beleg versenden, Auftrag festschreiben | Die jeweilige Belegart: ändern |
 | Angebot versenden oder festschreiben | Angebot: ändern; „Kann Angebote festschreiben“ |
 | Angebot wieder öffnen | „Kann Angebote festschreiben“ |
-| Auftrag wieder öffnen | „Kann Belege wieder öffnen“ |
+| Auftrag oder Regiebericht wieder öffnen | „Kann Belege wieder öffnen“ |
 | Aus Angebot Auftrag oder Rechnung, aus Auftrag Rechnung, Lieferschein oder Nachtrag, aus Rechnung Lieferschein erzeugen | Quellbeleg: ändern. Für die Bearbeitung des neuen Belegs zusätzlich Rechte an dessen Belegart |
 | Rechnung aus einer Abnahme erzeugen | Abnahme: ansehen; Rechnung: anlegen |
 

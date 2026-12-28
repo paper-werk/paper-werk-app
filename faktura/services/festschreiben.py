@@ -324,7 +324,8 @@ def beleg_festschreiben(
 
     if beleg.typ in BelegTyp.mit_offener_menge():
         ohne_menge = list(
-            beleg.positionen.filter(zeilenart=Zeilenart.LEISTUNG, menge__lte=0)
+            beleg.positionen.filter(zeilenart=Zeilenart.LEISTUNG,
+                                    menge_fehlt=True)
             .values_list('position', flat=True))
         if ohne_menge:
             raise MengeFehlt(
@@ -451,8 +452,8 @@ def _dokument_ablegen(beleg: Beleg) -> None:
 
 @transaction.atomic
 def beleg_wiedereroeffnen(*, beleg_id: int, benutzer=None) -> Beleg:
-    """Setzt ein festgeschriebenes Angebot oder einen Auftrag zurück in den
-    Entwurf.
+    """Setzt einen festgeschriebenen Beleg aus ``BelegTyp.entsperrbar``
+    zurück in den Entwurf.
 
     Ohne dritten Zustand: Der Beleg ist danach ein gewöhnlicher Entwurf. Er
     behält seine Nummer, verliert den Archivverweis (das Dokument dort gehört
@@ -471,8 +472,8 @@ def beleg_wiedereroeffnen(*, beleg_id: int, benutzer=None) -> Beleg:
 
     if beleg.typ not in BelegTyp.entsperrbar():
         raise WiedereroeffnenGesperrt(
-            f'{beleg} ist ein Buchungsbeleg und bleibt festgeschrieben. '
-            f'Für eine Korrektur wird storniert.'
+            f'{beleg} lässt sich nicht wieder öffnen. Eine Rechnung wird '
+            f'für eine Korrektur storniert.'
         )
 
     if beleg.status != BelegStatus.FESTGESCHRIEBEN:

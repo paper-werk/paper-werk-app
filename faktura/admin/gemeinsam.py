@@ -27,6 +27,7 @@ from ..forms import (
     BelegpositionForm,
     BelegpositionFormSet,
     RegiepositionForm,
+    RegiepositionFormSet,
 )
 from ..models import (
     STEUERFREI,
@@ -370,6 +371,8 @@ class BelegpositionInline(unfold_admin.TabularInline):
     #: Leistung), sperrt das Formular und verbirgt die Maske
     #: (``Zeilenart.felder_ohne_bedeutung``, zeilenart.js).
     erste_zeile_felder = ['zeilenart', 'katalog']
+    #: Die Suche endet mit der Bezeichnung statt über die ganze Zeile.
+    erste_zeile_in_spalte = True
     zweite_zeile_felder = ['zuschlag_prozent', 'zuschlag_auf', 'langtext',
                            'artikel', 'verweise', 'leistung_von',
                            'leistung_bis', 'optional', 'fremdschluessel']
@@ -569,6 +572,7 @@ class RegiepositionInline(BelegpositionInline):
     Einheit Platz ist."""
 
     form = RegiepositionForm
+    formset = RegiepositionFormSet
     mit_zeitraum = True
     fields = ['katalog', 'position', 'bezeichnung', 'langtext', 'verweise',
               'menge', 'einheit', 'leistung_von', 'leistung_bis']

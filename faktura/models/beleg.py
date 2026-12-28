@@ -5,8 +5,8 @@ Invarianten:
 
 1. **Entwurf und festgeschriebener Beleg.** Ein Entwurf hat keine Nummer
    und ist änderbar. Das Festschreiben vergibt die Nummer und sperrt den
-   Beleg. Angebot und Auftrag lassen sich wieder öffnen; sie werden wieder
-   Entwurf und behalten die Nummer.
+   Beleg. Angebot, Auftrag und Regiebericht lassen sich wieder öffnen; sie
+   werden wieder Entwurf und behalten die Nummer.
 2. **Stammdaten werden kopiert.** Anschrift, Steuersatz, Preise und Texte
    stehen als Werte am Beleg, damit eine alte Rechnung die damalige
    Anschrift zeigt.
@@ -79,8 +79,9 @@ class BelegTyp(models.TextChoices):
 
     @classmethod
     def mit_offener_menge(cls) -> set[str]:
-        """Belegarten, deren Entwurf Positionen ohne Menge (0) enthalten darf,
-        etwa Material mit unklarer Angabe. Das Festschreiben verlangt sie."""
+        """Belegarten, deren Entwurf Positionen ohne Menge enthalten darf
+        (``Belegposition.menge_fehlt``), etwa Material mit unklarer Angabe.
+        Das Festschreiben verlangt sie; 0 ist eine Angabe."""
         return {cls.REGIEBERICHT}
 
     @classmethod
@@ -103,10 +104,12 @@ class BelegTyp(models.TextChoices):
         """Belegarten, die sich nach dem Festschreiben wieder öffnen lassen.
 
         Angebot und Auftrag sind Antrag und Vertrag, keine Buchungsbelege.
-        Lieferschein und Regiebericht bleiben gesperrt, weil sie Lieferung
-        und Leistung gegenüber dem Kunden nachweisen. Siehe ``services.beleg_wiedereroeffnen``.
+        Der Regiebericht auch, weil Fehler oft erst in der Rechnung auffallen;
+        die Rechnung enthält Kopien und ändert sich nicht. Der Lieferschein
+        bleibt gesperrt, weil das Leistungsdatum der Rechnung auf ihm beruht.
+        Siehe ``services.beleg_wiedereroeffnen``.
         """
-        return {cls.ANGEBOT, cls.AUFTRAG}
+        return {cls.ANGEBOT, cls.AUFTRAG, cls.REGIEBERICHT}
 
     @classmethod
     def mit_dokument(cls) -> set[str]:
@@ -1076,11 +1079,19 @@ class Belegposition(ErhoehtElternversion):
         help_text='Ausführliche Beschreibung unter der Bezeichnung. Kommt '
                   'aus dem Katalog und ist hier frei änderbar.',
     )
-    #: Mindestens 0,001, an einer optionalen Position und im Entwurf eines
-    #: Regieberichts auch 0 (``clean``, ``BelegTyp.mit_offener_menge``).
+    #: Mindestens 0,001; 0 ist zulässig an einer optionalen Position, im
+    #: Regiebericht und an der Rechnungsposition, die daraus entstand
+    #: (``clean``).
     menge = MengenFeld(
         'Menge', default=Decimal('1.000'),
         validators=[MinValueValidator(Decimal('0'))],
+    )
+    #: Unterscheidet im Regiebericht die fehlende Angabe von 0. Verworfen:
+    #: ``menge`` nullable (docs/entscheidungen.md).
+    menge_fehlt = models.BooleanField(
+        'Menge fehlt', default=False, editable=False,
+        db_comment='Nur an Positionen eines Regieberichts im Entwurf: Die '
+                   'Menge ist noch einzutragen, gespeichert ist 0.',
     )
     #: UN/ECE-Code (``einheit.py``), Kopie aus dem Katalog. Bestimmt die
     #: Erfassungsart bei Kontierung auf diese Auftragsposition. Leer bei
@@ -1274,6 +1285,15 @@ class Belegposition(ErhoehtElternversion):
             self.beleg_id is not None
             and self.beleg.typ in BelegTyp.mit_offener_menge())
 
+    #: ``menge`` beim Laden, für ``clean``.
+    _geladene_menge = None
+
+    def _null_uebernommen(self) -> bool:
+        """0 aus einem Regiebericht (``services.regie_uebernehmen``) bleibt
+        an der Rechnungsposition gültig, bis die Menge geändert wird."""
+        return (self._geladene_menge == 0 and self.beleg_id is not None
+                and self.beleg.typ == BelegTyp.RECHNUNG)
+
     #: ``auftragsposition_id`` beim Laden aus der Datenbank (``from_db``),
     #: für ``clean``; ``None`` bei einer neuen Position.
     _geladene_auftragsposition_id = None
@@ -1283,6 +1303,7 @@ class Belegposition(ErhoehtElternversion):
         position = super().from_db(db, field_names, values, **kwargs)
         position._geladene_auftragsposition_id = position.__dict__.get(
             'auftragsposition_id')
+        position._geladene_menge = position.__dict__.get('menge')
         return position
 
     def __str__(self) -> str:
@@ -1327,6 +1348,8 @@ class Belegposition(ErhoehtElternversion):
         else:
             self.zuschlag_prozent = None
             self.zuschlag_auf = ''
+        if self.menge:
+            self.menge_fehlt = False
         if typ is not None:
             self.ohne_preis_nach_belegart(typ)
         if self.zeilenart != Zeilenart.LEISTUNG:
@@ -1338,6 +1361,8 @@ class Belegposition(ErhoehtElternversion):
         self.sortierung = sortierschluessel(self.position)
         if kwargs.get('update_fields') and 'position' in kwargs['update_fields']:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'sortierung'}
+        if kwargs.get('update_fields') and 'menge' in kwargs['update_fields']:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'menge_fehlt'}
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -1360,8 +1385,10 @@ class Belegposition(ErhoehtElternversion):
                                         'in Prozent.'})
         if self.zeilenart in Zeilenart.ohne_betrag():
             return
-        if (self.menge is not None and self.menge <= 0 and not self.optional
-                and not (self.menge == 0 and self._menge_darf_fehlen())):
+        # Negative Mengen meldet der Validator des Felds.
+        if (self.menge == 0 and not self.optional
+                and not self._menge_darf_fehlen()
+                and not self._null_uebernommen()):
             raise ValidationError({
                 'menge': 'Mindestens 0,001; nur eine optionale Position '
                          'darf die Menge 0 haben.'})

@@ -340,9 +340,38 @@ tbody.form-group.original > tr.form-row-erste-zeile:not(:has(.errors)) {
 }
 
 /* Breit für lange Bezeichnungen, nicht über die ganze Tabelle, damit
- * rechts Platz für weitere Angaben bleibt. */
+ * rechts Platz für weitere Angaben bleibt. An Belegpositionen begrenzt die
+ * Spalte der Bezeichnung (.pw-textspalte). */
 .erste-zeile-feld {
     max-width: 42rem;
+}
+
+tr.form-row-erste-zeile > td.pw-textspalte {
+    padding-right: 0.375rem;
+}
+
+/* Ohne eigene Breite, weil der Platzhalter der Suche sonst die Spalte und
+ * damit die Tabelle verbreitert. */
+tr.form-row-erste-zeile > td.pw-textspalte > .pw-zusatzfelder {
+    width: 0;
+    min-width: 100%;
+}
+
+/* Unfold begrenzt Select2 auf 240 bis 672 px; die Suche ragte sonst in die
+ * Menge oder endete vor der Bezeichnung. */
+tr.form-row-erste-zeile > td.pw-textspalte .field-katalog :is(div, .select2-container) {
+    min-width: 0 !important;
+    max-width: none;
+}
+
+.pw-textspalte .erste-zeile-feld {
+    max-width: none;
+}
+
+/* Die Trefferliste ist mindestens so breit, dass lange Bezeichnungen in
+ * eine Zeile passen, auch wenn das Feld schmaler ist. */
+.select2-dropdown.pw-katalogtreffer {
+    min-width: min(36rem, 90vw);
 }
 
 /* ── Spaltenköpfe ───────────────────────────────────────────────────────
@@ -506,7 +535,8 @@ tr.form-row.positionszeile > td.field-zeilensumme {
 }
 
 /* Fremdschlüssel (Angebot und Auftrag) neben "Optional", ebenso mit Label
- * links; schmal, weil Artikelnummern kurz sind. */
+ * links. In der Tabelle eine eigene Zelle unter Preis und USt.
+ * (paperwerk_zusatzzeile.html). */
 .form-row-zweite-zeile .field-fremdschluessel {
     flex: none;
     flex-direction: row;
@@ -522,6 +552,27 @@ tr.form-row.positionszeile > td.field-zeilensumme {
 .form-row-zweite-zeile .field-fremdschluessel input {
     width: 9rem;
     min-width: 0;
+}
+
+@media (width >= 64rem) {
+    tr.form-row-zweite-zeile > td.pw-optionsspalte {
+        padding-right: 0.375rem;
+    }
+
+    .form-row-zweite-zeile .field-fremdschluessel {
+        position: relative;
+    }
+
+    /* Links vor dem Feld, unter der Einheit. */
+    .form-row-zweite-zeile .field-fremdschluessel > .pw-zusatzbeschriftung {
+        position: absolute;
+        right: calc(100% + 0.75rem);
+    }
+
+    .form-row-zweite-zeile .field-fremdschluessel input {
+        flex: 1 1 auto;
+        width: calc(100% + 2 * var(--pw-feld-x));
+    }
 }
 
 /* Lieferant, Artikelnummer und Stand im Katalog sowie Verweise auf andere
