@@ -366,8 +366,9 @@ class TestErfassung:
                                 auftragsposition=_p(auftrag, '01'),
                                 menge=Decimal('1'))
 
-        with pytest.raises(ValidationError, match='Titel'):
+        with pytest.raises(ValidationError) as fehler:
             zeile._pruefe_grundlage()
+        assert list(fehler.value.message_dict) == ['auftragsposition']
 
 
 @pytest.mark.django_db
