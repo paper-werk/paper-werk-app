@@ -11,8 +11,8 @@ on:
 
 # Ein neuer Push auf einen Pull Request bricht den Lauf davor ab.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   pruefen:
@@ -60,9 +60,8 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
 
       - name: Tests
-        # Ein Prozess je Kern mit eigener Testdatenbank. loadfile lässt die Tests
-        # einer Datei zusammen, weil manche ihre Fixtures je Modul anlegen.
-        run: uv run pytest -q -n auto --dist loadfile
+        # Ein Prozess je Kern, jeder mit eigener Testdatenbank.
+        run: uv run pytest -q -n auto
 
       - name: Speichern in Firefox
         run: uv run pytest -q tests/test_browser_langsam.py --browser firefox
@@ -111,4 +110,4 @@ jobs:
           uv run python manage.py makemigrations --check --dry-run
 
       - name: Tests (nur Kern)
-        run: uv run pytest -q -n auto --dist loadfile core faktura erfassung arbeitszeit
+        run: uv run pytest -q -n auto core faktura erfassung arbeitszeit
