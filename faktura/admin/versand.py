@@ -17,6 +17,7 @@ from ..forms import (
     VersandForm,
 )
 from ..models import (
+    Beleg,
     BelegStatus,
     BelegTyp,
     Firma,
@@ -311,14 +312,15 @@ class VersandMixin:
     def _einbehalt_anfordern(self, beleg) -> tuple[str, str] | None:
         """Betreff und Anschreiben, mit denen der Kunde um die Auszahlung
         des Einbehalts gebeten wird (``?einbehalt``), ``None`` ohne
-        Einbehalt."""
-        zuordnungen = list(beleg.zahlungszuordnungen.filter(
-            einbehalten__gt=0).order_by('einbehalten_bis', 'pk'))
-        if not zuordnungen:
+        Einbehalt. Gefordert wird, was frei ist, sonst der ganze Einbehalt."""
+        einbehalte = services.einbehalte(
+            belege=Beleg.objects.filter(pk=beleg.pk))
+        if not einbehalte:
             return None
-        betrag = formate.geld_mit_waehrung(
-            sum(z.einbehalten for z in zuordnungen))
-        bis = zuordnungen[0].einbehalten_bis
+        gefordert = [e for e in einbehalte if e.ist_frei] or einbehalte
+        betrag = formate.geld_mit_waehrung(sum(e.betrag for e in gefordert))
+        fristen = {e.bis for e in gefordert}
+        bis = fristen.pop() if len(fristen) == 1 else None
         frist = f', vereinbart bis {bis:%d.%m.%Y}' if bis else ''
         firma = Firma.objects.first()
         konto = f' (IBAN {firma.iban})' if firma and firma.iban else ''

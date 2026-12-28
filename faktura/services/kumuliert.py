@@ -129,6 +129,16 @@ def vorgaenger_abschlaege(beleg: Beleg) -> list[Beleg]:
     return [b for b in davor if not _schluss_davor(b, beleg)]
 
 
+def uebrige_abschlaege(beleg: Beleg) -> list[Beleg]:
+    """Wie ``vorgaenger_abschlaege``, dazu die festgeschriebenen Abschläge
+    nach diesem. Es gibt sie, wenn ein früherer neu gefasst oder ein älterer
+    Entwurf später festgeschrieben wird."""
+    return [b for stelle in Beleg.abschlagsreihe(beleg.projekt_id)
+            for b in stelle
+            if b.pk != beleg.pk and b.status == BelegStatus.FESTGESCHRIEBEN
+            and not _schluss_davor(b, beleg)]
+
+
 def _ordnung(beleg: Beleg) -> tuple:
     """Ordnung von R-012; ein Entwurf ohne Belegdatum steht zuletzt."""
     return (beleg.belegdatum or date.max, beleg.pk)
