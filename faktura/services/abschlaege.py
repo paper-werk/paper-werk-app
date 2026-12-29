@@ -193,16 +193,27 @@ def hat_leistungsbezug(quelle: Belegposition) -> bool:
 
 
 def _gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
-    """Leistung einer Auftragsposition aus ihren Abschlagspositionen (R-179):
-    zum Vertragspreis die Summe der Mengen, mit einem Teilbetrag darunter die
-    ganze offene Menge."""
+    """Leistung einer Auftragsposition aus ihren Abschlagspositionen (R-179).
+
+    In der Einheit des Auftrags die Summe der Mengen, bei abweichendem Preis
+    höchstens die offene Menge, damit zweimal 5.000 von einer Pauschale zu
+    18.000 eine Pauschale ergeben. Mit einer anderen Einheit darunter (500
+    pauschal auf 40 m²) die ganze offene Menge.
+
+    Regression: Ein abweichender Preis galt als Teilbetrag. Nach einer
+    Preisänderung im Auftrag berechnete die Schlussrechnung alle beauftragten
+    statt der erbrachten Stunden.
+    """
     if not gruppe:
         return Decimal('0')
-    if vertrag.optional or all(
-            p.einzelpreis == vertrag.einzelpreis
-            and p.einheit == vertrag.einheit for p in gruppe):
-        return sum((p.menge for p in gruppe), Decimal('0'))
-    return vertrag.offene_menge
+    menge = sum((p.menge for p in gruppe), Decimal('0'))
+    if vertrag.optional:
+        return menge
+    if any(p.einheit != vertrag.einheit for p in gruppe):
+        return vertrag.offene_menge
+    if all(p.einzelpreis == vertrag.einzelpreis for p in gruppe):
+        return menge
+    return min(menge, vertrag.offene_menge)
 
 
 def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
@@ -213,12 +224,13 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
 
     Je Leistung **eine** Position mit der Gesamtmenge (R-179):
 
-    * **Auf eine Auftragsposition, zum Vertragspreis** (6 Analysen, dann
-      4): die Summe der Mengen aus allen Abschlägen.
-    * **Auf eine Auftragsposition, mit anderem Preis** (Teilbetrag,
-      "Leistungsphasen 1-4, 5.000 von 18.000"): die Auftragsposition mit
-      offener Menge und Preis, weil die Summe der Teilbeträge nicht die
-      Leistung ergibt.
+    * **Auf eine Auftragsposition, in deren Einheit** (6 Analysen, dann
+      4; "Leistungsphasen 1-4, 1 psch, 5.000 von 18.000"): die Summe der
+      Mengen aus allen Abschlägen zum Preis des Auftrags. Bei abweichendem
+      Preis höchstens die offene Menge (``_gesamtmenge``).
+    * **Auf eine Auftragsposition, in anderer Einheit** (Teilbetrag,
+      "500 pauschal" auf 40 m²): die Auftragsposition mit offener Menge und
+      Preis, weil der Teilbetrag keine Menge nennt.
     * **Ohne Auftragsposition**, in einer Einheit mit Menge oder Zeit oder
       mit Erfassung: die Summe der Mengen, zusammengefasst über
       Bezeichnung, Einheit, Preis und Satz.
