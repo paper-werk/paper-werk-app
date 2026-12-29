@@ -209,7 +209,8 @@ fordert ihn.
 **Was mit dem Abschlag geschieht:** Die Schlussrechnung setzt ihn ab.
 Danach hat der Abschlag nichts mehr offen, und die Zahlung steht auf
 „abgerechnet“; was vom Abschlag nicht bezahlt war, fordert die
-Schlussrechnung.
+Schlussrechnung. Die Zahlung lässt sich dann am Abschlag nicht mehr senken,
+lösen oder löschen; dafür zuerst die Schlussrechnung stornieren.
 
 ### Kürzung zurücknehmen {#kuerzung-zuruecknehmen}
 

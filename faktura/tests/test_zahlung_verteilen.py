@@ -151,3 +151,38 @@ def test_zahlung_ohne_betrag_nur_mit_einbehalt(buero, rechnungen):
 
     assert antwort.status_code == 302
     assert services.offener_betrag(rechnungen[0]) == 0
+
+
+class TestAbgesetzterAbschlag:
+    """1.190,00 auf den Abschlag, den die Schlussrechnung absetzt. Gelöst und
+    ihr zugeordnet zählte die Zahlung zweimal."""
+
+    @pytest.fixture
+    def zahlung(self, kunde):  # noqa: F811
+        auftrag = _auftrag(_projekt(kunde))
+        zahlung = services.zahlung_verbuchen(
+            beleg_id=_abschlag(auftrag, '1000.00').pk,
+            datum=date(2026, 3, 20), betrag=D('1190.00'))
+        self.schluss = _schluss(auftrag)
+        return zahlung
+
+    @pytest.mark.parametrize('zeile', [
+        {'betrag': '600.00'}, {'betrag': '1190.00', 'DELETE': 'on'}])
+    def test_senken_und_loesen(self, buero, zahlung, zeile):
+        antwort = _aendern(buero, zahlung, '1190.00', zeile)
+
+        assert antwort.status_code == 200
+        assert zahlung.zuordnungen.get().betrag == D('1190.00')
+
+    def test_zahlung_loeschen(self, verwaltung, zahlung):
+        url = reverse('admin:faktura_zahlung_delete', args=[zahlung.pk])
+
+        assert verwaltung.post(url, {'post': 'yes'}).status_code == 403
+
+    def test_nach_storno_der_schlussrechnung_frei(self, buero, zahlung):
+        _, neu = services.rechnung_korrigieren(beleg_id=self.schluss.pk)
+        neu.delete()
+
+        antwort = _aendern(buero, zahlung, '1190.00', {'betrag': '600.00'})
+
+        assert antwort.status_code == 302

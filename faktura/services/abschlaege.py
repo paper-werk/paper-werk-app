@@ -479,6 +479,19 @@ _ERLEDIGT = Q(positionen__absetzungen__beleg__typ=BelegTyp.RECHNUNG,
               positionen__absetzungen__ist_abschlagsrest=False)
 
 
+def absetzende_rechnung(abschlag: Beleg, *, mit_entwurf: bool = False
+                        ) -> Beleg | None:
+    """Erste festgeschriebene (Teil-)Schlussrechnung, die den Abschlag ganz
+    oder teilweise absetzt."""
+    status = [BelegStatus.FESTGESCHRIEBEN]
+    if mit_entwurf:
+        status.append(BelegStatus.ENTWURF)
+    return (Beleg.objects
+            .filter(typ=BelegTyp.RECHNUNG, status__in=status,
+                    positionen__abgesetzte_position__beleg=abschlag)
+            .order_by('pk').first())
+
+
 def ganz_abgerechnete(belege) -> set[int]:
     """Abschläge, deren Positionen alle in einer festgeschriebenen Schluss-
     oder Teilschlussrechnung abgesetzt sind und deren Forderung damit

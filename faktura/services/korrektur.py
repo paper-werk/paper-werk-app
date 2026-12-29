@@ -24,7 +24,11 @@ from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
 from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
-from .abschlaege import uebernommener_rest, von_hand_abgesetzt
+from .abschlaege import (
+    absetzende_rechnung,
+    uebernommener_rest,
+    von_hand_abgesetzt,
+)
 from .anlegen import _beleg_kopieren
 from .fehler import FalscherStatus, UngueltigerBetrag
 from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
@@ -130,12 +134,7 @@ def _pruefe_nicht_abgesetzt(rechnung: Beleg) -> None:
     """Storno eines Abschlags nur, solange ihn keine Rechnung absetzt, auch
     kein Entwurf. Die Neufassung wäre dort nicht abgesetzt und würde neben der
     Schlussrechnung ein zweites Mal gefordert."""
-    absetzend = (Beleg.objects
-                 .filter(typ=BelegTyp.RECHNUNG,
-                         status__in=(BelegStatus.ENTWURF,
-                                     BelegStatus.FESTGESCHRIEBEN),
-                         positionen__abgesetzte_position__beleg=rechnung)
-                 .order_by('pk').first())
+    absetzend = absetzende_rechnung(rechnung, mit_entwurf=True)
     if absetzend is None:
         if rechnung.projekt_id and rechnung.nummer in von_hand_abgesetzt(
                 rechnung.projekt_id):

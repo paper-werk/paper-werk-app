@@ -275,6 +275,35 @@ class Zahlungszuordnung(ErhoehtElternversion):
                 # fordert die Schlussrechnung.
                 and self.vereinnahmt <= bisher.vereinnahmt)
 
+    def absetzung(self):
+        """Festgeschriebene Rechnung, die den gespeicherten Abschlag dieser
+        Zeile absetzt, sonst ``None``.
+
+        Abgesetzt ist, was bei ihrem Festschreiben gezahlt war. Danach darf
+        die Zahlung am Abschlag nicht sinken: Der frei gewordene Betrag ließe
+        sich der Schlussrechnung zuordnen und zählte zweimal.
+        """
+        from .. import services
+
+        bisher = (type(self).objects.select_related('beleg')
+                  .filter(pk=self.pk).first() if self.pk else None)
+        if (bisher is None
+                or bisher.beleg.rechnungsart != Rechnungsart.ABSCHLAG):
+            return None
+        return services.absetzende_rechnung(bisher.beleg)
+
+    def _pruefe_absetzung(self) -> None:
+        bisher = (type(self).objects.filter(pk=self.pk).first()
+                  if self.pk else None)
+        if bisher is None or self.betrag is None or (
+                self.beleg_id == bisher.beleg_id
+                and self.vereinnahmt >= bisher.vereinnahmt):
+            return
+        if rechnung := self.absetzung():
+            raise ValidationError({
+                'betrag': f'{rechnung} setzt den Abschlag mit dieser Zahlung '
+                          f'ab. Für eine Änderung zuerst diese stornieren.'})
+
     def clean(self):
         """Nur auf festgeschriebene Rechnungen, höchstens der überwiesene
         Betrag verteilt, höchstens der offene ausgeglichen.
@@ -282,6 +311,7 @@ class Zahlungszuordnung(ErhoehtElternversion):
         Die Summen schließen die eigene Zeile aus, damit eine Änderung nicht
         doppelt zählt.
         """
+        self._pruefe_absetzung()
         if self.beleg_id:
             if self.beleg.typ != BelegTyp.RECHNUNG:
                 raise ValidationError({
