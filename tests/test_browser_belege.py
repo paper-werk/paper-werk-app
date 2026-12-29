@@ -75,6 +75,9 @@ class TestWiedereroeffnen:
         # Bestätigung noch im DOM.
         page.get_by_text('Beleg wieder öffnen?').wait_for(timeout=5000)
         _bestaetigen(page, 'Wieder öffnen')
+        # HTMX sendet den Dialog im Hintergrund; erst die Meldung zeigt, dass
+        # der Server fertig ist.
+        page.get_by_text('ist wieder ein Entwurf').wait_for(timeout=10000)
 
         beleg.refresh_from_db()
         assert beleg.status == BelegStatus.ENTWURF, (
