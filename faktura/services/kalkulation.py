@@ -215,7 +215,7 @@ def kalkulationsmenge(position: Belegposition) -> Decimal:
 def aufschlag_vorgabe() -> Decimal:
     """Standardaufschlag der Firma, Vorgabe für Material und
     Fremdleistung."""
-    firma = Firma.objects.first()
+    firma = Firma.aktuelle()
     return (firma.aufschlag_vorgabe if firma else None) or Decimal('0')
 
 

@@ -19,6 +19,11 @@ from django.conf import settings
 
 WURZEL = Path(settings.BASE_DIR)
 
+#: Pakete mit Produktivcode; ein neues muss hier stehen
+#: (``test_jede_app_wird_geprueft``).
+PAKETE = {'core', 'faktura', 'erfassung', 'arbeitszeit', 'auswertung',
+          'hilfe', 'paperwerk'}
+
 #: Dateien, die nur anzeigen und nicht berechnen.
 ANSICHTEN = [
     'auswertung/darstellung.py',
@@ -92,6 +97,13 @@ def test_eine_ansicht_rechnet_nicht_selbst(datei):
     )
 
 
+def test_jede_app_wird_geprueft():
+    """Jede App dieses Repos steht in ``PAKETE``."""
+    apps = {pfad.parent.name for pfad in WURZEL.glob('*/apps.py')}
+
+    assert apps <= PAKETE
+
+
 def test_die_rundungsregel_steht_an_einer_stelle():
     """``quantize`` kommt im ganzen Produktivcode nur in ``core/rechnen.py`` vor.
 
@@ -104,8 +116,7 @@ def test_die_rundungsregel_steht_an_einer_stelle():
     treffer = []
     for pfad in wurzel.glob('*/**/*.py'):
         teile = pfad.relative_to(wurzel).parts
-        if teile[0] not in {'faktura', 'erfassung', 'auswertung', 'paperwerk',
-                            'core'}:
+        if teile[0] not in PAKETE:
             continue
         if {'migrations', 'tests'} & set(teile) or pfad.name.startswith('test_'):
             continue
@@ -143,8 +154,9 @@ def _versionsfeld_genannt(pfad: Path) -> list[int]:
 
 
 #: Dateien, die ``version`` in anderer Bedeutung verwenden.
-#: ``core/version.py`` liest die App-Version aus ``pyproject.toml``.
-VERSION_ANDERE_BEDEUTUNG = {'core/version.py'}
+#: ``core/version.py`` liest die App-Version aus ``pyproject.toml``,
+#: ``hilfe/pdf.py`` druckt sie auf die Bedienungsanleitung.
+VERSION_ANDERE_BEDEUTUNG = {'core/version.py', 'hilfe/pdf.py'}
 
 
 def test_die_versionsspalte_steht_an_einer_stelle():
@@ -157,8 +169,7 @@ def test_die_versionsspalte_steht_an_einer_stelle():
     for pfad in WURZEL.glob('*/**/*.py'):
         relativ = pfad.relative_to(WURZEL).as_posix()
         teile = pfad.relative_to(WURZEL).parts
-        if teile[0] not in {'faktura', 'erfassung', 'auswertung', 'paperwerk',
-                            'core'}:
+        if teile[0] not in PAKETE:
             continue
         if {'migrations', 'tests'} & set(teile) or pfad.name.startswith('test_'):
             continue

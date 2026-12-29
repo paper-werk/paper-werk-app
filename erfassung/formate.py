@@ -19,15 +19,6 @@ def dauer_zeigen(minuten: int) -> str:
     return f'{stunden}:{rest:02d}'
 
 
-def dauer_dezimal(minuten: int) -> str:
-    """Ganze Minuten als Dezimalstunden mit Dezimalkomma (``1,50``).
-
-    Für Auswertungen und Rechnungen, deren Einheit die Stunde ist. Zwei
-    Nachkommastellen, damit Viertelstunden darstellbar sind.
-    """
-    return f'{int(minuten) / 60:.2f}'.replace('.', ',')
-
-
 def personenname(benutzer) -> str:
     """Voller Name einer Person ("Anna Weber").
 
