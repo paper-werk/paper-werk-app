@@ -180,6 +180,20 @@ class TestAbgesetzterAbschlag:
         with pytest.raises(services.FalscherStatus):
             services.rechnung_korrigieren(beleg_id=abschlag.pk)
 
+    def test_storno_bei_absetzung_von_hand(self, auftrag, projekt):
+        """Abzugszeile ohne Verweis, erkannt an der Nummer im Text."""
+        montage = auftrag.positionen.get(position='10')
+        abschlag = _abschlag(montage, '6', '100')
+        schluss = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+        _position(schluss, '10', '10', '100', auftragsposition=montage)
+        _position(schluss, '99', '1', '-600', einheit='LS', ist_abzug=True,
+                  text=f'abzgl. Abschlag {abschlag.nummer}')
+
+        with pytest.raises(services.FalscherStatus):
+            services.rechnung_korrigieren(beleg_id=abschlag.pk)
+
     def test_storno_nach_loeschen_des_entwurfs(self, auftrag, projekt):
         abschlag = _abschlag(auftrag.positionen.get(position='10'),
                              '6', '100')
@@ -234,6 +248,63 @@ class TestSchlussrechnung:
         services.abschlaege_absetzen(beleg_id=schluss.pk)
 
         assert _netto(schluss) == D('0.00')
+
+    @pytest.mark.parametrize('menge_zuerst', [True, False])
+    def test_erneut_absetzen_menge_und_teilbetrag(
+            self, auftrag, projekt, menge_zuerst):
+        """Von 10 Std zu 100 plus 3 % einmal 6 Std und einmal 400 als
+        Teilbetrag, zusammen 1.030: Rest 0."""
+        montage = auftrag.positionen.get(position='10')
+        werte = [('6', '100'), ('1', '400')]
+        if not menge_zuerst:
+            werte.reverse()
+        _zahlen(_abschlag(montage, *werte[0], nebenkosten=True))
+        schluss = _schluss(projekt)
+        _zahlen(_abschlag(montage, *werte[1], nebenkosten=True))
+
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+
+        assert _netto(schluss) == D('0.00')
+        assert services.mengenueberschreitungen(schluss) == []
+
+    def test_zuschlag_des_nachtrags_aus_eigenem_abschlag(self, projekt):
+        """Position 10 gibt es in Hauptauftrag und Nachtrag, 10 % nur auf die
+        des Nachtrags. Beide Abschläge bezahlt: Rest 0."""
+        haupt = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+        a = _position(haupt, '10', '1', '1000')
+        nachtrag = services.nachtrag_anlegen(beleg_id=_fest(haupt).pk)
+        b = _position(nachtrag, '10', '1', '500')
+        _zuschlag(nachtrag, '20', 'Eilzuschlag', '10', '10')
+        _fest(nachtrag)
+        for position in (a, b):
+            abschlag = services.beleg_anlegen(
+                projekt=projekt, typ=BelegTyp.RECHNUNG,
+                rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+                leistungsdatum_bis=TAG)
+            _position(abschlag, '10', '1', position.einzelpreis,
+                      auftragsposition=position)
+            services.zuschlaege_ergaenzen(abschlag)
+            _zahlen(_fest(abschlag))
+
+        assert _netto(_schluss(projekt)) == D('0.00')
+
+    def test_zuschlag_pauschaler_abschlaege_nur_einmal(self, projekt):
+        def abschlag():
+            beleg = services.beleg_anlegen(
+                projekt=projekt, typ=BelegTyp.RECHNUNG,
+                rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+                leistungsdatum_bis=TAG)
+            _position(beleg, '10', '1', '1000', einheit='LS')
+            _zuschlag(beleg, '20', 'Nebenkosten', '3')
+            _zahlen(_fest(beleg))
+
+        abschlag()
+        schluss = _schluss(projekt)
+        abschlag()
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+
+        assert schluss.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG).count() == 1
 
     def test_erneut_absetzen_mit_weiterem_teilbetrag(self, auftrag, projekt):
         """Zweimal 5.000 von 18.000: 18.540 - 10.000."""
@@ -350,3 +421,32 @@ def test_fremdleistung_in_anderer_einheit_verbraucht_nichts(projekt):
     _fest(rechnung)
 
     assert position.offene_menge == 40
+
+
+def test_mahnung_eines_teils_abgesetzten_abschlags(projekt):
+    """2.380,00, davon 1.000,00 gezahlt. Die Teilschlussrechnung über die
+    Hälfte fordert 690,00 davon, gemahnt werden 690,00."""
+    auftrag = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+    positionen = [_position(auftrag, n, '1', '1000') for n in ('10', '20')]
+    _fest(auftrag)
+    abschlag = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+        leistungsdatum_bis=TAG)
+    for p in positionen:
+        _position(abschlag, p.position, '1', '1000', auftragsposition=p)
+    abschlag = _fest(abschlag)
+    services.zahlung_verbuchen(beleg_id=abschlag.pk, datum=TAG,
+                               betrag=D('1000'))
+    abnahme = Abnahme.objects.create(auftrag=auftrag, art=Abnahmeart.TEIL,
+                                     abgenommen_am=TAG)
+    abnahme.positionen.add(positionen[0])
+    _fest(services.rechnung_aus_abnahme(abnahme_id=abnahme.pk))
+    Beleg.objects.filter(pk=abschlag.pk).update(faellig_am=date(2026, 4, 1))
+
+    mahnung = services.mahnung_erstellen(beleg_id=abschlag.pk, stufe=1)
+
+    zeile = mahnung.positionen.get(bezeichnung__startswith='Rechnung')
+    assert zeile.einzelpreis == D('690.00')
+    assert 'gefordert 690,00' in zeile.bezeichnung
+    assert 'bezahlt 1.000,00' in zeile.bezeichnung

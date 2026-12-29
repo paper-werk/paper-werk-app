@@ -76,8 +76,9 @@ def wurde_geaendert(instanz) -> bool:
 
 
 def _betrag_veraltet(zeile, *, preis: str, betrag: str) -> bool:
-    """Ob Menge oder Preis geändert sind, der Betrag aber nicht. Eine Abfrage,
-    nur bei gespeicherten Zeilen."""
+    """Ob Menge oder Preis geändert sind, der Betrag aber nicht. Ein Betrag,
+    der nicht Menge mal Preis war (Rabatt), bleibt. Eine Abfrage, nur bei
+    gespeicherten Zeilen."""
     if zeile.pk is None or zeile._state.adding:
         return False
     alt = (type(zeile)._base_manager.filter(pk=zeile.pk)
@@ -86,7 +87,9 @@ def _betrag_veraltet(zeile, *, preis: str, betrag: str) -> bool:
         return False
     geaendert = (alt['menge'] != zeile.menge
                  or alt[preis] != getattr(zeile, preis))
-    return geaendert and alt[betrag] == getattr(zeile, betrag)
+    return (geaendert and alt[betrag] == getattr(zeile, betrag)
+            and alt[betrag] == _positionssumme(menge=alt['menge'],
+                                               einzelpreis=alt[preis]))
 
 
 def pruefe_auftragsposition(zeile) -> None:

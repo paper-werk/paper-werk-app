@@ -61,7 +61,7 @@ from .anlegen import (
 )
 from .fehler import FalscherStatus
 from .summen import _summen, belegsummen, positionssumme
-from .zuschlaege import gehoert_zu, hat_zuschlag, zuschlaege_nachrechnen
+from .zuschlaege import zuschlaege_nachrechnen
 
 #: Rechnungsarten, die Abschläge absetzen.
 ABSETZENDE = (Rechnungsart.SCHLUSS, Rechnungsart.TEILSCHLUSS)
@@ -83,7 +83,7 @@ def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
         .exclude(zeilenart__in=Zeilenart.ohne_betrag())
         .exclude(absetzungen__beleg__status__in=(BelegStatus.ENTWURF,
                                                  BelegStatus.FESTGESCHRIEBEN))
-        .exclude(beleg__nummer__in=_von_hand_abgesetzt(rechnung.projekt_id))
+        .exclude(beleg__nummer__in=von_hand_abgesetzt(rechnung.projekt_id))
         .select_related('beleg')
         .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')
     )
@@ -100,7 +100,7 @@ def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
         auftragsposition__teilabnahmen__isnull=False))
 
 
-def _von_hand_abgesetzt(projekt_id) -> set[str]:
+def von_hand_abgesetzt(projekt_id) -> set[str]:
     """Abschläge, die eine Abzugszeile ohne Verweis bereits absetzt
     (manuell eingetragen oder Altdaten vor ``abgesetzte_position``).
     Erkannt an der Abschlagsnummer im Text der Zeile.
@@ -192,6 +192,19 @@ def hat_leistungsbezug(quelle: Belegposition) -> bool:
             .exists())
 
 
+def _gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
+    """Leistung einer Auftragsposition aus ihren Abschlagspositionen (R-179):
+    zum Vertragspreis die Summe der Mengen, mit einem Teilbetrag darunter die
+    ganze offene Menge."""
+    if not gruppe:
+        return Decimal('0')
+    if vertrag.optional or all(
+            p.einzelpreis == vertrag.einzelpreis
+            and p.einheit == vertrag.einheit for p in gruppe):
+        return sum((p.menge for p in gruppe), Decimal('0'))
+    return vertrag.offene_menge
+
+
 def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     """Positionen der vollen Leistung für die Schlussrechnung (§ 14 Abs. 5
     Satz 2 UStG), auch der bereits mit Abschlägen berechneten. Deren Zeiten
@@ -213,7 +226,8 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
       Position, weil nur Geld angefordert wurde; die Leistung wird manuell
       eingetragen.
     * **Zuschlag** ("Nebenkosten 3 %"): einmal als Zuschlag, berechnet auf
-      die volle Leistung der Schlussrechnung; nicht, wenn sie ihn schon hat.
+      die volle Leistung der Schlussrechnung, aus dem Auftrag; aus dem
+      Abschlag nur, wenn der Auftrag ihn nicht hat.
 
     Die Positionsnummer kommt von der Auftragsposition, damit die Ordnung
     eines Leistungsverzeichnisses erhalten bleibt. Abgesetzt wird darunter
@@ -236,23 +250,23 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
                              quelle.einzelpreis, quelle.steuersatz),
                             []).append(quelle)
 
-    enthalten = set(rechnung.positionen
-                    .filter(ist_abzug=False, auftragsposition__isnull=False)
-                    .values_list('auftragsposition_id', flat=True))
+    # Bei erneutem Absetzen kommt nur dazu, was die neuen Abschläge an der
+    # Gesamtmenge ändern.
+    schon_abgesetzt: dict[int, list[Belegposition]] = {}
+    for abzug in (rechnung.positionen
+                  .filter(ist_abzug=True, ist_abschlagsrest=False,
+                          abgesetzte_position__auftragsposition__in=je_auftrag)
+                  .select_related('abgesetzte_position')):
+        quelle = abzug.abgesetzte_position
+        schon_abgesetzt.setdefault(
+            quelle.auftragsposition_id, []).append(quelle)
     zeilen = []
     for gruppe in je_auftrag.values():
         vertrag = gruppe[0].auftragsposition
-        zum_vertragspreis = vertrag.optional or all(
-            p.einzelpreis == vertrag.einzelpreis and p.einheit == vertrag.einheit
-            for p in gruppe)
-        if zum_vertragspreis:
-            menge = sum((p.menge for p in gruppe), Decimal('0'))
-        elif vertrag.pk in enthalten:
-            # Erneutes Absetzen: Die volle Leistung steht schon da.
-            menge = Decimal('0')
-        else:
-            menge = vertrag.offene_menge
-        if menge:
+        alt = schon_abgesetzt.get(vertrag.pk, [])
+        menge = (_gesamtmenge(vertrag, [*alt, *gruppe])
+                 - _gesamtmenge(vertrag, alt))
+        if menge > 0:
             zeilen.append((vertrag, gruppe, menge))
     for gruppe in frei.values():
         zeilen.append((gruppe[0], gruppe,
@@ -275,12 +289,23 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
             leistung_von=min(von, default=None),
             leistung_bis=max(bis, default=None),
         ))
+    # Zuschläge des Auftrags kommen von dort, weil „Zuschlag auf“ im Abschlag
+    # eine andere Position bezeichnen kann als hier.
+    zuschlaege_ergaenzen(rechnung)
+    aus_auftrag = {
+        z.bezeichnung.strip().casefold()
+        for z in Belegposition.objects.filter(
+            zeilenart=Zeilenart.ZUSCHLAG, optional=False,
+            beleg__in=rechnung.positionen
+            .filter(ist_abzug=False, auftragsposition__isnull=False)
+            .values('auftragsposition__beleg'))}
     for quelle in zuschlaege.values():
-        positionen = list(Belegposition.objects.filter(beleg=rechnung))
-        ziele = [p.position for p in positionen
-                 if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
-                 and gehoert_zu(p.position, quelle.zuschlag_auf)]
-        if hat_zuschlag(positionen, quelle.bezeichnung, ziele):
+        name = quelle.bezeichnung.strip().casefold()
+        if name in aus_auftrag or any(
+                z.bezeichnung.strip().casefold() == name
+                and z.zuschlag_auf == quelle.zuschlag_auf
+                for z in rechnung.positionen.filter(
+                    zeilenart=Zeilenart.ZUSCHLAG)):
             continue
         # Mit der Nummer aus dem Abschlag, die meist die des Auftrags ist;
         # eine fortlaufende träfe eine Nummer des Leistungsverzeichnisses.

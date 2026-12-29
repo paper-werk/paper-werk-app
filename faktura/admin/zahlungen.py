@@ -50,17 +50,22 @@ class ZahlungszuordnungFormSet(forms.BaseInlineFormSet):
                             f'{self.add_prefix(i)}-beleg', '')).isdecimal()}
             list(Beleg.objects.select_for_update().filter(pk__in=gewaehlt)
                  .order_by('pk').values_list('pk', flat=True))
+        for formular in self.forms:
+            formular.instance.verteilung_geprueft = True
         super().full_clean()
 
     def clean(self):
         super().clean()
         if self.instance.betrag is None:
             return
-        verteilt = sum(
-            (f.cleaned_data.get('betrag') or Decimal('0.00')
-             for f in self.forms
-             if getattr(f, 'cleaned_data', None)
-             and not self._should_delete_form(f)), Decimal('0.00'))
+        zeilen = [f.cleaned_data for f in self.forms
+                  if getattr(f, 'cleaned_data', None)
+                  and not self._should_delete_form(f)]
+        if not self.instance.betrag and not any(
+                z.get('einbehalten') or z.get('skonto') for z in zeilen):
+            raise forms.ValidationError('Betrag der Zahlung eintragen.')
+        verteilt = sum((z.get('betrag') or Decimal('0.00') for z in zeilen),
+                       Decimal('0.00'))
         frei = self.instance.betrag - (self.instance.erstattet
                                        or Decimal('0.00'))
         if verteilt > frei:

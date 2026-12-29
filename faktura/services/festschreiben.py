@@ -131,8 +131,8 @@ def abgerechnete_mengen(auftragspositionen) -> dict:
 
 def berechneter_wert(auftrag) -> Decimal:
     """Verbindlich berechneter Nettobetrag des Auftrags, über
-    ``POSITIONSNETTO`` mit Rundung je Position. Dieselbe Auswahl wie
-    ``abgerechnete_mengen``."""
+    ``POSITIONSNETTO`` mit Rundung je Position. Dieselben Rechnungen wie in
+    ``abgerechnete_mengen``, aber Positionen in jeder Einheit."""
     ergebnis = (
         Belegposition.objects
         .filter(auftragsposition__beleg=auftrag, **AUF_DEN_AUFTRAG_BERECHNET)

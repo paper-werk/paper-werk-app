@@ -24,6 +24,7 @@ from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
 from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
+from .abschlaege import uebernommener_rest, von_hand_abgesetzt
 from .anlegen import _beleg_kopieren
 from .fehler import FalscherStatus, UngueltigerBetrag
 from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
@@ -136,6 +137,11 @@ def _pruefe_nicht_abgesetzt(rechnung: Beleg) -> None:
                          positionen__abgesetzte_position__beleg=rechnung)
                  .order_by('pk').first())
     if absetzend is None:
+        if rechnung.projekt_id and rechnung.nummer in von_hand_abgesetzt(
+                rechnung.projekt_id):
+            raise FalscherStatus(
+                f'{rechnung} ist in einer Schlussrechnung des Projekts '
+                f'abgesetzt. Zuerst diese stornieren.')
         return
     folge = ('Zuerst diesen Entwurf löschen' if absetzend.ist_entwurf
              else 'Zuerst diese stornieren')
@@ -380,8 +386,7 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
     # sind nicht bezahlt, sondern vereinbart.
     gefordert = zahlbetrag(rechnung, brutto)
     gemindert = nachlass(rechnung)
-    # Vom Kunden nicht gezahlt, aber ausgeglichen; Einbehalt und Kürzung
-    # werden später gefordert.
+    # Vom Kunden nicht gezahlt, aber ausgeglichen oder anderweitig gefordert.
     zuordnungen = list(rechnung.zahlungszuordnungen.all())
     ohne_zahlung = [
         ('Skonto', sum((z.skonto for z in zuordnungen), Decimal('0.00'))),
@@ -389,9 +394,10 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
         ('einbehalten', sum(
             (e.betrag for e in einbehalte(
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
-            Decimal('0.00')))]
-    bezahlt = (gefordert - gemindert - offen
-               - sum(betrag for _, betrag in ohne_zahlung))
+            Decimal('0.00'))),
+        ('in der Teilschlussrechnung gefordert',
+         uebernommener_rest(rechnung))]
+    bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'
     if gefordert != brutto:

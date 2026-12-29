@@ -116,6 +116,19 @@ def test_berichtigte_position_rechnet_den_betrag_neu(
     assert position.betrag_netto == Decimal(betrag)
 
 
+def test_berichtigte_menge_einer_rabattzeile(angebot):
+    """20 × 5,00 abzüglich 10 %, gelesen mit Menge 2: Der Betrag laut
+    Dokument bleibt."""
+    position = Fremdangebotsposition.objects.create(
+        angebot=angebot, bezeichnung='Bretter', menge=Decimal('2'),
+        einzelpreis=Decimal('5'), betrag_netto=Decimal('90'))
+    position.menge = Decimal('20')
+    position.save()
+
+    position.refresh_from_db()
+    assert position.einkaufspreis == Decimal('4.5')
+
+
 def test_geloeschte_position_gibt_frei(angebot, entwurf):
     _uebernehmen(angebot, entwurf, '1')
     entwurf.positionen.all().delete()

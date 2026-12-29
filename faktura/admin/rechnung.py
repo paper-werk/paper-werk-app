@@ -50,10 +50,12 @@ from .regie import RegieInRechnungMixin
 from .zusammenfuegen import ZusammenfuegenMixin
 
 
-def _einbehalten_anzeige(zuordnung) -> str:
-    if not zuordnung.einbehalten:
+def _einbehalten_anzeige(zuordnung, gefordert) -> str:
+    """``gefordert``: Einbehalt je Zuordnung nach ``services.einbehalte``."""
+    betrag = gefordert.get(zuordnung.pk)
+    if not betrag:
         return '–'
-    text = formate.geld_mit_waehrung(zuordnung.einbehalten)
+    text = formate.geld_mit_waehrung(betrag)
     if zuordnung.einbehalten_bis:
         text += f' bis {zuordnung.einbehalten_bis:%d.%m.%Y}'
     return text
@@ -520,6 +522,8 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 'vermerkt.{} Offen: <strong>{}</strong></p>',
                 minderung, formate.geld_mit_waehrung(offen))
 
+        gefordert = {e.zuordnung.pk: e.betrag for e in services.einbehalte(
+            belege=Beleg.objects.filter(pk=beleg.pk))}
         # Unfolds CSS-Klassen wie in der Kundenakte, weil das Stylesheet
         # Tabellen zurücksetzt.
         zeilen = format_html_join(
@@ -537,7 +541,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
               formate.geld_mit_waehrung(z.betrag),
               formate.geld_mit_waehrung(z.skonto) if z.skonto else '–',
               formate.geld_mit_waehrung(z.kuerzung) if z.kuerzung else '–',
-              _einbehalten_anzeige(z),
+              _einbehalten_anzeige(z, gefordert),
               z.zahlung.get_zahlungsart_display(),
               z.zahlung.verwendungszweck or '')
              for z in zuordnungen))
