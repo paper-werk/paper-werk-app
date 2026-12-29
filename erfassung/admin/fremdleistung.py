@@ -117,6 +117,10 @@ class AuftragspositionFeld:
             kwargs['widget'] = self._positionswidget(request)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+    def _weitere_einheiten(self, request) -> set[str]:
+        """Codes, die noch keine Fremdleistung trägt."""
+        return set()
+
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """Kein "anlegen" oder "ändern" neben der Auftragsposition, weil
         Auftragspositionen im Auftrag gepflegt werden.
@@ -127,7 +131,8 @@ class AuftragspositionFeld:
         if db_field.name == 'einheit':
             verwendet = Fremdleistung.objects.values('einheit')
             einheiten = Einheit.objects.filter(
-                Q(zur_auswahl=True) | Q(code__in=verwendet))
+                Q(zur_auswahl=True) | Q(code__in=verwendet)
+                | Q(code__in=self._weitere_einheiten(request)))
             return forms.ChoiceField(
                 label=db_field.verbose_name, initial=db_field.default,
                 choices=einheit_tabelle.als_choices(einheiten),
@@ -143,6 +148,21 @@ class AuftragspositionFeld:
         return feld
 
 
+class FremdleistungFormSet(forms.BaseInlineFormSet):
+    """Eine weiterberechnete Position lässt sich nicht löschen: Neu
+    eingelesen würde sie ein zweites Mal berechnet."""
+
+    def clean(self):
+        super().clean()
+        fehler = [
+            f'„{f.instance.bezeichnung}“ steht in '
+            f'{f.instance.abgerechneter_beleg} und bleibt erhalten.'
+            for f in self.initial_forms
+            if self._should_delete_form(f) and f.instance.abgerechnet_in_id]
+        if fehler:
+            raise forms.ValidationError(fehler)
+
+
 class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
                           unfold_admin.TabularInline):
     """Positionen einer Eingangsrechnung, je Zeile ein Vorhaben.
@@ -152,6 +172,7 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
     """
 
     model = Fremdleistung
+    formset = FremdleistungFormSet
     extra = 1
     # Nur der Einkaufspreis; der Verkaufspreis entsteht beim Übernehmen in
     # die Rechnung.
@@ -194,6 +215,16 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
             feld.widget.attrs['placeholder'] = (
                 'Bezeichnung wie auf der Rechnung des Lieferanten')
         return feld
+
+    def _weitere_einheiten(self, request) -> set[str]:
+        """Die Codes der vorgemerkten Positionen, sonst bliebe das Feld leer
+        und der gelesene Code ginge verloren."""
+        kennung = (request.resolver_match.kwargs.get('object_id')
+                   if request.resolver_match else None)
+        if not (kennung and kennung.isdecimal()):
+            return set()
+        return {p['einheit'] for p in vorgemerkte_positionen(
+            request, Eingangsrechnung(pk=int(kennung))) if p.get('einheit')}
 
     def get_formset(self, request, obj=None, **kwargs):
         kwargs.setdefault('labels', self.SPALTENKOEPFE)
@@ -376,6 +407,12 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
     #: Die Archivkennung kommt aus der Übernahme und ist schreibgeschützt;
     #: von Hand geändert verwiese die Rechnung auf ein fremdes Dokument.
     readonly_fields = ['archivverweis']
+
+    def has_delete_permission(self, request, obj=None):
+        """Nicht mit weiterberechneten Positionen (``FremdleistungFormSet``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not obj.positionen.filter(
+                    abgerechnet_in__isnull=False).exists()))
 
     @admin.display(description='Dokument')
     def archivverweis(self, rechnung):
@@ -716,6 +753,11 @@ class FremdleistungAdmin(MengeOhneNullen, Kopfleiste, AuftragspositionFeld,
         return super().lookup_allowed(lookup, value, request)
 
     change_list_template = 'admin/erfassung/fremdleistung/change_list.html'
+
+    def has_delete_permission(self, request, obj=None):
+        """Nicht, wenn sie weiterberechnet ist (``FremdleistungFormSet``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or obj.abgerechnet_in_id is None))
 
     def changelist_view(self, request, extra_context=None):
         """Summe des gefilterten Bestands zum Einkaufspreis, wie die

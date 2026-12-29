@@ -75,6 +75,20 @@ def wurde_geaendert(instanz) -> bool:
     return any(getattr(instanz, name) != alt[name] for name in namen)
 
 
+def _betrag_veraltet(zeile, *, preis: str, betrag: str) -> bool:
+    """Ob Menge oder Preis geändert sind, der Betrag aber nicht. Eine Abfrage,
+    nur bei gespeicherten Zeilen."""
+    if zeile.pk is None or zeile._state.adding:
+        return False
+    alt = (type(zeile)._base_manager.filter(pk=zeile.pk)
+           .values('menge', preis, betrag).first())
+    if alt is None:
+        return False
+    geaendert = (alt['menge'] != zeile.menge
+                 or alt[preis] != getattr(zeile, preis))
+    return geaendert and alt[betrag] == getattr(zeile, betrag)
+
+
 def pruefe_auftragsposition(zeile) -> None:
     """Prüft den Bezug einer Erfassungszeile oder Fremdleistung auf eine
     Auftragsposition: Leistung aus einem festgeschriebenen Auftrag desselben
@@ -802,23 +816,11 @@ class Fremdleistung(ErhoehtElternversion):
         ist oder Menge oder Preis ohne den Betrag geändert wurden. Sonst
         bliebe nach einer Korrektur der Menge der alte Betrag stehen. Ein
         eingetragener Betrag (Rabatt) bleibt erhalten."""
-        if self.einkauf_netto is None or self._betrag_veraltet():
+        if self.einkauf_netto is None or _betrag_veraltet(
+                self, preis='einkaufspreis', betrag='einkauf_netto'):
             self.einkauf_netto = _positionssumme(
                 menge=self.menge, einzelpreis=self.einkaufspreis)
         super().save(*args, **kwargs)
-
-    def _betrag_veraltet(self) -> bool:
-        """Ob Menge oder Preis geändert sind, der Betrag aber nicht. Eine
-        Abfrage, nur bei gespeicherten Zeilen."""
-        if self.pk is None or self._state.adding:
-            return False
-        alt = (type(self)._base_manager.filter(pk=self.pk)
-               .values('menge', 'einkaufspreis', 'einkauf_netto').first())
-        if alt is None:
-            return False
-        grundlage_geaendert = (alt['menge'] != self.menge
-                               or alt['einkaufspreis'] != self.einkaufspreis)
-        return grundlage_geaendert and alt['einkauf_netto'] == self.einkauf_netto
 
     @property
     def zustand(self) -> str:
@@ -1042,7 +1044,11 @@ class Fremdangebotsposition(ErhoehtElternversion):
                                  Decimal('0.0001'))
 
     def save(self, *args, **kwargs):
-        if self.betrag_netto is None:
+        """Rechnet den Betrag neu, wenn er leer ist oder Menge oder Preis ohne
+        ihn geändert wurden, wie ``Fremdleistung.save``. Sonst teilte
+        ``einkaufspreis`` den alten Betrag durch die neue Menge."""
+        if self.betrag_netto is None or _betrag_veraltet(
+                self, preis='einzelpreis', betrag='betrag_netto'):
             self.betrag_netto = self.errechnet
         super().save(*args, **kwargs)
 
