@@ -215,6 +215,16 @@ def empfaenger_abweichungen(beleg: Beleg) -> list[str]:
     return befunde
 
 
+def freie_nummer(beleg: Beleg, weitere: Iterable[str] = ()) -> str | int:
+    """Nächste Positionsnummer hinter denen des Belegs und ``weitere``: reine
+    Ziffern in 10er-Schritten, sonst nach ``naechste_nummern``."""
+    vergeben = [*beleg.positionen.values_list('position', flat=True), *weitere]
+    if all(n.isdigit() for n in vergeben):
+        return max((int(n) for n in vergeben), default=0) + 10
+    (nummer,) = naechste_nummern(vergeben, 1)
+    return nummer
+
+
 def position_hinzufuegen(
     *, beleg: Beleg, bezeichnung: str, menge: Decimal | None,
     einzelpreis: Decimal | None = None, steuersatz: str = '',
@@ -250,11 +260,7 @@ def position_hinzufuegen(
             f'Optionale Positionen gibt es nur in Angebot und Auftrag, '
             f'nicht in {beleg.get_typ_display()}.')
     if position is None:
-        vergeben = list(beleg.positionen.values_list('position', flat=True))
-        if all(n.isdigit() for n in vergeben):
-            position = max((int(n) for n in vergeben), default=0) + 10
-        else:
-            (position,) = naechste_nummern(vergeben, 1)
+        position = freie_nummer(beleg)
 
     if menge is None and beleg.typ not in BelegTyp.mit_offener_menge():
         raise MengeFehlt(f'Position „{bezeichnung}“ braucht eine Menge.')

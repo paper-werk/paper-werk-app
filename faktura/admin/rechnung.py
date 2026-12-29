@@ -455,16 +455,19 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
         )
 
     def _guthaben_melden(self, request, rechnung, korrektur):
-        """Meldet ein Guthaben, wenn der Nachlass den offenen Betrag
-        übersteigt. Erstattungen bildet die Anwendung nicht ab."""
-        offen = services.offener_betrag(rechnung)
+        """Meldet ein Guthaben, wenn der Nachlass den offenen Betrag und die
+        Einbehalte übersteigt. Erstattungen bildet die Anwendung nicht ab."""
+        offen = services.offener_betrag(rechnung) + sum(
+            (e.betrag for e in services.einbehalte(
+                belege=Beleg.objects.filter(pk=rechnung.pk))),
+            Decimal('0.00'))
         betrag = -services.belegsummen(korrektur).brutto
         if betrag > offen:
             self.message_user(
                 request,
                 f'Auf {rechnung} sind nur noch '
-                f'{formate.geld_mit_waehrung(offen)} offen. Ist der '
-                f'Nachlass festgeschrieben, hat der Kunde '
+                f'{formate.geld_mit_waehrung(offen)} offen oder einbehalten. '
+                f'Ist der Nachlass festgeschrieben, hat der Kunde '
                 f'{formate.geld_mit_waehrung(betrag - offen)} zu viel '
                 f'bezahlt; die Erstattung erledigen Sie außerhalb von '
                 f'Paper-Werk.',

@@ -54,6 +54,7 @@ from ..models import (
 )
 from ..models.einheit import PAUSCHAL
 from .anlegen import (
+    freie_nummer,
     position_hinzufuegen,
     titel_ergaenzen,
     zuschlaege_ergaenzen,
@@ -145,6 +146,13 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
     if rechnung.rechnungsart == Rechnungsart.SCHLUSS:
         _leistung_aus_abschlaegen(rechnung, quellen)
 
+    # Nummern hinter denen der Aufträge, damit diese für die Leistung frei
+    # bleiben.
+    auftragsnummern = list(
+        Belegposition.objects
+        .filter(beleg__typ=BelegTyp.AUFTRAG, beleg__projekt=rechnung.projekt_id,
+                beleg__status=BelegStatus.FESTGESCHRIEBEN)
+        .values_list('position', flat=True))
     angelegt = []
     for quelle in quellen:
         abschlag = quelle.beleg
@@ -154,6 +162,7 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
             bezeichnung += f': {quelle.bezeichnung}'
         angelegt.append(position_hinzufuegen(
             beleg=rechnung, bezeichnung=bezeichnung,
+            position=freie_nummer(rechnung, auftragsnummern),
             menge=quelle.menge, einheit=quelle.einheit,
             einzelpreis=-quelle.einzelpreis, steuersatz=quelle.steuersatz,
             ist_abzug=True, abgesetzte_position=quelle,

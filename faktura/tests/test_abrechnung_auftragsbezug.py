@@ -208,6 +208,22 @@ class TestSchlussrechnung:
 
         assert _netto(schluss) == D('206.00')
 
+    def test_nummern_des_auftrags_bleiben_frei(self, auftrag, projekt):
+        """Pauschaler Abschlag ohne Bezug: Die Leistung wird von Hand mit den
+        Nummern 10 und 20 eingetragen."""
+        abschlag = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+            leistungsdatum_bis=TAG)
+        _position(abschlag, '1', '1', '5000', einheit='LS')
+        _fest(abschlag)
+
+        schluss = _schluss(projekt)
+
+        nummern = set(schluss.positionen.values_list('position', flat=True))
+        assert nummern
+        assert not nummern & {'10', '20', '90'}
+
     def test_erneut_absetzen_mit_weiterem_abschlag(self, auftrag, projekt):
         """600 + 400 Leistung mit 3 %, beide Abschläge bezahlt: Rest 0."""
         montage = auftrag.positionen.get(position='10')

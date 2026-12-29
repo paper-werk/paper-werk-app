@@ -88,6 +88,25 @@ class TestErfassungszeile:
         assert 'Gutachten, Entwurf' in inhalt
         assert 'Gutachten, Endfassung' in inhalt
 
+    @pytest.mark.parametrize('geloescht', [False, True])
+    def test_fremde_zeile_nicht_ueber_den_verlauf(
+            self, als_mitarbeiter, projekt, zeitleistung, kollege, geloescht):
+        """Regression: Die Maske war gesperrt, der Verlauf zeigte Person,
+        Dauer und Beschreibung."""
+        fremd = services.zeile_erfassen(
+            projekt=projekt, leistung=zeitleistung, benutzer=kollege,
+            von=time(8, 0), bis=time(9, 0), beschreibung='Besprechung')
+        stand = fremd.history.earliest().history_id
+        pk = fremd.pk
+        if geloescht:
+            fremd.delete()
+
+        for adresse in (
+                reverse(GESCHICHTE, args=[pk]),
+                reverse('admin:erfassung_erfassungszeile_simple_history',
+                        args=[pk, stand])):
+            assert als_mitarbeiter.get(adresse).status_code == 403
+
     def test_ein_frueherer_stand_laesst_sich_nicht_zurueckholen(
             self, als_mitarbeiter, zeile):
         """Kein Revert, weil er Sperre und Validierung der Maske umginge."""

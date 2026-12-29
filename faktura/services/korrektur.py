@@ -27,7 +27,7 @@ from ..standardtexte import MAHNEINLEITUNG
 from .anlegen import _beleg_kopieren
 from .fehler import FalscherStatus, UngueltigerBetrag
 from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
-from .zahlungen import nachlass, offener_betrag
+from .zahlungen import einbehalte, nachlass, offener_betrag
 
 #: Feld der Firma mit der Gebühr je Mahnstufe.
 #
@@ -380,13 +380,27 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
     # sind nicht bezahlt, sondern vereinbart.
     gefordert = zahlbetrag(rechnung, brutto)
     gemindert = nachlass(rechnung)
-    bezahlt = gefordert - gemindert - offen
+    # Vom Kunden nicht gezahlt, aber ausgeglichen; Einbehalt und Kürzung
+    # werden später gefordert.
+    zuordnungen = list(rechnung.zahlungszuordnungen.all())
+    ohne_zahlung = [
+        ('Skonto', sum((z.skonto for z in zuordnungen), Decimal('0.00'))),
+        ('gekürzt', sum((z.kuerzung for z in zuordnungen), Decimal('0.00'))),
+        ('einbehalten', sum(
+            (e.betrag for e in einbehalte(
+                belege=Beleg.objects.filter(pk=rechnung.pk))),
+            Decimal('0.00')))]
+    bezahlt = (gefordert - gemindert - offen
+               - sum(betrag for _, betrag in ohne_zahlung))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'
     if gefordert != brutto:
         text += f', Zahlbetrag {formate.geld(gefordert)} EUR'
     if gemindert:
         text += f', Nachlass {formate.geld(gemindert)} EUR'
+    for name, betrag in ohne_zahlung:
+        if betrag:
+            text += f', {name} {formate.geld(betrag)} EUR'
     if bezahlt > 0:
         text += f', bereits bezahlt {formate.geld(bezahlt)} EUR'
     return text
