@@ -271,8 +271,8 @@ class BelegketteMixin:
         return self._antwort_auf(request, adresse_im_admin(kopie))
 
     def has_duplizieren_permission(self, request, object_id=None):
-        """Recht zum Anlegen der Belegart, in jedem Status, weil das Original
-        unverändert bleibt.
+        """Recht zum Anlegen der Belegart, nicht an einer stornierten
+        Rechnung (``services.beleg_duplizieren``).
 
         Welche Arten den Button zeigen, steht in ``actions_detail``. Ob die
         Art duplizierbar ist, entscheidet der Service (``DUPLIZIERBAR``);
@@ -284,7 +284,8 @@ class BelegketteMixin:
         beleg = self._beleg_oder_none(object_id)
         if beleg is None:
             return True
-        return (beleg.typ, beleg.rechnungsart) in services.DUPLIZIERBAR
+        return (beleg.status != BelegStatus.STORNIERT
+                and (beleg.typ, beleg.rechnungsart) in services.DUPLIZIERBAR)
 
     def _umwandeln_als_detailaktion(self, request, object_id, neuer_typ,
                                     bezeichnung):

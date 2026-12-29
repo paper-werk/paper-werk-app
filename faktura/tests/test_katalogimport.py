@@ -364,6 +364,18 @@ class TestEigeneLeistungen:
         assert (position.bezeichnung, position.einzelpreis) == ('Neu',
                                                                 D('55.00'))
 
+    @pytest.mark.parametrize('zelle, erwartet', [
+        ('', 'Gepflegt'), ('Neu', 'Neu')])
+    def test_leere_zelle_laesst_den_langtext_stehen(self, zelle, erwartet):
+        position = Katalogposition.objects.create(
+            nummer='L-1', bezeichnung='Dachstuhl', langtext='Gepflegt',
+            fester_preis=D('50'))
+        _ok(_eigene(('L-1', 'Dachstuhl', zelle, '55'),
+                    spalten=['nummer', 'bezeichnung', 'langtext',
+                             'vk_manuell']))
+        position.refresh_from_db()
+        assert position.langtext == erwartet
+
     def test_ueber_die_bezeichnung_bleibt_die_nummer(self):
         position = Katalogposition.objects.create(
             nummer='L-1', bezeichnung='Stunde', fester_preis=D('50'))

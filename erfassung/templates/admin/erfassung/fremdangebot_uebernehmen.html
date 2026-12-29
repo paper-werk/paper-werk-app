@@ -45,7 +45,7 @@
           </thead>
           <tbody>
             {% for zeile in form.zeilen %}{% with p=zeile.position %}
-              <tr class="border-b border-base-200 dark:border-base-800" data-menge="{{ p.menge|stringformat:"s" }}" data-einkauf="{{ p.einkaufspreis|stringformat:"s" }}" {% if p.optional %}data-optional{% endif %}>
+              <tr class="border-b border-base-200 dark:border-base-800" data-menge="{{ p.menge|stringformat:"s" }}" data-einkauf="{{ p.einkaufspreis|stringformat:"s" }}" data-netto="{{ p.betrag_netto|stringformat:"s" }}" {% if p.optional %}data-optional{% endif %}>
                 <td class="py-2 pr-2"><input type="checkbox" name="{{ zeile.nehmen.html_name }}" id="{{ zeile.nehmen.id_for_label }}" data-zeile {% if zeile.nehmen.value %}checked{% endif %} class="border-base-300 rounded-sm dark:border-base-600"></td>
                 <td class="py-2 pr-4">{{ p.position }}</td>
                 <td class="py-2 pr-4">

@@ -24,10 +24,15 @@ from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
 from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
+from .abschlaege import (
+    absetzende_rechnung,
+    uebernommener_rest,
+    von_hand_abgesetzt,
+)
 from .anlegen import _beleg_kopieren
 from .fehler import FalscherStatus, UngueltigerBetrag
 from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
-from .zahlungen import nachlass, offener_betrag
+from .zahlungen import einbehalte, nachlass, offener_betrag
 
 #: Feld der Firma mit der Gebühr je Mahnstufe.
 #
@@ -88,6 +93,7 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
             f'der Betrag zu hoch, genügt ein weiterer Nachlass.'
         )
 
+    _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
 
     storno = _beleg_kopieren(
@@ -111,6 +117,7 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
         vorgaenger=original,
         betreff=original.betreff,
         rechnungsart=original.rechnungsart or None,
+        mit_auftragsbezug=True,
     )
     if original.abnahme_id:
         neuer_entwurf.abnahme_id = original.abnahme_id
@@ -121,6 +128,24 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
     original.save()
 
     return storno, neuer_entwurf
+
+
+def _pruefe_nicht_abgesetzt(rechnung: Beleg) -> None:
+    """Storno eines Abschlags nur, solange ihn keine Rechnung absetzt, auch
+    kein Entwurf. Die Neufassung wäre dort nicht abgesetzt und würde neben der
+    Schlussrechnung ein zweites Mal gefordert."""
+    absetzend = absetzende_rechnung(rechnung, mit_entwurf=True)
+    if absetzend is None:
+        if rechnung.projekt_id and rechnung.nummer in von_hand_abgesetzt(
+                rechnung.projekt_id):
+            raise FalscherStatus(
+                f'{rechnung} ist in einer Schlussrechnung des Projekts '
+                f'abgesetzt. Zuerst diese stornieren.')
+        return
+    folge = ('Zuerst diesen Entwurf löschen' if absetzend.ist_entwurf
+             else 'Zuerst diese stornieren')
+    raise FalscherStatus(
+        f'{rechnung} ist in {absetzend} abgesetzt. {folge}.')
 
 
 def _pruefe_ohne_zahlung(rechnung: Beleg) -> None:
@@ -360,13 +385,27 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
     # sind nicht bezahlt, sondern vereinbart.
     gefordert = zahlbetrag(rechnung, brutto)
     gemindert = nachlass(rechnung)
-    bezahlt = gefordert - gemindert - offen
+    # Vom Kunden nicht gezahlt, aber ausgeglichen oder anderweitig gefordert.
+    zuordnungen = list(rechnung.zahlungszuordnungen.all())
+    ohne_zahlung = [
+        ('Skonto', sum((z.skonto for z in zuordnungen), Decimal('0.00'))),
+        ('gekürzt', sum((z.kuerzung for z in zuordnungen), Decimal('0.00'))),
+        ('einbehalten', sum(
+            (e.betrag for e in einbehalte(
+                belege=Beleg.objects.filter(pk=rechnung.pk))),
+            Decimal('0.00'))),
+        ('in der Teilschlussrechnung gefordert',
+         uebernommener_rest(rechnung))]
+    bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'
     if gefordert != brutto:
         text += f', Zahlbetrag {formate.geld(gefordert)} EUR'
     if gemindert:
         text += f', Nachlass {formate.geld(gemindert)} EUR'
+    for name, betrag in ohne_zahlung:
+        if betrag:
+            text += f', {name} {formate.geld(betrag)} EUR'
     if bezahlt > 0:
         text += f', bereits bezahlt {formate.geld(bezahlt)} EUR'
     return text

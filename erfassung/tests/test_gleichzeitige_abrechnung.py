@@ -8,10 +8,17 @@ from decimal import Decimal
 import pytest
 from django.db import connection
 
-from erfassung.models import Erfassungszeile
-from erfassung.services import abrechnen
-from erfassung.services.fehler import ErfassungError
-from faktura.models import Belegposition, BelegStatus, BelegTyp, Zahlungszuordnung
+from erfassung.models import Eingangsrechnung, Erfassungszeile
+from erfassung.services import abrechnen, eingang
+from erfassung.services.fehler import ErfassungError, RechnungBereitsErfasst
+from erfassung.tests.test_erechnung import cii
+from faktura.models import (
+    Belegposition,
+    BelegStatus,
+    BelegTyp,
+    Kontakt,
+    Zahlungszuordnung,
+)
 from faktura.services import FakturaError, beleg_anlegen, zahlungen
 
 
@@ -85,3 +92,15 @@ def test_zahlung_wird_nur_einmal_verbucht(
 
     betraege = list(Zahlungszuordnung.objects.values_list('betrag', flat=True))
     assert betraege == [offen], f'{betraege}, Fehler: {fehler}'
+
+
+@pytest.mark.django_db(transaction=True)
+def test_erechnung_eines_neuen_lieferanten_entsteht_einmal(monkeypatch):
+    treffpunkt(monkeypatch, eingang, '_lieferant_fuer_uebertrag')
+
+    fehler = gleichzeitig(
+        lambda: eingang.eingangsrechnung_aus_xml(daten=cii()))
+
+    assert [type(f) for f in fehler] == [RechnungBereitsErfasst]
+    assert Eingangsrechnung.objects.count() == 1
+    assert Kontakt.objects.filter(ist_lieferant=True).count() == 1

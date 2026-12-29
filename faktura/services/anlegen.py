@@ -28,7 +28,7 @@ from ..models import einheit as einheit_tabelle
 from ..positionsnummer import naechste_nummern
 from .fehler import FalscherStatus, MengeFehlt, UngueltigerBetrag
 from .kalkulation import kalkulationen_kopieren
-from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
+from .zuschlaege import gehoert_zu, hat_zuschlag, zuschlaege_nachrechnen
 
 
 def anschriftgeber(beleg: Beleg) -> Kontakt | None:
@@ -215,6 +215,16 @@ def empfaenger_abweichungen(beleg: Beleg) -> list[str]:
     return befunde
 
 
+def freie_nummer(beleg: Beleg, weitere: Iterable[str] = ()) -> str | int:
+    """Nächste Positionsnummer hinter denen des Belegs und ``weitere``: reine
+    Ziffern in 10er-Schritten, sonst nach ``naechste_nummern``."""
+    vergeben = [*beleg.positionen.values_list('position', flat=True), *weitere]
+    if all(n.isdigit() for n in vergeben):
+        return max((int(n) for n in vergeben), default=0) + 10
+    (nummer,) = naechste_nummern(vergeben, 1)
+    return nummer
+
+
 def position_hinzufuegen(
     *, beleg: Beleg, bezeichnung: str, menge: Decimal | None,
     einzelpreis: Decimal | None = None, steuersatz: str = '',
@@ -250,11 +260,7 @@ def position_hinzufuegen(
             f'Optionale Positionen gibt es nur in Angebot und Auftrag, '
             f'nicht in {beleg.get_typ_display()}.')
     if position is None:
-        vergeben = list(beleg.positionen.values_list('position', flat=True))
-        if all(n.isdigit() for n in vergeben):
-            position = max((int(n) for n in vergeben), default=0) + 10
-        else:
-            (position,) = naechste_nummern(vergeben, 1)
+        position = freie_nummer(beleg)
 
     if menge is None and beleg.typ not in BelegTyp.mit_offener_menge():
         raise MengeFehlt(f'Position „{bezeichnung}“ braucht eine Menge.')
@@ -333,10 +339,10 @@ def zuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
 
     Bezug wie bei ``zuschlagsbasis``: „Zuschlag auf“ leer oder Präfix der
     Positionsnummer. Übergangen werden optionale Zuschläge, die
-    ``optionale_zuschlaege`` als Hinweis anbietet, und solche, deren
-    Bezeichnung der Beleg schon als Zuschlag hat; dessen Betrag rechnet
-    ``zuschlaege_nachrechnen`` auf die Positionen des Belegs neu. Die
-    Positionsnummer des Auftrags bleibt, sofern frei.
+    ``optionale_zuschlaege`` als Hinweis anbietet, und solche, die der Beleg
+    für eine der bezogenen Positionen schon hat (``hat_zuschlag``); dessen
+    Betrag rechnet ``zuschlaege_nachrechnen`` auf die Positionen des Belegs
+    neu. Die Positionsnummer des Auftrags bleibt, sofern frei.
 
     Die Umlage zuletzt, weil ein Zuschlag des Auftrags die Umlage unter
     anderer Bezeichnung enthalten kann und ``umlage_ergaenzen`` dann keine
@@ -361,18 +367,22 @@ def _auftragszuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
         return angelegt
 
     vergeben = {p.position for p in positionen}
-    vorhanden = {p.bezeichnung.strip().casefold() for p in positionen
-                 if p.zeilenart == Zeilenart.ZUSCHLAG}
     zuschlaege = (Belegposition.objects
                   .filter(beleg_id__in=auftraege, zeilenart=Zeilenart.ZUSCHLAG,
                           optional=False)
                   .order_by('beleg_id', 'sortierung'))
     for z in zuschlaege:
-        name = z.bezeichnung.strip().casefold()
-        if name in vorhanden:
+        ziele = [p.position for p in bezogen
+                 if p.auftragsposition.beleg_id == z.beleg_id
+                 and gehoert_zu(p.auftragsposition.position, z.zuschlag_auf)]
+        if not ziele or hat_zuschlag([*positionen, *angelegt], z.bezeichnung,
+                                     ziele):
             continue
-        if not any(gehoert_zu(p.position, z.zuschlag_auf) for p in bezogen):
-            continue
+        # Hat die einzige bezogene Position hier eine andere Nummer, weil die
+        # des Auftrags vergeben war, folgt ihr der Zuschlag.
+        auf = z.zuschlag_auf
+        if auf and len(ziele) == 1 and not gehoert_zu(ziele[0], auf):
+            auf = ziele[0]
         angelegt.append(position_hinzufuegen(
             beleg=beleg,
             position=None if z.position in vergeben or not z.position
@@ -381,9 +391,8 @@ def _auftragszuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
             zeilenart=Zeilenart.ZUSCHLAG, menge=Decimal('1'),
             einheit=z.einheit, einzelpreis=Decimal('0.00'),
             steuersatz=z.steuersatz, zuschlag_prozent=z.zuschlag_prozent,
-            zuschlag_auf=z.zuschlag_auf))
+            zuschlag_auf=auf))
         vergeben.add(angelegt[-1].position)
-        vorhanden.add(name)
     return angelegt
 
 
@@ -507,7 +516,10 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
         )
 
     kopie = _beleg_kopieren(
-        original, typ=neuer_typ, vorgaenger=original, betreff=original.betreff
+        original, typ=neuer_typ, vorgaenger=original,
+        betreff=original.betreff,
+        als_auftragsposition=(original.typ == BelegTyp.AUFTRAG
+                              and neuer_typ == BelegTyp.RECHNUNG),
     )
     if original.typ == BelegTyp.RECHNUNG:
         # Lieferdatum ist das Leistungsdatum der Rechnung, bei einem Zeitraum
@@ -544,8 +556,10 @@ DUPLIZIERBAR = {
 
 @transaction.atomic
 def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
-    """Neuer Beleg derselben Art mit Inhalt und Positionen als Entwurf,
-    unabhängig vom Zustand des Originals.
+    """Neuer Beleg derselben Art mit Inhalt und Positionen als Entwurf. Nicht
+    aus einer stornierten Rechnung: Ihre Fremdleistungen und Regiepositionen
+    zeigen auf die Neufassung (``_leistungen_umhaengen``) und wären hier nicht
+    mehr zu erkennen.
 
     Für ein weiteres Angebot an einen anderen Kunden, die Neuauflage eines
     alten oder die nächste Rechnung gleichen Inhalts. Die Nummer vergibt das
@@ -577,6 +591,9 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
             f'{original} lässt sich nicht duplizieren; das geht bei '
             f'Angeboten, Rechnungen und Abschlagsrechnungen.'
         )
+    if original.status == BelegStatus.STORNIERT:
+        raise FalscherStatus(
+            f'{original} ist storniert. Die Neufassung duplizieren.')
 
     positionen = list(original.positionen.all())
     uebernommen = [p for p in positionen
@@ -612,6 +629,7 @@ def _beleg_kopieren(
     rechnungsart: str | None = None,
     positionen: Iterable[Belegposition] | None = None,
     mit_auftragsbezug: bool = False,
+    als_auftragsposition: bool = False,
 ) -> Beleg:
     """Entwurf mit Empfängerdaten und Positionen aus dem Original, ohne
     Rückgriff auf die aktuellen Stammdaten.
@@ -620,7 +638,9 @@ def _beleg_kopieren(
     keine, eine Rechnung aus einem Angebot ist eine gewöhnliche.
 
     ``positionen``: nur diese Positionen. ``mit_auftragsbezug``: auch
-    ``auftragsposition``, nur beim Duplizieren, siehe unten.
+    ``auftragsposition``, beim Duplizieren und bei der Neufassung.
+    ``als_auftragsposition``: die Leistungen des Originals sind die
+    Auftragspositionen der Kopie.
 
     **Optionale Positionen** nur in Belegarten mit optionalen Positionen
     (Angebot, Auftrag). Rechnung und Lieferschein enthalten nur Erbrachtes;
@@ -715,11 +735,14 @@ def _beleg_kopieren(
             # Absetzung.
             abgesetzte_position=(p.abgesetzte_position
                                  if typ == BelegTyp.RECHNUNG else None),
-            # Ohne ``auftragsposition``, weil eine Stornoposition eine
-            # positive Menge hat und sonst ein zweites Mal gegen das
-            # Kontingent zählte. Beim Duplizieren mit, damit die Kopie
-            # gegen das Kontingent zählt.
-            auftragsposition=p.auftragsposition if mit_auftragsbezug else None,
+            # Im Storno ohne ``auftragsposition``, weil eine Stornoposition
+            # eine positive Menge hat und sonst ein zweites Mal gegen das
+            # Kontingent zählte. In jeder anderen Rechnung mit, sonst fehlt
+            # sie im Kontingent und in der Schlussrechnung.
+            auftragsposition=(
+                p if als_auftragsposition
+                and p.zeilenart == Zeilenart.LEISTUNG
+                else p.auftragsposition if mit_auftragsbezug else None),
         )
         for p in positionen
     ]

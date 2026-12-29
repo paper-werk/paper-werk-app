@@ -62,9 +62,9 @@ Festschreiben sind Leistungsdatum und Empfängeranschrift.
 | Mahnung erzeugen | Weitere … | festgeschrieben, etwas offen | Mahnung der nächsten Stufe als Entwurf |
 | Nachlass gewähren | Weitere … | festgeschrieben, nicht am Abschlag | Rechnungskorrektur über einen Betrag |
 | E-Rechnung neu ausstellen | Weitere … | festgeschrieben | Neue Dateien bei gleicher Nummer, etwa nach Ablehnung durch ein Portal |
-| Stornieren und neu schreiben | Weitere … | festgeschrieben, Nachlass vorher storniert, keine Zahlung zugeordnet | Stornorechnung und neuer Entwurf |
+| Stornieren und neu schreiben | Weitere … | festgeschrieben, Nachlass vorher storniert, keine Zahlung zugeordnet, als Abschlag in keiner Schlussrechnung abgesetzt | Stornorechnung und neuer Entwurf |
 | Lieferschein erzeugen | Weitere … | festgeschrieben, nicht am Abschlag | Lieferschein mit den Positionen ohne Preise |
-| Rechnung duplizieren | Weitere … | immer | Neuer Entwurf mit denselben Positionen |
+| Rechnung duplizieren | Weitere … | nicht storniert | Neuer Entwurf mit denselben Positionen |
 | Verlauf | Weitere … | immer | Änderungen und Vorgänge |
 
 ### Erbrachte Leistungen hinzufügen
@@ -209,7 +209,8 @@ fordert ihn.
 **Was mit dem Abschlag geschieht:** Die Schlussrechnung setzt ihn ab.
 Danach hat der Abschlag nichts mehr offen, und die Zahlung steht auf
 „abgerechnet“; was vom Abschlag nicht bezahlt war, fordert die
-Schlussrechnung.
+Schlussrechnung. Die Zahlung lässt sich dann am Abschlag nicht mehr senken,
+lösen oder löschen; dafür zuerst die Schlussrechnung stornieren.
 
 ### Kürzung zurücknehmen {#kuerzung-zuruecknehmen}
 
@@ -293,9 +294,9 @@ Schlussrechnung einen vereinbarten Betrag ein, etwa für Mängelansprüche bis
 zum Ende der Gewährleistung, tragen Sie ihn beim Vermerken der Zahlung unter
 **Einbehalten** ein, das Ende der Frist laut Vertrag unter **Einbehalten
 bis**. Die Felder gibt es nur an Schluss- und Teilschlussrechnungen. Der
-Betrag wird nicht gemahnt und bleibt Forderung; Projekt- und Kundenakte
-zeigen ihn unter „Einbehalten“, alle zusammen die Seite
-[Einbehalte](#einbehalte).
+Betrag wird nicht gemahnt und bleibt Forderung. Behält der Kunde alles ein,
+ist der Betrag der Zahlung 0. Projekt- und Kundenakte zeigen ihn unter „Einbehalten“, alle zusammen die Seite
+[Einbehalte](#einbehalte). Ein späterer Nachlass mindert ihn.
 
 ## Einbehalte {#einbehalte}
 

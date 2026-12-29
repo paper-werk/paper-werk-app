@@ -176,16 +176,17 @@ def auftragssumme(projekt, grundlage: str) -> Decimal:
 
 def _einbehalt(beleg: Beleg) -> tuple[Decimal, str]:
     """Sicherheitseinbehalt eines Abschlags (R-190), kumuliert über die
-    festgeschriebenen Vorgänger."""
+    übrigen festgeschriebenen Abschläge der Reihe, auch spätere: Die Neufassung
+    eines früheren Abschlags überschritte sonst die Grenze."""
     from ..formate import geld, prozent
-    from .kumuliert import vorgaenger_abschlaege
+    from .kumuliert import uebrige_abschlaege
 
     projekt = beleg.projekt
     if (beleg.rechnungsart != Rechnungsart.ABSCHLAG or projekt is None
             or projekt.einbehalt_prozent is None):
         return NULL, ''
-    vorgaenger = vorgaenger_abschlaege(beleg)
-    basis = sum((einbehaltsgrundlage(b) for b in [*vorgaenger, beleg]), NULL)
+    uebrige = uebrige_abschlaege(beleg)
+    basis = sum((einbehaltsgrundlage(b) for b in [*uebrige, beleg]), NULL)
     if basis <= 0:
         return NULL, ''
     soll = rechnen.auf_cent(basis * projekt.einbehalt_prozent / 100)
@@ -199,7 +200,7 @@ def _einbehalt(beleg: Beleg) -> tuple[Decimal, str]:
             begrenzt = (f', höchstens {prozent(projekt.einbehalt_grenze)} '
                         f'von {geld(summe)} Auftragssumme')
 
-    bisher = sum((b.einbehalt for b in vorgaenger), NULL)
+    bisher = sum((b.einbehalt for b in uebrige), NULL)
     betrag = max(soll - bisher, NULL)
     text = (f'Sicherheitseinbehalt {prozent(projekt.einbehalt_prozent)} aus '
             f'{geld(basis)} {projekt.get_einbehalt_grundlage_display().lower()}'

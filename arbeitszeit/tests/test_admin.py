@@ -84,6 +84,20 @@ def test_ohne_recht_nur_eigene_tage(halle, kollege):
     assert halle.get(aendern(fremd)).status_code == 302
 
 
+def test_ohne_recht_kein_fremder_verlauf(halle, kollege):
+    fremd = Arbeitstag.objects.create(benutzer=kollege, datum=TAG,
+                                      beginn=time(7, 0))
+    eigener = Arbeitstag.objects.create(benutzer=halle.person, datum=TAG,
+                                        beginn=time(8, 0))
+
+    def verlauf(tag):
+        return halle.get(reverse('admin:arbeitszeit_arbeitstag_history',
+                                 args=[tag.pk])).status_code
+
+    assert verlauf(fremd) == 403
+    assert verlauf(eigener) == 200
+
+
 def test_ohne_recht_kein_loeschen(halle):
     tag = Arbeitstag.objects.create(benutzer=halle.person, datum=TAG,
                                     beginn=time(7, 0))
