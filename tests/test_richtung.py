@@ -28,6 +28,7 @@ ERLAUBT_FUER = {
     'erfassung': {'core', 'faktura'},
     'arbeitszeit': {'core', 'faktura', 'erfassung'},
     'auswertung': {'core', 'faktura', 'erfassung'},
+    'hilfe': {'core', 'faktura'},
 }
 
 APPS = set(ERLAUBT_FUER)

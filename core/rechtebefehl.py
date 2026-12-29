@@ -51,6 +51,9 @@ class RechteBefehl(BaseCommand):
                and r.codename not in self.NICHT_VERWALTET}
         dazu, weg = soll - ist, ist - soll
 
+        if gruppe is None:
+            self.stdout.write(f'Gruppe "{name}" gibt es noch nicht.')
+
         self._auflisten('kommt dazu', dazu, self.style.SUCCESS)
         # Entzogene Rechte werden ausgegeben, weil der Befehl den Sollzustand
         # auch durch Entziehen herstellt.
