@@ -24,9 +24,16 @@ from .gemeinsam import (
 )
 
 
-def wiedereroeffnen_aktion(hinweis: str = ''):
+def wiedereroeffnen_aktion(hinweis: str = '', warnung: str = ''):
     """Decorator der Aktion „Wieder öffnen“; ``hinweis`` ergänzt den
-    Dialogtext um Folgen, die nur eine Belegart betreffen."""
+    Dialogtext um Folgen, die nur eine Belegart betreffen, ``warnung`` steht
+    darunter in Rot."""
+    text = f'Der Beleg wird wieder zum Entwurf, die Nummer bleibt. {hinweis}'
+    text = text.strip()
+    if warnung:
+        text = format_html(
+            '{}<span class="block mt-2 text-red-600 dark:text-red-500">{}'
+            '</span>', text, warnung)
     return unfold_action(
         description='Wieder öffnen',
         icon='lock_open',
@@ -34,8 +41,7 @@ def wiedereroeffnen_aktion(hinweis: str = ''):
         url_path='wieder-oeffnen',
         dialog={
             'title': 'Beleg wieder öffnen?',
-            'description': 'Der Beleg wird wieder zum Entwurf, die Nummer '
-                           f'bleibt. {hinweis}'.strip(),
+            'description': text,
             'form_submit_text': 'Wieder öffnen',
         }, # type: ignore
     )

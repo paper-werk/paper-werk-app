@@ -50,6 +50,16 @@ fragen Sie den Administrator.
 Solange ein Auftrag wieder offen ist, kann niemand Stunden auf ihn
 kontieren. Schreiben Sie ihn bald wieder fest.
 
+**Auftrag mit Rechnungen.** Abschlags- und Schlussrechnungen rechnen gegen
+den Auftrag ab. Werden darin Preise, Mengen oder Positionen geändert,
+bleiben gestellte Rechnungen, wie sie sind, und passen womöglich nicht mehr
+zum Auftrag. Die Schlussrechnung rechnet alle Mengen aus den Abschlägen zum
+neuen Preis ab, auch die vor der Änderung erbrachten. Beispiel: 10 Stunden
+zu 100 € beauftragt, 6 mit einem Abschlag berechnet und bezahlt, Preis
+danach 110 €. Die Schlussrechnung führt 6 Stunden zu 110 € auf und fordert
+netto 60 €. Zusätzliche Leistung und neue Preise für künftige Leistung
+gehören in einen Nachtrag.
+
 Rechnungen, Lieferscheine und Mahnungen lassen sich nicht wieder öffnen.
 Eine falsche Rechnung korrigieren Sie über „Stornieren und neu schreiben“
 oder einen Nachlass, siehe [Stornorechnungen](#stornorechnung) und

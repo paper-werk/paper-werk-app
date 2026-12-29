@@ -256,8 +256,13 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
 
     # Der Hinweis erklärt, warum die Positionen eines geöffneten Auftrags in
     # der Erfassung fehlen.
-    @wiedereroeffnen_aktion('Solange der Auftrag offen ist, lassen sich keine '
-                            'Stunden darauf kontieren.')
+    @wiedereroeffnen_aktion(
+        'Solange der Auftrag offen ist, lassen sich keine Stunden darauf '
+        'kontieren.',
+        warnung='Änderungen am Auftrag können bestehende und künftige '
+                'Abrechnungen fehlerhaft machen. Danach alle Rechnungen zu '
+                'diesem Auftrag prüfen. Zusätzliche Leistung als Nachtrag '
+                'anlegen.')
     def detail_wiedereroeffnen(self, request, form, object_id):
         return self._wiedereroeffnen(request, object_id)
 

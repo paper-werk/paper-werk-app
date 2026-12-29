@@ -433,6 +433,8 @@ class TestWiedereroeffnenImAdmin:
                     args=[auftrag.pk])).content.decode()
 
         assert 'Stunden darauf kontieren' in inhalt
+        # Die Warnung als Element, nicht als escapter Text.
+        assert '<span class="block mt-2 text-red-600' in inhalt
 
     def test_der_vermerk_steht_im_statusreiter(self, buero, angebot):
         """Der Vermerk steht nur im Tab "Status", nicht in der Liste."""
