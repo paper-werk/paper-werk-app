@@ -240,6 +240,7 @@ class BelegAdmin(
     def get_readonly_fields(self, request, obj=None):
         immer = ['status', 'nummer', 'festgeschrieben_am', 'festgeschrieben_von',
                  'versendet_am', 'versendet_an', 'aenderungsvermerk',
+                 'pruefvermerk',
                  'vorgaenger', 'faellig_am', 'summenaufstellung', 'dokumentnachweis',
                  'archivverweis', 'termin_hinweis']
         if obj is not None and not obj.ist_aenderbar:

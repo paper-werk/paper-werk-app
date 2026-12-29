@@ -77,9 +77,11 @@ Positionen der Teilleistung an; daraus entsteht eine Teilschlussrechnung.
 
 ## 9. Schlussrechnung versenden
 
-Prüfen Sie Positionen und Abzüge im PDF und klicken Sie **Versenden**. Ist
-ein Abschlag noch nicht ganz bezahlt, weist die Versandseite darauf hin;
-vermerken Sie eine inzwischen eingegangene Zahlung vorher.
+Prüfen Sie Positionen und Abzüge im PDF und klicken Sie **Versenden**. Die
+Seite zeigt den Rechenweg, nennt offene Punkte und verlangt, dass Sie den
+Betrag bestätigen (siehe [Prüfung vor dem Festschreiben](#schlusspruefung)).
+Ist ein Abschlag noch nicht ganz bezahlt, vermerken Sie eine inzwischen
+eingegangene Zahlung vorher.
 
 ## 10. Zahlung und Mahnung
 

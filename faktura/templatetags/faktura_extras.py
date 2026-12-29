@@ -17,6 +17,7 @@ from ..models import einheit as einheit_tabelle
 register = template.Library()
 
 register.filter('geld', formate.geld)
+register.filter('euro', formate.euro)
 register.filter('menge', formate.menge)
 register.filter('menge_im_feld', formate.menge_im_feld)
 register.filter('prozent', formate.prozent)

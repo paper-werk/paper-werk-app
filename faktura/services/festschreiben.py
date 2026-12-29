@@ -30,11 +30,6 @@ from ..models import (
     Rechnungsart,
     Zeilenart,
 )
-from .abschlaege import (
-    ABSETZENDE,
-    pruefe_abschlaege_abgesetzt,
-    veraltete_abschlagsreste,
-)
 from .archivierung import _archivierung_anstossen
 from .fehler import (
     BelegOhnePositionen,
@@ -49,6 +44,7 @@ from .fehler import (
     UnzulaessigerSteuersatz,
     WiedereroeffnenGesperrt,
 )
+from .schlusspruefung import pruefe_schlussrechnung, zu_pruefen
 from .summen import POSITIONSNETTO, belegsummen
 from .zahlungen import nachlass
 from .zuschlaege import bezugsfehler, ohne_bezug, zuschlaege_nachrechnen
@@ -303,6 +299,8 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
 def beleg_festschreiben(
     *, beleg_id: int, belegdatum: date | None = None, benutzer=None,
     mengen_bestaetigt: bool = False,
+    betrag_bestaetigt: Decimal | None = None,
+    fehlbetrag_bestaetigt: Decimal | None = None,
 ) -> Beleg:
     """Schreibt einen Entwurf fest.
 
@@ -316,7 +314,10 @@ def beleg_festschreiben(
     ``festgeschrieben_von`` gespeichert (GoBD: Benutzer zum Zeitpunkt); ein
     User-Objekt, kein Request.
     ``mengen_bestaetigt`` lässt eine Rechnung über den Auftrag hinaus zu
-    (``mengenueberschreitungen``).
+    (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt
+    stattdessen ihren Bruttobetrag als ``betrag_bestaetigt`` und, wenn sie
+    unter dem Auftrag bleibt, den ``fehlbetrag_bestaetigt``
+    (``schlusspruefung``).
     """
     # Row Lock, damit zwei gleichzeitige Requests nicht zwei Nummern
     # vergeben.
@@ -398,29 +399,20 @@ def beleg_festschreiben(
             f'Positionen auf 0 % oder den Steuerfall auf den Regelfall.'
         )
 
-    # Der nicht bezahlte Teil eines Abschlags hängt von den Zahlungen ab.
-    # Nach einer späteren Zahlung ist die Restzeile veraltet, und die
-    # Rechnung forderte Bezahltes (R-174).
-    if (beleg.typ == BelegTyp.RECHNUNG
-            and beleg.rechnungsart in ABSETZENDE):
-        pruefe_abschlaege_abgesetzt(beleg)
-        veraltet = veraltete_abschlagsreste(beleg)
-        if veraltet:
-            nummern = ', '.join(b.nummer or str(b) for b in veraltet)
-            raise UngueltigerBetrag(
-                f'Die Zahlungen auf {nummern} haben sich seit dem Absetzen '
-                f'geändert. Bitte „Abschläge absetzen“ erneut ausführen.'
-            )
-
     if beleg.typ == BelegTyp.MAHNUNG:
         _pruefe_mahnung(beleg)
 
     if beleg.typ == BelegTyp.GUTSCHRIFT:
         pruefe_rechnungskorrektur(beleg)
 
-    # Zuletzt, weil sie als einzige Prüfung andere Belege liest, und vor der
-    # Vergabe der Nummer.
-    _pruefe_mengen(beleg, bestaetigt=mengen_bestaetigt)
+    # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe
+    # der Nummer. Die Schlussprüfung nennt Mehrmengen als Hinweis.
+    if zu_pruefen(beleg):
+        beleg.pruefvermerk = pruefe_schlussrechnung(
+            beleg, betrag_bestaetigt=betrag_bestaetigt,
+            fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
+    else:
+        _pruefe_mengen(beleg, bestaetigt=mengen_bestaetigt)
 
     beleg.belegdatum = belegdatum or beleg.belegdatum or timezone.localdate()
 

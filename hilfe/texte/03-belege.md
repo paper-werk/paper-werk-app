@@ -359,8 +359,8 @@ gelesen werden wollen:
   überschreiten die beauftragte Menge. Festgeschrieben wird dann nur mit
   dem Haken „Ja, trotzdem festschreiben“. Sonst passen Sie die Menge an
   oder legen einen Nachtrag an.
-- **Abschläge nicht vollständig bezahlt**: an Schluss- und
-  Teilschlussrechnungen, siehe [Schlussrechnungen](#schlussrechnung).
+- An Schluss- und Teilschlussrechnungen steht stattdessen die
+  [Prüfung vor dem Festschreiben](#schlusspruefung).
 
 ### Erneut versenden
 

@@ -61,15 +61,33 @@ class AbschlagNichtAbgesetzt(FalscherStatus):
     ab."""
 
 
+class UngueltigerBetrag(FakturaError):
+    pass
+
+
+class AbsetzungVeraltet(UngueltigerBetrag):
+    """Zahlungen auf einen Abschlag haben sich seit dem Absetzen
+    geändert."""
+
+
+class RechnungWiderspruechlich(FakturaError):
+    """Beträge einer (Teil-)Schlussrechnung passen nicht zu Abschlägen und
+    Zahlungen (``services.schlusspruefung``)."""
+
+    http_status = 409
+
+
+class PruefungNichtBestaetigt(FakturaError):
+    """Der Betrag einer (Teil-)Schlussrechnung ist nicht bestätigt."""
+
+    http_status = 409
+
+
 class WiedereroeffnenGesperrt(FakturaError):
     """Diese Belegart lässt sich nicht wieder öffnen. Rechnungen werden
     storniert oder korrigiert."""
 
     http_status = 409
-
-
-class UngueltigerBetrag(FakturaError):
-    pass
 
 
 class NichtZusammenfuegbar(FakturaError):

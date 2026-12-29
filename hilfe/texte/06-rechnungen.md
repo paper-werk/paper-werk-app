@@ -372,10 +372,43 @@ einen Abschlag ein, verlangt das Festschreiben, den Knopf erneut zu
 klicken. Fehlt ein gestellter Abschlag, lässt sich die Schlussrechnung nicht
 festschreiben.
 
-Beim **Versenden** weist die Seite unter „Abschläge nicht vollständig
-bezahlt“ auf Abschläge mit offenem Rest hin. Ist inzwischen Geld
+### Prüfung vor dem Festschreiben {#schlusspruefung}
+
+Beim **Versenden** steht über der Nachricht der Rechenweg: die Leistung, je
+Abschlag gestellt, bezahlt und hier abgesetzt, und der Rechnungsbetrag.
+
+**Lässt sich so nicht festschreiben** erscheint, wenn sich die Beträge
+widersprechen:
+
+- Ein gestellter Abschlag ist nicht abgesetzt, oder auf einen abgesetzten
+  ist inzwischen eine Zahlung eingegangen. **Abschläge absetzen** auf der
+  Seite behebt beides.
+- Im Projekt liegt noch ein Abschlag im Entwurf.
+- Ein Abschlag ist doppelt abgesetzt.
+- Die Rechnung enthält keine Leistung. Dann ist alles schon abgerechnet; ein
+  Guthaben des Kunden gleichen Sie mit „Nachlass gewähren“ an der letzten
+  Rechnung aus.
+- Leistung minus bezahlte Abschläge ergibt einen anderen Betrag als die
+  Rechnung. Paper-Werk rechnet dafür ein zweites Mal, ausgehend von den
+  Zahlungen.
+
+**Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung über
+dem Auftrag, erfasste Stunden, Fremdleistungen und Regie ohne Rechnung, nicht
+voll bezahlte Abschläge, Abschläge eines anderen Auftrags und Aufträge, die
+nach dem ersten Abschlag wieder geöffnet wurden. Ist inzwischen Geld
 eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
 dann versenden.
+
+**Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
+bestätigen. Bleibt die Leistung unter dem Auftrag, bestätigen Sie auch den
+Fehlbetrag; die Seite nennt die Positionen, die fehlen. Verglichen wird je
+Auftragsposition und netto, ohne Zuschläge und optionale Positionen, bei
+der Schlussrechnung ohne Abnahme mit allen Aufträgen des Projekts. Der
+bestätigte Betrag und die angezeigten Hinweise stehen danach im Reiter
+„Status“ unter „Prüfung vor dem Festschreiben“.
+
+In der Liste lässt sich eine Schlussrechnung nicht festschreiben, nur über
+„Versenden“. Für Teilschlussrechnungen gilt dasselbe.
 
 Schlussrechnungen lassen sich nicht duplizieren.
 

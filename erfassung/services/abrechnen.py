@@ -708,6 +708,28 @@ def _fremdpositionen(positionen) -> list:
     return ergebnis
 
 
+def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
+    """Hinweise zur Schluss- oder Teilschlussrechnung: erfasste Leistung des
+    Projekts auf keiner Rechnung (``erweiterungen.schlusshinweis``). Bei der
+    Teilschlussrechnung nur die ihrer Teilleistung."""
+    if not rechnung.projekt_id:
+        return []
+    zeilen = Erfassungszeile.objects.filter(
+        projekt=rechnung.projekt_id).im_zustand(Zustand.OFFEN)
+    fremd = _offene_fremdleistungen(rechnung.projekt)
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        teil = rechnung.abnahme.positionen.all()
+        zeilen = zeilen.filter(auftragsposition__in=teil)
+        fremd = fremd.filter(auftragsposition__in=teil)
+    texte = []
+    offen = sum(1 for z in zeilen if _abzurechnende_menge(z) > 0)
+    if offen:
+        texte.append(f'Erfasste Leistungen ohne Rechnung: {offen}')
+    if fremde := fremd.count():
+        texte.append(f'Fremdleistungen ohne Rechnung: {fremde}')
+    return texte
+
+
 def _einheitlich(werte: list):
     """Der gemeinsame Wert der Gruppe, sonst ``None``."""
     return werte[0] if all(w == werte[0] for w in werte) else None

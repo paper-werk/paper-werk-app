@@ -120,7 +120,11 @@ class BelegViewSet(BelegAnbindungViewSet):
             'Verlangt das Recht, Belege zu ändern. Dienstzugänge haben es '
             'nicht.\n\n'
             'Rechnet die Rechnung mehr ab, als beauftragt ist, kommt 409, '
-            'es sei denn, `mengen_bestaetigt` ist gesetzt.'
+            'es sei denn, `mengen_bestaetigt` ist gesetzt.\n\n'
+            'Eine Schluss- oder Teilschlussrechnung verlangt '
+            '`betrag_bestaetigt`, unter dem Auftrag auch '
+            '`fehlbetrag_bestaetigt`. Passen ihre Beträge nicht zu '
+            'Abschlägen und Zahlungen, kommt 409.'
         ),
         request=FestschreibenEingabeSerializer,
         responses={200: FestschreibungSerializer,
@@ -143,7 +147,7 @@ class BelegViewSet(BelegAnbindungViewSet):
         eingabe.is_valid(raise_exception=True)
         festgeschrieben = services.beleg_festschreiben(
             beleg_id=beleg.pk, benutzer=request.user,
-            mengen_bestaetigt=eingabe.validated_data['mengen_bestaetigt'],
+            **eingabe.validated_data,
         )
         self._protokollieren(request, festgeschrieben)
 

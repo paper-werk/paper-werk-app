@@ -254,7 +254,7 @@ Soll ein Auftrag für sich schlussgerechnet werden, während ein anderer im
 Projekt noch läuft, legen Sie für ihn ein eigenes Projekt an. Die
 Schlussrechnung setzt alle Abschläge ihres Projekts ab. Sind darunter
 Abschläge zu einem anderen Auftrag, nennt die Versandseite sie unter
-„Abschläge eines anderen Auftrags“.
+„Vor dem Festschreiben prüfen“.
 
 Eine schon gestellte Schlussrechnung zu stornieren, um neue Leistung in
 eine gemeinsame Schlussrechnung aufzunehmen, ist möglich

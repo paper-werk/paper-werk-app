@@ -5,6 +5,8 @@ senden); hier nur die Bedienung.
 """
 
 
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -25,6 +27,18 @@ from ..models import (
     TextbausteinVerwendung,
 )
 from .gemeinsam import fehlertext
+
+#: Zurück auf die Maske: Es fehlt eine Bestätigung, oder die Schlussprüfung
+#: sperrt, deren Befunde dort stehen.
+NICHT_BESTAETIGT = (services.MengeUeberschritten,
+                    services.PruefungNichtBestaetigt,
+                    services.RechnungWiderspruechlich,
+                    services.AbschlagNichtAbgesetzt,
+                    services.AbsetzungVeraltet,
+                    services.EntwurfVorhanden)
+
+#: Sperren, die „Abschläge absetzen“ auflöst.
+ABSETZEN_HILFT = (services.AbschlagNichtAbgesetzt, services.AbsetzungVeraltet)
 
 
 class VersandMixin:
@@ -118,11 +132,11 @@ class VersandMixin:
                     betreff=formular.cleaned_data['betreff'],
                     nachricht=formular.cleaned_data['nachricht'],
                     benutzer=request.user,
-                    mengen_bestaetigt=self._mengen_bestaetigt(request),
+                    **self._bestaetigungen(request),
                     anlagen=formular.anzuhaengende_anlagen(),
                     cc=formular.cleaned_data['cc'],
                 )
-            except services.MengeUeberschritten as fehler:
+            except NICHT_BESTAETIGT as fehler:
                 return self._nicht_bestaetigt(request, beleg, formular,
                                               fehler)
             except services.FakturaError as fehler:
@@ -173,8 +187,8 @@ class VersandMixin:
             try:
                 beleg = services.beleg_festschreiben(
                     beleg_id=beleg.pk, benutzer=request.user,
-                    mengen_bestaetigt=self._mengen_bestaetigt(request))
-            except services.MengeUeberschritten as fehler:
+                    **self._bestaetigungen(request))
+            except NICHT_BESTAETIGT as fehler:
                 return self._nicht_bestaetigt(request, beleg, formular,
                                               fehler)
             except services.FakturaError as fehler:
@@ -211,9 +225,21 @@ class VersandMixin:
         return self._zurueck_zum_beleg(request, beleg.pk)
 
     @staticmethod
-    def _mengen_bestaetigt(request) -> bool:
-        """Checkbox zur Bestätigung von "Mehr als beauftragt"."""
-        return bool(request.POST.get('mengen_bestaetigt'))
+    def _bestaetigungen(request) -> dict:
+        """Checkboxen "Mehr als beauftragt" und der Schlussprüfung. Diese
+        tragen den angezeigten Betrag als Wert, damit eine Bestätigung nach
+        einer Änderung am Beleg nicht mehr gilt."""
+        def betrag(name) -> Decimal | None:
+            try:
+                return Decimal(request.POST[name])
+            except (KeyError, InvalidOperation):
+                return None
+
+        return {
+            'mengen_bestaetigt': bool(request.POST.get('mengen_bestaetigt')),
+            'betrag_bestaetigt': betrag('betrag_bestaetigt'),
+            'fehlbetrag_bestaetigt': betrag('fehlbetrag_bestaetigt'),
+        }
 
     def _nicht_bestaetigt(self, request, beleg, formular, fehler):
         """Ohne Bestätigung zurück auf die Maske, weil der Beleg noch Entwurf
@@ -221,7 +247,16 @@ class VersandMixin:
         self.message_user(request, fehlertext(fehler), messages.ERROR)
         return self._versandseite(request, beleg, formular)
 
+    def _absetzen_url(self, beleg) -> str:
+        return reverse(
+            f'admin:{self.model._meta.app_label}_'
+            f'{self.model._meta.model_name}_detail_abschlaege',
+            args=[beleg.pk])
+
     def _versandseite(self, request, beleg, formular):
+        ist_entwurf = beleg.status == BelegStatus.ENTWURF
+        pruefung = (services.schluss_pruefen(beleg)
+                    if ist_entwurf and services.zu_pruefen(beleg) else None)
         return render(
             request,
             'admin/faktura/versenden.html',
@@ -229,7 +264,12 @@ class VersandMixin:
              'beleg': beleg,
              'andere_anschrift': services.andere_anschrift(beleg),
              'summe': services.belegsummen(beleg).brutto,
-             'ist_entwurf': beleg.status == BelegStatus.ENTWURF,
+             'ist_entwurf': ist_entwurf,
+             'pruefung': pruefung,
+             'absetzen_url': (self._absetzen_url(beleg)
+                              if pruefung and any(
+                                  isinstance(f, ABSETZEN_HILFT)
+                                  for f in pruefung.sperren) else ''),
              'entsperrbar': beleg.typ in BelegTyp.entsperrbar(),
              'kopie_an': services.kopieadresse(beleg),
              'mit_kopie': getattr(settings, 'FAKTURA_VERSAND_KOPIE', True),
@@ -240,20 +280,11 @@ class VersandMixin:
              # Entwurf ändern lässt; danach nur durch Neuausstellung.
              'zustellweg_warnung': facturx.zustellweg_warnung(beleg),
              # Nur am Entwurf, weil ein festgeschriebener Beleg nicht mehr
-             # geändert werden kann.
+             # geändert werden kann. An der Schlussrechnung nennt sie die
+             # Schlussprüfung.
              'ueberschreitungen': (
                  services.mengenueberschreitungen(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
-             # Nur ein Hinweis, weil gestellte Abschläge abgesetzt werden,
-             # auch unbezahlte.
-             'offene_abschlaege': (
-                 services.offene_abgesetzte_abschlaege(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
-             # Hinweis, weil Paper-Werk einen parallel schlussgerechneten
-             # Auftrag nicht abbildet (eigenes Projekt).
-             'fremde_abschlaege': (
-                 services.abschlaege_anderer_auftraege(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
+                 if ist_entwurf and pruefung is None else []),
              'anlagenvorschau': self._anlagenvorschau(beleg),
              'form': formular,
              'title': 'Versenden'},

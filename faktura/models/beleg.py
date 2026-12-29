@@ -511,6 +511,13 @@ class Beleg(MitVersion):
         verbose_name='Festgeschrieben von',
     )
 
+    # Bestätigter Betrag und angezeigte Hinweise der Schlussprüfung
+    # (services.schlusspruefung); Benutzer und Zeitpunkt sind die der
+    # Festschreibung.
+    pruefvermerk = models.TextField(
+        'Prüfung vor dem Festschreiben', blank=True, default='',
+        editable=False)
+
     # Gesetzt, wenn ein festgeschriebener Beleg wieder Entwurf wurde, und
     # dauerhaft gespeichert, weil die GoBD verlangen, dass Änderungen
     # erkennbar bleiben.

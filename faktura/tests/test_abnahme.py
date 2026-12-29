@@ -682,5 +682,5 @@ class TestAbschlaegeAndererAuftraege:
 
         antwort = buero.get(url)
 
-        assert [f.abschlag for f in antwort.context['fremde_abschlaege']] == [
-            fremd]
+        assert any(fremd.nummer in hinweis and lph_1_4.beleg.nummer in hinweis
+                   for hinweis in antwort.context['pruefung'].hinweise)

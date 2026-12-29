@@ -64,7 +64,12 @@ from .anlegen import (
     titel_ergaenzen,
     zuschlaege_ergaenzen,
 )
-from .fehler import AbschlagNichtAbgesetzt, EntwurfVorhanden, FalscherStatus
+from .fehler import (
+    AbschlagNichtAbgesetzt,
+    AbsetzungVeraltet,
+    EntwurfVorhanden,
+    FalscherStatus,
+)
 from .summen import _summen, belegsummen, positionssumme
 from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
 
@@ -642,6 +647,17 @@ def veraltete_abschlagsreste(rechnung: Beleg) -> list[Beleg]:
     abweichend |= {z.abgesetzte_position.beleg for z in verwaiste
                    if z.abgesetzte_position_id}
     return sorted(abweichend, key=lambda b: (b.belegdatum, b.pk))
+
+
+def pruefe_reste_aktuell(rechnung: Beleg) -> None:
+    """Nach einer späteren Zahlung ist die Restzeile veraltet, und die
+    Rechnung forderte Bezahltes (R-174)."""
+    veraltet = veraltete_abschlagsreste(rechnung)
+    if veraltet:
+        nummern = ', '.join(b.nummer or str(b) for b in veraltet)
+        raise AbsetzungVeraltet(
+            f'Die Zahlungen auf {nummern} haben sich seit dem Absetzen '
+            f'geändert. „Abschläge absetzen“ erneut ausführen.')
 
 
 #: Absetzung, die den Abschlag ausgleicht: in einer festgeschriebenen

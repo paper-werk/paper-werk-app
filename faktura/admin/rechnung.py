@@ -824,6 +824,19 @@ class SchlussrechnungAdmin(RechnungAdmin):
     #: schreibgeschützt.
     change_form_after_template = 'admin/faktura/abzugsblock.html'
 
+    def get_fieldsets(self, request, obj=None):  # type: ignore[override]
+        """Im Status der festgeschriebenen Rechnung der Vermerk der
+        Schlussprüfung."""
+        felder = super().get_fieldsets(request, obj)
+        if obj is None or not obj.pruefvermerk:
+            return felder
+        return [
+            (titel, {**optionen, 'fields': [*optionen['fields'],
+                                            'pruefvermerk']}
+             if titel == 'Status' else optionen)
+            for titel, optionen in felder
+        ]
+
     def change_view(self, request, object_id, form_url='', extra_context=None):
         beleg = self._beleg_oder_none(object_id)
         if beleg is not None:

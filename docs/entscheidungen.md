@@ -198,6 +198,16 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   `services.abschlaege.pruefe_abschlaege_abgesetzt` erneut, für Entwürfe aus dem
   Bestand. Verworfen: beim Festschreiben selbst absetzen, weil sich der Betrag
   dann nach der Durchsicht noch änderte.
+- Schluss- und Teilschlussrechnung durchlaufen vor dem Festschreiben eine
+  Prüfung mit Sperren, Hinweisen und Bestätigung des Betrags
+  (`faktura/services/schlusspruefung.py`), auch über die API. Widersprechen sich
+  Beträge, gibt es kein „trotzdem“: Eine nicht gestellte Rechnung ist der
+  kleinere Schaden. Die Gegenprobe rechnet von den Zahlungen aus und verwendet
+  nichts aus `abschlaege.py`. Verworfen: eine Bestätigung je Hinweis, weil sie
+  dann durchgeklickt werden; ein Hinweis auf jeden Entwurf im Projekt, weil er
+  meist ohne Anlass käme. Der Fehlbetrag zum Auftrag hat eine eigene
+  Bestätigung, weil die Gegenprobe eine zu niedrig angesetzte Leistung nicht
+  erkennt.
 - Abschlagsrechnungen ab der zweiten sind kumuliert: Leistungsstand abzüglich
   der gestellten Abschläge. Kumuliert wird nur bei der Ausgabe, gespeichert
   bleibt der Zuwachs, damit Schlussrechnung und offene Posten unverändert

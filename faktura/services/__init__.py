@@ -106,6 +106,7 @@ from .auswertung import (
 )
 from .fehler import (
     AbschlagNichtAbgesetzt,
+    AbsetzungVeraltet,
     BelegOhnePositionen,
     BereitsArchiviert,
     DokumentFehlt,
@@ -119,6 +120,8 @@ from .fehler import (
     MengeFehlt,
     MengeUeberschritten,
     NichtZusammenfuegbar,
+    PruefungNichtBestaetigt,
+    RechnungWiderspruechlich,
     StandVeraltet,
     StundensatzFehlt,
     UngueltigerBetrag,
@@ -138,6 +141,7 @@ from .festschreiben import (
     mengenueberschreitungen,
     naechste_belegnummer,
 )
+from .gegenprobe import gegenprobe_rechnen
 from .kalkulation import (
     ZUSCHLAGSFELDER,
     Kalkulationswerte,
@@ -194,6 +198,7 @@ from .regie import (
     regiepositionen,
     stundensaetze,
 )
+from .schlusspruefung import Schlusspruefung, schluss_pruefen, zu_pruefen
 from .summen import (
     POSITIONSNETTO,
     Belegmengensumme,
@@ -275,7 +280,10 @@ __all__ = [
     'leistungssummen', 'umsatzsummen', 'OffenerAbschlag', 'abschlaege_absetzen',
     'abschlaege_anderer_auftraege', 'anrechenbare_abschlagspositionen',
     'offene_abgesetzte_abschlaege', 'hat_abschlaege',
-    'AbschlagNichtAbgesetzt', 'EntwurfVorhanden', 'pruefe_nacheinander',
+    'AbschlagNichtAbgesetzt', 'AbsetzungVeraltet', 'EntwurfVorhanden',
+    'PruefungNichtBestaetigt', 'RechnungWiderspruechlich',
+    'Schlusspruefung', 'gegenprobe_rechnen', 'pruefe_nacheinander',
+    'schluss_pruefen', 'zu_pruefen',
     'abgerechnet_in', 'abschlagsrest', 'abzugsblock', 'veraltete_abschlagsreste',
     'KumulierterAbschlag', 'ist_kumulierbar', 'kumulierter_abschlag',
     'vorgaenger_abschlaege',

@@ -58,6 +58,10 @@ _POSITIONSVERWEISE: list[Callable] = []
 #: Links im Kopf der Kalkulation; siehe ``kalkulationsverweise()``.
 _KALKULATIONSVERWEISE: list[Callable] = []
 
+#: Hinweise vor dem Festschreiben einer Schlussrechnung; siehe
+#: ``schlusshinweis()``.
+_SCHLUSSHINWEISE: list[Callable] = []
+
 #: Formate der Preislisten von Lieferanten, nach Schlüssel; siehe
 #: ``preislistenformat()``.
 _PREISLISTENFORMATE: dict[str, 'Preislistenformat'] = {}
@@ -233,6 +237,20 @@ def verweise_zur_kalkulation(request, position) -> list[tuple[str, str]]:
     """Verweise aller Quellen, in der Reihenfolge der Registrierung."""
     return [verweis for quelle in _KALKULATIONSVERWEISE
             for verweis in quelle(request, position)]
+
+
+def schlusshinweis(quelle: Callable) -> None:
+    """Registriert Hinweise zur Schluss- und Teilschlussrechnung vor dem
+    Festschreiben, etwa noch nicht abgerechnete Stunden.
+
+    ``quelle(rechnung) -> list[str]``.
+    """
+    _SCHLUSSHINWEISE.append(quelle)
+
+
+def schlusshinweise(rechnung) -> list[str]:
+    """Hinweise aller Quellen, in der Reihenfolge der Registrierung."""
+    return [text for quelle in _SCHLUSSHINWEISE for text in quelle(rechnung)]
 
 
 @dataclass(frozen=True)
