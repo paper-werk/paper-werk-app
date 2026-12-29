@@ -404,23 +404,41 @@ def vereinnahmt(abschlag: Beleg) -> Decimal:
                Decimal('0.00'))
 
 
-def abschlagsrest(quelle: Belegposition) -> Decimal:
-    """Nicht bezahlter Teil einer Abschlagsposition, netto (R-174).
+def _abgesetzt(abschlag: Beleg, *, rest: bool) -> Decimal:
+    """Brutto der Absetzungen (negativ) oder Restzeilen festgeschriebener
+    Rechnungen zu diesem Abschlag."""
+    return _summen(Belegposition.objects.filter(
+        abgesetzte_position__beleg=abschlag, ist_abschlagsrest=rest,
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN)).brutto
 
-    Zahlungen gelten für den ganzen Abschlag; sein unbezahlter Anteil am
-    Brutto wird auf jede Position gleich angewandt, je Position auf den Cent
+
+def abschlagsrest(abzug: Belegposition) -> Decimal:
+    """Nicht bezahlter Teil einer Abzugszeile, netto (R-174).
+
+    Zahlungen gelten für den ganzen Abschlag; der unbezahlte Anteil am
+    Brutto wird auf jede Absetzung gleich angewandt, je Zeile auf den Cent
     gerundet. Bei einer Position mit einem Satz ohne Rundungsrest
     (59.500 brutto, 47.600 bezahlt: 50.000 x 0,2 = 10.000).
+
+    Was eine festgeschriebene Teilschlussrechnung abgesetzt hat, ist mit
+    ihrer Restzeile abgerechnet und zählt auf beiden Seiten nicht mehr;
+    spätere Zahlungen gelten nur den übrigen Positionen, wie in
+    ``offener_betrag``.
     """
-    abschlag = quelle.beleg
-    brutto = belegsummen(abschlag).brutto
-    if brutto <= 0:
+    abschlag = abzug.abgesetzte_position.beleg
+    gestellt = belegsummen(abschlag).brutto
+    if gestellt <= 0:
         return Decimal('0.00')
-    unbezahlt = brutto - vereinnahmt(abschlag)
-    if unbezahlt <= 0:
+    brutto = gestellt + _abgesetzt(abschlag, rest=False)
+    if brutto == 0:
         return Decimal('0.00')
-    netto = positionssumme(menge=quelle.menge, einzelpreis=quelle.einzelpreis)
-    return rechnen.auf_cent(netto * unbezahlt / brutto)
+    unbezahlt = gestellt - vereinnahmt(abschlag) - uebernommener_rest(abschlag)
+    # Mit Vorzeichen, weil nach einer Teilschlussrechnung nur ein negativer
+    # Zuschlag übrig sein kann.
+    anteil = min(max(unbezahlt / brutto, Decimal('0')), Decimal('1'))
+    netto = -positionssumme(menge=abzug.menge, einzelpreis=abzug.einzelpreis)
+    return rechnen.auf_cent(netto * anteil)
 
 
 def _soll_und_ist(rechnung: Beleg):
@@ -434,7 +452,7 @@ def _soll_und_ist(rechnung: Beleg):
     reste = {p.abgesetzte_position_id: p for p in
              rechnung.positionen.filter(ist_abschlagsrest=True)
              .select_related('abgesetzte_position__beleg')}
-    paare = [(abzug, abschlagsrest(abzug.abgesetzte_position),
+    paare = [(abzug, abschlagsrest(abzug),
               reste.pop(abzug.abgesetzte_position_id, None))
              for abzug in abzuege]
     return paare, list(reste.values())
@@ -541,10 +559,7 @@ def uebernommener_rest(abschlag: Beleg) -> Decimal:
     """Brutto der Restzeilen festgeschriebener Rechnungen zu diesem
     Abschlag, also der anderweitig geforderte Teil. Relevant, solange der
     Abschlag nicht vollständig abgerechnet ist (Teilschluss vor Schluss)."""
-    return _summen(Belegposition.objects.filter(
-        abgesetzte_position__beleg=abschlag, ist_abschlagsrest=True,
-        beleg__typ=BelegTyp.RECHNUNG,
-        beleg__status=BelegStatus.FESTGESCHRIEBEN)).brutto
+    return _abgesetzt(abschlag, rest=True)
 
 
 @dataclass(frozen=True)
@@ -562,7 +577,8 @@ class OffenerAbschlag:
 def offene_abgesetzte_abschlaege(rechnung: Beleg) -> list[OffenerAbschlag]:
     """Abgesetzte, nicht voll bezahlte Abschläge, für den Hinweis vor dem
     Festschreiben. Angegeben ist der nicht vereinnahmte Teil (gekürzt oder
-    offen), den die Rechnung mit der Restzeile nicht absetzt (R-174)."""
+    offen), den die Rechnung mit der Restzeile nicht absetzt (R-174), ohne
+    den, den eine Teilschlussrechnung schon fordert."""
     from .abzuege import zahlbetrag
 
     abschlaege = {
@@ -574,7 +590,8 @@ def offene_abgesetzte_abschlaege(rechnung: Beleg) -> list[OffenerAbschlag]:
     for abschlag in sorted(abschlaege, key=lambda b: (b.belegdatum, b.pk)):
         # Gegen den Zahlbetrag, weil der Einbehalt vereinbart ist und über
         # die Restzeile ohnehin zurückkommt (R-190).
-        offen = zahlbetrag(abschlag) - vereinnahmt(abschlag)
+        offen = (zahlbetrag(abschlag) - vereinnahmt(abschlag)
+                 - uebernommener_rest(abschlag))
         if offen > 0:
             befund.append(OffenerAbschlag(abschlag=abschlag, offen=offen))
     return befund

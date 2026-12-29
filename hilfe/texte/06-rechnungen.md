@@ -392,6 +392,31 @@ setzt die Abschläge ab, die zu diesen Positionen gehören. Abschläge ohne
 Bezug zu einer Position bleiben für die Schlussrechnung. Sonst wird sie
 bedient wie eine Schlussrechnung.
 
+### Abschlag über mehrere Leistungen {#abschlag-mehrere-leistungen}
+
+Enthält ein Abschlag neben der abgenommenen Teilleistung weitere
+Leistungen, setzt die Teilschlussrechnung nur den Teil für die Teilleistung
+ab. Der übrige Teil bleibt am Abschlag offen. Spätere Zahlungen auf den
+Abschlag zählen für diesen Teil.
+
+Ist der Abschlag nur teilweise bezahlt, wird die Zahlung im Verhältnis der
+Beträge auf die Leistungen verteilt. Beispiel: Ein Abschlag über 9.000 €
+enthält 5.000 € für das Dach und 4.000 € für die Fassade, bezahlt sind
+3.000 €. Für das Dach zählen 1.666,67 €, für die Fassade 1.333,33 €.
+
+**Der Kunde zahlt nur eine der Leistungen.** Dann den Abschlag trennen,
+bevor die Teilschlussrechnung entsteht:
+
+1. Ist die Zahlung schon zugeordnet, die Zuordnung in der Zahlung löschen
+   (siehe [Storno einer bezahlten Rechnung](#storno-bezahlt)).
+2. Am Abschlag „Weitere …“, **Stornieren und neu schreiben** klicken. In der
+   Neufassung die Positionen der anderen Leistungen löschen, dann versenden.
+3. Für die anderen Leistungen einen eigenen Abschlag anlegen und versenden.
+4. Die Zahlung dem Abschlag zuordnen, für den sie bestimmt ist.
+
+Ist die Teilschlussrechnung schon gestellt, verteilen Sie eine neue Zahlung
+auf Teilschlussrechnung und Abschlag (siehe [Zahlungseingänge](#zahlung)).
+
 ## Zahlungseingänge {#zahlung}
 
 ### Zahlung an einer Rechnung vermerken
