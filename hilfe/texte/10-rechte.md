@@ -121,6 +121,7 @@ Rechte auswählbar.
 |---|---|
 | Kontakt mit Anschrift anlegen | Kontakt: ansehen, anlegen; Adresse: anlegen; Kontaktweg: anlegen; Ansprechpartner: ansehen |
 | Projekt anlegen | Projekt: ansehen, anlegen; Kontakt: ansehen |
+| Fremdangebot einlesen und prüfen | Fremdangebot: ansehen, anlegen, ändern; Fremdangebotsposition: ansehen, anlegen, ändern, löschen; Kontakt: ansehen; Projekt: ansehen |
 | Eingangsrechnung mit Fremdleistungen anlegen | Eingangsrechnung: ansehen, anlegen; Fremdleistung: anlegen; Kontakt: ansehen; Projekt: ansehen |
 | Eigene Firma ändern | Firma: ansehen, ändern |
 | Einkaufspreise und Aufschläge sehen und ändern | Leistungskatalog: ansehen, ändern; „Kann Einkaufspreise und Aufschläge sehen und ändern“ |

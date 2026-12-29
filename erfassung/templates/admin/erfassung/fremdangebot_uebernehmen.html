@@ -1,0 +1,80 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Positionen eines Fremdangebots für das eigene Angebot. Den
+   Verkaufspreis rechnet das Skript nur zur Anzeige, gespeichert wird der
+   des Servers (services.verkaufspreis). {% endcomment %}
+
+{% block content %}
+<div class="max-w-5xl">
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    In Angebot übernehmen
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    {{ angebot }}, Projekt {{ angebot.projekt }}
+  </p>
+
+  {% for fehler in form.non_field_errors %}
+    <p class="mb-4 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>
+  {% endfor %}
+
+  <form method="post">{% csrf_token %}
+    {% component "unfold/components/card.html" %}
+      <div class="flex flex-wrap gap-4 mb-6">
+        {% for feld in form %}{% if feld.name == "ziel" or feld.name == "aufschlag" %}
+          <div class="{% if feld.name == "ziel" %}grow max-w-lg{% else %}w-32{% endif %}">
+            <label class="block font-semibold mb-2 text-font-important-light text-sm dark:text-font-important-dark" for="{{ feld.id_for_label }}">{{ feld.label }}</label>
+            {{ feld }}
+            {% for fehler in feld.errors %}<p class="mt-2 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>{% endfor %}
+          </div>
+        {% endif %}{% endfor %}
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light text-left dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="pb-2 pr-2 w-8"><input type="checkbox" data-alle aria-label="Alle auswählen" class="border-base-300 rounded-sm dark:border-base-600"></th>
+              <th class="font-medium pb-2 pr-4">Pos.</th>
+              <th class="font-medium pb-2 pr-4">Bezeichnung</th>
+              <th class="font-medium pb-2 pr-4 text-right">Menge</th>
+              <th class="font-medium pb-2 pr-4 text-right">Einkauf</th>
+              <th class="font-medium pb-2 pr-4 text-right">Verkauf</th>
+              <th class="font-medium pb-2 text-right">Betrag netto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for zeile in form.zeilen %}{% with p=zeile.position %}
+              <tr class="border-b border-base-200 dark:border-base-800" data-menge="{{ p.menge|stringformat:"s" }}" data-einkauf="{{ p.einkaufspreis|stringformat:"s" }}" data-netto="{{ p.betrag_netto|stringformat:"s" }}" {% if p.optional %}data-optional{% endif %}>
+                <td class="py-2 pr-2"><input type="checkbox" name="{{ zeile.nehmen.html_name }}" id="{{ zeile.nehmen.id_for_label }}" data-zeile {% if zeile.nehmen.value %}checked{% endif %} class="border-base-300 rounded-sm dark:border-base-600"></td>
+                <td class="py-2 pr-4">{{ p.position }}</td>
+                <td class="py-2 pr-4">
+                  <label for="{{ zeile.nehmen.id_for_label }}">{{ p.bezeichnung }}</label>
+                  {% if p.optional %}<span class="text-font-subtle-light text-xs dark:text-font-subtle-dark">&middot; optional</span>{% endif %}
+                  {% if p.uebernommen_in %}<span class="text-font-subtle-light text-xs dark:text-font-subtle-dark">&middot; schon in {{ p.uebernommen_in.beleg }}</span>{% endif %}
+                </td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap">{{ p.menge|menge }}&nbsp;{{ p.einheit_anzeige }}</td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap">{{ p.einkaufspreis|geld }}</td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap" data-verkauf></td>
+                <td class="py-2 text-right whitespace-nowrap" data-betrag></td>
+              </tr>
+            {% endwith %}{% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="6" class="font-semibold pr-4 pt-3 text-right text-font-important-light dark:text-font-important-dark">Auswahl ohne optionale</td>
+              <td class="font-semibold pt-3 text-right whitespace-nowrap text-font-important-light dark:text-font-important-dark" data-summe></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    {% endcomponent %}
+
+    <div class="flex gap-3 justify-end mt-6">
+      {% component "unfold/components/button.html" with href=zurueck variant="default" %}Abbrechen{% endcomponent %}
+      {% component "unfold/components/button.html" with submit=1 %}Übernehmen{% endcomponent %}
+    </div>
+  </form>
+</div>
+<script src="{{ skript }}"></script>
+{% endblock %}

@@ -35,7 +35,7 @@ def projekt(db):
 def _uebertragen(**abweichend):
     """Übernahme mit den Werten, die n8n sendet."""
     daten = {
-        'archiv_id': 463,
+        'paperless_id': 463,
         'lieferant': 'Bodenlabor Isartal GmbH',
         'nummer': 'AL-2026-08777',
         'datum': date(2026, 8, 28),
@@ -260,7 +260,7 @@ class TestDieSchnittstelle:
     @pytest.mark.parametrize('filter', ['paperless_id', 'archiv_id'])
     def test_ein_workflow_kann_vorher_nachfragen(self, dienst, projekt,
                                                   filter):
-        """Mit ``?paperless_id=`` (früherer Name) oder ``?archiv_id=``
+        """Mit ``?paperless_id=`` oder ``?archiv_id=``
         prüft ein Workflow, ob ein Dokument übernommen ist."""
         dienst.post('/api/v1/eingangsrechnungen/', self._daten(),
                     format='json')

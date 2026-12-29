@@ -4,8 +4,12 @@ Eigenes Modul, weil eine Zahlung kein Beleg ist: kein Nummernkreis, keine
 Festschreibung, kein PDF.
 """
 
+from decimal import Decimal
+
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db import connection
 from django.db.models import F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
@@ -21,6 +25,7 @@ from core.optimistic_locking import VersionAdminMixin
 from .. import formate, services
 from ..forms import AuszahlungForm
 from ..models import (
+    Beleg,
     BelegStatus,
     BelegTyp,
     Zahlung,
@@ -29,11 +34,58 @@ from ..models import (
 from .gemeinsam import adresse_im_admin
 
 
+class ZahlungszuordnungFormSet(forms.BaseInlineFormSet):
+    """Verteilt höchstens den gezahlten Betrag. Im Formset, weil
+    ``Zahlungszuordnung.clean`` die übrigen Zeilen desselben Formulars nicht
+    kennt und beim Anlegen noch keine Zahlung hat."""
+
+    def full_clean(self):
+        # Row Lock vor der Prüfung gegen den offenen Betrag, damit zwei
+        # gleichzeitige Zahlungen eine Rechnung nicht doppelt ausgleichen;
+        # in fester Reihenfolge gegen Deadlocks. Der Admin speichert in einer
+        # Transaktion.
+        if self.is_bound and connection.in_atomic_block:
+            gewaehlt = {wert for i in range(self.total_form_count())
+                        if (wert := self.data.get(
+                            f'{self.add_prefix(i)}-beleg', '')).isdecimal()}
+            list(Beleg.objects.select_for_update().filter(pk__in=gewaehlt)
+                 .order_by('pk').values_list('pk', flat=True))
+        for formular in self.forms:
+            formular.instance.verteilung_geprueft = True
+        super().full_clean()
+
+    def clean(self):
+        super().clean()
+        if self.instance.betrag is None:
+            return
+        fest = [f'{f.instance.beleg} ist mit dieser Zahlung in {rechnung} '
+                f'abgesetzt. Zuerst diese stornieren.'
+                for f in self.initial_forms if self._should_delete_form(f)
+                and (rechnung := f.instance.absetzung())]
+        if fest:
+            raise forms.ValidationError(fest)
+        zeilen = [f.cleaned_data for f in self.forms
+                  if getattr(f, 'cleaned_data', None)
+                  and not self._should_delete_form(f)]
+        if not self.instance.betrag and not any(
+                z.get('einbehalten') or z.get('skonto') for z in zeilen):
+            raise forms.ValidationError('Betrag der Zahlung eintragen.')
+        verteilt = sum((z.get('betrag') or Decimal('0.00') for z in zeilen),
+                       Decimal('0.00'))
+        frei = self.instance.betrag - (self.instance.erstattet
+                                       or Decimal('0.00'))
+        if verteilt > frei:
+            raise forms.ValidationError(
+                f'Verteilt sind {formate.geld_mit_waehrung(verteilt)}, frei '
+                f'sind {formate.geld_mit_waehrung(frei)}.')
+
+
 class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
     """Verteilung der Zahlung auf Rechnungen. Rechnung mit Suche, weil
     alle offenen Rechnungen zur Wahl stehen."""
 
     model = Zahlungszuordnung
+    formset = ZahlungszuordnungFormSet
     extra = 1
     fields = ['beleg', 'betrag', 'skonto', 'kuerzung', 'einbehalten',
               'einbehalten_bis', 'notiz']
@@ -53,8 +105,6 @@ class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
         Kein Autocomplete, weil ``Beleg`` im Admin nicht registriert ist.
         """
         if db_field.name == 'beleg':
-            from ..models import Beleg
-
             offene = [p.beleg.pk for p in services.offene_posten().posten]
             zahlung = request.resolver_match.kwargs.get('object_id')
             eigene = (Zahlungszuordnung.objects.filter(zahlung_id=zahlung)
@@ -90,7 +140,7 @@ class VerteiltFilter(admin.SimpleListFilter):
             return (queryset.filter(zuordnungen__isnull=True)
                     .exclude(erstattet=F('betrag')))
         offene = [z.pk for z in queryset.prefetch_related('zuordnungen')
-                  if z.rest > 0]
+                  if z.rest != 0]
         return queryset.filter(pk__in=offene)
 
 
@@ -124,6 +174,13 @@ class ZahlungAdmin(Kopfleiste, VersionAdminMixin,
                        'referenz', 'notiz', 'erfasst_am'],
         }),
     ]
+
+    def has_delete_permission(self, request, obj=None):
+        """Nicht, solange eine Schlussrechnung einen Abschlag mit dieser
+        Zahlung absetzt (``Zahlungszuordnung.absetzung``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not any(
+                    z.absetzung() for z in obj.zuordnungen.all())))
 
     def get_fieldsets(self, request, obj=None):  # type: ignore[override]
         """Beim Anlegen ohne "Erfasst am", das dann noch leer ist."""
@@ -211,6 +268,11 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
         return (super().get_queryset(request)
                 .select_related('beleg', 'zahlung'))
 
+    def has_delete_permission(self, request, obj=None):
+        """Wie an der Zahlung."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not obj.absetzung()))
+
     @admin.display(description='Betrag', ordering='betrag')
     def betrag_anzeige(self, zuordnung):
         return formate.geld_mit_waehrung(zuordnung.betrag)
@@ -249,19 +311,27 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
         if not request.user.has_perms(['faktura.add_zahlung',
                                        'faktura.change_zahlungszuordnung']):
             raise PermissionDenied
-        zuordnung = get_object_or_404(
-            self.get_queryset(request).filter(einbehalten__gt=0), pk=pk)
+        zuordnung = get_object_or_404(self.get_queryset(request), pk=pk)
         rechnung = zuordnung.beleg
+        einbehalten = next(
+            (e.betrag for e in services.einbehalte(
+                belege=Beleg.objects.filter(pk=rechnung.pk))
+             if e.zuordnung.pk == pk), None)
         zurueck = (request.POST.get('zurueck') or request.GET.get('zurueck')
                    or '')
         if not url_has_allowed_host_and_scheme(
                 zurueck, allowed_hosts={request.get_host()},
                 require_https=request.is_secure()):
             zurueck = adresse_im_admin(rechnung)
+        if einbehalten is None:
+            self.message_user(request, f'{rechnung}: Nichts mehr einbehalten.',
+                              messages.WARNING)
+            return redirect(zurueck)
 
         formular = AuszahlungForm(request.POST or None, initial={
             'datum': localdate(),
-            'betrag': zuordnung.einbehalten,
+            'betrag': einbehalten,
+            'stand': einbehalten,
             'verwendungszweck': rechnung.nummer or '',
         })
         if request.method == 'POST' and formular.is_valid():
@@ -272,7 +342,11 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
                     betrag=formular.cleaned_data['betrag'],
                     zahlungsart=formular.cleaned_data['zahlungsart'],
                     verwendungszweck=formular.cleaned_data[
-                        'verwendungszweck'])
+                        'verwendungszweck'],
+                    stand=formular.cleaned_data['stand'])
+            except services.StandVeraltet as fehler:
+                self.message_user(request, str(fehler), messages.ERROR)
+                return redirect(zurueck)
             except services.FakturaError as fehler:
                 formular.add_error('betrag', str(fehler))
             else:
@@ -285,6 +359,7 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
             **self.admin_site.each_context(request),
             'title': 'Auszahlung vermerken',
             'zuordnung': zuordnung,
+            'einbehalten': einbehalten,
             'rechnung': rechnung,
             'zurueck': zurueck,
             'form': formular,

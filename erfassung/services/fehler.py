@@ -73,3 +73,17 @@ class RechnungBereitsErfasst(ErfassungError):
     per Mail und per Post. Ersetzt den IntegrityError."""
 
     http_status = 409
+
+
+class KeinPdf(ErfassungError):
+    """Die Datei eines Fremdangebots ist kein PDF."""
+
+
+class AngebotGeprueft(ErfassungError):
+    """Ein geprüftes Fremdangebot wird nicht mehr überschrieben."""
+
+    http_status = 409
+
+
+class AngebotUnvollstaendig(ErfassungError):
+    """Dem Fremdangebot fehlt eine Angabe, die zur Prüfung gehört."""

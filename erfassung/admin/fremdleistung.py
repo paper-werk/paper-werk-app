@@ -11,10 +11,11 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
-from django.http import HttpResponseRedirect
-from django.shortcuts import render
-from django.urls import reverse
+from django.http import FileResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from unfold import admin as unfold_admin
@@ -61,7 +62,6 @@ from ..services import (
 )
 from .gemeinsam import (
     NEUE_ZIELE,
-    AuftragsbezugForm,
     AuftragspositionsAuswahl,
     AuftragspositionsWidget,
     FremdleistungsPositionsAuswahl,
@@ -84,8 +84,6 @@ class AuftragspositionFeld:
     schränkt im Browser auf das Projekt der Zeile ein (``data-projekt``),
     wie in der Erfassung. Die Regel selbst steht in ``Fremdleistung.clean()``.
     """
-
-    form = AuftragsbezugForm
 
     def _positionswidget(self, request):
         return AuftragspositionsWidget()
@@ -115,10 +113,13 @@ class AuftragspositionFeld:
                 .select_related('beleg__projekt')
                 .order_by('beleg__projekt__nummer', 'beleg__nummer',
                           'sortierung'))
-            kwargs['limit_choices_to'] = {}  # siehe AuftragsbezugForm
             kwargs['form_class'] = FremdleistungsPositionsAuswahl
             kwargs['widget'] = self._positionswidget(request)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def _weitere_einheiten(self, request) -> set[str]:
+        """Codes, die noch keine Fremdleistung trägt."""
+        return set()
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """Kein "anlegen" oder "ändern" neben der Auftragsposition, weil
@@ -130,7 +131,8 @@ class AuftragspositionFeld:
         if db_field.name == 'einheit':
             verwendet = Fremdleistung.objects.values('einheit')
             einheiten = Einheit.objects.filter(
-                Q(zur_auswahl=True) | Q(code__in=verwendet))
+                Q(zur_auswahl=True) | Q(code__in=verwendet)
+                | Q(code__in=self._weitere_einheiten(request)))
             return forms.ChoiceField(
                 label=db_field.verbose_name, initial=db_field.default,
                 choices=einheit_tabelle.als_choices(einheiten),
@@ -146,6 +148,21 @@ class AuftragspositionFeld:
         return feld
 
 
+class FremdleistungFormSet(forms.BaseInlineFormSet):
+    """Eine weiterberechnete Position lässt sich nicht löschen: Neu
+    eingelesen würde sie ein zweites Mal berechnet."""
+
+    def clean(self):
+        super().clean()
+        fehler = [
+            f'„{f.instance.bezeichnung}“ steht in '
+            f'{f.instance.abgerechneter_beleg} und bleibt erhalten.'
+            for f in self.initial_forms
+            if self._should_delete_form(f) and f.instance.abgerechnet_in_id]
+        if fehler:
+            raise forms.ValidationError(fehler)
+
+
 class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
                           unfold_admin.TabularInline):
     """Positionen einer Eingangsrechnung, je Zeile ein Vorhaben.
@@ -155,6 +172,7 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
     """
 
     model = Fremdleistung
+    formset = FremdleistungFormSet
     extra = 1
     # Nur der Einkaufspreis; der Verkaufspreis entsteht beim Übernehmen in
     # die Rechnung.
@@ -197,6 +215,16 @@ class FremdleistungInline(MengeOhneNullen, AuftragspositionFeld,
             feld.widget.attrs['placeholder'] = (
                 'Bezeichnung wie auf der Rechnung des Lieferanten')
         return feld
+
+    def _weitere_einheiten(self, request) -> set[str]:
+        """Die Codes der vorgemerkten Positionen, sonst bliebe das Feld leer
+        und der gelesene Code ginge verloren."""
+        kennung = (request.resolver_match.kwargs.get('object_id')
+                   if request.resolver_match else None)
+        if not (kennung and kennung.isdecimal()):
+            return set()
+        return {p['einheit'] for p in vorgemerkte_positionen(
+            request, Eingangsrechnung(pk=int(kennung))) if p.get('einheit')}
 
     def get_formset(self, request, obj=None, **kwargs):
         kwargs.setdefault('labels', self.SPALTENKOEPFE)
@@ -267,6 +295,14 @@ def positionen_vormerken(request, rechnung, positionen: list[dict]) -> None:
 #: einige hundert Kilobyte; die Grenze fängt versehentlich hochgeladene
 #: Archive ab.
 MAX_DATEIGROESSE = 10 * 1024 * 1024
+
+
+def rechnungsdokument_adresse(rechnung: Eingangsrechnung) -> str:
+    """URL der E-Rechnung: die eigene Datei, sonst das Dokument im Archiv."""
+    if rechnung.datei:
+        return reverse('admin:erfassung_eingangsrechnung_datei',
+                       args=[rechnung.pk])
+    return rechnung.archiv_adresse
 
 
 class ERechnungForm(forms.Form):
@@ -372,33 +408,67 @@ class EingangsrechnungAdmin(Kopfleiste, VersionAdminMixin,
     #: von Hand geändert verwiese die Rechnung auf ein fremdes Dokument.
     readonly_fields = ['archivverweis']
 
-    @admin.display(description='Archiv')
+    def has_delete_permission(self, request, obj=None):
+        """Nicht mit weiterberechneten Positionen (``FremdleistungFormSet``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not obj.positionen.filter(
+                    abgerechnet_in__isnull=False).exists()))
+
+    @admin.display(description='Dokument')
     def archivverweis(self, rechnung):
-        """Link auf das Dokument im Archiv; ein PDF wird hier nicht
-        gespeichert (``Eingangsrechnung.archiv_id``).
-        """
-        if rechnung.pk is None or not rechnung.archiv_id:
+        """Link auf die eigene Datei oder das Dokument im Archiv."""
+        adresse = rechnungsdokument_adresse(rechnung)
+        if not adresse:
             # format_html verlangt Argumente.
             return mark_safe(
                 '<span class="text-font-subtle-light '
                 'dark:text-font-subtle-dark">Von Hand erfasst, kein '
-                'Dokument im Archiv.</span>')
+                'Dokument.</span>')
+        zusatz = (f', im Archiv Nr. {rechnung.archiv_id}'
+                  if rechnung.archiv_id else
+                  ', ans Archiv übergeben' if rechnung.archiv_aufgabe else '')
         return format_html(
             '<a href="{}" target="_blank" class="text-primary-600 '
-            'dark:text-primary-500">Dokument {} ansehen</a>',
-            rechnung.archiv_adresse, rechnung.archiv_id)
+            'dark:text-primary-500">Dokument ansehen</a>{}', adresse, zusatz)
 
-    @admin.display(description='Archiv', ordering='archiv_id')
+    @admin.display(description='Dokument', ordering='datum')
     def archiv_anzeige(self, rechnung):
-        """Symbol in der Liste, nur bei Rechnungen aus dem Archiv."""
-        if not rechnung.archiv_id:
+        """Symbol in der Liste, nur mit Dokument."""
+        adresse = rechnungsdokument_adresse(rechnung)
+        if not adresse:
             return ''
         return format_html(
-            '<a href="{}" target="_blank" title="Dokument {} im Archiv" '
+            '<a href="{}" target="_blank" title="Dokument ansehen" '
             'class="text-primary-600 dark:text-primary-500">'
             '<span class="material-symbols-outlined text-base!">'
-            'description</span></a>',
-            rechnung.archiv_adresse, rechnung.archiv_id)
+            'description</span></a>', adresse)
+
+    def get_urls(self):
+        return [
+            path('<int:pk>/datei/',
+                 self.admin_site.admin_view(self.ansicht_datei),
+                 name='erfassung_eingangsrechnung_datei'),
+            *super().get_urls(),
+        ]
+
+    def ansicht_datei(self, request, pk):
+        """Liefert die gespeicherte E-Rechnung; ``core.medien`` gibt den
+        Ordner nicht frei. Ein XML als Download, weil der Browser es ohne
+        Stylesheet unleserlich anzeigt."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        rechnung = get_object_or_404(Eingangsrechnung, pk=pk)
+        try:
+            datei = rechnung.datei.open('rb')
+        except (ValueError, FileNotFoundError):
+            self.message_user(request, 'Die Datei fehlt.', messages.ERROR)
+            return redirect(reverse('admin:erfassung_eingangsrechnung_change',
+                                    args=[pk]))
+        ist_xml = rechnung.datei.name.endswith('.xml')
+        return FileResponse(
+            datei, as_attachment=ist_xml,
+            content_type='application/xml' if ist_xml else 'application/pdf',
+            filename=rechnung.datei.name.rsplit('/', 1)[-1])
 
     def get_queryset(self, request):
         return (super().get_queryset(request)
@@ -683,6 +753,11 @@ class FremdleistungAdmin(MengeOhneNullen, Kopfleiste, AuftragspositionFeld,
         return super().lookup_allowed(lookup, value, request)
 
     change_list_template = 'admin/erfassung/fremdleistung/change_list.html'
+
+    def has_delete_permission(self, request, obj=None):
+        """Nicht, wenn sie weiterberechnet ist (``FremdleistungFormSet``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or obj.abgerechnet_in_id is None))
 
     def changelist_view(self, request, extra_context=None):
         """Summe des gefilterten Bestands zum Einkaufspreis, wie die

@@ -23,7 +23,9 @@ from django.urls import reverse
 
 from core.blaettern import nachbarn_im_admin
 from erfassung import services as erfassung_services
-from erfassung.models import Fremdleistung
+from erfassung.admin.fremdangebot import dokument_adresse
+from erfassung.admin.fremdleistung import rechnungsdokument_adresse
+from erfassung.models import Fremdangebot, Fremdleistung
 from faktura import formate
 from faktura import services as faktura_services
 from faktura.admin import adresse_im_admin
@@ -38,6 +40,25 @@ VERLAUFSMONATE = 12
 #: Höchstzahl der Fremdleistungen in der Akte; darüber verlinkt sie auf die
 #: Liste, damit Vorhaben mit vielen Analysen die Seite nicht überladen.
 FREMDLEISTUNGEN_IN_DER_AKTE = 25
+
+
+def _fremdangebote(request, projekt) -> dict:
+    """Fremdangebote des Projekts und der Link zum Einlesen, je nach Recht."""
+    if not request.user.has_perm('erfassung.view_fremdangebot'):
+        return {}
+    angebote = list(Fremdangebot.objects.filter(projekt=projekt)
+                    .select_related('lieferant').order_by('datum', 'pk'))
+    for angebot in angebote:
+        angebot.dokument_url = dokument_adresse(angebot)
+    return {
+        'zeigt_fremdangebote': True,
+        'fremdangebote': angebote,
+        'fremdangebot_einlesen_url': (
+            f'{reverse("admin:erfassung_fremdangebot_liste_hochladen")}'
+            f'?projekt={projekt.pk}'
+            if request.user.has_perm('erfassung.add_fremdangebot')
+            and not projekt.abgeschlossen else ''),
+    }
 
 
 def akte(request, pk):
@@ -62,6 +83,7 @@ def akte(request, pk):
     # Link auf die Rechnung einer Position, nur mit Recht auf Rechnungen,
     # über den Proxy der Rechnungsart.
     for position in fremdleistungen:
+        position.dokument_url = rechnungsdokument_adresse(position.rechnung)
         beleg = position.abgerechneter_beleg
         position.rechnungsadresse = (
             adresse_im_admin(beleg) if beleg and darf_zahlen_sehen else '')
@@ -81,6 +103,7 @@ def akte(request, pk):
         'fremdleistungen': fremdleistungen[:FREMDLEISTUNGEN_IN_DER_AKTE],
         'weitere_fremdleistungen': max(
             0, len(fremdleistungen) - FREMDLEISTUNGEN_IN_DER_AKTE),
+        **_fremdangebote(request, projekt),
         'formular_url': reverse('admin:faktura_projekt_change', args=[pk]),
         'erfassung_url': (
             f'{reverse("admin:erfassung_erfassungszeile_changelist")}'

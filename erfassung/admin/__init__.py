@@ -10,6 +10,7 @@ sich aus von und bis.
 # Nur hier importierte Module durchlaufen ``@admin.register``; ein fehlender
 # Import lässt den Menüpunkt ohne Fehlermeldung verschwinden.
 from .erfassungszeile import ErfassungszeileAdmin
+from .fremdangebot import FremdangebotAdmin
 from .fremdleistung import (
     EingangsrechnungAdmin,
     ERechnungForm,
@@ -37,6 +38,7 @@ __all__ = [
     'ERechnungForm',
     'EingangsrechnungAdmin',
     'ErfassungszeileAdmin',
+    'FremdangebotAdmin',
     'FremdleistungAdmin',
     'FremdleistungInline',
     'KostensatzAdmin',

@@ -9,7 +9,7 @@ import os
 
 from django import forms
 from django.conf import settings
-from django.contrib.admin.utils import quote
+from django.contrib.admin.utils import quote, unquote
 from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
 from django.forms import Script
@@ -204,11 +204,29 @@ class GeschichteZumLesen(SimpleHistoryAdmin):
     ``SIMPLE_HISTORY_REVERT_DISABLED`` blendet in 3.13 nur den Button aus;
     ein POST auf die History-Form würde den alten Stand trotzdem speichern.
     Deshalb lehnt die View jeden POST ab.
+
+    Lesen nur, was ``get_queryset`` zeigt: ``simple_history`` liest sonst die
+    Historientabelle und zeigt etwa fremde Stunden. Den Verlauf eines
+    gelöschten Datensatzes sehen nur Superuser, weil sich dessen Sichtbarkeit
+    nicht mehr prüfen lässt.
     """
+
+    def _pruefe_sichtbarkeit(self, request, object_id):
+        if request.user.is_superuser:
+            return
+        kennung = unquote(str(object_id))
+        if (not kennung.isdecimal()
+                or not self.get_queryset(request).filter(pk=kennung).exists()):
+            raise PermissionDenied
+
+    def history_view(self, request, object_id, extra_context=None):
+        self._pruefe_sichtbarkeit(request, object_id)
+        return super().history_view(request, object_id, extra_context)
 
     def history_form_view(self, request, object_id, version_id,
                           extra_context=None):
         if request.method == 'POST':
             raise PermissionDenied
+        self._pruefe_sichtbarkeit(request, object_id)
         return super().history_form_view(request, object_id, version_id,
                                          extra_context)

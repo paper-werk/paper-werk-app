@@ -8,11 +8,12 @@ from datetime import date, time
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from erfassung.models import Eingangsrechnung, Erfassungszeile, Fremdleistung
 from faktura import services
-from faktura.models import BelegTyp, Kontakt
+from faktura.models import BelegTyp, Kontakt, Zeilenart
 from faktura.tests.test_bezug_auf_geoeffneten_auftrag import _formular
 
 pytestmark = pytest.mark.django_db
@@ -99,3 +100,74 @@ def test_zuordnung_laesst_sich_entfernen(admin_client, position,
 
     fremdleistung.refresh_from_db()
     assert fremdleistung.auftragsposition is None
+
+
+@pytest.mark.parametrize('art', ['fremdleistung', 'zeile'])
+def test_modell_prueft_den_bezug_ohne_maske(
+        art, position, fremdleistung, zeile):
+    """``full_clean`` außerhalb der Masken: gespeicherter Bezug bleibt gültig,
+    ein neuer zum geöffneten Auftrag nicht."""
+    datensatz = {'fremdleistung': fremdleistung, 'zeile': zeile}[art]
+    services.beleg_wiedereroeffnen(beleg_id=position.beleg_id)
+    datensatz.refresh_from_db()
+    datensatz.full_clean()
+
+    datensatz.pk = None
+    datensatz._state.adding = True
+    with pytest.raises(ValidationError) as fehler:
+        datensatz.full_clean()
+    assert list(fehler.value.message_dict) == ['auftragsposition']
+
+
+def test_nur_leistung_aus_einem_auftrag(fremdleistung, projekt):
+    angebot = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.ANGEBOT)
+    fremdleistung.auftragsposition = services.position_hinzufuegen(
+        beleg=angebot, bezeichnung='Montage', menge=Decimal('1'),
+        einheit='HUR', einzelpreis=Decimal('68.00'), steuersatz='19.00')
+
+    with pytest.raises(ValidationError) as fehler:
+        fremdleistung.full_clean()
+    assert list(fehler.value.message_dict) == ['auftragsposition']
+
+
+def _zu_text(position):
+    """Stellt die Position im wieder geöffneten Auftrag auf Text um."""
+    services.beleg_wiedereroeffnen(beleg_id=position.beleg_id)
+    position.refresh_from_db()
+    position.zeilenart = Zeilenart.TEXT
+    position.save()
+
+
+@pytest.mark.parametrize('maske', ['eingangsrechnung', 'fremdleistung',
+                                   'erfassungszeile'])
+def test_sichern_nach_umstellen_der_position_auf_text(
+        admin_client, position, fremdleistung, zeile, maske):
+    """Regression: Eine Position, die keine Leistung mehr ist, sperrte die
+    ganze Eingangsrechnung."""
+    _zu_text(position)
+    datensatz = {'eingangsrechnung': fremdleistung.rechnung,
+                 'fremdleistung': fremdleistung,
+                 'erfassungszeile': zeile}[maske]
+
+    antwort = _sichern(admin_client, reverse(
+        f'admin:erfassung_{maske}_change', args=[datensatz.pk]))
+
+    assert antwort.status_code == 302
+    for eintrag in (fremdleistung, zeile):
+        eintrag.refresh_from_db()
+        assert eintrag.auftragsposition == position
+
+
+@pytest.mark.parametrize('art', ['fremdleistung', 'zeile'])
+def test_neuer_bezug_auf_text_wird_abgelehnt(
+        art, position, fremdleistung, zeile):
+    datensatz = {'fremdleistung': fremdleistung, 'zeile': zeile}[art]
+    _zu_text(position)
+    services.beleg_festschreiben(beleg_id=position.beleg_id)
+    datensatz.refresh_from_db()
+    datensatz.pk = None
+    datensatz._state.adding = True
+
+    with pytest.raises(ValidationError) as fehler:
+        datensatz.full_clean()
+    assert list(fehler.value.message_dict) == ['auftragsposition']

@@ -16,8 +16,12 @@ class ZeitenConfig(AppConfig):
         from faktura.models import BelegTyp
 
         from . import api as erfassung_api
-        from . import nachweis
-        from .admin import leistungen_hinzufuegen, nachweis_zur_rechnung
+        from . import ereignisse, nachweis
+        from .admin import (
+            fremdangebot_uebernehmen,
+            leistungen_hinzufuegen,
+            nachweis_zur_rechnung,
+        )
         from .services import hat_nachweis
 
         # Für die API-Selbstauskunft (core.schnittstelle.views.IchAnsicht).
@@ -26,7 +30,10 @@ class ZeitenConfig(AppConfig):
         # Zeiträume der Datenausgabe (core/datenausgabe).
         for modell, datum in (('erfassungszeile', 'datum'),
                               ('eingangsrechnung', 'datum'),
-                              ('fremdleistung', 'rechnung__datum')):
+                              ('fremdleistung', 'rechnung__datum'),
+                              ('fremdangebot', 'erfasst_am'),
+                              ('fremdangebotsposition',
+                               'angebot__erfasst_am')):
             erweiterungen.datenausgabe(
                 f'erfassung.{modell}', erweiterungen.Ausgaberegel(datum=datum))
 
@@ -35,6 +42,10 @@ class ZeitenConfig(AppConfig):
         erweiterungen.api_endpoint(
             'eingangsrechnungen', erfassung_api.EingangsrechnungViewSet,
             'eingangsrechnung')
+        erweiterungen.api_endpoint(
+            'fremdangebote', erfassung_api.FremdangebotViewSet,
+            'fremdangebot')
+        ereignisse.registrieren()
 
         # "Erbrachte Leistungen hinzufügen" an der Rechnung;
         # faktura.admin.rechnung.RechnungAdmin setzt Methode und Recht über
@@ -44,6 +55,15 @@ class ZeitenConfig(AppConfig):
             leistungen_hinzufuegen.detail_leistungen,
             leistungen_hinzufuegen.has_leistungen_permission,
         )
+
+        # "Fremdangebot übernehmen" am Angebotsentwurf und der Rückverweis.
+        erweiterungen.belegaktion(
+            BelegTyp.ANGEBOT, 'detail_fremdangebot',
+            fremdangebot_uebernehmen.detail_fremdangebot,
+            fremdangebot_uebernehmen.has_fremdangebot_permission,
+        )
+        erweiterungen.positionsverweise(
+            fremdangebot_uebernehmen.fremdangebotsverweise)
 
         # Leistungsnachweis zur Rechnung: als Anlage in der Versandmaske und
         # als Vorschau an der Rechnung. Kein Beleg, wird nicht gespeichert.
@@ -76,6 +96,15 @@ class ZeitenConfig(AppConfig):
                 'permission': lambda r: r.user.has_perm(
                     'erfassung.view_erfassungszeile'),
                 'rang': 10,
+            },
+            {
+                'title': 'Fremdangebote',
+                'icon': 'request_quote',
+                'link': reverse_lazy(
+                    'admin:erfassung_fremdangebot_changelist'),
+                'permission': lambda r: r.user.has_perm(
+                    'erfassung.view_fremdangebot'),
+                'rang': 28,
             },
             {
                 'title': 'Eingangsrechnungen',
