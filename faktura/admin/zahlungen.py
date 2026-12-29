@@ -50,17 +50,28 @@ class ZahlungszuordnungFormSet(forms.BaseInlineFormSet):
                             f'{self.add_prefix(i)}-beleg', '')).isdecimal()}
             list(Beleg.objects.select_for_update().filter(pk__in=gewaehlt)
                  .order_by('pk').values_list('pk', flat=True))
+        for formular in self.forms:
+            formular.instance.verteilung_geprueft = True
         super().full_clean()
 
     def clean(self):
         super().clean()
         if self.instance.betrag is None:
             return
-        verteilt = sum(
-            (f.cleaned_data.get('betrag') or Decimal('0.00')
-             for f in self.forms
-             if getattr(f, 'cleaned_data', None)
-             and not self._should_delete_form(f)), Decimal('0.00'))
+        fest = [f'{f.instance.beleg} ist mit dieser Zahlung in {rechnung} '
+                f'abgesetzt. Zuerst diese stornieren.'
+                for f in self.initial_forms if self._should_delete_form(f)
+                and (rechnung := f.instance.absetzung())]
+        if fest:
+            raise forms.ValidationError(fest)
+        zeilen = [f.cleaned_data for f in self.forms
+                  if getattr(f, 'cleaned_data', None)
+                  and not self._should_delete_form(f)]
+        if not self.instance.betrag and not any(
+                z.get('einbehalten') or z.get('skonto') for z in zeilen):
+            raise forms.ValidationError('Betrag der Zahlung eintragen.')
+        verteilt = sum((z.get('betrag') or Decimal('0.00') for z in zeilen),
+                       Decimal('0.00'))
         frei = self.instance.betrag - (self.instance.erstattet
                                        or Decimal('0.00'))
         if verteilt > frei:
@@ -164,6 +175,13 @@ class ZahlungAdmin(Kopfleiste, VersionAdminMixin,
         }),
     ]
 
+    def has_delete_permission(self, request, obj=None):
+        """Nicht, solange eine Schlussrechnung einen Abschlag mit dieser
+        Zahlung absetzt (``Zahlungszuordnung.absetzung``)."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not any(
+                    z.absetzung() for z in obj.zuordnungen.all())))
+
     def get_fieldsets(self, request, obj=None):  # type: ignore[override]
         """Beim Anlegen ohne "Erfasst am", das dann noch leer ist."""
         felder = super().get_fieldsets(request, obj)
@@ -249,6 +267,11 @@ class ZahlungszuordnungAdmin(Kopfleiste, unfold_admin.ModelAdmin):
     def get_queryset(self, request):
         return (super().get_queryset(request)
                 .select_related('beleg', 'zahlung'))
+
+    def has_delete_permission(self, request, obj=None):
+        """Wie an der Zahlung."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or not obj.absetzung()))
 
     @admin.display(description='Betrag', ordering='betrag')
     def betrag_anzeige(self, zuordnung):

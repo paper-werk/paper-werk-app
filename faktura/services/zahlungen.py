@@ -331,8 +331,8 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
             f'"{beleg.get_status_display()}".')
     if stand is not None and stand != offener_betrag(beleg):
         raise StandVeraltet(
-            f'{beleg}: Der offene Betrag hat sich inzwischen geändert. '
-            f'Zahlungen prüfen.')
+            'Der offene Betrag hat sich inzwischen geändert. Zahlungen '
+            'prüfen.')
     if betrag + skonto + einbehalten <= 0:
         raise UngueltigerBetrag(
             'Betrag, Skonto oder Einbehalt eintragen.')

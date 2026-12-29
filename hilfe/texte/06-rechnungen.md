@@ -209,7 +209,8 @@ fordert ihn.
 **Was mit dem Abschlag geschieht:** Die Schlussrechnung setzt ihn ab.
 Danach hat der Abschlag nichts mehr offen, und die Zahlung steht auf
 „abgerechnet“; was vom Abschlag nicht bezahlt war, fordert die
-Schlussrechnung.
+Schlussrechnung. Die Zahlung lässt sich dann am Abschlag nicht mehr senken,
+lösen oder löschen; dafür zuerst die Schlussrechnung stornieren.
 
 ### Kürzung zurücknehmen {#kuerzung-zuruecknehmen}
 
@@ -293,9 +294,9 @@ Schlussrechnung einen vereinbarten Betrag ein, etwa für Mängelansprüche bis
 zum Ende der Gewährleistung, tragen Sie ihn beim Vermerken der Zahlung unter
 **Einbehalten** ein, das Ende der Frist laut Vertrag unter **Einbehalten
 bis**. Die Felder gibt es nur an Schluss- und Teilschlussrechnungen. Der
-Betrag wird nicht gemahnt und bleibt Forderung; Projekt- und Kundenakte
-zeigen ihn unter „Einbehalten“, alle zusammen die Seite
-[Einbehalte](#einbehalte).
+Betrag wird nicht gemahnt und bleibt Forderung. Behält der Kunde alles ein,
+ist der Betrag der Zahlung 0. Projekt- und Kundenakte zeigen ihn unter „Einbehalten“, alle zusammen die Seite
+[Einbehalte](#einbehalte). Ein späterer Nachlass mindert ihn.
 
 ## Einbehalte {#einbehalte}
 

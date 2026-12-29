@@ -12,7 +12,8 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models import Q
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
@@ -183,6 +184,26 @@ def _position_nachziehen(rechnung: Eingangsrechnung, projekt) -> None:
     )
 
 
+def _einlesen_sperren() -> None:
+    """Lässt immer nur eine Übernahme zugleich laufen, bis zum Ende der
+    Transaktion. Zwei gleichzeitige fänden beide weder Lieferant noch Rechnung
+    und legten beides doppelt an; eine Zeile zum Sperren gibt es noch nicht."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtext('eingangsrechnung'))")
+
+
+def _schon_erfasst(gelesen, lieferant: Kontakt, daten: bytes
+                   ) -> Eingangsrechnung | None:
+    """Dieselbe Rechnung nach Lieferant und Nummer oder dieselbe Datei. Die
+    Datei zählt, weil der Lieferant nach dem Einlesen geändert sein kann."""
+    return (Eingangsrechnung.objects
+            .filter(Q(lieferant=lieferant, nummer=gelesen.nummer)
+                    | Q(datei_sha256=hashlib.sha256(daten).hexdigest()))
+            .order_by('pk').first())
+
+
+@transaction.atomic
 def eingangsrechnung_aus_xml(*, daten: bytes, dateiname: str = '',
                              projekt: Projekt | None = None
                              ) -> tuple[Eingangsrechnung, 'GeleseneRechnung']:
@@ -201,14 +222,14 @@ def eingangsrechnung_aus_xml(*, daten: bytes, dateiname: str = '',
     from .. import erechnung
 
     gelesen = erechnung.lesen(daten)
+    _einlesen_sperren()
     lieferant = _lieferant_fuer_uebertrag(
         gelesen.lieferant, herkunft='aus einer E-Rechnung')
 
-    vorhanden = Eingangsrechnung.objects.filter(
-        lieferant=lieferant, nummer=gelesen.nummer).first()
+    vorhanden = _schon_erfasst(gelesen, lieferant, daten)
     if vorhanden is not None:
         raise RechnungBereitsErfasst(
-            f'Die Rechnung {gelesen.nummer} von {lieferant.name} ist bereits '
+            f'Die Rechnung {gelesen.nummer} von {gelesen.lieferant} ist bereits '
             f'erfasst (vom {vorhanden.datum:%d.%m.%Y}). Dieselbe Rechnung '
             f'ein zweites Mal anzulegen würde die Fremdkosten des Projekts '
             f'verdoppeln.')
@@ -349,6 +370,7 @@ def erechnung_befund(daten: bytes) -> ERechnungBefund:
     )
 
 
+@transaction.atomic
 def eingangsrechnung_aus_archiv_erechnung(
     *, daten: bytes, paperless_id: int, projekt: str = '',
 ) -> tuple[Eingangsrechnung, bool]:
@@ -372,14 +394,14 @@ def eingangsrechnung_aus_archiv_erechnung(
 
     gelesen = erechnung.lesen(daten)
     ziel = _projekt_fuer_uebertrag(projekt)
+    _einlesen_sperren()
 
     vorhanden = Eingangsrechnung.objects.filter(
         paperless_id=paperless_id).first()
     if vorhanden is None:
         lieferant = _lieferant_fuer_uebertrag(
             gelesen.lieferant, herkunft='aus einer E-Rechnung')
-        vorhanden = Eingangsrechnung.objects.filter(
-            lieferant=lieferant, nummer=gelesen.nummer).first()
+        vorhanden = _schon_erfasst(gelesen, lieferant, daten)
         if vorhanden is None:
             rechnung = _anlegen_aus_xml(
                 gelesen, lieferant, ziel,

@@ -17,10 +17,11 @@ from django.utils import timezone
 
 from core import erweiterungen, rechnen
 from faktura import archiv
+from faktura.formate import menge as menge_text
 from faktura.models import Beleg, Belegposition, BelegTyp, Kontakt, Projekt
 from faktura.models import einheit as einheit_tabelle
 from faktura.models import steuersatz as steuersatz_tabelle
-from faktura.services import position_hinzufuegen
+from faktura.services import position_hinzufuegen, positionssumme
 
 from ..models import Fremdangebot, Fremdangebotsposition
 from .ablage import Ablageart, datei_loeschen, dateiname_sauber
@@ -272,6 +273,29 @@ def verkaufspreis(einkaufspreis: Decimal, aufschlag: Decimal) -> Decimal:
     return rechnen.auf_cent(einkaufspreis * (1 + aufschlag / Decimal('100')))
 
 
+def verkaufsposition(fremd: Fremdangebotsposition,
+                     aufschlag: Decimal) -> dict[str, object]:
+    """Bezeichnung, Menge, Einheit und Preis der eigenen Position (R-226).
+
+    Der auf Cent gerundete Preis je Einheit trifft bei kleinen Preisen und
+    großen Mengen den Betrag nicht: 10.000 Stk zu 0,0034 € ergäben 0,00 €.
+    Weicht er um mehr als 1 % ab, wird die Position eine Pauschale mit der
+    Menge in der Bezeichnung, wie bei weiterberechneten Fremdleistungen.
+    """
+    preis = verkaufspreis(fremd.einkaufspreis, aufschlag)
+    soll = verkaufspreis(fremd.betrag_netto, aufschlag)
+    ist = positionssumme(menge=fremd.menge, einzelpreis=preis)
+    if abs(ist - soll) * 100 <= abs(soll):
+        return {'bezeichnung': fremd.bezeichnung, 'menge': fremd.menge,
+                'einheit': fremd.einheit, 'einzelpreis': preis}
+    zusatz = f' ({menge_text(fremd.menge)} {fremd.einheit_anzeige})'
+    laenge = Belegposition._meta.get_field('bezeichnung').max_length
+    return {
+        'bezeichnung': fremd.bezeichnung[:laenge - len(zusatz)] + zusatz,
+        'menge': Decimal('1'), 'einheit': einheit_tabelle.PAUSCHAL,
+        'einzelpreis': soll}
+
+
 @transaction.atomic
 def in_angebot_uebernehmen(*, angebot_id: int, beleg_id: int, position_ids,
                            aufschlag: Decimal) -> list[Belegposition]:
@@ -299,9 +323,8 @@ def in_angebot_uebernehmen(*, angebot_id: int, beleg_id: int, position_ids,
     angelegt = []
     for fremd in auswahl:
         position = position_hinzufuegen(
-            beleg=beleg, bezeichnung=fremd.bezeichnung,
-            langtext=fremd.langtext, menge=fremd.menge, einheit=fremd.einheit,
-            einzelpreis=verkaufspreis(fremd.einkaufspreis, aufschlag),
+            beleg=beleg, langtext=fremd.langtext,
+            **verkaufsposition(fremd, aufschlag),
             steuersatz=steuersatz_tabelle.vorgabe(),
             optional=fremd.optional, lieferant=angebot.lieferant)
         Fremdangebotsposition.objects.filter(pk=fremd.pk).update(

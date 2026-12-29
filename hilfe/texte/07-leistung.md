@@ -304,7 +304,9 @@ Wählen Sie das Angebot oder „Neues Angebot“, die Positionen und den
 verschiedene Aufschläge übernehmen Sie in mehreren Durchgängen. Nicht
 vorausgewählt sind optionale Positionen, Nachlässe und was schon in einem
 Angebot steht. Im Angebot steht an der Position, aus welchem Fremdangebot und
-zu welchem Einkaufspreis sie kommt; der Kunde sieht das nicht.
+zu welchem Einkaufspreis sie kommt; der Kunde sieht das nicht. Lässt sich der
+Preis je Einheit nicht auf Cent runden, ohne den Betrag um mehr als 1 % zu
+ändern, etwa bei Schrauben zu 0,0034 €, wird die Position eine Pauschale.
 
 „Weitere …“, „Erneut einlesen“ ersetzt alle Angaben außer dem Projekt, solange
 das Angebot nicht geprüft ist.

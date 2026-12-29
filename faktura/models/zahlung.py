@@ -253,6 +253,10 @@ class Zahlungszuordnung(ErhoehtElternversion):
         diesen Betrag setzt die Schlussrechnung ab."""
         return self.betrag + self.skonto
 
+    #: Vom Formset gesetzt, das alle Zeilen der Zahlung zusammen prüft. Hier
+    #: zählten die übrigen Zeilen mit ihrem Stand in der Datenbank.
+    verteilung_geprueft = False
+
     def save(self, *args, **kwargs):
         """Ohne Einbehalt keine Frist."""
         if not self.einbehalten:
@@ -266,7 +270,39 @@ class Zahlungszuordnung(ErhoehtElternversion):
         ließe sich an der ganzen Zahlung nichts mehr sichern."""
         bisher = (type(self).objects.filter(pk=self.pk, beleg_id=self.beleg_id)
                   .first() if self.pk else None)
-        return bisher is not None and self.ausgleich <= bisher.ausgleich
+        return (bisher is not None and self.ausgleich <= bisher.ausgleich
+                # Eine Kürzung nicht in Gezahltes umbuchen; den gekürzten Teil
+                # fordert die Schlussrechnung.
+                and self.vereinnahmt <= bisher.vereinnahmt)
+
+    def absetzung(self):
+        """Festgeschriebene Rechnung, die den gespeicherten Abschlag dieser
+        Zeile absetzt, sonst ``None``.
+
+        Abgesetzt ist, was bei ihrem Festschreiben gezahlt war. Danach darf
+        die Zahlung am Abschlag nicht sinken: Der frei gewordene Betrag ließe
+        sich der Schlussrechnung zuordnen und zählte zweimal.
+        """
+        from .. import services
+
+        bisher = (type(self).objects.select_related('beleg')
+                  .filter(pk=self.pk).first() if self.pk else None)
+        if (bisher is None
+                or bisher.beleg.rechnungsart != Rechnungsart.ABSCHLAG):
+            return None
+        return services.absetzende_rechnung(bisher.beleg)
+
+    def _pruefe_absetzung(self) -> None:
+        bisher = (type(self).objects.filter(pk=self.pk).first()
+                  if self.pk else None)
+        if bisher is None or self.betrag is None or (
+                self.beleg_id == bisher.beleg_id
+                and self.vereinnahmt >= bisher.vereinnahmt):
+            return
+        if rechnung := self.absetzung():
+            raise ValidationError({
+                'betrag': f'{rechnung} setzt den Abschlag mit dieser Zahlung '
+                          f'ab. Für eine Änderung zuerst diese stornieren.'})
 
     def clean(self):
         """Nur auf festgeschriebene Rechnungen, höchstens der überwiesene
@@ -275,6 +311,7 @@ class Zahlungszuordnung(ErhoehtElternversion):
         Die Summen schließen die eigene Zeile aus, damit eine Änderung nicht
         doppelt zählt.
         """
+        self._pruefe_absetzung()
         if self.beleg_id:
             if self.beleg.typ != BelegTyp.RECHNUNG:
                 raise ValidationError({
@@ -321,7 +358,8 @@ class Zahlungszuordnung(ErhoehtElternversion):
                 'einbehalten_bis': 'Das Datum liegt vor dem Zahlungseingang.',
             })
 
-        if self.zahlung_id and self.betrag is not None:
+        if (self.zahlung_id and self.betrag is not None
+                and not self.verteilung_geprueft):
             # Erstattet vom Elternobjekt, im Admin mit dem Wert aus dem
             # Formular.
             andere = self.zahlung.zuordnungen.exclude(pk=self.pk)

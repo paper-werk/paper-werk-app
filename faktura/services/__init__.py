@@ -34,6 +34,7 @@ from .abschlaege import (
     abschlaege_absetzen,
     abschlaege_anderer_auftraege,
     abschlagsrest,
+    absetzende_rechnung,
     abzugsblock,
     anrechenbare_abschlagspositionen,
     offene_abgesetzte_abschlaege,
@@ -256,6 +257,7 @@ from .zuschlaege import (
 )
 
 __all__ = [
+    'absetzende_rechnung',
     'abzuege_nach_steuer', 'abzuege_nachrechnen', 'auftragssumme',
     'einbehaltsgrundlage', 'fehlende_umlage', 'umlage_ergaenzen', 'zahlbetrag',
     'Titelsumme', 'bezugsfehler', 'gehoert_zu', 'ohne_bezug',

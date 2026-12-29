@@ -180,7 +180,7 @@ Spalten für Artikel eines Lieferanten:
 | artikelnummer | Pflicht |
 | verpackungseinheit | unterscheidet Artikel mit gleicher Nummer |
 | bezeichnung | Pflicht |
-| langtext | |
+| langtext | Leer: vorhandener Langtext bleibt |
 | einheit | Pflicht, Anzeige oder Code aus [Einheiten](#einheit), etwa „Stk“ oder „m“ |
 | einkaufspreis | Pflicht, netto je Einheit abzüglich Rabatt. Entfällt mit listenpreis |
 | listenpreis | netto je Einheit vor Rabatt, siehe [Preislisten der Lieferanten](#preisliste) |

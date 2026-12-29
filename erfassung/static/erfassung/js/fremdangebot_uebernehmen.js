@@ -1,5 +1,5 @@
 /* Verkaufspreis und Summe im Dialog „In Angebot übernehmen“, nur Anzeige.
- * Gespeichert wird services.verkaufspreis (R-226).
+ * Gespeichert wird services.fremdangebot.verkaufsposition (R-226).
  *
  * Gerechnet wird mit BigInt in Millionsteln, weil 1.005 * 100 als Number
  * 100.49999 ergibt und der angezeigte Cent dann vom gespeicherten abweicht. */
@@ -41,8 +41,16 @@
             // Cent: Einkauf (6 Stellen) mal Prozent (6 Stellen) / 10^12.
             const preis = teilen(lesen(zeile.dataset.einkauf) * faktor,
                 EINS * EINS);
-            const betrag = teilen(preis * lesen(zeile.dataset.menge), EINS);
-            zeile.querySelector('[data-verkauf]').textContent = euro(preis);
+            let betrag = teilen(preis * lesen(zeile.dataset.menge), EINS);
+            const soll = teilen(lesen(zeile.dataset.netto) * faktor,
+                EINS * EINS);
+            const abweichung = betrag > soll ? betrag - soll : soll - betrag;
+            const pauschal = abweichung * 100n > (soll < 0n ? -soll : soll);
+            if (pauschal) {
+                betrag = soll;
+            }
+            zeile.querySelector('[data-verkauf]').textContent =
+                pauschal ? 'pauschal' : euro(preis);
             zeile.querySelector('[data-betrag]').textContent = euro(betrag);
             if (haken[i].checked && !('optional' in zeile.dataset)) {
                 summe += betrag;
