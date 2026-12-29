@@ -388,9 +388,10 @@ die Liste hat deshalb kein „+“.
 
 Sie übernimmt die Positionen der Teilabnahme mit ihrer offenen Menge und
 dem Preis aus dem Auftrag, Zeitraum und Leistungsdatum aus der Abnahme und
-setzt die Abschläge ab, die zu diesen Positionen gehören. Abschläge ohne
-Bezug zu einer Position bleiben für die Schlussrechnung. Sonst wird sie
-bedient wie eine Schlussrechnung.
+setzt die Abschläge ab, die zu diesen Positionen gehören, samt den
+Zuschlägen darauf, etwa Nebenkosten. Abschläge ohne Bezug zu einer Position
+bleiben für die Schlussrechnung. Sonst wird sie bedient wie eine
+Schlussrechnung.
 
 ### Abschlag über mehrere Leistungen {#abschlag-mehrere-leistungen}
 

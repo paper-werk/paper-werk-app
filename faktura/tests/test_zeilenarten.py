@@ -343,7 +343,10 @@ class TestSchlussrechnung:
 
         abgesetzt = {p.abgesetzte_position.zeilenart for p in
                      schluss.positionen.filter(ist_abzug=True)}
-        assert abgesetzt == {Zeilenart.LEISTUNG, Zeilenart.ZUSCHLAG}
+        # Der Zuschlag geht mit der Leistung: 600 + 18.
+        assert abgesetzt == {Zeilenart.LEISTUNG}
+        assert [p.einzelpreis for p in schluss.positionen.filter(
+            ist_abzug=True)] == [Decimal('-618.00')]
 
         # Der Abschlag gilt mit der Schlussrechnung als abgerechnet, obwohl
         # sein Titel nicht abgesetzt wurde.

@@ -18,6 +18,11 @@ einen Hinweis (``offene_abgesetzte_abschlaege``).
 Festschreiben lehnt eine veraltete Restzeile ab
 (``veraltete_abschlagsreste``).
 
+**Zuschläge.** Eine Leistung wird samt ihrem Anteil an den Zuschlägen des
+Abschlags abgesetzt ("Dach 5.000 mit Nebenkosten 3 %": -5.150), damit die
+Teilschlussrechnung den Zuschlag ihrer Teilleistung mit absetzt und kein
+Zuschlag für sich übrig bleibt (``_absetzungen``).
+
 **Zuordnung.** Eine Abschlagsposition, die auf eine Auftragsposition der
 Teilleistung verweist, gehört in deren Teilschlussrechnung. Alle übrigen,
 auch Pauschalabschläge ohne Positionsbezug, in die Schlussrechnung.
@@ -61,7 +66,7 @@ from .anlegen import (
 )
 from .fehler import FalscherStatus
 from .summen import _summen, belegsummen, positionssumme
-from .zuschlaege import zuschlaege_nachrechnen
+from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
 
 #: Rechnungsarten, die Abschläge absetzen.
 ABSETZENDE = (Rechnungsart.SCHLUSS, Rechnungsart.TEILSCHLUSS)
@@ -69,7 +74,9 @@ ABSETZENDE = (Rechnungsart.SCHLUSS, Rechnungsart.TEILSCHLUSS)
 
 def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
     """Abschlagspositionen, die diese Rechnung absetzen muss: noch nicht
-    abgesetzt und nach E9 ihr zugeordnet."""
+    abgesetzt und nach E9 ihr zugeordnet. Zuschläge nur, soweit eine
+    ältere Teilschlussrechnung sie nicht mit abgesetzt hat
+    (``_nachzuholende_zuschlaege``)."""
     if not rechnung.projekt_id:
         return []
     kandidaten = (
@@ -79,8 +86,9 @@ def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
                 beleg__status=BelegStatus.FESTGESCHRIEBEN,
                 beleg__projekt=rechnung.projekt_id,
                 ist_abzug=False)
-        # Titel und Text haben keinen Betrag.
-        .exclude(zeilenart__in=Zeilenart.ohne_betrag())
+        # Titel und Text haben keinen Betrag, ein Zuschlag wird mit seinen
+        # Leistungen abgesetzt.
+        .exclude(zeilenart__in=(*Zeilenart.ohne_betrag(), Zeilenart.ZUSCHLAG))
         .exclude(absetzungen__beleg__status__in=(BelegStatus.ENTWURF,
                                                  BelegStatus.FESTGESCHRIEBEN))
         .exclude(beleg__nummer__in=von_hand_abgesetzt(rechnung.projekt_id))
@@ -96,8 +104,128 @@ def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
     # Die Schlussrechnung setzt alle übrigen ab, ausgenommen Positionen
     # einer Teilleistung, deren Teilschlussrechnung noch aussteht und sie
     # selbst absetzt. (``teilabnahmen`` gibt es nur bei der Teilabnahme.)
-    return list(kandidaten.exclude(
-        auftragsposition__teilabnahmen__isnull=False))
+    return [*kandidaten.exclude(auftragsposition__teilabnahmen__isnull=False),
+            *_nachzuholende_zuschlaege(rechnung)]
+
+
+def _anteile(zuschlag: Belegposition, positionen) -> dict[int, Decimal]:
+    """Betrag des Zuschlags je Leistung (pk), auf die er rechnet, nach deren
+    Netto. Je Leistung auf den Cent, der Rundungsrest in der letzten."""
+    leistungen = [
+        (p.pk, positionssumme(menge=p.menge, einzelpreis=p.einzelpreis))
+        for p in positionen
+        if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+        and gehoert_zu(p.position, zuschlag.zuschlag_auf)]
+    leistungen = [(pk, netto) for pk, netto in leistungen if netto]
+    basis = sum((netto for _, netto in leistungen), Decimal('0.00'))
+    rest = positionssumme(menge=zuschlag.menge,
+                          einzelpreis=zuschlag.einzelpreis)
+    if not basis or not rest:
+        return {}
+    betrag, anteile = rest, {}
+    for pk, netto in leistungen[:-1]:
+        anteile[pk] = rechnen.auf_cent(betrag * netto / basis)
+        rest -= anteile[pk]
+    anteile[leistungen[-1][0]] = rest
+    return anteile
+
+
+def _zuschlaege(positionen) -> list[Belegposition]:
+    return [p for p in positionen if p.zeilenart == Zeilenart.ZUSCHLAG]
+
+
+@dataclass(frozen=True)
+class Absetzung:
+    """Betrag, mit dem eine Abschlagsposition abgesetzt wird, je Steuersatz."""
+
+    menge: Decimal
+    einheit: str
+    einzelpreis: Decimal
+    steuersatz: str
+    #: Bezeichnungen der enthaltenen Zuschläge.
+    zuschlaege: tuple[str, ...] = ()
+
+
+def _absetzungen(quelle: Belegposition) -> list[Absetzung]:
+    """Eine Zeile mit der Leistung und ihrem Anteil an den Zuschlägen des
+    Abschlags. Hat ein Zuschlag einen anderen Steuersatz als die Leistung,
+    steht sein Anteil in einer eigenen Zeile zur selben Leistung."""
+    positionen = list(quelle.beleg.positionen.all())
+    if quelle.zeilenart == Zeilenart.ZUSCHLAG:
+        return [Absetzung(
+            Decimal('1'), quelle.einheit or PAUSCHAL,
+            -_nachzuholen(quelle, positionen), quelle.steuersatz)]
+
+    je_satz: dict[str, Decimal] = {}
+    namen: dict[str, list[str]] = {}
+    for zuschlag in _zuschlaege(positionen):
+        anteil = _anteile(zuschlag, positionen).get(quelle.pk)
+        if anteil:
+            satz = zuschlag.steuersatz
+            je_satz[satz] = je_satz.get(satz, Decimal('0.00')) + anteil
+            namen.setdefault(satz, []).append(zuschlag.bezeichnung)
+    eigener = je_satz.pop(quelle.steuersatz, None)
+    if eigener is None:
+        zeilen = [Absetzung(quelle.menge, quelle.einheit, -quelle.einzelpreis,
+                            quelle.steuersatz)]
+    else:
+        netto = positionssumme(menge=quelle.menge,
+                               einzelpreis=quelle.einzelpreis)
+        zeilen = [Absetzung(Decimal('1'), PAUSCHAL, -(netto + eigener),
+                            quelle.steuersatz,
+                            tuple(namen[quelle.steuersatz]))]
+    return zeilen + [
+        Absetzung(Decimal('1'), PAUSCHAL, -betrag, satz, tuple(namen[satz]))
+        for satz, betrag in je_satz.items() if betrag]
+
+
+def _nachzuholen(zuschlag: Belegposition, positionen) -> Decimal:
+    """Anteil des Zuschlags an Leistungen, die ohne ihn abgesetzt sind.
+
+    Rechnungen aus Versionen, die Zuschläge für sich absetzten: Die
+    Teilschlussrechnung ließ sie aus, die Schlussrechnung muss sie weiter
+    absetzen. Erkannt daran, dass die Absetzung der Leistung genau ihr Netto
+    ist, obwohl Zuschläge auf sie rechnen.
+    """
+    anteile = _anteile(zuschlag, positionen)
+    if not anteile:
+        return Decimal('0.00')
+    abgesetzt: dict[int, Decimal] = {}
+    for zeile in Belegposition.objects.filter(
+            abgesetzte_position__in=anteile, ist_abschlagsrest=False,
+            beleg__typ=BelegTyp.RECHNUNG,
+            beleg__status__in=(BelegStatus.ENTWURF,
+                               BelegStatus.FESTGESCHRIEBEN)):
+        pk = zeile.abgesetzte_position_id
+        abgesetzt[pk] = abgesetzt.get(pk, Decimal('0.00')) - positionssumme(
+            menge=zeile.menge, einzelpreis=zeile.einzelpreis)
+    netto = {p.pk: positionssumme(menge=p.menge, einzelpreis=p.einzelpreis)
+             for p in positionen if p.pk in abgesetzt}
+    gesamt = {pk: sum((_anteile(z, positionen).get(pk, Decimal('0.00'))
+                       for z in _zuschlaege(positionen)), Decimal('0.00'))
+              for pk in abgesetzt}
+    return sum((anteile[pk] for pk, betrag in abgesetzt.items()
+                if gesamt[pk] and betrag == netto[pk]), Decimal('0.00'))
+
+
+def _nachzuholende_zuschlaege(rechnung: Beleg) -> list[Belegposition]:
+    """Zuschläge von Abschlägen des Projekts, die eine Teilschlussrechnung
+    ausgelassen hat (``_nachzuholen``) und keine Rechnung für sich absetzt."""
+    zuschlaege = (
+        Belegposition.objects
+        .filter(beleg__typ=BelegTyp.RECHNUNG,
+                beleg__rechnungsart=Rechnungsart.ABSCHLAG,
+                beleg__status=BelegStatus.FESTGESCHRIEBEN,
+                beleg__projekt=rechnung.projekt_id,
+                beleg__positionen__absetzungen__isnull=False,
+                zeilenart=Zeilenart.ZUSCHLAG)
+        .exclude(absetzungen__beleg__status__in=(BelegStatus.ENTWURF,
+                                                 BelegStatus.FESTGESCHRIEBEN))
+        .exclude(beleg__nummer__in=von_hand_abgesetzt(rechnung.projekt_id))
+        .select_related('beleg').distinct()
+        .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung'))
+    return [z for z in zuschlaege
+            if _nachzuholen(z, list(z.beleg.positionen.all()))]
 
 
 def von_hand_abgesetzt(projekt_id) -> set[str]:
@@ -153,6 +281,8 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
         .filter(beleg__typ=BelegTyp.AUFTRAG, beleg__projekt=rechnung.projekt_id,
                 beleg__status=BelegStatus.FESTGESCHRIEBEN)
         .values_list('position', flat=True))
+    # Vorab, weil ``_nachzuholen`` die vorhandenen Absetzungen liest.
+    absetzungen = {q.pk: _absetzungen(q) for q in quellen}
     angelegt = []
     for quelle in quellen:
         abschlag = quelle.beleg
@@ -160,13 +290,17 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
                        f'vom {abschlag.belegdatum:%d.%m.%Y}')
         if abschlag.positionen.filter(ist_abzug=False).count() > 1:
             bezeichnung += f': {quelle.bezeichnung}'
-        angelegt.append(position_hinzufuegen(
-            beleg=rechnung, bezeichnung=bezeichnung,
-            position=freie_nummer(rechnung, auftragsnummern),
-            menge=quelle.menge, einheit=quelle.einheit,
-            einzelpreis=-quelle.einzelpreis, steuersatz=quelle.steuersatz,
-            ist_abzug=True, abgesetzte_position=quelle,
-        ))
+        for absetzung in absetzungen[quelle.pk]:
+            zusatz = (f' mit {", ".join(absetzung.zuschlaege)}'
+                      if absetzung.zuschlaege else '')
+            angelegt.append(position_hinzufuegen(
+                beleg=rechnung, bezeichnung=bezeichnung + zusatz,
+                position=freie_nummer(rechnung, auftragsnummern),
+                menge=absetzung.menge, einheit=absetzung.einheit,
+                einzelpreis=absetzung.einzelpreis,
+                steuersatz=absetzung.steuersatz,
+                ist_abzug=True, abgesetzte_position=quelle,
+            ))
     _reste_abgleichen(rechnung)
     titel_ergaenzen(rechnung)
     zuschlaege_ergaenzen(rechnung)
@@ -245,17 +379,22 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     eines Leistungsverzeichnisses erhalten bleibt. Abgesetzt wird darunter
     je Abschlagsposition.
     """
+    # Ein nachzuholender Zuschlag wird nur abgesetzt; seine Leistung steht in
+    # einer früheren Teilschlussrechnung.
+    quellen = [q for q in quellen if q.zeilenart != Zeilenart.ZUSCHLAG]
     je_auftrag: dict[int, list[Belegposition]] = {}
     frei: dict[tuple, list[Belegposition]] = {}
+    # Einmal als Zuschlag, neu berechnet auf die volle Leistung; verworfen:
+    # die Summe der Zuschläge aus den Abschlägen.
     zuschlaege: dict[tuple, Belegposition] = {}
+    for z in (Belegposition.objects
+              .filter(beleg__in={q.beleg_id for q in quellen},
+                      zeilenart=Zeilenart.ZUSCHLAG)
+              .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')):
+        zuschlaege.setdefault((z.bezeichnung, z.zuschlag_prozent,
+                               z.zuschlag_auf, z.steuersatz), z)
     for quelle in quellen:
-        if quelle.zeilenart == Zeilenart.ZUSCHLAG:
-            # Einmal als Zuschlag, neu berechnet auf die volle Leistung;
-            # verworfen: die Summe der Zuschläge aus den Abschlägen.
-            zuschlaege.setdefault(
-                (quelle.bezeichnung, quelle.zuschlag_prozent,
-                 quelle.zuschlag_auf, quelle.steuersatz), quelle)
-        elif quelle.auftragsposition_id:
+        if quelle.auftragsposition_id:
             je_auftrag.setdefault(quelle.auftragsposition_id, []).append(quelle)
         elif hat_leistungsbezug(quelle):
             frei.setdefault((quelle.bezeichnung, quelle.einheit,
@@ -449,11 +588,14 @@ def _soll_und_ist(rechnung: Beleg):
         .filter(ist_abzug=True, ist_abschlagsrest=False,
                 abgesetzte_position__isnull=False)
         .select_related('abgesetzte_position__beleg'))
-    reste = {p.abgesetzte_position_id: p for p in
+    # Mit Steuersatz, weil eine Leistung und ihr Zuschlag je Satz eine eigene
+    # Absetzung haben können.
+    reste = {(p.abgesetzte_position_id, p.steuersatz): p for p in
              rechnung.positionen.filter(ist_abschlagsrest=True)
              .select_related('abgesetzte_position__beleg')}
     paare = [(abzug, abschlagsrest(abzug),
-              reste.pop(abzug.abgesetzte_position_id, None))
+              reste.pop((abzug.abgesetzte_position_id, abzug.steuersatz),
+                        None))
              for abzug in abzuege]
     return paare, list(reste.values())
 
@@ -523,18 +665,22 @@ def absetzende_rechnung(abschlag: Beleg, *, mit_entwurf: bool = False
 
 
 def ganz_abgerechnete(belege) -> set[int]:
-    """Abschläge, deren Positionen alle in einer festgeschriebenen Schluss-
+    """Abschläge, deren Leistungen alle in einer festgeschriebenen Schluss-
     oder Teilschlussrechnung abgesetzt sind und deren Forderung damit
-    erloschen ist. Eine Abfrage, für die offenen Posten."""
+    erloschen ist. Ohne Zuschläge, weil diese mit ihren Leistungen
+    abgesetzt werden. Eine Abfrage, für die offenen Posten."""
     return set(
         Beleg.objects
         .filter(pk__in=belege, typ=BelegTyp.RECHNUNG,
                 rechnungsart=Rechnungsart.ABSCHLAG)
         .annotate(
             gesamt=Count('positionen', filter=Q(positionen__ist_abzug=False)
-                         & ~Q(positionen__zeilenart__in=Zeilenart.ohne_betrag()),
+                         & ~Q(positionen__zeilenart__in=(
+                             *Zeilenart.ohne_betrag(), Zeilenart.ZUSCHLAG)),
                          distinct=True),
-            erledigt=Count('positionen', filter=_ERLEDIGT, distinct=True))
+            erledigt=Count('positionen', filter=_ERLEDIGT
+                           & ~Q(positionen__zeilenart=Zeilenart.ZUSCHLAG),
+                           distinct=True))
         .filter(gesamt__gt=0, gesamt=F('erledigt'))
         .values_list('pk', flat=True))
 
