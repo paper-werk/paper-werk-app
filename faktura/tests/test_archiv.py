@@ -13,9 +13,11 @@ from unittest.mock import Mock, patch
 import pytest
 from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.db import OperationalError
 from django.utils import timezone
 
 from faktura import archiv, services
+from faktura.archiv import ablauf
 from faktura.models import Beleg, BelegTyp, Kontakt, Projekt
 
 
@@ -553,6 +555,27 @@ class TestBelegArchivieren:
         assert upload.call_count == 0
         assert frage.call_args.args == ('läuft',)
         assert beleg.archiv_id == 12
+
+    def test_abbruch_beim_vermerken_haelt_die_aufgabe_fest(
+            self, eingerichtet, festgeschrieben):
+        """Sonst fehlten Task-ID und Dokumentnummer, und der nächste Lauf
+        lüde ein zweites Mal hoch."""
+        type(festgeschrieben).objects.filter(pk=festgeschrieben.pk).update(
+            archiv_aufgabe='aufgabe-1')
+        festgeschrieben.refresh_from_db()
+
+        def abbruch(nummer):
+            raise OperationalError
+
+        with (patch('faktura.archiv.aufgabe_abfragen',
+                    return_value=('success', 4711, '')),
+              pytest.raises(OperationalError)):
+            ablauf.archivieren(
+                festgeschrieben, bezeichnung='Rechnung',
+                hochladen=pytest.fail, vermerken=abbruch)
+
+        festgeschrieben.refresh_from_db()
+        assert festgeschrieben.archiv_aufgabe == 'aufgabe-1'
 
     def test_unbekannte_aufgabe_laedt_nicht_erneut(
         self, eingerichtet, festgeschrieben

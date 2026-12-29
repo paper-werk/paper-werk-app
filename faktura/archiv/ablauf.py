@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 
 from django.conf import settings
+from django.db import transaction
 
 from .. import archiv
 from .gemeinsam import Ablage, ArchivFehler
@@ -67,10 +68,16 @@ def _aufgabe_aufloesen(objekt, bezeichnung: str,
         zustand, nummer, meldung = archiv.aufgabe_abfragen(
             objekt.archiv_aufgabe)
         if zustand == 'success':
-            _aufgabe_setzen(objekt, '')
+            # Zusammen, weil ohne Task-ID und Dokumentnummer der nächste
+            # Lauf ein zweites Mal hochlüde.
+            with transaction.atomic():
+                ergebnis = vermerken(nummer)
+                type(objekt)._base_manager.filter(pk=objekt.pk).update(
+                    archiv_aufgabe='')
+            ergebnis.archiv_aufgabe = ''
             logger.info('%s liegt im Archiv als Dokument %s.', bezeichnung,
                         nummer)
-            return vermerken(nummer)
+            return ergebnis
         if zustand == 'failure':
             # Nur nach einem fehlgeschlagenen Task ist ein neuer Upload
             # sicher; deshalb wird die Task-ID nur hier gelöscht.
