@@ -960,6 +960,9 @@ class ZahlungForm(forms.Form):
         widget=BetragWidget,
         help_text='Gezahlter Betrag. Vorbelegt mit dem offenen Betrag.',
     )
+    #: Angezeigter Betrag, siehe ``services.zahlung_verbuchen``.
+    stand = forms.DecimalField(
+        required=False, widget=forms.HiddenInput)
     skonto = forms.DecimalField(
         label='Skonto',
         max_digits=12,

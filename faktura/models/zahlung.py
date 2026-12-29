@@ -47,8 +47,8 @@ class Zahlung(MitVersion):
     )
     betrag = models.DecimalField(
         'Betrag', max_digits=12, decimal_places=2,
-        validators=[MinValueValidator(Decimal('0.01'))],
-        help_text='Betrag laut Auszug',
+        validators=[MinValueValidator(Decimal('0.00'))],
+        help_text='Betrag laut Auszug. 0, wenn der Kunde alles einbehält',
         db_comment='Der Betrag laut Auszug, die Sollgröße. Die Summe der '
                    'Zuordnungen darf ihn nicht überschreiten; was fehlt, '
                    'steht als Rest am Kopf.',
@@ -259,6 +259,15 @@ class Zahlungszuordnung(ErhoehtElternversion):
             self.einbehalten_bis = None
         super().save(*args, **kwargs)
 
+    def _gleicht_nicht_mehr_aus(self) -> bool:
+        """Ob eine gespeicherte Zeile höchstens so viel ausgleicht wie bisher.
+        Sie bleibt zulässig, auch wenn der offene Betrag danach gesunken ist,
+        etwa durch die Schlussrechnung zum Abschlag oder einen Nachlass; sonst
+        ließe sich an der ganzen Zahlung nichts mehr sichern."""
+        bisher = (type(self).objects.filter(pk=self.pk, beleg_id=self.beleg_id)
+                  .first() if self.pk else None)
+        return bisher is not None and self.ausgleich <= bisher.ausgleich
+
     def clean(self):
         """Nur auf festgeschriebene Rechnungen, höchstens der überwiesene
         Betrag verteilt, höchstens der offene ausgeglichen.
@@ -325,7 +334,8 @@ class Zahlungszuordnung(ErhoehtElternversion):
                               f'frei.',
                 })
 
-        if self.beleg_id and self.betrag is not None:
+        if (self.beleg_id and self.betrag is not None
+                and not self._gleicht_nicht_mehr_aus()):
             from .. import services
 
             offen = services.offener_betrag(self.beleg, ausser=self.pk)

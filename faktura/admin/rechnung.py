@@ -29,6 +29,7 @@ from ..forms import (
 )
 from ..models import (
     Abschlagsrechnung,
+    Beleg,
     BelegStatus,
     BelegTyp,
     Rechnung,
@@ -613,6 +614,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                         zahlungsart=formular.cleaned_data['zahlungsart'],
                         verwendungszweck=formular.cleaned_data[
                             'verwendungszweck'],
+                        stand=formular.cleaned_data['stand'],
                     )
                 except services.FakturaError as exc:
                     self.message_user(request, f'{rechnung}: {exc}',
@@ -635,6 +637,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             formular = ZahlungForm(initial={
                 'datum': localdate(),
                 'betrag': offen,
+                'stand': offen,
                 'skonto': Decimal('0.00'),
                 'kuerzung': Decimal('0.00'),
                 'einbehalten': Decimal('0.00'),
@@ -865,16 +868,15 @@ class SchlussrechnungAdmin(RechnungAdmin):
     def detail_auszahlung(self, request, object_id):
         """Führt zur Auszahlung des Einbehalts mit der frühesten Frist."""
         beleg = self._beleg_oder_none(object_id)
-        zuordnung = self._einbehalte(beleg).first() if beleg else None
-        if zuordnung is None:
+        einbehalte = self._einbehalte(beleg) if beleg else []
+        if not einbehalte:
             return self._zurueck_zum_beleg(request, object_id)
         return redirect('admin:faktura_zahlungszuordnung_auszahlen',
-                        zuordnung.pk)
+                        einbehalte[0].zuordnung.pk)
 
     @staticmethod
     def _einbehalte(beleg):
-        return beleg.zahlungszuordnungen.filter(
-            einbehalten__gt=0).order_by('einbehalten_bis', 'pk')
+        return services.einbehalte(belege=Beleg.objects.filter(pk=beleg.pk))
 
     def has_auszahlung_permission(self, request, object_id=None):
         if not request.user.has_perms(['faktura.add_zahlung',
@@ -884,7 +886,7 @@ class SchlussrechnungAdmin(RechnungAdmin):
         if beleg is None:
             return True
         return (beleg.status == BelegStatus.FESTGESCHRIEBEN
-                and self._einbehalte(beleg).exists())
+                and bool(self._einbehalte(beleg)))
 
     def has_abschlaege_permission(self, request, object_id=None):
         if not super().has_change_permission(request):
