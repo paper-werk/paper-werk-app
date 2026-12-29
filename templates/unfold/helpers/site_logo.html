@@ -1,0 +1,9 @@
+{% comment %}
+Paper-Werk-Logo im Kopf der Seitenleiste, angezeigt ohne eigene Marke
+(core.marke.logo). Ersetzt Unfolds Fassung: 45 statt 32 Pixel hoch, weil der
+Schriftzug zweizeilig ist.
+{% endcomment %}
+<a href="{% url "admin:index" %}" class="shrink-0">
+    <img src="{{ site_logo.light }}" alt="{{ marke }}" class="block h-[45px] dark:hidden">
+    <img src="{{ site_logo.dark }}" alt="{{ marke }}" class="h-[45px] hidden dark:block">
+</a>

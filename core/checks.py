@@ -43,8 +43,8 @@ def markenbilder_vorhanden(app_configs, **kwargs):
     """Warnt, wenn ein eingestelltes Logo oder Favicon nicht im Medienordner liegt.
 
     ``PAPER_WERK_MARKE_LOGO`` enthält einen Pfad unter ``MEDIA_ROOT``. Fehlt die
-    Datei, gibt ``core.marke`` nichts zurück und Unfold zeigt ohne Meldung das
-    Material-Symbol. Häufige Ursachen sind ein Tippfehler im Dateinamen und ein
+    Datei, gibt ``core.marke`` nichts zurück und das Bild entfällt ohne
+    Meldung. Häufige Ursachen sind ein Tippfehler im Dateinamen und ein
     Logo, das nur auf dem Host liegt und nicht im Volume.
 
     Ohne ``deploy=True``, weil das Logo beim Einrichten gesetzt und danach mit
@@ -65,8 +65,8 @@ def markenbilder_vorhanden(app_configs, **kwargs):
                      f'nicht der ganze Pfad von der Wurzel her. Im Container '
                      f'ist der Medienordner das Volume unter /app/media; ein '
                      f'Logo, das nur auf dem Host liegt, kommt dort nicht an. '
-                     f'Solange die Datei fehlt, zeigt die Oberfläche das '
-                     f'Material-Symbol, ohne Fehlermeldung.',
+                     f'Solange die Datei fehlt, lässt die Oberfläche das '
+                     f'Bild weg, ohne Fehlermeldung.',
                 id='paperwerk.W002',
             ))
 

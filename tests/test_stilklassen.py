@@ -47,6 +47,8 @@ VORLAGEN = [
     'hilfe/templates/hilfe/_verweis.html',
     'templates/unfold/helpers/messages.html',
     'templates/unfold/helpers/messages/_ausblenden.html',
+    'templates/unfold/helpers/site_icon.html',
+    'templates/unfold/helpers/site_logo.html',
     'templates/unfold/helpers/userlinks.html',
     # Ohne die Templates der Belegpositionen (templates/unfold/helpers/
     # edit_inline/), weil ihre übrigen Klassen von Unfold stammen oder
