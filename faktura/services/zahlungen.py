@@ -27,7 +27,7 @@ from ..models import (
 from .abschlaege import ganz_abgerechnete, uebernommener_rest
 from .abzuege import zahlbetrag
 from .anlegen import anschriftgeber
-from .fehler import FalscherStatus, UngueltigerBetrag
+from .fehler import FalscherStatus, StandVeraltet, UngueltigerBetrag
 from .summen import belegsummen, bruttosummen
 
 
@@ -94,6 +94,12 @@ def offener_betrag(beleg: Beleg, ausser: int | None = None) -> Decimal:
     Gefordert ist der Zahlbetrag, ohne Umlage nach Steuer und Einbehalt
     (R-191).
     """
+    return max(_rest(beleg, ausser), Decimal('0.00'))
+
+
+def _rest(beleg: Beleg, ausser: int | None = None) -> Decimal:
+    """``offener_betrag``, negativ bei mehr Ausgleich als Forderung, etwa nach
+    einer Rechnungskorrektur."""
     if beleg.typ != BelegTyp.RECHNUNG:
         return Decimal('0.00')
     if beleg.status != BelegStatus.FESTGESCHRIEBEN:
@@ -110,7 +116,7 @@ def offener_betrag(beleg: Beleg, ausser: int | None = None) -> Decimal:
     rest = zahlbetrag(beleg) - ausgeglichen - nachlass(beleg)
     if ist_abschlag:
         rest -= uebernommener_rest(beleg)
-    return rest if rest > 0 else Decimal('0.00')
+    return rest
 
 
 def tage_ueber_frist(beleg: Beleg, stichtag: date | None = None) -> int | None:
@@ -292,7 +298,8 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
                       einbehalten_bis: date | None = None,
                       zahlungsart: str = Zahlungsart.UEBERWEISUNG,
                       verwendungszweck: str = '',
-                      notiz: str = '') -> Zahlung:
+                      notiz: str = '',
+                      stand: Decimal | None = None) -> Zahlung:
     """Erfasst einen Zahlungseingang auf genau einer Rechnung, den
     häufigsten Fall. Sammelüberweisungen verteilt die Zahlungsmaske.
 
@@ -301,7 +308,12 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
     ob die Frist eingehalten ist. ``kuerzung`` nur beim Abschlag: der nicht
     anerkannte, später geforderte Teil; ``einbehalten`` nur an Schluss- und
     Teilschlussrechnung: der vereinbarte, später fällige Einbehalt mit dem
-    Ende seiner Frist. Zahlung und Zuordnung entstehen in einer Transaktion.
+    Ende seiner Frist. Behält der Kunde alles ein, ist ``betrag`` 0. Zahlung
+    und Zuordnung entstehen in einer Transaktion.
+
+    ``stand`` ist der offene Betrag, den die Maske angezeigt hat. Weicht der
+    heutige ab, folgt ``StandVeraltet``, damit ein zweimal gesendetes Formular
+    eine Teilzahlung nicht doppelt verbucht.
     """
     # Row Lock, damit zwei gleichzeitige Aufrufe nicht denselben offenen
     # Betrag lesen und die Zahlung zweimal verbuchen.
@@ -317,10 +329,13 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
             f'{beleg}: Ein Zahlungseingang setzt eine festgeschriebene '
             f'Rechnung voraus. Diese steht auf '
             f'"{beleg.get_status_display()}".')
-    if betrag + skonto <= 0:
+    if stand is not None and stand != offener_betrag(beleg):
+        raise StandVeraltet(
+            'Der offene Betrag hat sich inzwischen geändert. Zahlungen '
+            'prüfen.')
+    if betrag + skonto + einbehalten <= 0:
         raise UngueltigerBetrag(
-            'Betrag und Skonto ergeben zusammen null; dann ist nichts zu '
-            'vermerken.')
+            'Betrag, Skonto oder Einbehalt eintragen.')
 
     kunde = anschriftgeber(beleg)
     zahlung = Zahlung(
@@ -405,13 +420,11 @@ def einbehalten(belege) -> Einbehalten:
     """
     sicherheit = sum((a.einbehalt for a in _abschlaege_mit_einbehalt(belege)),
                      Decimal('0.00'))
-    summen = _einbehaltene_zuordnungen(belege).aggregate(
-        gesamt=Sum('einbehalten'),
-        frei=Sum('einbehalten',
-                 filter=Q(einbehalten_bis__lt=timezone.localdate())))
-    return Einbehalten(abschlaege=sicherheit,
-                       schlussrechnungen=summen['gesamt'] or Decimal('0.00'),
-                       frei=summen['frei'] or Decimal('0.00'))
+    schluss = einbehalte(belege=belege)
+    return Einbehalten(
+        abschlaege=sicherheit,
+        schlussrechnungen=sum((e.betrag for e in schluss), Decimal('0.00')),
+        frei=sum((e.betrag for e in schluss if e.ist_frei), Decimal('0.00')))
 
 
 def _abschlaege_mit_einbehalt(belege) -> list[Beleg]:
@@ -436,14 +449,13 @@ class Einbehalt:
 
     zuordnung: Zahlungszuordnung
     stichtag: date
+    #: Noch gefordert (``_geforderte_einbehalte``), nach einer
+    #: Rechnungskorrektur weniger als ``zuordnung.einbehalten``.
+    betrag: Decimal
 
     @property
     def beleg(self) -> Beleg:
         return self.zuordnung.beleg
-
-    @property
-    def betrag(self) -> Decimal:
-        return self.zuordnung.einbehalten
 
     @property
     def bis(self) -> date | None:
@@ -461,16 +473,42 @@ class Einbehalt:
         return self.tage is not None and self.tage > 0
 
 
-def einbehalte(stichtag: date | None = None) -> list[Einbehalt]:
-    """Einbehalte an Schluss- und Teilschlussrechnungen nach dem Ende ihrer
-    Frist, das früheste zuerst, die ohne Frist am Ende."""
+def _geforderte_einbehalte(beleg: Beleg, zuordnungen) -> dict[int, Decimal]:
+    """Je Zuordnung der noch geforderte Teil ihres Einbehalts (R-227).
+
+    Ein Nachlass nach der Zahlung mindert die Forderung, nicht den
+    gespeicherten Einbehalt. Was dadurch zu viel ausgeglichen ist, geht von
+    den Einbehalten in der Reihenfolge von ``zuordnungen`` ab.
+    """
+    zuviel = max(-_rest(beleg), Decimal('0.00'))
+    gefordert = {}
+    for z in zuordnungen:
+        abzug = min(z.einbehalten, zuviel)
+        gefordert[z.pk] = z.einbehalten - abzug
+        zuviel -= abzug
+    return gefordert
+
+
+def einbehalte(stichtag: date | None = None, belege=None) -> list[Einbehalt]:
+    """Geforderte Einbehalte an Schluss- und Teilschlussrechnungen nach dem
+    Ende ihrer Frist, das früheste zuerst, die ohne Frist am Ende. ``belege``
+    (Queryset) schränkt die Rechnungen ein."""
     stichtag = stichtag or timezone.localdate()
-    zuordnungen = (_einbehaltene_zuordnungen(Beleg.objects.all())
-                   .select_related('zahlung', 'beleg__kunde',
-                                   'beleg__projekt__kunde')
-                   .order_by(F('einbehalten_bis').asc(nulls_last=True),
-                             'beleg__belegdatum', 'pk'))
-    return [Einbehalt(zuordnung=z, stichtag=stichtag) for z in zuordnungen]
+    if belege is None:
+        belege = Beleg.objects.all()
+    zuordnungen = list(_einbehaltene_zuordnungen(belege)
+                       .select_related('zahlung', 'beleg__kunde',
+                                       'beleg__projekt__kunde')
+                       .order_by(F('einbehalten_bis').asc(nulls_last=True),
+                                 'beleg__belegdatum', 'pk'))
+    je_beleg: dict[int, list[Zahlungszuordnung]] = {}
+    for z in zuordnungen:
+        je_beleg.setdefault(z.beleg_id, []).append(z)
+    gefordert: dict[int, Decimal] = {}
+    for eigene in je_beleg.values():
+        gefordert |= _geforderte_einbehalte(eigene[0].beleg, eigene)
+    return [Einbehalt(zuordnung=z, stichtag=stichtag, betrag=gefordert[z.pk])
+            for z in zuordnungen if gefordert[z.pk] > 0]
 
 
 @dataclass
@@ -496,33 +534,54 @@ def sicherheitseinbehalte() -> list[Sicherheitseinbehalt]:
                                                       s.projekt.nummer))
 
 
+def _einbehalt_setzen(zuordnung: Zahlungszuordnung, betrag: Decimal) -> None:
+    """Eine Zuordnung ohne Betrag ist unzulässig
+    (``zuordnung_traegt_einen_betrag``) und wird gelöscht, dazu eine Zahlung
+    über 0, die nur den Einbehalt trug."""
+    zuordnung.einbehalten = betrag
+    if zuordnung.ausgleich:
+        zuordnung.save()
+        return
+    zahlung = zuordnung.zahlung
+    zuordnung.delete()
+    if not zahlung.betrag and not zahlung.zuordnungen.exists():
+        zahlung.delete()
+
+
 @transaction.atomic
 def einbehalt_auszahlen(*, zuordnung_id: int, datum: date, betrag: Decimal,
                         zahlungsart: str = Zahlungsart.UEBERWEISUNG,
-                        verwendungszweck: str = '') -> Zahlung:
+                        verwendungszweck: str = '',
+                        stand: Decimal | None = None) -> Zahlung:
     """Erfasst die Auszahlung eines Einbehalts, auch in Teilen (R-218).
 
     Mindert den Einbehalt um ``betrag`` und verbucht die Zahlung auf die
-    Rechnung. Der Rest bleibt einbehalten, höchstens aber, was nach einer
-    Rechnungskorrektur noch gefordert ist.
+    Rechnung. Der Rest bleibt einbehalten. Alle Einbehalte der Rechnung sinken
+    dabei auf das noch Geforderte (R-227). ``stand`` ist der Einbehalt, den
+    die Maske angezeigt hat, siehe ``zahlung_verbuchen``.
     """
-    zuordnung = (Zahlungszuordnung.objects.select_for_update(of=('self',))
-                 .select_related('beleg').get(pk=zuordnung_id))
-    # Der offene Betrag ohne diese Zeile, abzüglich ihres gezahlten Teils.
-    gefordert = (offener_betrag(zuordnung.beleg, ausser=zuordnung.pk)
-                 - zuordnung.ausgleich + zuordnung.einbehalten)
-    hoechstens = min(zuordnung.einbehalten, gefordert)
+    beleg_id = (Zahlungszuordnung.objects.filter(pk=zuordnung_id)
+                .values_list('beleg_id', flat=True).first())
+    beleg = Beleg.objects.select_for_update().filter(pk=beleg_id).first()
+    offen = {e.zuordnung.pk: e for e in einbehalte(
+        belege=Beleg.objects.filter(pk=beleg_id))}
+    if beleg is None or zuordnung_id not in offen or (
+            stand is not None and stand != offen[zuordnung_id].betrag):
+        raise StandVeraltet(
+            'Der Einbehalt hat sich inzwischen geändert. Zahlungen prüfen.')
+    hoechstens = offen[zuordnung_id].betrag
     if betrag > hoechstens:
         raise UngueltigerBetrag(
             f'Einbehalten sind nur {hoechstens} EUR.')
 
-    zuordnung.einbehalten = hoechstens - betrag
-    if zuordnung.ausgleich:
-        zuordnung.save()
-    else:
-        # Eine Zuordnung ohne Betrag ist unzulässig
-        # (``zuordnung_traegt_einen_betrag``).
-        zuordnung.delete()
+    for zuordnung in _einbehaltene_zuordnungen(
+            Beleg.objects.filter(pk=beleg_id)).select_related('zahlung'):
+        neu = offen[zuordnung.pk].betrag if zuordnung.pk in offen else (
+            Decimal('0.00'))
+        if zuordnung.pk == zuordnung_id:
+            neu -= betrag
+        if neu != zuordnung.einbehalten:
+            _einbehalt_setzen(zuordnung, neu)
     return zahlung_verbuchen(
-        beleg_id=zuordnung.beleg_id, datum=datum, betrag=betrag,
+        beleg_id=beleg_id, datum=datum, betrag=betrag,
         zahlungsart=zahlungsart, verwendungszweck=verwendungszweck)

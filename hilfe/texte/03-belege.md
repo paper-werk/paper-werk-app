@@ -406,7 +406,8 @@ auf einmal.
 Angebote, Rechnungen und Abschlagsrechnungen lassen sich duplizieren:
 „Weitere …“, **Angebot duplizieren** oder **Rechnung duplizieren**. Es
 entsteht ein neuer Entwurf derselben Art mit allen Angaben und
-Positionen, gleich ob das Original Entwurf oder festgeschrieben ist. Das
+Positionen, gleich ob das Original Entwurf oder festgeschrieben ist. Eine
+stornierte Rechnung lässt sich nicht duplizieren, nur ihre Neufassung. Das
 Original bleibt unverändert. Gedacht ist das für das zweite Angebot an
 einen anderen Kunden oder die nächste Rechnung gleichen Inhalts.
 

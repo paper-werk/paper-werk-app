@@ -393,7 +393,9 @@ def test_verkaufspreis_im_dialog_wie_gespeichert(live_server, page, chefin,
     angebot = Fremdangebot.objects.create(
         projekt=projekt, lieferant_gelesen='Huber', geprueft=True)
     for menge, preis in (('600', '0.6850'), ('3', '1.0050'),
-                         ('14.5', '64.8000'), ('7', '33.3333')):
+                         ('14.5', '64.8000'), ('7', '33.3333'),
+                         # Wird eine Pauschale über 38,20.
+                         ('10000', '0.0034')):
         Fremdangebotsposition.objects.create(
             angebot=angebot, bezeichnung=preis, menge=Decimal(menge),
             einzelpreis=Decimal(preis))
@@ -409,5 +411,7 @@ def test_verkaufspreis_im_dialog_wie_gespeichert(live_server, page, chefin,
 
     beleg = Beleg.objects.get(typ=BelegTyp.ANGEBOT)
     assert angezeigt == [
-        geld(p.einzelpreis) for p in beleg.positionen.all()]
+        'pauschal' if p.einheit == 'LS' else geld(p.einzelpreis)
+        for p in beleg.positionen.all()]
+    assert angezeigt[-1] == 'pauschal'
     assert summe == f'{geld(belegsummen(beleg).netto)} €'

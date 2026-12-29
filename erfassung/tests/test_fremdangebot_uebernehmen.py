@@ -74,6 +74,61 @@ def test_positionen_mit_aufschlag(angebot, entwurf):
     assert angebot.positionen.first().uebernommen_in == position
 
 
+@pytest.mark.parametrize('menge, preis, betrag, aufschlag, soll', [
+    # Preis je 100 Stk im Angebot: 34,00 + 20 %.
+    ('10000', '0', '34.00', '20', '40.80'),
+    ('5000', '0.0034', None, '20', '20.40'),
+    ('1000', '0.0149', None, '10', '16.39'),
+])
+def test_kleine_preise_als_pauschale(angebot, entwurf, menge, preis, betrag,
+                                     aufschlag, soll):
+    """Der auf Cent gerundete Preis je Stück verfehlte den Betrag um bis zu
+    100 %."""
+    Fremdangebotsposition.objects.create(
+        angebot=angebot, position='9', bezeichnung='Klammern',
+        menge=Decimal(menge), einzelpreis=Decimal(preis),
+        betrag_netto=betrag and Decimal(betrag), einheit='C62')
+
+    position, = _uebernehmen(angebot, entwurf, '9', aufschlag=aufschlag)
+
+    assert (position.menge, position.einheit) == (1, 'LS')
+    assert position.einzelpreis == Decimal(soll)
+    assert 'Stk' in position.bezeichnung
+
+
+@pytest.mark.parametrize('aenderung, einkauf, betrag', [
+    ({'menge': Decimal('10')}, '500', '5000.00'),
+    ({'einzelpreis': Decimal('50')}, '50', '100.00'),
+    # Betrag laut Dokument mitgeändert: bleibt, Preis daraus.
+    ({'menge': Decimal('4'), 'betrag_netto': Decimal('1800')}, '450',
+     '1800.00'),
+])
+def test_berichtigte_position_rechnet_den_betrag_neu(
+        angebot, aenderung, einkauf, betrag):
+    """2 × 500,00."""
+    position = angebot.positionen.get(position='1')
+    for name, wert in aenderung.items():
+        setattr(position, name, wert)
+    position.save()
+
+    position.refresh_from_db()
+    assert position.einkaufspreis == Decimal(einkauf)
+    assert position.betrag_netto == Decimal(betrag)
+
+
+def test_berichtigte_menge_einer_rabattzeile(angebot):
+    """20 × 5,00 abzüglich 10 %, gelesen mit Menge 2: Der Betrag laut
+    Dokument bleibt."""
+    position = Fremdangebotsposition.objects.create(
+        angebot=angebot, bezeichnung='Bretter', menge=Decimal('2'),
+        einzelpreis=Decimal('5'), betrag_netto=Decimal('90'))
+    position.menge = Decimal('20')
+    position.save()
+
+    position.refresh_from_db()
+    assert position.einkaufspreis == Decimal('4.5')
+
+
 def test_geloeschte_position_gibt_frei(angebot, entwurf):
     _uebernehmen(angebot, entwurf, '1')
     entwurf.positionen.all().delete()

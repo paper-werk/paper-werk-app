@@ -20,8 +20,12 @@ from drafthorse.pdf import attach_xml
 from pypdf import PdfWriter
 
 from erfassung import erechnung
-from erfassung.models import Eingangsrechnung, Fremdleistung
-from erfassung.services import RechnungBereitsErfasst, eingangsrechnung_aus_xml
+from erfassung.models import Eingangsrechnung, Erfassungszeile, Fremdleistung
+from erfassung.services import (
+    RechnungBereitsErfasst,
+    eingangsrechnung_aus_xml,
+    in_rechnung_uebernehmen,
+)
 from faktura.models import Kontakt
 
 #: Beispieldateien, die auch für manuelle Tests dienen.
@@ -906,6 +910,17 @@ class TestDienst:
         assert 'BLI-2026-4711' in str(fehler.value)
         assert Eingangsrechnung.objects.count() == 1
 
+    def test_dieselbe_datei_nach_wechsel_des_lieferanten(self, db):
+        rechnung, _ = eingangsrechnung_aus_xml(daten=cii())
+        rechnung.lieferant = Kontakt.objects.create(
+            name='Labor Isartal', ist_lieferant=True, ist_kunde=False)
+        rechnung.save()
+
+        with pytest.raises(RechnungBereitsErfasst):
+            eingangsrechnung_aus_xml(daten=cii())
+
+        assert Eingangsrechnung.objects.count() == 1
+
     def test_eine_kaputte_datei_legt_nichts_an(self, db):
         with pytest.raises(erechnung.ERechnungFehler):
             eingangsrechnung_aus_xml(daten=cii(waehrung='CHF'))
@@ -1057,6 +1072,18 @@ class TestMaske:
         assert [z['bezeichnung'].value() for z in formset.extra_forms] in (
             [''], [None])
 
+    def test_vorgemerkte_einheit_steht_zur_wahl(self, als_leitung, projekt):
+        """H87 (Stück) steht nicht unter den Einheiten zur Auswahl."""
+        hochladen(als_leitung, cii().replace(b'"HUR"', b'"H87"'), projekt='')
+        rechnung = Eingangsrechnung.objects.get()
+        adresse, _, daten = self._maske(als_leitung, rechnung)
+
+        antwort = als_leitung.post(adresse, {
+            **daten, 'positionen-1-projekt': projekt.pk, '_continue': '1'})
+
+        assert antwort.status_code == 302, antwort.context['errors']
+        assert rechnung.positionen.get().einheit == 'H87'
+
     def test_mit_projekt_wird_nichts_vorgemerkt(self, als_leitung, projekt):
         hochladen(als_leitung, cii(), projekt=projekt.pk)
         _, formset, _ = self._maske(
@@ -1113,6 +1140,27 @@ class TestMaske:
 
         assert Eingangsrechnung.objects.count() == 1
         assert 'bereits erfasst' in ' '.join(meldungen(antwort))
+
+    def test_weiterberechnete_rechnung_bleibt(self, als_leitung, projekt):
+        """Gelöscht und neu eingelesen würde sie ein zweites Mal berechnet."""
+        hochladen(als_leitung, cii(), projekt=projekt.pk)
+        rechnung = Eingangsrechnung.objects.get()
+        loeschen = reverse('admin:erfassung_eingangsrechnung_delete',
+                           args=[rechnung.pk])
+        assert als_leitung.get(loeschen).status_code == 200
+        in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.none(),
+            fremdleistungen=Fremdleistung.objects.all())
+
+        assert als_leitung.post(loeschen,
+                                {'post': 'yes'}).status_code == 403
+        als_leitung.post(
+            reverse('admin:erfassung_eingangsrechnung_changelist'),
+            {'action': 'delete_selected', '_selected_action': [rechnung.pk],
+             'post': 'yes'})
+        adresse, _, daten = self._maske(als_leitung, rechnung)
+        als_leitung.post(adresse, {**daten, 'positionen-0-DELETE': 'on'})
+        assert rechnung.positionen.count() == 2
 
     def test_eine_zu_grosse_datei(self, als_leitung):
         """Eine Datei über der Höchstgröße wird abgelehnt."""

@@ -29,6 +29,7 @@ from ..forms import (
 )
 from ..models import (
     Abschlagsrechnung,
+    Beleg,
     BelegStatus,
     BelegTyp,
     Rechnung,
@@ -49,10 +50,12 @@ from .regie import RegieInRechnungMixin
 from .zusammenfuegen import ZusammenfuegenMixin
 
 
-def _einbehalten_anzeige(zuordnung) -> str:
-    if not zuordnung.einbehalten:
+def _einbehalten_anzeige(zuordnung, gefordert) -> str:
+    """``gefordert``: Einbehalt je Zuordnung nach ``services.einbehalte``."""
+    betrag = gefordert.get(zuordnung.pk)
+    if not betrag:
         return '–'
-    text = formate.geld_mit_waehrung(zuordnung.einbehalten)
+    text = formate.geld_mit_waehrung(betrag)
     if zuordnung.einbehalten_bis:
         text += f' bis {zuordnung.einbehalten_bis:%d.%m.%Y}'
     return text
@@ -129,6 +132,13 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 self.message_user(request, format_html(
                     'Zum Übernehmen festschreiben: {}.', im_entwurf),
                     messages.INFO)
+            for zuschlag in services.zuschlaege_auf_fremdem_auftrag(beleg):
+                self.message_user(
+                    request, f'„{zuschlag.bezeichnung}“ (Position '
+                             f'{zuschlag.position}) rechnet auch auf '
+                             f'Positionen eines Auftrags ohne diesen '
+                             f'Zuschlag. „Zuschlag auf“ prüfen.',
+                    messages.WARNING)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
                     request, f'Ohne Preis: Position {ohne_preis}. Preis '
@@ -447,16 +457,19 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
         )
 
     def _guthaben_melden(self, request, rechnung, korrektur):
-        """Meldet ein Guthaben, wenn der Nachlass den offenen Betrag
-        übersteigt. Erstattungen bildet die Anwendung nicht ab."""
-        offen = services.offener_betrag(rechnung)
+        """Meldet ein Guthaben, wenn der Nachlass den offenen Betrag und die
+        Einbehalte übersteigt. Erstattungen bildet die Anwendung nicht ab."""
+        offen = services.offener_betrag(rechnung) + sum(
+            (e.betrag for e in services.einbehalte(
+                belege=Beleg.objects.filter(pk=rechnung.pk))),
+            Decimal('0.00'))
         betrag = -services.belegsummen(korrektur).brutto
         if betrag > offen:
             self.message_user(
                 request,
                 f'Auf {rechnung} sind nur noch '
-                f'{formate.geld_mit_waehrung(offen)} offen. Ist der '
-                f'Nachlass festgeschrieben, hat der Kunde '
+                f'{formate.geld_mit_waehrung(offen)} offen oder einbehalten. '
+                f'Ist der Nachlass festgeschrieben, hat der Kunde '
                 f'{formate.geld_mit_waehrung(betrag - offen)} zu viel '
                 f'bezahlt; die Erstattung erledigen Sie außerhalb von '
                 f'Paper-Werk.',
@@ -509,6 +522,8 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 'vermerkt.{} Offen: <strong>{}</strong></p>',
                 minderung, formate.geld_mit_waehrung(offen))
 
+        gefordert = {e.zuordnung.pk: e.betrag for e in services.einbehalte(
+            belege=Beleg.objects.filter(pk=beleg.pk))}
         # Unfolds CSS-Klassen wie in der Kundenakte, weil das Stylesheet
         # Tabellen zurücksetzt.
         zeilen = format_html_join(
@@ -526,7 +541,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
               formate.geld_mit_waehrung(z.betrag),
               formate.geld_mit_waehrung(z.skonto) if z.skonto else '–',
               formate.geld_mit_waehrung(z.kuerzung) if z.kuerzung else '–',
-              _einbehalten_anzeige(z),
+              _einbehalten_anzeige(z, gefordert),
               z.zahlung.get_zahlungsart_display(),
               z.zahlung.verwendungszweck or '')
              for z in zuordnungen))
@@ -613,6 +628,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                         zahlungsart=formular.cleaned_data['zahlungsart'],
                         verwendungszweck=formular.cleaned_data[
                             'verwendungszweck'],
+                        stand=formular.cleaned_data['stand'],
                     )
                 except services.FakturaError as exc:
                     self.message_user(request, f'{rechnung}: {exc}',
@@ -635,6 +651,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             formular = ZahlungForm(initial={
                 'datum': localdate(),
                 'betrag': offen,
+                'stand': offen,
                 'skonto': Decimal('0.00'),
                 'kuerzung': Decimal('0.00'),
                 'einbehalten': Decimal('0.00'),
@@ -865,16 +882,15 @@ class SchlussrechnungAdmin(RechnungAdmin):
     def detail_auszahlung(self, request, object_id):
         """Führt zur Auszahlung des Einbehalts mit der frühesten Frist."""
         beleg = self._beleg_oder_none(object_id)
-        zuordnung = self._einbehalte(beleg).first() if beleg else None
-        if zuordnung is None:
+        einbehalte = self._einbehalte(beleg) if beleg else []
+        if not einbehalte:
             return self._zurueck_zum_beleg(request, object_id)
         return redirect('admin:faktura_zahlungszuordnung_auszahlen',
-                        zuordnung.pk)
+                        einbehalte[0].zuordnung.pk)
 
     @staticmethod
     def _einbehalte(beleg):
-        return beleg.zahlungszuordnungen.filter(
-            einbehalten__gt=0).order_by('einbehalten_bis', 'pk')
+        return services.einbehalte(belege=Beleg.objects.filter(pk=beleg.pk))
 
     def has_auszahlung_permission(self, request, object_id=None):
         if not request.user.has_perms(['faktura.add_zahlung',
@@ -884,7 +900,7 @@ class SchlussrechnungAdmin(RechnungAdmin):
         if beleg is None:
             return True
         return (beleg.status == BelegStatus.FESTGESCHRIEBEN
-                and self._einbehalte(beleg).exists())
+                and bool(self._einbehalte(beleg)))
 
     def has_abschlaege_permission(self, request, object_id=None):
         if not super().has_change_permission(request):

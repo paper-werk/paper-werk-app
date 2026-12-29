@@ -4,6 +4,8 @@
  * Version (core/optimistic_locking.py). Ein zweiter Klick auf "Sichern"
  * scheiterte dann an der Änderung des ersten, und in der Anlegemaske entstand
  * ein zweiter Datensatz. Auf einem schnellen Server fällt das nicht auf.
+ * Ebenso auf den Zwischenseiten "Zahlung vermerken", "Auszahlung vermerken"
+ * und "In Angebot übernehmen".
  *
  * Schnittstelle: ``pwMaske.sperren()`` und ``pwMaske.freigeben()`` für
  * Skripte, die ohne submit speichern (aktion_erst_speichern.js).
@@ -29,7 +31,7 @@
      * schon erfolgt ist. */
     window.addEventListener('submit', function (ereignis) {
         if (!ereignis.defaultPrevented && ereignis.target.method === 'post'
-                && /\/(add|change)\/$/.test(window.location.pathname)) {
+                && /\/(add|change|zahlung|auszahlen|in-angebot)\/$/.test(window.location.pathname)) {
             window.pwMaske.sperren();
         }
     });
