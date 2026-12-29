@@ -6,6 +6,8 @@ die Apps über ``core.erweiterungen.api_endpoint()``:
 
 * ``eingangsrechnungen/`` (``erfassung/api.py``): eine geprüfte Rechnung
   aus dem Archiv übernehmen
+* ``fremdangebote/`` (``erfassung/api.py``): Angebote von Lieferanten
+  einlesen
 * ``belege/`` (``faktura/api/``): Belegauskunft mit Filtern, PDF und XML,
   Kopffelder eines Entwurfs ändern, festschreiben, Ablage im Archiv
   vermerken

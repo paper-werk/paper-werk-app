@@ -272,6 +272,43 @@ denn ein Entwurf fordert noch nichts.
 Rechnungen, deren Positionen nicht ganz auf Projekte verteilt sind, mit
 dem Rest. Ein Klick öffnet die Eingangsrechnung.
 
+## Fremdangebote {#fremdangebot}
+
+Fremdangebote sind Angebote von Lieferanten und Subunternehmern zu einem
+Projekt.
+
+**Angebot einlesen:** Der Knopf über der Liste und der Link in der
+Projektakte nehmen das PDF und das Projekt. Ist ein Einleser eingerichtet,
+stehen nach etwa einer Minute Lieferant, Nummer, Datum, Gültigkeit, Summe und
+alle Positionen im Fremdangebot. Ohne Einleser tragen Sie die Angaben von Hand
+ein. Dasselbe PDF wird nur einmal angelegt.
+
+**Prüfen:** „Dokument ansehen“ öffnet das PDF daneben. Oben steht, wenn
+
+- der Lieferant nicht unter den Kontakten ist,
+- die Positionen nicht die Angebotssumme ergeben, etwa wegen eines Nachlasses,
+- bei einer Position Menge mal Preis nicht den Betrag ergibt.
+
+**Optional** steht an Bedarfs- und Alternativpositionen; sie zählen nicht zur
+Summe. Mit **Geprüft** wird ein unbekannter Lieferant als Kontakt angelegt und
+das PDF im Archiv abgelegt. Projekt und Lieferant müssen dafür feststehen.
+
+**Ins eigene Angebot übernehmen:** „In Angebot übernehmen“ am geprüften
+Fremdangebot oder im Angebotsentwurf „Weitere …“, „Fremdangebot übernehmen“.
+Wählen Sie das Angebot oder „Neues Angebot“, die Positionen und den
+**Aufschlag in %**. Der Aufschlag gilt für alle gewählten Positionen; für
+verschiedene Aufschläge übernehmen Sie in mehreren Durchgängen. Nicht
+vorausgewählt sind optionale Positionen, Nachlässe und was schon in einem
+Angebot steht. Im Angebot steht an der Position, aus welchem Fremdangebot und
+zu welchem Einkaufspreis sie kommt; der Kunde sieht das nicht.
+
+„Weitere …“, „Erneut einlesen“ ersetzt alle Angaben außer dem Projekt, solange
+das Angebot nicht geprüft ist.
+
+Angebote aus Paperless übernimmt dort der Ablauf „Fremdangebot einlesen“.
+
+In Auswertungen und Kosten zählen Fremdangebote nicht.
+
 ## Eingangsrechnungen {#eingangsrechnung}
 
 Eingangsrechnungen sind Rechnungen von Lieferanten und Subunternehmern,
@@ -279,7 +316,7 @@ etwa eines Labors. Erfasst werden sie hier, damit ihre Positionen dem
 Projekt zugeordnet und an den Kunden weiterberechnet werden können.
 
 **Die Liste** zeigt Datum, Lieferant, Nummer, Betrag netto, Zugeordnet,
-Rest, die Projekte und ein Symbol, wenn das Dokument im Archiv liegt.
+Rest, die Projekte und ein Symbol, das das Dokument öffnet.
 Ein Rest bedeutet: Nicht alle Positionen sind verteilt. Filter nach
 Lieferant und Datum als Zeitraum.
 
@@ -309,7 +346,9 @@ negativem Betrag.
 daraus die Eingangsrechnung mit allen Positionen an. Wählen Sie dabei ein
 **Projekt**, kommen alle Positionen darauf; leer gelassen, gilt das
 Projekt, das der Lieferant als Referenz angegeben hat, wenn es dazu
-passt. Die Meldung sagt, was übernommen wurde. Prüfen Sie danach die
+passt. Die Datei bleibt an der Rechnung (unter „Weiteres“, „Dokument
+ansehen“), ein PDF geht zusätzlich ins Archiv. Die Meldung sagt, was
+übernommen wurde. Prüfen Sie danach die
 Zuordnung in den Positionen.
 
 Findet sich kein Projekt, stehen die Positionen als neue Zeilen in der
@@ -322,7 +361,8 @@ Rechnungsbetrag und die Positionen darum, sonst stehen die Kosten doppelt am
 Projekt. Die Meldung nach dem Einlesen nennt den abgesetzten Betrag.
 
 Eingangsrechnungen, die über Paperless hereinkommen, stehen mit Verweis
-auf das Dokument im Archiv da; das PDF liegt dort, nicht in Paper-Werk.
+auf das Dokument da. Das PDF liegt in Paperless; ist das Archiv eine
+Nextcloud, speichert Paper-Werk E-Rechnungen zusätzlich selbst.
 
 **Weiterberechnen:** Weiterberechenbare Positionen kommen über „In Rechnung
 übernehmen“ oder „Erbrachte Leistungen hinzufügen“ auf die Rechnung an den

@@ -18,6 +18,7 @@ from unfold.contrib.filters.admin import (
     RangeDateFilter,
 )
 
+from core import erweiterungen
 from core.adminhilfen import (
     Kopfleiste,
     Suchauswahl,
@@ -112,6 +113,29 @@ class BelegAdmin(
 
     def _antwort_auf(self, request, ziel):
         return antwort_auf(request, ziel)
+
+    @classmethod
+    def _belegaktionen_anhaengen(cls):
+        """Setzt die über ``core.erweiterungen.belegaktion()`` registrierten
+        Detailaktionen der Belegart als Methoden auf die Klasse, idempotent
+        (``hasattr`` verhindert Überschreiben). Unfold sucht sie über
+        ``getattr(self, name)``.
+
+        Der Name der Rechteprüfung kommt aus ``aktion.allowed_permissions``
+        (gesetzt von ``@unfold_action(permissions=[...])``), unabhängig von
+        ``name``. "detail_leistungen" prüft etwa mit
+        ``permissions=['leistungen']`` und damit ``has_leistungen_permission``.
+        """
+        for name, (aktion, hat_recht) in erweiterungen.belegaktionen(
+                cls.typ).items():
+            if not hasattr(cls, name):
+                setattr(cls, name, aktion)
+            if hat_recht is None:
+                continue
+            for berechtigung in getattr(aktion, 'allowed_permissions', ()):
+                attributname = f'has_{berechtigung}_permission'
+                if not hasattr(cls, attributname):
+                    setattr(cls, attributname, hat_recht)
 
     def _zurueck_zum_beleg(self, request, object_id):
         """Redirect auf den Beleg der Aktion, wo ihre Meldungen erscheinen.

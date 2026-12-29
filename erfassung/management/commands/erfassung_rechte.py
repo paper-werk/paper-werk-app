@@ -31,10 +31,11 @@ ZUSAETZLICH = ['fuer_andere_erfassen']
 
 #: Modelle, die nur die Leitung sieht.
 #
-# Eingangsrechnungen enthalten Einkaufspreise und damit die Spanne des
+# Eingangsrechnungen und Fremdangebote enthalten Einkaufspreise und damit die Spanne des
 # Betriebs. Ein Recht später zu vergeben ist einfacher, als es wieder zu
 # entziehen.
-NUR_LEITUNG = ['eingangsrechnung', 'fremdleistung', 'kostensatz']
+NUR_LEITUNG = ['eingangsrechnung', 'fremdleistung', 'fremdangebot',
+               'fremdangebotsposition', 'kostensatz']
 
 
 class Command(BaseCommand):
@@ -55,7 +56,8 @@ class Command(BaseCommand):
                    | set(alle.filter(content_type__model__in=NUR_LEITUNG)))
 
         uebernahme = set(alle.filter(
-            codename__in=['add_eingangsrechnung', 'view_eingangsrechnung']))
+            codename__in=['add_eingangsrechnung', 'view_eingangsrechnung',
+                          'add_fremdangebot', 'view_fremdangebot']))
 
         for name, soll in ((GRUPPE, grund), (GRUPPE_LEITUNG, leitung),
                            (gruppen.BELEGUEBERNAHME, uebernahme)):

@@ -462,9 +462,10 @@ class Ereignisquelle:
 def ereignisquelle(quelle: Ereignisquelle) -> None:
     """Registriert eine Quelle von Ereignissen (``docs/webhooks.md``).
 
-    NEUE QUELLE: Bisher gibt es nur ``beleg`` (``faktura/ereignisse.py``).
-    Jede weitere Quelle braucht eine eigene ``testnutzlast`` mit erfundenen
-    Daten: keine echten Objekte, IDs, die es nicht gibt (0), keine URLs.
+    NEUE QUELLE: Vorhanden sind ``beleg`` (``faktura/ereignisse.py``) und
+    ``fremdangebot`` (``erfassung/ereignisse.py``). Jede weitere braucht eine
+    eigene ``testnutzlast`` mit erfundenen Daten: keine echten Objekte, IDs,
+    die es nicht gibt (0), keine URLs.
     Ohne sie bricht „Test senden“ mit ``NotImplementedError`` ab. Der
     Testaufruf darf kein echtes Objekt nennen, weil ein Workflow, der die
     Aktion ``test`` nicht abfängt, sonst echte Daten ändert oder echte

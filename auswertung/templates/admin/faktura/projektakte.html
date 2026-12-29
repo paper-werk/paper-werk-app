@@ -439,6 +439,10 @@
                          class="text-primary-600 hover:underline dark:text-primary-500">
                         {{ position.rechnung.lieferant.name }} {{ position.rechnung.nummer }}
                       </a>
+                      {% if position.dokument_url %}
+                        <a href="{{ position.dokument_url }}" target="_blank" title="Dokument ansehen"
+                           class="text-primary-600 dark:text-primary-500"><span class="align-middle material-symbols-outlined">description</span></a>
+                      {% endif %}
                     </td>
                     <td class="py-2 pr-4">
                       {{ position.bezeichnung }}
@@ -492,5 +496,52 @@
       {% endcomponent %}
     </div>
   </div>
+
+  {# ---- Fremdangebote ---- #}
+  {% if zeigt_fremdangebote %}
+    <div class="mt-6">
+      {% component "unfold/components/card.html" with title="Fremdangebote" %}
+        {% if fremdangebote %}
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+              <thead>
+                <tr class="border-b border-base-200 text-font-subtle-light dark:border-base-800 dark:text-font-subtle-dark">
+                  <th class="font-medium pb-2 pr-4 text-left">Angebot</th>
+                  <th class="font-medium pb-2 pr-4 text-left">Datum</th>
+                  <th class="font-medium pb-2 pr-4 text-left">Gültig bis</th>
+                  <th class="font-medium pb-2 pr-4 text-left">Stand</th>
+                  <th class="font-medium pb-2 text-right">Summe netto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for angebot in fremdangebote %}
+                  <tr class="border-b border-base-200 dark:border-base-800">
+                    <td class="py-2 pr-4">
+                      <a href="{% url 'admin:erfassung_fremdangebot_change' angebot.pk %}"
+                         class="text-primary-600 hover:underline dark:text-primary-500">{{ angebot }}</a>
+                      {% if angebot.dokument_url %}
+                        <a href="{{ angebot.dokument_url }}" target="_blank" title="Dokument ansehen"
+                           class="text-primary-600 dark:text-primary-500"><span class="align-middle material-symbols-outlined">description</span></a>
+                      {% endif %}
+                    </td>
+                    <td class="py-2 pr-4 whitespace-nowrap">{{ angebot.datum|date:"d.m.Y" }}</td>
+                    <td class="py-2 pr-4 whitespace-nowrap">{{ angebot.gueltig_bis|date:"d.m.Y" }}</td>
+                    <td class="py-2 pr-4 whitespace-nowrap">{{ angebot.stand }}</td>
+                    <td class="py-2 text-right whitespace-nowrap">{% if angebot.betrag_netto is not None %}{{ angebot.betrag_netto|geld }} €{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-font-subtle-light text-sm dark:text-font-subtle-dark">Keine Fremdangebote.</p>
+        {% endif %}
+        {% if fremdangebot_einlesen_url %}
+          <a href="{{ fremdangebot_einlesen_url }}"
+             class="inline-block mt-4 text-primary-600 text-sm hover:underline dark:text-primary-500">Angebot einlesen</a>
+        {% endif %}
+      {% endcomponent %}
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

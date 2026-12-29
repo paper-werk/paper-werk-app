@@ -20,7 +20,6 @@ from ..models import (
     Erfassungszeile,
 )
 from .gemeinsam import (
-    AuftragsbezugForm,
     AuftragspositionsAuswahl,
     AuftragspositionsWidget,
     LeistungsAuswahl,
@@ -54,8 +53,6 @@ class FormularMixin:
     Felder je Leistungsart, Übernahme von Werten in die nächste Zeile,
     "Sichern und neu hinzufügen" ohne die Maske zu verlassen.
     """
-
-    form = AuftragsbezugForm
 
     # ── Formular ─────────────────────────────────────────────────────────
 
@@ -133,7 +130,6 @@ class FormularMixin:
                 .select_related('beleg__projekt')
                 .order_by('beleg__projekt__nummer', 'beleg__nummer',
                           'sortierung'))
-            kwargs['limit_choices_to'] = {}  # siehe AuftragsbezugForm
             kwargs['form_class'] = AuftragspositionsAuswahl
             # Trägt Erfassungsart und Projekt an den Einträgen.
             kwargs['widget'] = AuftragspositionsWidget()

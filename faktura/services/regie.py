@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -32,6 +32,10 @@ from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
 from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus, StundensatzFehlt
+
+#: Leistungsposition ohne Rechnung und nicht von der Berechnung ausgenommen.
+OFFEN = Q(zeilenart=Zeilenart.LEISTUNG, regie_berechnet_in__isnull=True,
+          nicht_berechnen=False)
 
 
 def regiepositionen(projekt=None) -> QuerySet[Belegposition]:
@@ -50,8 +54,17 @@ def regiepositionen(projekt=None) -> QuerySet[Belegposition]:
 def offene_regiepositionen(projekt=None) -> QuerySet[Belegposition]:
     """Regiepositionen ohne Rechnung, auch ohne Entwurf, und nicht von der
     Berechnung ausgenommen."""
-    return regiepositionen(projekt).filter(
-        regie_berechnet_in__isnull=True, nicht_berechnen=False)
+    return regiepositionen(projekt).filter(OFFEN)
+
+
+def regieberichte_im_entwurf(projekt) -> QuerySet[Beleg]:
+    """Entwürfe des Projekts mit offenen Positionen, auch wieder geöffnete.
+    Übernehmen lassen sie sich erst nach dem Festschreiben."""
+    return Beleg.objects.filter(
+        projekt=projekt, typ=BelegTyp.REGIEBERICHT,
+        status=BelegStatus.ENTWURF,
+        pk__in=Belegposition.objects.filter(OFFEN).values('beleg'),
+    ).order_by('pk')
 
 
 #: Tage nach der Leistung, ab denen offene Regie auf der Startseite steht.

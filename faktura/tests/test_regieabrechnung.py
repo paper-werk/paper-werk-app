@@ -378,6 +378,70 @@ class TestMasken:
         # Nichts mehr offen, also kein Button.
         assert url not in buero.get(_url('change', entwurf)).content.decode()
 
+    def test_link_zum_bericht_im_entwurf(self, buero, projekt, entwurf):
+        bericht = _bericht(projekt, ('Balkenlage', '6.5', 'HUR', TAG),
+                           fest=False)
+        seite = _url('change', entwurf)
+        link = _url('change', bericht)
+        assert link in buero.get(seite).content.decode()
+
+        services.beleg_festschreiben(beleg_id=bericht.pk, belegdatum=SPAETER)
+        assert link not in buero.get(seite).content.decode()
+
+    def test_kein_link_zum_geoeffneten_berechneten_bericht(
+            self, projekt, bericht, entwurf, satz):
+        _uebernehmen(entwurf, satz, projekt)
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+        # Der Bericht ist an den Positionen verlinkt, deshalb der Service.
+        assert not services.regieberichte_im_entwurf(projekt)
+
+    def test_link_nennt_die_nummer_des_geoeffneten_berichts(
+            self, buero, bericht, entwurf):
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+
+        antwort = buero.get(_url('change', entwurf))
+
+        (hinweis,) = [str(m) for m in antwort.context['messages']]
+        assert _url('change', bericht) in hinweis
+        assert bericht.nummer in hinweis
+
+    @pytest.mark.parametrize(
+        'art', [Rechnungsart.ABSCHLAG, Rechnungsart.SCHLUSS])
+    def test_kein_link_an_anderen_rechnungsarten(self, buero, projekt, art):
+        bericht = _bericht(projekt, ('Balkenlage', '6.5', 'HUR', TAG),
+                           fest=False)
+        rechnung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG, rechnungsart=art)
+
+        seite = buero.get(_url('change', rechnung)).content.decode()
+
+        assert _url('change', bericht) not in seite
+
+    def test_kein_link_ohne_leserecht(self, client, django_user_model,
+                                      projekt, entwurf):
+        bericht = _bericht(projekt, ('Balkenlage', '6.5', 'HUR', TAG),
+                           fest=False)
+        person = django_user_model.objects.create_user(
+            username='ohne', password='x', is_staff=True)
+        person.user_permissions.set(Permission.objects.filter(
+            codename__in=['view_rechnung', 'change_rechnung']))
+        client.force_login(person)
+
+        antwort = client.get(_url('change', entwurf))
+
+        assert antwort.status_code == 200
+        assert _url('change', bericht) not in antwort.content.decode()
+
+    def test_ohne_offene_position_zaehlt_ein_bericht_nicht(
+            self, projekt, bericht):
+        services.berechnung_ausnehmen(
+            beleg_id=bericht.pk,
+            position_ids=list(bericht.positionen.values_list('pk', flat=True)))
+        services.beleg_wiedereroeffnen(beleg_id=bericht.pk)
+        _bericht(projekt, fest=False)
+
+        assert not services.regieberichte_im_entwurf(projekt)
+
     def test_veralteter_stand_uebernimmt_nichts(
             self, buero, projekt, bericht, entwurf, satz):
         daten = self._daten(projekt, satz)

@@ -1,0 +1,18 @@
+/* Positionen eines Fremdangebots, ergänzt faktura_admin.css
+ * (.positionszeile). */
+tr.form-row.positionszeile > td:is(.field-einzelpreis, .field-betrag_netto) {
+    width: 8rem;
+}
+
+tr.form-row.positionszeile > td.field-betrag_netto input {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+table > thead.pw-positionskopf th.column-betrag_netto {
+    text-align: right;
+}
+
+table > thead.pw-positionskopf th.column-betrag_netto > span {
+    justify-content: flex-end;
+}

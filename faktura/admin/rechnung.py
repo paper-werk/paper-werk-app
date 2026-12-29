@@ -99,8 +99,8 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
         """Im Entwurf ein Hinweis auf fehlende optionale Zuschläge des
         Auftrags, die wie jede Option nicht automatisch übernommen werden
         (``services.optionale_zuschlaege``), auf eine fehlende Zeile der
-        Umlage vom Netto des Projekts (``services.fehlende_umlage``) und auf
-        Regieleistungen ohne Preis."""
+        Umlage vom Netto des Projekts (``services.fehlende_umlage``), auf
+        Regieberichte im Entwurf und auf Regieleistungen ohne Preis."""
         beleg = self._beleg_oder_none(object_id)
         if (request.method == 'GET' and beleg is not None
                 and beleg.ist_entwurf and beleg.typ == BelegTyp.RECHNUNG):
@@ -125,6 +125,10 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     'Zeile umbenennen.{}',
                     umlage, satz, hilfelink('einbehalt')),
                     messages.WARNING)
+            if im_entwurf := self._regie_im_entwurf(request, beleg):
+                self.message_user(request, format_html(
+                    'Zum Übernehmen festschreiben: {}.', im_entwurf),
+                    messages.INFO)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
                     request, f'Ohne Preis: Position {ohne_preis}. Preis '
@@ -187,7 +191,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
     # core.erweiterungen.belegaktion() registrierten Detailaktionen stehen
     # (etwa "Erbrachte Leistungen hinzufügen" aus erfassung), die erst zur
     # Laufzeit bekannt sind. ``_belegaktionen_anhaengen`` setzt ihre Methoden
-    # einmalig auf die Klasse, weil Unfold sie über ``getattr(self, name)``
+    # einmalig auf die Klasse (``BelegAdmin``), weil Unfold sie über ``getattr(self, name)``
     # sucht.
     @property
     def actions_detail(self):
@@ -203,26 +207,6 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     'detail_korrigieren', 'detail_duplizieren',
                     'detail_anschrift'),
         ]
-
-    def _belegaktionen_anhaengen(self):
-        """Setzt registrierte Belegaktionen als Methoden auf ``RechnungAdmin``,
-        einmalig und idempotent (``hasattr`` verhindert Überschreiben).
-
-        Der Name der Rechteprüfung kommt aus ``aktion.allowed_permissions``
-        (gesetzt von ``@unfold_action(permissions=[...])``), unabhängig von
-        ``name``. "detail_leistungen" prüft etwa mit
-        ``permissions=['leistungen']`` und damit ``has_leistungen_permission``.
-        """
-        for name, (aktion, hat_recht) in erweiterungen.belegaktionen(
-                self.typ).items():
-            if not hasattr(RechnungAdmin, name):
-                setattr(RechnungAdmin, name, aktion)
-            if hat_recht is None:
-                continue
-            for berechtigung in getattr(aktion, 'allowed_permissions', ()):
-                attributname = f'has_{berechtigung}_permission'
-                if not hasattr(RechnungAdmin, attributname):
-                    setattr(RechnungAdmin, attributname, hat_recht)
 
     @unfold_action(
         description='Rechnung duplizieren',

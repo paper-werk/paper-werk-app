@@ -376,3 +376,38 @@ class TestAuswahlMitSuche:
         expect(page.locator('#id_auftragsposition')).to_have_value('')
         expect(page.locator('#id_auftragsposition + .select2')
                ).not_to_contain_text('Labor Nord')
+
+
+@pytest.mark.django_db(transaction=True)
+def test_verkaufspreis_im_dialog_wie_gespeichert(live_server, page, chefin,
+                                                 kunde):
+    """Der Dialog „In Angebot übernehmen“ zeigt dieselben Beträge, die der
+    Server speichert (R-226), auch bei Aufschlägen mit Kommastellen."""
+    from erfassung.models import Fremdangebot, Fremdangebotsposition
+    from faktura.formate import geld
+    from faktura.models import Beleg
+    from faktura.services import belegsummen
+
+    projekt = Projekt.objects.create(nummer='2026-073', bezeichnung='Dach',
+                                     kunde=kunde)
+    angebot = Fremdangebot.objects.create(
+        projekt=projekt, lieferant_gelesen='Huber', geprueft=True)
+    for menge, preis in (('600', '0.6850'), ('3', '1.0050'),
+                         ('14.5', '64.8000'), ('7', '33.3333')):
+        Fremdangebotsposition.objects.create(
+            angebot=angebot, bezeichnung=preis, menge=Decimal(menge),
+            einzelpreis=Decimal(preis))
+
+    _anmelden(page, live_server.url)
+    page.goto(f'{live_server.url}/admin/erfassung/fremdangebot/{angebot.pk}/'
+              f'in-angebot/')
+    page.fill('#id_aufschlag', '12.35')
+    angezeigt = page.locator('[data-verkauf]').all_inner_texts()
+    summe = page.locator('[data-summe]').inner_text()
+    page.locator('button[type="submit"]:has-text("Übernehmen")').click()
+    page.wait_for_url('**/faktura/angebot/**')
+
+    beleg = Beleg.objects.get(typ=BelegTyp.ANGEBOT)
+    assert angezeigt == [
+        geld(p.einzelpreis) for p in beleg.positionen.all()]
+    assert summe == f'{geld(belegsummen(beleg).netto)} €'
