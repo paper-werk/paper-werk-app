@@ -10,6 +10,7 @@ Kontextprozessoren laufen, um die es hier geht.
 """
 
 import os
+import re
 import subprocess
 import sys
 from datetime import timedelta
@@ -84,6 +85,14 @@ def kopf(client):
     return html.split('id="nav-sidebar-inner"')[1].split('sidebarToggle()')[0]
 
 
+def bild_je_modus(html):
+    """Adressen der Bilder für den hellen und den dunklen Modus."""
+    bilder = re.findall(r'<img src="([^"]+)"[^>]*class="([^"]+)"', html)
+    hell = [src for src, klassen in bilder if 'dark:hidden' in klassen.split()]
+    dunkel = [src for src, klassen in bilder if 'dark:block' in klassen.split()]
+    return hell, dunkel
+
+
 #: Merkmale der drei Bausteine im Kopf.
 PROJEKTLOGO = 'core/images/logo'
 NAME = 'id="site-name"'
@@ -96,8 +105,9 @@ def test_ohne_eigene_marke_steht_nur_das_logo_im_kopf(verwaltung, client):
     """Das Logo enthält den Schriftzug; Name und Icon stehen nicht daneben."""
     html = kopf(client)
 
-    assert 'core/images/logo.svg' in html
-    assert 'core/images/logo-dunkel.svg' in html
+    hell, dunkel = bild_je_modus(html)
+    assert [Path(src).name for src in hell] == ['logo.svg']
+    assert [Path(src).name for src in dunkel] == ['logo-dunkel.svg']
     assert NAME not in html
     assert SYMBOL not in html
 
@@ -189,10 +199,8 @@ def test_logo_fuer_hell_und_dunkel_getrennt(verwaltung, client, settings, bild):
     settings.MARKE_LOGO = bild('marke/hell.svg')
     settings.MARKE_LOGO_DUNKEL = bild('marke/dunkel.svg')
 
-    html = seite(client)
-
-    assert '/media/marke/hell.svg' in html
-    assert '/media/marke/dunkel.svg' in html
+    assert bild_je_modus(kopf(client)) == (
+        ['/media/marke/hell.svg'], ['/media/marke/dunkel.svg'])
 
 
 def test_ohne_dunkle_fassung_gilt_dieselbe_datei(verwaltung, client, settings, bild):
