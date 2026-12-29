@@ -70,6 +70,9 @@ class Auftragsvergleich:
     fehlend: list[tuple[Belegposition, Decimal]] = field(default_factory=list)
     #: Über dem Auftrag oder ohne Auftragsposition.
     mehr: Decimal = NULL
+    #: Positionen mit negativem Preis ohne Auftragsposition, positiv, etwa
+    #: eine Obergrenze.
+    minderung: Decimal = NULL
 
     @property
     def fehlbetrag(self) -> Decimal:
@@ -202,7 +205,7 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
     if not auftrag:
         return Auftragsvergleich()
     berechnet: dict[int, Decimal] = {}
-    mehr = NULL
+    mehr = minderung = NULL
     for p in Belegposition.objects.filter(
             Q(beleg=rechnung)
             | Q(auftragsposition__in=auftrag,
@@ -213,6 +216,8 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
         if p.auftragsposition_id in auftrag:
             berechnet[p.auftragsposition_id] = berechnet.get(
                 p.auftragsposition_id, NULL) + _netto(p)
+        elif _netto(p) < 0:
+            minderung -= _netto(p)
         else:
             mehr += _netto(p)
     fehlend = []
@@ -222,7 +227,7 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
             fehlend.append((p, -differenz))
         else:
             mehr += differenz
-    return Auftragsvergleich(fehlend=fehlend, mehr=mehr)
+    return Auftragsvergleich(fehlend=fehlend, mehr=mehr, minderung=minderung)
 
 
 def _geaenderte_auftraege(rechnung: Beleg) -> list[Beleg]:
@@ -248,6 +253,9 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     if vergleich.mehr > 0:
         texte.append(f'{euro(vergleich.mehr)} netto über dem Auftrag oder '
                      f'ohne Auftragsposition')
+    if vergleich.minderung > 0:
+        texte.append(f'{euro(vergleich.minderung)} netto abgezogen, ohne '
+                     f'Auftragsposition')
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:

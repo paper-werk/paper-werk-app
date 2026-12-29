@@ -400,7 +400,8 @@ eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
 dann versenden.
 
 **Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
-bestätigen. Bleibt die Leistung unter dem Auftrag, bestätigen Sie auch den
+bestätigen, bei „Mehr als beauftragt“ auch das. Bleibt die Leistung unter
+dem Auftrag, bestätigen Sie auch den
 Fehlbetrag; die Seite nennt die Positionen, die fehlen. Verglichen wird je
 Auftragsposition und netto, ohne Zuschläge und optionale Positionen, bei
 der Schlussrechnung ohne Abnahme mit allen Aufträgen des Projekts. Der

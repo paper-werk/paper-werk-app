@@ -280,11 +280,10 @@ class VersandMixin:
              # Entwurf ändern lässt; danach nur durch Neuausstellung.
              'zustellweg_warnung': facturx.zustellweg_warnung(beleg),
              # Nur am Entwurf, weil ein festgeschriebener Beleg nicht mehr
-             # geändert werden kann. An der Schlussrechnung nennt sie die
-             # Schlussprüfung.
+             # geändert werden kann.
              'ueberschreitungen': (
                  services.mengenueberschreitungen(beleg)
-                 if ist_entwurf and pruefung is None else []),
+                 if ist_entwurf else []),
              'anlagenvorschau': self._anlagenvorschau(beleg),
              'form': formular,
              'title': 'Versenden'},

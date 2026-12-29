@@ -314,10 +314,9 @@ def beleg_festschreiben(
     ``festgeschrieben_von`` gespeichert (GoBD: Benutzer zum Zeitpunkt); ein
     User-Objekt, kein Request.
     ``mengen_bestaetigt`` lässt eine Rechnung über den Auftrag hinaus zu
-    (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt
-    stattdessen ihren Bruttobetrag als ``betrag_bestaetigt`` und, wenn sie
-    unter dem Auftrag bleibt, den ``fehlbetrag_bestaetigt``
-    (``schlusspruefung``).
+    (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt dazu
+    ihren Bruttobetrag als ``betrag_bestaetigt`` und, wenn sie unter dem
+    Auftrag bleibt, den ``fehlbetrag_bestaetigt`` (``schlusspruefung``).
     """
     # Row Lock, damit zwei gleichzeitige Requests nicht zwei Nummern
     # vergeben.
@@ -406,13 +405,12 @@ def beleg_festschreiben(
         pruefe_rechnungskorrektur(beleg)
 
     # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe
-    # der Nummer. Die Schlussprüfung nennt Mehrmengen als Hinweis.
+    # der Nummer.
     if zu_pruefen(beleg):
         beleg.pruefvermerk = pruefe_schlussrechnung(
             beleg, betrag_bestaetigt=betrag_bestaetigt,
             fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
-    else:
-        _pruefe_mengen(beleg, bestaetigt=mengen_bestaetigt)
+    _pruefe_mengen(beleg, bestaetigt=mengen_bestaetigt)
 
     beleg.belegdatum = belegdatum or beleg.belegdatum or timezone.localdate()
 

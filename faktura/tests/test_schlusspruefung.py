@@ -110,6 +110,19 @@ class TestVergleichMitDemAuftrag:
         assert p.vergleich.fehlend == [(fassade, D('10000'))]
         assert p.vergleich.mehr == D('500')
 
+    def test_minderung_ohne_auftragsposition(self, projekt):  # noqa: F811
+        """Eine Obergrenze verrechnet sich nicht mit Mehrleistung."""
+        dach, = _auftrag(projekt, 'Dach')
+        rechnung = _schluss(projekt)
+        for text, preis, position in (('Dach', '10000', dach),
+                                      ('Mehraufwand', '700', None),
+                                      ('Obergrenze', '-642', None)):
+            _position(rechnung, text, preis, position)
+
+        vergleich = _pruefen(rechnung).vergleich
+
+        assert (vergleich.mehr, vergleich.minderung) == (D('700'), D('642'))
+
     def test_fruehere_rechnungen_zaehlen(self, projekt):  # noqa: F811
         dach, fassade = _auftrag(projekt, 'Dach', 'Fassade')
         _teilschluss(dach)
@@ -161,6 +174,24 @@ class TestBestaetigung:
                            fehlbetrag_bestaetigt=fehlbetrag)
         assert self._fest(rechnung, betrag_bestaetigt=D('11900'),
                           fehlbetrag_bestaetigt=D('10000')).nummer
+
+    def test_mehrmenge_weiter_eigens(self, projekt):  # noqa: F811
+        """Dach schon mit einer gewöhnlichen Rechnung abgerechnet: Der
+        bestätigte Betrag genügt nicht."""
+        dach, = _auftrag(projekt, 'Dach')
+        erste = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG, leistungsdatum=TAG)
+        _position(erste, 'Dach', '10000', dach)
+        self._fest(erste)
+        rechnung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+        _position(rechnung, 'Dach', '10000', dach)
+
+        with pytest.raises(services.MengeUeberschritten):
+            self._fest(rechnung, betrag_bestaetigt=D('11900'))
+        assert self._fest(rechnung, betrag_bestaetigt=D('11900'),
+                          mengen_bestaetigt=True).nummer
 
     def test_andere_rechnungen_ohne(self, projekt):  # noqa: F811
         rechnung = services.beleg_anlegen(
