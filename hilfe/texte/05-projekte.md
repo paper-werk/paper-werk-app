@@ -209,7 +209,7 @@ sondern festgeschrieben.
 | PDF anzeigen | vorn | immer | die Auftragsbestätigung, aus dem aktuellen Stand |
 | Nachtrag anlegen | Weitere … | festgeschriebener Hauptauftrag | Leerer Auftrag, der auf diesen verweist |
 | Lieferschein erzeugen | Weitere … | festgeschrieben | Lieferschein mit den Positionen ohne Preise |
-| Rechnung erzeugen | Weitere … | festgeschrieben | Rechnung mit den Positionen des Auftrags |
+| Rechnung erzeugen | Weitere … | festgeschrieben, keine Abschläge | Rechnung mit den Positionen des Auftrags; mit Abschlägen rechnet die [Schlussrechnung](#schlussrechnung) ab |
 | Wieder öffnen | Weitere … | festgeschrieben | Zurück in den Entwurf; eigenes Recht |
 | Verlauf | Weitere … | immer | Änderungen und Vorgänge |
 

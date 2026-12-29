@@ -190,6 +190,14 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   „vereinnahmt“ gibt es nicht (`faktura/services/abschlaege.py`).
 - Mehr abzurechnen als beauftragt ist erlaubt, beim Festschreiben aber erst
   nach Hinweis und Bestätigung (`services.mengenueberschreitungen`).
+- Je Projekt gibt es höchstens einen Entwurf einer Abschlags-, Teilschluss-
+  oder Schlussrechnung (`services.pruefe_nacheinander`), weil ein Abschlag, der
+  erst nach dem Anlegen der Schlussrechnung gestellt wird, dort nicht abgesetzt
+  wäre. Je Projekt und nicht je Auftrag, weil der Auftrag nur an den Positionen
+  steht und dort fehlen kann. Beim Festschreiben prüft
+  `services.abschlaege.pruefe_abschlaege_abgesetzt` erneut, für Entwürfe aus dem
+  Bestand. Verworfen: beim Festschreiben selbst absetzen, weil sich der Betrag
+  dann nach der Durchsicht noch änderte.
 - Abschlagsrechnungen ab der zweiten sind kumuliert: Leistungsstand abzüglich
   der gestellten Abschläge. Kumuliert wird nur bei der Ausgabe, gespeichert
   bleibt der Zuwachs, damit Schlussrechnung und offene Posten unverändert

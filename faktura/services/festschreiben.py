@@ -30,7 +30,11 @@ from ..models import (
     Rechnungsart,
     Zeilenart,
 )
-from .abschlaege import ABSETZENDE, veraltete_abschlagsreste
+from .abschlaege import (
+    ABSETZENDE,
+    pruefe_abschlaege_abgesetzt,
+    veraltete_abschlagsreste,
+)
 from .archivierung import _archivierung_anstossen
 from .fehler import (
     BelegOhnePositionen,
@@ -399,6 +403,7 @@ def beleg_festschreiben(
     # Rechnung forderte Bezahltes (R-174).
     if (beleg.typ == BelegTyp.RECHNUNG
             and beleg.rechnungsart in ABSETZENDE):
+        pruefe_abschlaege_abgesetzt(beleg)
         veraltet = veraltete_abschlagsreste(beleg)
         if veraltet:
             nummern = ', '.join(b.nummer or str(b) for b in veraltet)

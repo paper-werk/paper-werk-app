@@ -64,7 +64,7 @@ from .anlegen import (
     titel_ergaenzen,
     zuschlaege_ergaenzen,
 )
-from .fehler import FalscherStatus
+from .fehler import AbschlagNichtAbgesetzt, EntwurfVorhanden, FalscherStatus
 from .summen import _summen, belegsummen, positionssumme
 from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
 
@@ -699,6 +699,52 @@ def abgerechnet_in(abschlag: Beleg) -> Beleg | None:
                     positionen__abgesetzte_position__beleg=abschlag,
                     positionen__ist_abschlagsrest=False)
             .distinct().order_by('-belegdatum', '-pk').first())
+
+
+def hat_abschlaege(auftrag: Beleg) -> bool:
+    """Ob der Auftrag mit Abschlägen abgerechnet wird, auch im Entwurf: ein
+    Abschlag mit einer seiner Positionen, oder ein noch nicht abgerechneter
+    des Projekts ohne Bezug auf irgendeinen Auftrag. Eine gewöhnliche
+    Rechnung setzte sie nicht ab."""
+    abschlaege = Beleg.objects.filter(
+        typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
+        status__in=(BelegStatus.ENTWURF, BelegStatus.FESTGESCHRIEBEN))
+    if abschlaege.filter(positionen__auftragsposition__beleg=auftrag).exists():
+        return True
+    if not auftrag.projekt_id:
+        return False
+    ohne_bezug = set(
+        abschlaege.filter(projekt=auftrag.projekt_id)
+        .exclude(positionen__auftragsposition__isnull=False)
+        .values_list('pk', flat=True))
+    return bool(ohne_bezug - ganz_abgerechnete(ohne_bezug))
+
+
+def pruefe_abschlaege_abgesetzt(rechnung: Beleg) -> None:
+    """Hält eine (Teil-)Schlussrechnung auf, die einen Abschlag nicht
+    absetzt oder neben der ein Abschlag des Projekts noch Entwurf ist: Er
+    würde danach festgeschrieben und doppelt gefordert.
+
+    Regression: Ein zwischen Anlegen und Festschreiben gestellter Abschlag
+    fehlte ohne Hinweis in der Schlussrechnung, ebenso alle Abschläge, wenn
+    „Abschläge absetzen“ nicht ausgeführt war.
+    """
+    entwurf = (Beleg.objects
+               .filter(projekt=rechnung.projekt_id, typ=BelegTyp.RECHNUNG,
+                       rechnungsart=Rechnungsart.ABSCHLAG,
+                       status=BelegStatus.ENTWURF)
+               .order_by('pk').first()) if rechnung.projekt_id else None
+    if entwurf is not None:
+        raise EntwurfVorhanden(entwurf)
+
+    fehlend = {p.beleg for p in anrechenbare_abschlagspositionen(rechnung)}
+    if fehlend:
+        nummern = ', '.join(
+            b.nummer for b in sorted(fehlend,
+                                     key=lambda b: (b.belegdatum, b.pk)))
+        raise AbschlagNichtAbgesetzt(
+            f'Nicht abgesetzt: {nummern}. Zuerst „Abschläge absetzen“ '
+            f'ausführen.')
 
 
 def uebernommener_rest(abschlag: Beleg) -> Decimal:

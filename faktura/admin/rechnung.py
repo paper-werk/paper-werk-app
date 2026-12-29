@@ -43,6 +43,7 @@ from .gemeinsam import (
     VersandstandFilter,
     ZahlungsstandFilter,
     adresse_im_admin,
+    fehlertext,
     hilfelink,
     verweis_auf,
 )
@@ -712,7 +713,9 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     beleg_id=beleg.pk, benutzer=request.user
                 )
             except services.FakturaError as exc:
-                self.message_user(request, f'{beleg}: {exc}', messages.ERROR)
+                self.message_user(
+                    request, format_html('{}: {}', beleg, fehlertext(exc)),
+                    messages.ERROR)
             else:
                 # LogEntry am Original, damit dessen Verlauf den Vorgang
                 # zeigt.

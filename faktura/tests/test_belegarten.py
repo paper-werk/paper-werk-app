@@ -81,6 +81,7 @@ class TestDieRechnungsarten:
 
         assert beleg.rechnungsart == Rechnungsart.NORMAL
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_die_abschlaege_zaehlen_je_vorhaben(self, projekt):
         erster = self._abschlag(projekt)
         zweiter = self._abschlag(projekt)
@@ -88,6 +89,7 @@ class TestDieRechnungsarten:
         assert erster.rechnungsbezeichnung == '1. Abschlagsrechnung'
         assert zweiter.rechnungsbezeichnung == '2. Abschlagsrechnung'
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_ein_verworfener_abschlag_laesst_die_reihe_aufruecken(self, projekt):
         """Nach Löschen eines Abschlags rücken die folgenden auf.
 

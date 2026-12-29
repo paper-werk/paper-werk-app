@@ -20,6 +20,7 @@ from ..models import (
 )
 from .gemeinsam import (
     adresse_im_admin,
+    fehlertext,
     verweis_auf,
 )
 
@@ -243,6 +244,15 @@ class BelegketteMixin:
             return True
         return beleg.status == BelegStatus.FESTGESCHRIEBEN
 
+    def has_berechenbar_permission(self, request, object_id=None):
+        """Wie ``nachgelagert``, aber nicht an einem Auftrag mit Abschlägen:
+        Eine gewöhnliche Rechnung setzte sie nicht ab."""
+        if not self.has_nachgelagert_permission(request, object_id):
+            return False
+        beleg = self._beleg_oder_none(object_id)
+        return (beleg is None or beleg.typ != BelegTyp.AUFTRAG
+                or not services.hat_abschlaege(beleg))
+
     def _duplizieren_als_detailaktion(self, request, object_id):
         """Legt das Duplikat an und öffnet es zur Bearbeitung. Für Angebot
         und Rechnung; was kopiert wird, regelt
@@ -250,7 +260,7 @@ class BelegketteMixin:
         try:
             duplikat = services.beleg_duplizieren(beleg_id=object_id)
         except services.FakturaError as fehler:
-            self.message_user(request, str(fehler), level=messages.ERROR)
+            self.message_user(request, fehlertext(fehler), level=messages.ERROR)
             return self._zurueck_zum_beleg(request, object_id)
 
         original = self._beleg_oder_none(object_id)
@@ -324,7 +334,9 @@ class BelegketteMixin:
                     beleg_id=beleg.pk, benutzer=request.user
                 )
             except services.FakturaError as exc:
-                self.message_user(request, f'{beleg}: {exc}', messages.ERROR)
+                self.message_user(
+                    request, format_html('{}: {}', beleg, fehlertext(exc)),
+                    messages.ERROR)
                 fehler += 1
             else:
                 self.log_change(
@@ -360,7 +372,7 @@ class BelegketteMixin:
     @unfold_action(
         description='Rechnung erzeugen',
         icon='receipt_long',
-        permissions=['nachgelagert'],
+        permissions=['berechenbar'],
         url_path='in-rechnung',
         dialog={
             'title': 'Rechnung aus diesem Beleg erzeugen?',

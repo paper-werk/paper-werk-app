@@ -781,6 +781,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
     """
     from faktura.models import BelegTyp
     from faktura.services import (
+        EntwurfVorhanden,
         abschlaege_absetzen,
         beleg_anlegen,
         titel_ergaenzen,
@@ -818,12 +819,16 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         )
 
     if beleg is None:
-        beleg = beleg_anlegen(
-            projekt=vorschau.projekt,
-            typ=BelegTyp.RECHNUNG,
-            rechnungsart=rechnungsart,
-            betreff=f'Leistungen {vorschau.projekt}' if vorschau.projekt else '',
-        )
+        try:
+            beleg = beleg_anlegen(
+                projekt=vorschau.projekt,
+                typ=BelegTyp.RECHNUNG,
+                rechnungsart=rechnungsart,
+                betreff=(f'Leistungen {vorschau.projekt}'
+                         if vorschau.projekt else ''),
+            )
+        except EntwurfVorhanden as fehler:
+            raise ZielUngeeignet(str(fehler)) from fehler
         neu_angelegt = True
     else:
         neu_angelegt = False

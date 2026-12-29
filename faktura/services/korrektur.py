@@ -29,7 +29,7 @@ from .abschlaege import (
     uebernommener_rest,
     von_hand_abgesetzt,
 )
-from .anlegen import _beleg_kopieren
+from .anlegen import _beleg_kopieren, pruefe_nacheinander
 from .fehler import FalscherStatus, UngueltigerBetrag
 from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
 from .zahlungen import einbehalte, nachlass, offener_betrag
@@ -95,6 +95,8 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
+    # Vor dem Storno, weil die Neufassung ein Entwurf ist.
+    pruefe_nacheinander(original.projekt_id, original.rechnungsart)
 
     storno = _beleg_kopieren(
         original,

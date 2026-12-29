@@ -558,7 +558,6 @@ class TestNichtsDoppelt:
         """Altdaten: eine Abzugszeile je Abschlag, nur mit seiner Nummer im
         Text."""
         alt = abschlag(projekt, '3000.00')
-        frei = abschlag(projekt, '2000.00', tag=date(2025, 11, 20))
         schluss = services.beleg_anlegen(
             projekt=projekt, typ=BelegTyp.RECHNUNG,
             rechnungsart=Rechnungsart.SCHLUSS,
@@ -572,6 +571,7 @@ class TestNichtsDoppelt:
             menge=Decimal('1'), einheit='', einzelpreis=Decimal('-3000.00'),
             steuersatz='19.00', ist_abzug=True)
         services.beleg_festschreiben(beleg_id=schluss.pk)
+        frei = abschlag(projekt, '2000.00', tag=date(2025, 11, 20))
         gesamt = Abnahme.objects.create(
             auftrag=auftrag, art=Abnahmeart.GESAMT,
             abgenommen_am=REST_ABNAHME)

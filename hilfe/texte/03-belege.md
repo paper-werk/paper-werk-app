@@ -386,6 +386,10 @@ Meldung, was:
 - An einer Schlussrechnung hat sich seit dem Absetzen geändert, was auf
   einen Abschlag bezahlt ist. Dann „Abschläge absetzen“ noch einmal
   ausführen.
+- An einer Schlussrechnung ist ein gestellter Abschlag nicht abgesetzt. Dann
+  „Abschläge absetzen“ ausführen.
+- Neben einer Schlussrechnung liegt im Projekt noch ein Abschlag im Entwurf.
+  Diesen zuerst versenden oder löschen.
 
 ## Aus einem Beleg den nächsten erzeugen {#umwandeln}
 
@@ -396,7 +400,7 @@ Aus einem festgeschriebenen Beleg entsteht der nächste:
 | Angebot | Auftrag erzeugen | Auftrag |
 | Angebot | Rechnung erzeugen | Rechnung, ohne Auftrag dazwischen |
 | Auftrag | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
-| Auftrag | Rechnung erzeugen | Rechnung |
+| Auftrag ohne Abschläge | Rechnung erzeugen | Rechnung |
 | Rechnung, Schlussrechnung, Teilschlussrechnung | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
 | Abnahme | Rechnung erzeugen (vorn) | Schluss- oder Teilschlussrechnung |
 

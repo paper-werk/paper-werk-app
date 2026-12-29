@@ -43,6 +43,24 @@ class FalscherStatus(FakturaError):
     http_status = 409
 
 
+class EntwurfVorhanden(FalscherStatus):
+    """Im Projekt ist noch eine Abschlags-, Teilschluss- oder
+    Schlussrechnung im Entwurf (``pruefe_nacheinander``)."""
+
+    #: Mit Platzhalter, damit der Admin den Entwurf verlinken kann.
+    VORLAGE = 'Noch im Entwurf: {}. Zuerst versenden oder löschen.'
+
+    def __init__(self, entwurf):
+        self.entwurf = entwurf
+        super().__init__(self.VORLAGE.format(
+            f'{entwurf.rechnungsbezeichnung} (Entwurf {entwurf.pk})'))
+
+
+class AbschlagNichtAbgesetzt(FalscherStatus):
+    """Eine (Teil-)Schlussrechnung setzt einen gestellten Abschlag nicht
+    ab."""
+
+
 class WiedereroeffnenGesperrt(FakturaError):
     """Diese Belegart lässt sich nicht wieder öffnen. Rechnungen werden
     storniert oder korrigiert."""

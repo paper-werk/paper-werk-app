@@ -31,7 +31,7 @@ from ..models import (
     Belegposition,
     BelegTyp,
 )
-from .gemeinsam import adresse_im_admin
+from .gemeinsam import adresse_im_admin, fehlertext
 
 
 class AbnahmeForm(forms.ModelForm):
@@ -183,7 +183,7 @@ class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
         try:
             rechnung = services.rechnung_aus_abnahme(abnahme_id=object_id)
         except services.FakturaError as fehler:
-            self.message_user(request, str(fehler), level=messages.ERROR)
+            self.message_user(request, fehlertext(fehler), level=messages.ERROR)
             return redirect('admin:faktura_abnahme_change', object_id)
         hinweis = ('' if rechnung.positionen.exists() else
                    ' Die Leistungen kommen über "Erbrachte Leistungen '

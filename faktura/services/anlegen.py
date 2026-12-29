@@ -26,7 +26,12 @@ from ..models import (
 )
 from ..models import einheit as einheit_tabelle
 from ..positionsnummer import naechste_nummern
-from .fehler import FalscherStatus, MengeFehlt, UngueltigerBetrag
+from .fehler import (
+    EntwurfVorhanden,
+    FalscherStatus,
+    MengeFehlt,
+    UngueltigerBetrag,
+)
 from .kalkulation import kalkulationen_kopieren
 from .zuschlaege import gehoert_zu, hat_zuschlag, zuschlaege_nachrechnen
 
@@ -45,6 +50,35 @@ def anschriftgeber(beleg: Beleg) -> Kontakt | None:
     return None
 
 
+def offener_abrechnungsentwurf(projekt_id, ausser: int | None = None
+                               ) -> Beleg | None:
+    """Ältester Entwurf einer Abschlags-, Teilschluss- oder Schlussrechnung
+    des Projekts; ``ausser`` ist die ID eines Belegs, der nicht zählt."""
+    if not projekt_id:
+        return None
+    return (Beleg.objects
+            .filter(projekt=projekt_id, typ=BelegTyp.RECHNUNG,
+                    rechnungsart__in=Rechnungsart.gegen_auftrag(),
+                    status=BelegStatus.ENTWURF)
+            .exclude(pk=ausser).order_by('pk').first())
+
+
+def pruefe_nacheinander(projekt_id, rechnungsart: str,
+                        ausser: int | None = None) -> None:
+    """Je Projekt höchstens ein Entwurf einer Rechnung gegen den Auftrag.
+
+    Abschlags- und Schlussrechnung bauen aufeinander auf. Ein Abschlag, der
+    erst nach dem Anlegen der Schlussrechnung festgeschrieben wird, wäre dort
+    nicht abgesetzt und würde doppelt gefordert. Je Projekt, weil der Auftrag
+    nur an den Positionen steht und dort fehlen kann.
+    """
+    if rechnungsart not in Rechnungsart.gegen_auftrag():
+        return
+    entwurf = offener_abrechnungsentwurf(projekt_id, ausser)
+    if entwurf is not None:
+        raise EntwurfVorhanden(entwurf)
+
+
 @transaction.atomic
 def beleg_anlegen(
     *, kunde: Kontakt | None = None, projekt: Projekt | None = None, typ: str,
@@ -57,6 +91,8 @@ def beleg_anlegen(
     """
     if typ == BelegTyp.RECHNUNG:
         felder.setdefault('rechnungsart', Rechnungsart.NORMAL)
+        pruefe_nacheinander(projekt.pk if projekt else None,
+                            felder['rechnungsart'])
 
     beleg = Beleg(
         kunde=kunde,
@@ -514,6 +550,13 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
             f'Nur festgeschriebene Belege werden umgewandelt. {original} hat '
             f'den Status "{original.get_status_display()}".'
         )
+    # Lokaler Import, weil abschlaege.py dieses Modul importiert.
+    from .abschlaege import hat_abschlaege
+    if (original.typ == BelegTyp.AUFTRAG and neuer_typ == BelegTyp.RECHNUNG
+            and hat_abschlaege(original)):
+        raise FalscherStatus(
+            f'Zu {original} gibt es Abschläge. Abrechnen mit einer '
+            f'Schlussrechnung aus der Abnahme.')
 
     kopie = _beleg_kopieren(
         original, typ=neuer_typ, vorgaenger=original,
@@ -594,6 +637,7 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
     if original.status == BelegStatus.STORNIERT:
         raise FalscherStatus(
             f'{original} ist storniert. Die Neufassung duplizieren.')
+    pruefe_nacheinander(original.projekt_id, original.rechnungsart)
 
     positionen = list(original.positionen.all())
     uebernommen = [p for p in positionen

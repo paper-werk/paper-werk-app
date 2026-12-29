@@ -240,6 +240,7 @@ class TestSchlussrechnung:
         assert nummern
         assert not nummern & {'10', '20', '90'}
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_erneut_absetzen_mit_weiterem_abschlag(self, auftrag, projekt):
         """600 + 400 Leistung mit 3 %, beide Abschläge bezahlt: Rest 0."""
         montage = auftrag.positionen.get(position='10')
@@ -251,6 +252,7 @@ class TestSchlussrechnung:
 
         assert _netto(schluss) == D('0.00')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     @pytest.mark.parametrize('menge_zuerst', [True, False])
     def test_erneut_absetzen_menge_und_teilbetrag(
             self, auftrag, projekt, menge_zuerst):
@@ -290,6 +292,7 @@ class TestSchlussrechnung:
 
         assert _netto(_schluss(projekt)) == D('0.00')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_zuschlag_pauschaler_abschlaege_nur_einmal(self, projekt):
         def abschlag():
             beleg = services.beleg_anlegen(
@@ -308,6 +311,7 @@ class TestSchlussrechnung:
         assert schluss.positionen.filter(
             zeilenart=Zeilenart.ZUSCHLAG).count() == 1
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_erneut_absetzen_mit_weiterem_teilbetrag(self, auftrag, projekt):
         """Zweimal 5.000 von 18.000: 18.540 - 10.000."""
         planung = auftrag.positionen.get(position='20')

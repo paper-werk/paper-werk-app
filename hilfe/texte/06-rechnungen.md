@@ -168,6 +168,14 @@ hinzufügen“. Statt Leistungsdatum und Zeitraum hat der Abschlag die Felder
 bezieht, etwa Projektbeginn bis heute. Beide sind Pflicht. Ein
 Leistungsdatum hat ein Abschlag nicht.
 
+**Ein Entwurf nach dem anderen.** Liegt im Projekt schon eine Abschlags-,
+Teilschluss- oder Schlussrechnung im Entwurf, lässt sich keine weitere
+anlegen, auch nicht mit „Stornieren und neu schreiben“ oder „Rechnung
+duplizieren“. Die Meldung verweist auf den Entwurf; versenden oder löschen
+Sie ihn zuerst. Beim Löschen werden übernommene Stunden und
+Fremdleistungen wieder offen. Von Hand angelegte gewöhnliche Rechnungen
+setzen keine Abschläge ab.
+
 Im PDF steht „1. Abschlagsrechnung“, „2. Abschlagsrechnung“ und so
 weiter, gezählt je Projekt nach Belegdatum; die Liste zeigt die Zählung in
 der Spalte „Abschlag“. Die Neufassung aus „Stornieren und neu schreiben“
@@ -361,7 +369,8 @@ Schlussrechnung.
 und gleicht ab, was sich bei den Zahlungen geändert hat. Sie können den
 Knopf beliebig oft klicken. Geht nach dem Absetzen noch eine Zahlung auf
 einen Abschlag ein, verlangt das Festschreiben, den Knopf erneut zu
-klicken.
+klicken. Fehlt ein gestellter Abschlag, lässt sich die Schlussrechnung nicht
+festschreiben.
 
 Beim **Versenden** weist die Seite unter „Abschläge nicht vollständig
 bezahlt“ auf Abschläge mit offenem Rest hin. Ist inzwischen Geld

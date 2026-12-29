@@ -192,6 +192,9 @@ class TestRechnungDuplizieren:
 
     def test_die_abschlagsrechnung_bleibt_eine(self, auftrag):
         rechnung = self._rechnung(auftrag, rechnungsart=Rechnungsart.ABSCHLAG)
+        Beleg.objects.filter(pk=rechnung.pk).update(
+            leistungsdatum_bis=rechnung.leistungsdatum)
+        services.beleg_festschreiben(beleg_id=rechnung.pk)
 
         kopie = services.beleg_duplizieren(beleg_id=rechnung.pk).beleg
 

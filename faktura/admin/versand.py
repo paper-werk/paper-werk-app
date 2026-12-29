@@ -24,6 +24,7 @@ from ..models import (
     Textbaustein,
     TextbausteinVerwendung,
 )
+from .gemeinsam import fehlertext
 
 
 class VersandMixin:
@@ -127,7 +128,7 @@ class VersandMixin:
             except services.FakturaError as fehler:
                 # Redirect auf den Beleg, weil er bereits festgeschrieben sein
                 # kann.
-                self.message_user(request, str(fehler), messages.ERROR)
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
                 return self._zurueck_zum_beleg(request, beleg.pk)
 
             # Bei einer E-Rechnung steht der Anhang im LogEntry, weil er das
@@ -177,7 +178,7 @@ class VersandMixin:
                 return self._nicht_bestaetigt(request, beleg, formular,
                                               fehler)
             except services.FakturaError as fehler:
-                self.message_user(request, str(fehler), messages.ERROR)
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
                 return self._zurueck_zum_beleg(request, beleg.pk)
             self._vermerken(request, beleg,
                             f'Festgeschrieben als {beleg.nummer}.')
@@ -217,7 +218,7 @@ class VersandMixin:
     def _nicht_bestaetigt(self, request, beleg, formular, fehler):
         """Ohne Bestätigung zurück auf die Maske, weil der Beleg noch Entwurf
         ist; die Eingaben bleiben erhalten."""
-        self.message_user(request, str(fehler), messages.ERROR)
+        self.message_user(request, fehlertext(fehler), messages.ERROR)
         return self._versandseite(request, beleg, formular)
 
     def _versandseite(self, request, beleg, formular):

@@ -35,7 +35,7 @@ from unfold.widgets import (
     UnfoldBooleanWidget,
 )
 
-from . import formate, preislisten
+from . import formate, preislisten, services
 from .models import (
     Beleg,
     Belegposition,
@@ -455,6 +455,9 @@ class VersandForm(forms.Form):
 class BelegForm(forms.ModelForm):
     """Belegformular mit Anschriftfeld und Textfeldern mit Vorlagenmenü."""
 
+    #: Rechnungsart des Admins (``FormularMixin.get_form``), sonst None.
+    rechnungsart = None
+
     class Meta:
         model = Beleg
         # Nur im Admin verwendet; die Felder bestimmen dessen fieldsets
@@ -483,6 +486,22 @@ class BelegForm(forms.ModelForm):
                 if name in self.fields:
                     widget_am_eingabefeld(
                         self.fields[name]).attrs['data-neuanlage'] = '1'
+
+    def clean(self):
+        """Meldet einen Entwurf, der vor dieser Abschlags- oder
+        Schlussrechnung fertig werden muss, am Projekt. Beim Anlegen und
+        beim Wechsel des Projekts; vorhandene Entwürfe bleiben speicherbar."""
+        from .admin.gemeinsam import fehlertext
+
+        daten = super().clean()
+        projekt = daten.get('projekt')
+        if projekt and 'projekt' in self.changed_data:
+            try:
+                services.pruefe_nacheinander(
+                    projekt.pk, self.rechnungsart, ausser=self.instance.pk)
+            except services.EntwurfVorhanden as fehler:
+                self.add_error('projekt', fehlertext(fehler))
+        return daten
 
 
 class BelegpositionForm(forms.ModelForm):
