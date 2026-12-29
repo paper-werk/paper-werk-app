@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal as D
 
 import pytest
+from django.apps import apps
 from django.contrib import messages
 from django.urls import reverse
 from django.utils import timezone
@@ -24,7 +25,10 @@ from faktura.models import (
 
 pytestmark = pytest.mark.django_db
 
-SEITE = reverse('einbehalte')
+_AUSWERTUNG_NOETIG = pytest.mark.skipif(
+    not apps.is_installed('auswertung'),
+    reason='Die Übersicht der Einbehalte steht in auswertung; siehe '
+           '"nur Kern" (paperwerk/settings/kern.py).')
 
 
 @pytest.fixture
@@ -111,17 +115,19 @@ def _auszahlen_url(zuordnung):
 class TestNachlass:
     """Nachlass 100,00 netto, 119,00 brutto: 595 - 119 = 476,00 gefordert."""
 
+    @_AUSWERTUNG_NOETIG
     def test_uebersicht_und_akte(self, buero, schluss):
         _nachlass(schluss, '100.00')
 
-        assert buero.get(SEITE).context['summe_frei'] == D('476.00')
+        assert buero.get(reverse('einbehalte')).context['summe_frei'] == D('476.00')
         stand = services.einbehalten(Beleg.objects.filter(pk=schluss.pk))
         assert (stand.gesamt, stand.frei) == (D('476.00'), D('476.00'))
 
+    @_AUSWERTUNG_NOETIG
     def test_anschreiben_und_vorbelegung(self, buero, schluss, zuordnung):
         _nachlass(schluss, '100.00')
 
-        zeile, = buero.get(SEITE).context['zeilen']
+        zeile, = buero.get(reverse('einbehalte')).context['zeilen']
         brief = buero.get(zeile['anforderung_url']).context['form']
         assert '476,00' in brief.initial['nachricht']
         maske = buero.get(_auszahlen_url(zuordnung)).context['form']
@@ -189,6 +195,7 @@ def test_mahnung_nennt_nur_gezahltes_bezahlt(kunde):
         assert teil in zeile.bezeichnung
 
 
+@_AUSWERTUNG_NOETIG
 def test_anschreiben_fordert_nur_das_freie(buero, kunde):
     rechnung = _schluss(_auftrag(_projekt(kunde)))
     _zahlen(rechnung, '6000.00', einbehalten=D('200.00'),
@@ -196,7 +203,7 @@ def test_anschreiben_fordert_nur_das_freie(buero, kunde):
     _zahlen(rechnung, '5400.00', einbehalten=D('300.00'),
             einbehalten_bis=date(2099, 1, 1))
 
-    url = buero.get(SEITE).context['zeilen'][0]['anforderung_url']
+    url = buero.get(reverse('einbehalte')).context['zeilen'][0]['anforderung_url']
     brief = buero.get(url).context['form'].initial['nachricht']
 
     assert '200,00' in brief
@@ -208,7 +215,7 @@ class TestDoppeltGesendet:
     def _daten(self, betrag, stand):
         return {'datum': f'{timezone.localdate():%d.%m.%Y}', 'betrag': betrag,
                 'stand': stand, 'zahlungsart': 'ueberweisung',
-                'verwendungszweck': '', 'zurueck': SEITE}
+                'verwendungszweck': '', 'zurueck': reverse('admin:faktura_zahlung_changelist')}
 
     def test_teilauszahlung(self, buero, zuordnung):
         for _ in range(2):
