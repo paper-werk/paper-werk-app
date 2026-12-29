@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import DecimalField, Sum
+from django.db.models import DecimalField, F, Sum
 from django.utils import timezone
 from sequences import get_next_value
 
@@ -109,7 +109,9 @@ def abgerechnete_mengen(auftragspositionen) -> dict:
     gewöhnliche und Schlussrechnungen, ohne Abschläge, weil diese
     Anzahlungen sind und die Schlussrechnung die Leistung erneut aufführt.
     Nur Festgeschriebenes; stornierte Rechnungen geben ihre Mengen frei.
-    Stornopositionen haben keinen Auftragsbezug.
+    Stornopositionen haben keinen Auftragsbezug. Nur Positionen in der Einheit
+    der Auftragsposition: Eine zugeordnete Fremdleistung über 3 Stk
+    verbraucht nichts von 40 m².
     """
     kennungen = [p.pk if hasattr(p, "pk") else p for p in auftragspositionen]
     if not kennungen:
@@ -118,6 +120,7 @@ def abgerechnete_mengen(auftragspositionen) -> dict:
     summen = (
         Belegposition.objects
         .filter(auftragsposition_id__in=kennungen,
+                einheit=F('auftragsposition__einheit'),
                 **AUF_DEN_AUFTRAG_BERECHNET)
         .values('auftragsposition_id')
         .annotate(menge=Sum('menge'))
@@ -170,10 +173,8 @@ def mengenueberschreitungen(beleg: Beleg) -> list[Mengenueberschreitung]:
     """Positionen, bei denen diese Rechnung zusammen mit den
     festgeschriebenen mehr abrechnet als beauftragt; leer, wenn alles passt.
 
-    Ein Abschlag verbraucht kein Kontingent und überschreitet nie. Der
-    Vergleich ist nur bei gleichen Einheiten aussagekräftig (12 Analysen
-    gegen "1 pauschal" ergeben eine formale Überschreitung); deshalb nur ein
-    Hinweis ohne Sperre.
+    Ein Abschlag verbraucht kein Kontingent und überschreitet nie. Verglichen
+    wird nur bei gleicher Einheit, wie in ``abgerechnete_mengen``.
 
     Eine **optionale** Auftragsposition überschreitet nie, weil dort der
     Preis beauftragt ist und die Menge nach Bedarf abgerufen wird.
@@ -185,7 +186,8 @@ def mengenueberschreitungen(beleg: Beleg) -> list[Mengenueberschreitung]:
     for position in beleg.positionen.select_related(
             'auftragsposition__beleg'):
         if (position.auftragsposition_id
-                and not position.auftragsposition.optional):
+                and not position.auftragsposition.optional
+                and position.einheit == position.auftragsposition.einheit):
             eintrag = eigene.setdefault(position.auftragsposition_id,
                                         [position.auftragsposition, Decimal('0')])
             eintrag[1] += position.menge

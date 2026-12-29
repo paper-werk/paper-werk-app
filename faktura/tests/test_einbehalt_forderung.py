@@ -6,6 +6,7 @@ from decimal import Decimal as D
 
 import pytest
 from django.apps import apps
+from django.contrib import messages
 from django.urls import reverse
 from django.utils import timezone
 
@@ -158,6 +159,40 @@ class TestNachlass:
         rest, = services.einbehalte()
         assert rest.betrag == D('81.00')
         assert services.offener_betrag(rechnung) == 0
+
+
+def test_nachlass_auf_den_einbehalt_ist_kein_guthaben(buero, schluss):
+    """595,00 einbehalten, 119,00 Nachlass: nichts zu erstatten. 714,00
+    Nachlass: 119,00 zu viel bezahlt."""
+    url = reverse('admin:faktura_schlussrechnung_detail_nachlass',
+                  args=[schluss.pk])
+
+    def warnungen(netto):
+        antwort = buero.post(url, {
+            'betrag_netto': netto, 'grund': 'Mangel', 'steuersatz': '19.00',
+            'anwenden': '1'}, follow=True)
+        return [m for m in antwort.context['messages']
+                if m.level == messages.WARNING]
+
+    assert warnungen('100,00') == []
+    assert '119,00' in str(warnungen('600,00')[0])
+
+
+def test_mahnung_nennt_nur_gezahltes_bezahlt(kunde):
+    """11.900,00: 11.000,00 gezahlt, 100,00 Skonto, 595,00 einbehalten,
+    205,00 offen."""
+    rechnung = _schluss(_auftrag(_projekt(kunde)))
+    _zahlen(rechnung, '11000.00', skonto=D('100.00'),
+            einbehalten=D('595.00'), einbehalten_bis=date(2099, 1, 1))
+    Beleg.objects.filter(pk=rechnung.pk).update(faellig_am=date(2026, 4, 1))
+
+    mahnung = services.mahnung_erstellen(beleg_id=rechnung.pk, stufe=1)
+
+    zeile = mahnung.positionen.get(bezeichnung__startswith='Rechnung')
+    assert zeile.einzelpreis == D('205.00')
+    for teil in ('Skonto 100,00', 'einbehalten 595,00',
+                 'bezahlt 11.000,00'):
+        assert teil in zeile.bezeichnung
 
 
 @_AUSWERTUNG_NOETIG

@@ -57,6 +57,14 @@ class TextWidget(widgets.CharWidget):
         return super().clean(value, row, **kwargs).strip()
 
 
+class LangtextWidget(TextWidget):
+    """Leere Zelle als ``None``, die mit ``saves_null_values=False`` den
+    vorhandenen Text stehen lässt."""
+
+    def clean(self, value, row=None, **kwargs):
+        return super().clean(value, row, **kwargs) or None
+
+
 class NummerWidget(TextWidget):
     """Leere Zelle als NULL, weil zwei Leerstrings im Unique-Index
     kollidieren, zwei NULL nicht."""
@@ -336,7 +344,10 @@ class KatalogOhneEinkaufspreiseResource(resources.ModelResource):
 
     nummer = fields.Field('nummer', 'nummer', NummerWidget())
     bezeichnung = fields.Field('bezeichnung', 'bezeichnung', TextWidget())
-    langtext = fields.Field('langtext', 'langtext', TextWidget())
+    # Eine leere Zelle lässt den Langtext stehen; die meisten Preislisten
+    # haben keinen, gepflegt wird er im Katalog.
+    langtext = fields.Field('langtext', 'langtext', LangtextWidget(),
+                            saves_null_values=False)
     lieferant = fields.Field('lieferant__name', 'lieferant', readonly=True)
     artikelnummer = fields.Field('fremdschluessel', 'artikelnummer',
                                  TextWidget())

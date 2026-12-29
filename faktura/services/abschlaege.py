@@ -54,13 +54,14 @@ from ..models import (
 )
 from ..models.einheit import PAUSCHAL
 from .anlegen import (
+    freie_nummer,
     position_hinzufuegen,
     titel_ergaenzen,
     zuschlaege_ergaenzen,
 )
 from .fehler import FalscherStatus
 from .summen import _summen, belegsummen, positionssumme
-from .zuschlaege import zuschlaege_nachrechnen
+from .zuschlaege import gehoert_zu, hat_zuschlag, zuschlaege_nachrechnen
 
 #: Rechnungsarten, die Abschläge absetzen.
 ABSETZENDE = (Rechnungsart.SCHLUSS, Rechnungsart.TEILSCHLUSS)
@@ -145,6 +146,13 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
     if rechnung.rechnungsart == Rechnungsart.SCHLUSS:
         _leistung_aus_abschlaegen(rechnung, quellen)
 
+    # Nummern hinter denen der Aufträge, damit diese für die Leistung frei
+    # bleiben.
+    auftragsnummern = list(
+        Belegposition.objects
+        .filter(beleg__typ=BelegTyp.AUFTRAG, beleg__projekt=rechnung.projekt_id,
+                beleg__status=BelegStatus.FESTGESCHRIEBEN)
+        .values_list('position', flat=True))
     angelegt = []
     for quelle in quellen:
         abschlag = quelle.beleg
@@ -154,6 +162,7 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
             bezeichnung += f': {quelle.bezeichnung}'
         angelegt.append(position_hinzufuegen(
             beleg=rechnung, bezeichnung=bezeichnung,
+            position=freie_nummer(rechnung, auftragsnummern),
             menge=quelle.menge, einheit=quelle.einheit,
             einzelpreis=-quelle.einzelpreis, steuersatz=quelle.steuersatz,
             ist_abzug=True, abgesetzte_position=quelle,
@@ -204,7 +213,7 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
       Position, weil nur Geld angefordert wurde; die Leistung wird manuell
       eingetragen.
     * **Zuschlag** ("Nebenkosten 3 %"): einmal als Zuschlag, berechnet auf
-      die volle Leistung der Schlussrechnung.
+      die volle Leistung der Schlussrechnung; nicht, wenn sie ihn schon hat.
 
     Die Positionsnummer kommt von der Auftragsposition, damit die Ordnung
     eines Leistungsverzeichnisses erhalten bleibt. Abgesetzt wird darunter
@@ -227,6 +236,9 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
                              quelle.einzelpreis, quelle.steuersatz),
                             []).append(quelle)
 
+    enthalten = set(rechnung.positionen
+                    .filter(ist_abzug=False, auftragsposition__isnull=False)
+                    .values_list('auftragsposition_id', flat=True))
     zeilen = []
     for gruppe in je_auftrag.values():
         vertrag = gruppe[0].auftragsposition
@@ -235,6 +247,9 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
             for p in gruppe)
         if zum_vertragspreis:
             menge = sum((p.menge for p in gruppe), Decimal('0'))
+        elif vertrag.pk in enthalten:
+            # Erneutes Absetzen: Die volle Leistung steht schon da.
+            menge = Decimal('0')
         else:
             menge = vertrag.offene_menge
         if menge:
@@ -261,6 +276,12 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
             leistung_bis=max(bis, default=None),
         ))
     for quelle in zuschlaege.values():
+        positionen = list(Belegposition.objects.filter(beleg=rechnung))
+        ziele = [p.position for p in positionen
+                 if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+                 and gehoert_zu(p.position, quelle.zuschlag_auf)]
+        if hat_zuschlag(positionen, quelle.bezeichnung, ziele):
+            continue
         # Mit der Nummer aus dem Abschlag, die meist die des Auftrags ist;
         # eine fortlaufende träfe eine Nummer des Leistungsverzeichnisses.
         belegt = set(rechnung.positionen.values_list('position', flat=True))
