@@ -208,6 +208,16 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   meist ohne Anlass käme. Der Fehlbetrag zum Auftrag hat eine eigene
   Bestätigung, weil die Gegenprobe eine zu niedrig angesetzte Leistung nicht
   erkennt.
+- Ob jeder Abschlag abgesetzt und jede Leistung enthalten ist, prüft
+  `faktura/services/vollstaendigkeit.py` mit eigenen Abfragen, nicht mit der
+  Auswahl aus `abschlaege.py`. Abschlags-, Teilschluss- und Schlussrechnung
+  gibt es deshalb nur mit Projekt und nur gegen festgeschriebene Aufträge.
+- Ein Zuschlag rechnet nur auf die Leistungen seines Auftrags. Enthält eine
+  Rechnung andere (Nachtrag, Regie, ohne Auftragsposition), stehen die Nummern
+  der eigenen in „Zuschlag auf“ (`services.zuschlaege.bezug_auf`). Leer bleibt
+  das Feld, wenn der Zuschlag für alle Leistungen der Rechnung gilt.
+  Verworfen: ein Verweis des Zuschlags auf den Auftrag, weil Maske, PDF und
+  JavaScript über die Nummer rechnen.
 - Abschlagsrechnungen ab der zweiten sind kumuliert: Leistungsstand abzüglich
   der gestellten Abschläge. Kumuliert wird nur bei der Ausgabe, gespeichert
   bleibt der Zuwachs, damit Schlussrechnung und offene Posten unverändert

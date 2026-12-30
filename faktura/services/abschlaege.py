@@ -72,7 +72,7 @@ from .fehler import (
     FalscherStatus,
 )
 from .summen import _summen, belegsummen, positionssumme
-from .zuschlaege import gehoert_zu, zuschlaege_nachrechnen
+from .zuschlaege import bezug_auf, gehoert_zu, zuschlaege_nachrechnen
 
 #: Rechnungsarten, die Abschläge absetzen.
 ABSETZENDE = (Rechnungsart.SCHLUSS, Rechnungsart.TEILSCHLUSS)
@@ -394,15 +394,6 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     quellen = [q for q in quellen if q.zeilenart != Zeilenart.ZUSCHLAG]
     je_auftrag: dict[int, list[Belegposition]] = {}
     frei: dict[tuple, list[Belegposition]] = {}
-    # Einmal als Zuschlag, neu berechnet auf die volle Leistung; verworfen:
-    # die Summe der Zuschläge aus den Abschlägen.
-    zuschlaege: dict[tuple, Belegposition] = {}
-    for z in (Belegposition.objects
-              .filter(beleg__in={q.beleg_id for q in quellen},
-                      zeilenart=Zeilenart.ZUSCHLAG)
-              .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')):
-        zuschlaege.setdefault((z.bezeichnung, z.zuschlag_prozent,
-                               z.zuschlag_auf, z.steuersatz), z)
     for quelle in quellen:
         if quelle.auftragsposition_id:
             je_auftrag.setdefault(quelle.auftragsposition_id, []).append(quelle)
@@ -457,14 +448,23 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
         z.bezeichnung.strip().casefold()
         for z in Belegposition.objects.filter(
             zeilenart=Zeilenart.ZUSCHLAG, optional=False,
-            beleg__in=rechnung.positionen
-            .filter(ist_abzug=False, auftragsposition__isnull=False)
-            .values('auftragsposition__beleg'))}
-    for quelle in zuschlaege.values():
+            beleg__in={p.auftragsposition.beleg_id for p in (
+                *quellen, *rechnung.positionen.filter(ist_abzug=False)
+                .select_related('auftragsposition'))
+                if p.auftragsposition_id})}
+    # Einmal als Zuschlag, neu berechnet auf die volle Leistung; verworfen:
+    # die Summe der Zuschläge aus den Abschlägen.
+    for quelle in (Belegposition.objects
+                   .filter(beleg__in={q.beleg_id for q in quellen},
+                           zeilenart=Zeilenart.ZUSCHLAG)
+                   .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')):
         name = quelle.bezeichnung.strip().casefold()
-        if name in aus_auftrag or any(
+        if name in aus_auftrag:
+            continue
+        auf = _bezug_hier(quelle, rechnung)
+        if auf is None or any(
                 z.bezeichnung.strip().casefold() == name
-                and z.zuschlag_auf == quelle.zuschlag_auf
+                and z.zuschlag_auf == auf
                 for z in rechnung.positionen.filter(
                     zeilenart=Zeilenart.ZUSCHLAG)):
             continue
@@ -478,8 +478,35 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
             einheit=quelle.einheit, einzelpreis=Decimal('0.00'),
             steuersatz=quelle.steuersatz, zeilenart=Zeilenart.ZUSCHLAG,
             zuschlag_prozent=quelle.zuschlag_prozent,
-            zuschlag_auf=quelle.zuschlag_auf))
+            zuschlag_auf=auf))
     return angelegt
+
+
+def _bezug_hier(zuschlag: Belegposition, rechnung: Beleg) -> str | None:
+    """„Zuschlag auf“ einer Zeile aus einem Abschlag mit den Nummern, die
+    dieselben Leistungen in ``rechnung`` haben; None, wenn alle davon schon
+    abgerechnet sind. Fehlt eine Leistung ohne Auftragsposition, bleibt die
+    Nummer und das Festschreiben meldet den Zuschlag ohne Leistung."""
+    def leistungen(beleg):
+        return list(Belegposition.objects.filter(
+            beleg=beleg, zeilenart=Zeilenart.LEISTUNG, ist_abzug=False))
+
+    if not zuschlag.zuschlag_auf:
+        return ''
+    gemeint = {p.auftragsposition_id or p.bezeichnung
+               for p in leistungen(zuschlag.beleg_id)
+               if gehoert_zu(p.position, zuschlag.zuschlag_auf)}
+    ziele, uebrige = [], []
+    for p in leistungen(rechnung):
+        ist_ziel = (p.auftragsposition_id or p.bezeichnung) in gemeint
+        (ziele if ist_ziel else uebrige).append(p.position)
+    if not ziele and all(isinstance(g, int) for g in gemeint):
+        return None
+    if not ziele or (all(gehoert_zu(n, zuschlag.zuschlag_auf) for n in ziele)
+                     and not any(gehoert_zu(n, zuschlag.zuschlag_auf)
+                                 for n in uebrige)):
+        return zuschlag.zuschlag_auf
+    return bezug_auf(ziele, uebrige)
 
 
 #: Text der Restzeile in der Maske, direkt unter ihrer Absetzung, die die

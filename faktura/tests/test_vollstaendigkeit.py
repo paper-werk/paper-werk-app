@@ -21,6 +21,7 @@ from faktura.models import (
     Beleg,
     BelegStatus,
     BelegTyp,
+    Katalogposition,
     Kontakt,
     Projekt,
     Rechnungsart,
@@ -369,6 +370,19 @@ class TestLeistungen:
         assert netto(schluss) == D('-500')
         assert pruefung(schluss).fehlbetrag == D('500')
 
+    def test_option_in_der_teilabnahme(self, projekt):
+        """12.000 - 7.000: Die Option steht mit der Menge des Abschlags in
+        der Rechnung."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Dämmung', '1', '2000', optional=True))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')),
+                 leistung('20', 'Dämmung', '1', '2000', pos(a, '20')))
+
+        teil = rechnung(abnahme(a, pos(a, '10'), pos(a, '20')))
+
+        assert netto(teil) == D('5000')
+        assert pruefung(teil).fehlbetrag == 0
+
     def test_option_aus_dem_abschlag_fehlt(self, projekt):
         a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
                     leistung('20', 'Dämmung', '1', '2000', optional=True))
@@ -434,6 +448,202 @@ class TestLeistungen:
 
         assert [z.betrag for z in pruefung(schluss).vergleich.zuviel] == [
             D('6000')]
+
+
+class TestZuschlaege:
+    """Teil D."""
+
+    def _nachtrag(self, projekt, haupt, nachtrag=()):
+        """Dach 10.000 und Gaube 4.000 als Nachtrag, beide bezahlt."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'), *haupt)
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'), *nachtrag,
+                    nachtrag_zu=a)
+        for p in (pos(a, '10'), pos(n, '10')):
+            abschlag(projekt, leistung('10', p.bezeichnung, '1',
+                                       p.einzelpreis, p))
+        return rechnung(abnahme(a))
+
+    def test_bezug_waechst_mit(self, projekt):
+        """Später übernommene Leistungen des Auftrags kommen zum Bezug
+        dazu."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Rinne', '1', '1000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    nachtrag_zu=a)
+        entwurf = abschlagsentwurf(projekt, leistung(
+            '10', 'Dach', '1', '10000', pos(a, '10')))
+        eintragen(entwurf, leistung('30', 'Gaube', '1', '4000',
+                                    pos(n, '10')))
+        eintragen(entwurf, leistung('20', 'Rinne', '1', '1000',
+                                    pos(a, '20')))
+
+        z = entwurf.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (z.zuschlag_auf, z.einzelpreis) == ('10, 20', D('330'))
+
+    def test_von_hand_eingegrenzt_bleibt(self, projekt):
+        """Nur ein Auftrag: „Zuschlag auf“ 10 bleibt beim Übernehmen, die
+        Maske nennt die 20."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Rinne', '1', '1000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        entwurf = abschlagsentwurf(projekt, leistung(
+            '10', 'Dach', '1', '10000', pos(a, '10')))
+        entwurf.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG).update(
+            zuschlag_auf='10')
+        eintragen(entwurf, leistung('20', 'Rinne', '1', '1000',
+                                    pos(a, '20')))
+
+        z = entwurf.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert z.zuschlag_auf == '10'
+        assert services.zuschlaege_mit_luecken(entwurf) == [(z, ['20'])]
+
+    def test_von_hand_eingegrenzt_neben_nachtrag(self, projekt):
+        """Die 20 stand schon da, als auf 10 eingegrenzt wurde: Die später
+        übernommene 30 kommt auch nicht dazu."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Rinne', '1', '1000'),
+                    leistung('30', 'Fallrohr', '1', '500'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    nachtrag_zu=a)
+        entwurf = abschlagsentwurf(
+            projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+            leistung('20', 'Rinne', '1', '1000', pos(a, '20')),
+            leistung('40', 'Gaube', '1', '4000', pos(n, '10')))
+        z = entwurf.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert z.zuschlag_auf == '10, 20'
+        assert services.zuschlaege_mit_luecken(entwurf) == []
+        entwurf.positionen.filter(pk=z.pk).update(zuschlag_auf='10')
+        eintragen(entwurf, leistung('30', 'Fallrohr', '1', '500',
+                                    pos(a, '30')))
+
+        z.refresh_from_db()
+        assert (z.zuschlag_auf, z.einzelpreis) == ('10', D('300'))
+        assert services.zuschlaege_mit_luecken(entwurf) == [(z, ['20', '30'])]
+
+    def test_obergrenze_kappt_die_grundlage(self, projekt):
+        """Minderung ohne Auftragsposition: 3 % auf 9.000, nicht auf
+        10.000."""
+        a = auftrag(projekt, leistung('10', 'Planung', '100', '100',
+                                      einheit='HUR'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        entwurf = abschlagsentwurf(
+            projekt, leistung('10', 'Planung', '100', '100', pos(a, '10'),
+                              'HUR'),
+            leistung('20', 'Obergrenze 9.000', '1', '-1000'))
+
+        z = entwurf.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (z.zuschlag_auf, z.einzelpreis) == ('', D('270'))
+
+    def test_nachlass_als_umlage_neben_leistung_ohne_auftrag(self, projekt):
+        """Der Nachlass des Auftrags enthält die Umlage. Auf dessen Leistung
+        eingegrenzt kommt keine zweite dazu."""
+        projekt.umlage_prozent, projekt.umlage_bezeichnung = D('2'), 'Umlage'
+        projekt.save()
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    zuschlag('90', 'Nachlass und Umlage', '-5'))
+        entwurf = abschlagsentwurf(
+            projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+            leistung('20', 'Zukauf', '1', '2600'))
+
+        assert [z.einzelpreis for z in entwurf.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG)] == [D('-500')]
+
+    def test_regie_in_den_entwurf_mit_nachlass(self, projekt):
+        """Dachstuhl 10.000 mit -5 %, danach 40 Std Regie zu 65: 12.100."""
+        a = auftrag(projekt, leistung('10', 'Dachstuhl', '1', '10000'),
+                    zuschlag('90', 'Nachlass', '-5'))
+        entwurf = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG, leistungsdatum=TAG)
+        eintragen(entwurf, leistung('10', 'Dachstuhl', '1', '10000',
+                                    pos(a, '10')))
+        bericht = services.beleg_anlegen(projekt=projekt,
+                                         typ=BelegTyp.REGIEBERICHT)
+        services.position_hinzufuegen(
+            beleg=bericht, bezeichnung='Balken', menge=D('40'),
+            einheit='HUR', leistung_von=TAG)
+        fest(bericht, belegdatum=TAG)
+        satz = Katalogposition.objects.create(
+            bezeichnung='Regiestunde', einheit='HUR', fester_preis=D('65'))
+
+        services.regie_uebernehmen(
+            beleg_id=entwurf.pk, stundensatz=satz,
+            position_ids=[p.pk for p in
+                          services.offene_regiepositionen(projekt)])
+
+        assert netto(entwurf) == D('12100')
+
+    def test_hinweis_in_der_maske(self, buero, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Rinne', '1', '1000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        entwurf = abschlagsentwurf(
+            projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+            leistung('20', 'Rinne', '1', '1000', pos(a, '20')))
+        maske = reverse('admin:faktura_abschlagsrechnung_change',
+                        args=[entwurf.pk])
+        hinweis = 'rechnet nicht auf Position 20'
+        antwort = buero.get(maske)
+        assert antwort.status_code == 200
+        assert hinweis not in antwort.content.decode()
+        entwurf.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG).update(
+            zuschlag_auf='10')
+        assert hinweis in buero.get(maske).content.decode()
+
+    def test_gleichnamig_mit_anderem_satz(self, projekt):
+        """Nachtrag zuerst übernommen: 5 % auf 4.000, danach -2,5 % auf
+        10.000 aus dem Hauptauftrag."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    zuschlag('90', 'Nebenkosten', '-2.5'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    zuschlag('90', 'Nebenkosten', '5'), nachtrag_zu=a)
+        entwurf = abschlagsentwurf(projekt, leistung(
+            '20', 'Gaube', '1', '4000', pos(n, '10')))
+        eintragen(entwurf, leistung('10', 'Dach', '1', '10000',
+                                    pos(a, '10')))
+
+        assert sorted((z.zuschlag_auf, z.einzelpreis)
+                      for z in entwurf.positionen.filter(
+                          zeilenart=Zeilenart.ZUSCHLAG)) == [
+            ('10', D('-250')), ('20', D('200'))]
+
+    def test_zuschlag_schon_berechneter_leistung(self, projekt):
+        """Die Gaube (Nachtrag, 10 % auf Position 10) ist bezahlt berechnet
+        und hatte vorher einen Abschlag. Ihr Zuschlag trifft in der
+        Schlussrechnung nicht Position 10 des Hauptauftrags."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '10', '100',
+                                      einheit='MTK'),
+                    zuschlag('90', 'Erschwernis', '10', '10'), nachtrag_zu=a)
+        rechnung_ = services.beleg_umwandeln(beleg_id=n.pk,
+                                             neuer_typ=BelegTyp.RECHNUNG)
+        rechnung_.leistungsdatum = rechnung_.steuerliches_leistungsdatum = TAG
+        rechnung_.save()
+        fest(rechnung_)
+        abschlag(projekt, leistung('10', 'Gaube', '1', '500', pos(n, '10')))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        schluss = rechnung(abnahme(a))
+
+        assert not schluss.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG).exists()
+        # 10.000 - 5.000 - 550, die doppelt berechnet waren
+        assert netto(schluss) == D('4450')
+
+    def test_zuschlag_von_hand_folgt_seiner_leistung(self, projekt):
+        """Im Abschlag über den Nachtrag von Hand 10 % auf Position 10. Hier
+        hat die Gaube die 20: 10.000 + 4.000 + 400."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    nachtrag_zu=a)
+        abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')))
+        abschlag(projekt, leistung('10', 'Gaube', '1', '4000', pos(n, '10')),
+                 zuschlag('90', 'Erschwernis', '10', '10'))
+        schluss = rechnung(abnahme(a))
+
+        z = schluss.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (z.zuschlag_auf, z.einzelpreis) == ('20', D('400'))
+        assert netto(schluss) == 0
 
 
 class TestGewoehnlicheRechnung:
@@ -557,3 +767,17 @@ class TestUmlageZweiSteuersaetze:
         assert not beleg.positionen.filter(
             zeilenart=Zeilenart.ZUSCHLAG).exists()
         assert services.fehlende_umlage(beleg)
+
+
+@pytest.mark.parametrize('ziele, uebrige, auf', [
+    (['10', '20'], ['30'], '10, 20'),
+    (['01.10', '01.20'], ['02.10'], '01'),
+    (['01.10', '01.20', '02.10'], ['01.30'], '01.10, 01.20, 02'),
+    (['1.1.1', '1.1.2'], ['1.2'], '1.1'),
+])
+def test_bezug_so_kurz_wie_moeglich(ziele, uebrige, auf):
+    from faktura.services.zuschlaege import bezug_auf, gehoert_zu
+
+    assert bezug_auf(ziele, uebrige) == auf
+    assert all(gehoert_zu(n, auf) for n in ziele)
+    assert not any(gehoert_zu(n, auf) for n in uebrige)

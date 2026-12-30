@@ -268,6 +268,31 @@ class TestPositionenImFormular:
         expect(page.locator('#id_positionen-2-zuschlag_auf')).to_have_attribute(
             'list', 'pw-zuschlag-ziele')
 
+        # Nach einem Komma schlägt sie die nächste Nummer vor.
+        page.fill('#id_positionen-2-zuschlag_auf', '3.1,')
+        assert [optionen.nth(i).get_attribute('value')
+                for i in range(2)] == ['3.1, 3.1', '3.1, 01']
+
+    def test_zuschlag_auf_mehrere_rechnet_beim_tippen(
+            self, live_server, page, chefin):
+        """10 % auf 10 und 30 von 100, 200, 300: 40."""
+        _anmelden(page, live_server.url)
+        page.goto(f'{live_server.url}/admin/faktura/angebot/add/')
+        for i, preis in enumerate(('100', '200', '300')):
+            if i:
+                page.select_option(f'#id_positionen-{i}-zeilenart',
+                                   'leistung')
+            page.fill(f'#id_positionen-{i}-position', str(10 * (i + 1)))
+            page.fill(f'#id_positionen-{i}-menge', '1')
+            page.fill(f'#id_positionen-{i}-einzelpreis', preis)
+        page.locator('.add-row a, a.add-row').first.click()
+        page.select_option('#id_positionen-3-zeilenart', 'zuschlag')
+        page.fill('#id_positionen-3-zuschlag_prozent', '10')
+        page.fill('#id_positionen-3-zuschlag_auf', '10, 30')
+
+        expect(page.locator('tr.form-row:has(#id_positionen-3-position) '
+                            'td.field-zeilensumme')).to_have_text('40,00 EUR')
+
     def test_die_katalogwahl_fuellt_auch_die_summe(
             self, live_server, page, chefin, katalog):
         _anmelden(page, live_server.url)

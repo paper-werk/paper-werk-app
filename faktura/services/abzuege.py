@@ -120,9 +120,14 @@ def umlage_ergaenzen(beleg: Beleg) -> Belegposition | None:
 
     if beleg.status != BelegStatus.ENTWURF or not _umlage_vom_netto(beleg):
         return None
-    positionen = list(Belegposition.objects.filter(beleg=beleg))
+    positionen = list(Belegposition.objects.filter(beleg=beleg)
+                      .select_related('auftragsposition'))
+    # Auch, wenn er hier auf die Leistungen seines Auftrags begrenzt ist.
+    im_auftrag = Belegposition.objects.filter(beleg__in={
+        p.auftragsposition.beleg_id for p in positionen
+        if p.auftragsposition_id})
     if (_umlagezeilen(positionen, beleg.projekt)
-            or _negativer_zuschlag_auf_alles(positionen)):
+            or _negativer_zuschlag_auf_alles([*positionen, *im_auftrag])):
         return None
     leistung = _erste_leistung(positionen)
     if leistung is None or mehrere_steuersaetze(positionen):

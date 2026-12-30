@@ -76,9 +76,12 @@
     }
 
     /* Wie services.gehoert_zu: "01" trifft "01" und "01.0010", nicht
-     * "010"; leer trifft alle. */
-    function gehoertZu(nummer, anfang) {
-        return !anfang || nummer === anfang || nummer.startsWith(anfang + '.');
+     * "010"; "10, 20" trifft beide; leer trifft alle. */
+    function gehoertZu(nummer, auf) {
+        const nummern = auf.split(',').map((n) => n.trim()).filter(Boolean);
+        return !nummern.length || nummern.some(function (n) {
+            return nummer === n || nummer.startsWith(n + '.');
+        });
     }
 
     function feld(gruppe, name) {

@@ -49,9 +49,9 @@ def _netto(position) -> Decimal:
 
 
 def _trifft(zuschlag, position) -> bool:
-    auf = zuschlag.zuschlag_auf
-    return (not auf or position.position == auf
-            or position.position.startswith(f'{auf}.'))
+    nummern = [n.strip() for n in zuschlag.zuschlag_auf.split(',')]
+    return any(not n or position.position == n
+               or position.position.startswith(f'{n}.') for n in nummern)
 
 
 def _gewicht(position, zuschlaege) -> Decimal:

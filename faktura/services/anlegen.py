@@ -34,7 +34,7 @@ from .fehler import (
     UngueltigerBetrag,
 )
 from .kalkulation import kalkulationen_kopieren
-from .zuschlaege import gehoert_zu, hat_zuschlag, zuschlaege_nachrechnen
+from .zuschlaege import bezug_auf, gehoert_zu, zuschlaege_nachrechnen
 
 
 def anschriftgeber(beleg: Beleg) -> Kontakt | None:
@@ -376,12 +376,15 @@ def zuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
     eine Position des Belegs mit Auftragsbezug beziehen, und die Umlage vom
     Netto des Projekts (``umlage_ergaenzen``).
 
-    Bezug wie bei ``zuschlagsbasis``: „Zuschlag auf“ leer oder Präfix der
-    Positionsnummer. Übergangen werden optionale Zuschläge, die
-    ``optionale_zuschlaege`` als Hinweis anbietet, und solche, die der Beleg
-    für eine der bezogenen Positionen schon hat (``hat_zuschlag``); dessen
-    Betrag rechnet ``zuschlaege_nachrechnen`` auf die Positionen des Belegs
-    neu. Die Positionsnummer des Auftrags bleibt, sofern frei.
+    Bezug wie bei ``zuschlagsbasis``: „Zuschlag auf“ leer oder Präfixe der
+    Positionsnummer. Enthält der Beleg Leistungen, für die der Zuschlag nicht
+    vereinbart ist (anderer Auftrag, ohne Auftragsposition), stehen dort die
+    Nummern der eigenen (``bezug_auf``), auch an einer vorhandenen Zeile.
+    Übergangen werden optionale Zuschläge, die ``optionale_zuschlaege`` als
+    Hinweis anbietet, und solche, die der Beleg für eine der bezogenen
+    Positionen schon hat (``_zuschlagszeile``); dessen Betrag rechnet
+    ``zuschlaege_nachrechnen`` auf die Positionen des Belegs neu. Die
+    Positionsnummer des Auftrags bleibt, sofern frei.
 
     Die Umlage zuletzt, weil ein Zuschlag des Auftrags die Umlage unter
     anderer Bezeichnung enthalten kann und ``umlage_ergaenzen`` dann keine
@@ -389,14 +392,17 @@ def zuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
     """
     from .abzuege import umlage_ergaenzen
 
-    angelegt = _auftragszuschlaege_ergaenzen(beleg)
+    angelegt = auftragszuschlaege_ergaenzen(beleg)
     umlage = umlage_ergaenzen(beleg)
     if umlage is not None:
         angelegt.append(umlage)
     return angelegt
 
 
-def _auftragszuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
+def auftragszuschlaege_ergaenzen(beleg: Beleg, *, nur_vorhandene: bool = False
+                                 ) -> list[Belegposition]:
+    """Der Teil von ``zuschlaege_ergaenzen`` ohne die Umlage;
+    ``nur_vorhandene`` passt nur den Bezug vorhandener Zeilen an."""
     angelegt = []
     positionen = list(beleg.positionen.select_related('auftragsposition'))
     bezogen = [p for p in positionen
@@ -405,23 +411,52 @@ def _auftragszuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
     if not auftraege:
         return angelegt
 
+    leistungen = [p for p in positionen
+                  if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug]
     vergeben = {p.position for p in positionen}
     zuschlaege = (Belegposition.objects
                   .filter(beleg_id__in=auftraege, zeilenart=Zeilenart.ZUSCHLAG,
                           optional=False)
                   .order_by('beleg_id', 'sortierung'))
+    # Derselbe Zuschlag auf alles in mehreren Aufträgen ist eine Zeile.
+    gleiche: dict[tuple, list[Belegposition]] = {}
     for z in zuschlaege:
+        gleiche.setdefault(
+            (z.pk,) if z.zuschlag_auf else
+            (z.bezeichnung.strip().casefold(), z.zuschlag_prozent,
+             z.steuersatz), []).append(z)
+    zugeordnet = set()
+    for z, *weitere in gleiche.values():
+        ab = {z.beleg_id, *(w.beleg_id for w in weitere)}
         ziele = [p.position for p in bezogen
-                 if p.auftragsposition.beleg_id == z.beleg_id
+                 if p.auftragsposition.beleg_id in ab
                  and gehoert_zu(p.auftragsposition.position, z.zuschlag_auf)]
-        if not ziele or hat_zuschlag([*positionen, *angelegt], z.bezeichnung,
-                                     ziele):
+        if not ziele:
             continue
-        # Hat die einzige bezogene Position hier eine andere Nummer, weil die
-        # des Auftrags vergeben war, folgt ihr der Zuschlag.
+        if not z.zuschlag_auf and len(auftraege) == 1:
+            # Eine Minderung ohne Auftragsposition, etwa eine Obergrenze,
+            # kappt auch die Grundlage.
+            ziele += [p.position for p in leistungen
+                      if not p.auftragsposition_id and p.einzelpreis < 0]
+        uebrige = [p.position for p in leistungen if p.position not in ziele]
+        # Die Zeile mit dem Satz eines gleichnamigen gehört zu diesem.
+        fremde_saetze = {
+            w.zuschlag_prozent for w in zuschlaege
+            if w.bezeichnung.strip().casefold()
+            == z.bezeichnung.strip().casefold()} - {z.zuschlag_prozent}
+        vorhanden = _zuschlagszeile(
+            [p for p in positionen if p.pk not in zugeordnet
+             and p.zuschlag_prozent not in fremde_saetze], z, ziele)
+        if vorhanden is not None:
+            zugeordnet.add(vorhanden.pk)
+            _bezug_anpassen(vorhanden, leistungen, ziele, uebrige)
+            continue
+        if nur_vorhandene:
+            continue
         auf = z.zuschlag_auf
-        if auf and len(ziele) == 1 and not gehoert_zu(ziele[0], auf):
-            auf = ziele[0]
+        if (any(gehoert_zu(n, auf) for n in uebrige)
+                or not all(gehoert_zu(n, auf) for n in ziele)):
+            auf = bezug_auf(ziele, uebrige)
         angelegt.append(position_hinzufuegen(
             beleg=beleg,
             position=None if z.position in vergeben or not z.position
@@ -432,7 +467,41 @@ def _auftragszuschlaege_ergaenzen(beleg: Beleg) -> list[Belegposition]:
             steuersatz=z.steuersatz, zuschlag_prozent=z.zuschlag_prozent,
             zuschlag_auf=auf))
         vergeben.add(angelegt[-1].position)
+    if angelegt or zugeordnet:
+        # Auch, wenn sich nur der Bezug geändert hat.
+        zuschlaege_nachrechnen(beleg)
     return angelegt
+
+
+def _bezug_anpassen(zeile: Belegposition, leistungen, ziele, uebrige) -> None:
+    """Nimmt Leistungen aus, für die der Zuschlag nicht vereinbart ist, und
+    ergänzt später hinzugekommene. Fehlt eine, die es beim Anlegen der Zeile
+    schon gab, hat der Benutzer eingegrenzt; das bleibt
+    (``zuschlaege_mit_luecken``)."""
+    auf = zeile.zuschlag_auf
+    fehlend = {n for n in ziele if not gehoert_zu(n, auf)}
+    von_hand = any(p.position in fehlend and p.pk < zeile.pk
+                   for p in leistungen)
+    trifft_andere = any(gehoert_zu(n, auf) for n in uebrige)
+    if not trifft_andere and (von_hand or not fehlend or not uebrige):
+        return
+    gemeint = [n for n in ziele if n not in fehlend] if von_hand else ziele
+    zeile.zuschlag_auf = bezug_auf(gemeint, [
+        p.position for p in leistungen if p.position not in gemeint])
+    zeile.save(update_fields=['zuschlag_auf'])
+
+
+def _zuschlagszeile(positionen, zuschlag: Belegposition, ziele
+                    ) -> Belegposition | None:
+    """Vorhandene Zeile zu diesem Zuschlag des Auftrags: gleiche Bezeichnung
+    und Bezug auf eine seiner Leistungen, zuerst mit gleichem Satz."""
+    name = zuschlag.bezeichnung.strip().casefold()
+    zeilen = [p for p in positionen
+              if p.zeilenart == Zeilenart.ZUSCHLAG and not p.ist_abzug
+              and p.bezeichnung.strip().casefold() == name
+              and any(gehoert_zu(n, p.zuschlag_auf) for n in ziele)]
+    return min(zeilen, default=None, key=lambda p: (
+        p.zuschlag_prozent != zuschlag.zuschlag_prozent, p.sortierung))
 
 
 @transaction.atomic

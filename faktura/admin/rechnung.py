@@ -143,7 +143,15 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     request, f'„{zuschlag.bezeichnung}“ (Position '
                              f'{zuschlag.position}) rechnet auch auf '
                              f'Positionen eines Auftrags ohne diesen '
-                             f'Zuschlag. „Zuschlag auf“ prüfen.',
+                             f'Zuschlag. Bei „Zuschlag auf“ die Nummern der '
+                             f'gemeinten Positionen eintragen, mit Komma.',
+                    messages.WARNING)
+            for zuschlag, nummern in services.zuschlaege_mit_luecken(beleg):
+                self.message_user(
+                    request, f'„{zuschlag.bezeichnung}“ (Position '
+                             f'{zuschlag.position}) rechnet nicht auf Position '
+                             f'{", ".join(nummern)}, laut Auftrag schon. '
+                             f'„Zuschlag auf“ prüfen.',
                     messages.WARNING)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(

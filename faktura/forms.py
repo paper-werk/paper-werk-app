@@ -542,7 +542,7 @@ class BelegpositionForm(forms.ModelForm):
             # Bedeutung des leeren Felds.
             'zuschlag_auf': UnfoldAdminTextInputWidget(attrs={
                 'placeholder': 'leer: alle Leistungen, sonst Titel oder '
-                               'Position',
+                               'Positionen, mit Komma',
             }),
             # Spinner mit Schrittweite 1.
             'menge': MengeWidget(attrs={'step': '1'}),
