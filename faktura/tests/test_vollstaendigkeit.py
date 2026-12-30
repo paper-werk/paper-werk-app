@@ -6,10 +6,12 @@ Rechnung folgt, zu den üblichen Fällen einer, dass weder Sperre noch Hinweis
 erscheint.
 """
 
+import threading
 from datetime import date
 from decimal import Decimal as D
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 
 from faktura import services
@@ -367,6 +369,52 @@ class TestGewoehnlicheRechnung:
         eintragen(beleg, leistung('10', 'Reparatur', '1', '200'))
 
         assert fest(beleg).nummer
+
+
+@pytest.mark.django_db(transaction=True)
+def test_zahlung_waehrend_des_festschreibens(projekt, monkeypatch):
+    """Teil F: Die Zahlung wartet auf das Festschreiben und passt danach nicht
+    mehr zum angezeigten Stand; 5.950 gehen nicht doppelt ein."""
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+    beleg = fest(abschlagsentwurf(projekt, leistung(
+        '10', 'Dach', '1', '5000', pos(a, '10'))))
+    schluss = rechnung(abnahme(a))
+    laeuft, versucht = threading.Event(), threading.Event()
+    fehler = []
+
+    def langsam(_beleg):
+        laeuft.set()
+        versucht.wait(2)
+    monkeypatch.setattr('faktura.services.festschreiben._dokument_ablegen',
+                        langsam)
+
+    def festschreiben():
+        try:
+            fest(schluss)
+        finally:
+            connection.close()
+
+    def zahlung():
+        laeuft.wait(10)
+        try:
+            services.zahlung_verbuchen(beleg_id=beleg.pk, datum=TAG,
+                                       betrag=D('5950'), stand=D('5950'))
+        except services.FakturaError as f:
+            fehler.append(f)
+        finally:
+            versucht.set()
+            connection.close()
+
+    faeden = [threading.Thread(target=t) for t in (festschreiben, zahlung)]
+    for t in faeden:
+        t.start()
+    for t in faeden:
+        t.join(20)
+
+    assert [type(f) for f in fehler] == [services.StandVeraltet]
+    assert Beleg.objects.get(pk=schluss.pk).nummer
+    assert services.offener_betrag(
+        Beleg.objects.get(pk=schluss.pk)) == D('11900.00')
 
 
 def test_negativer_abschlag(projekt):

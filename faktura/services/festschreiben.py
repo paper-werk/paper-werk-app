@@ -413,6 +413,12 @@ def beleg_festschreiben(
         else:
             pruefe_ohne_abschlaege(beleg)
     if zu_pruefen(beleg):
+        # Row Lock wie in ``zahlung_verbuchen``, damit während der Prüfung
+        # keine Zahlung auf einen Abschlag eingeht.
+        list(Beleg.objects.select_for_update().filter(
+            projekt=beleg.projekt_id, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG,
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'))
         beleg.pruefvermerk = pruefe_schlussrechnung(
             beleg, betrag_bestaetigt=betrag_bestaetigt,
             fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
