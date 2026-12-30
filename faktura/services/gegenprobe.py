@@ -49,9 +49,9 @@ def _netto(position) -> Decimal:
 
 
 def _trifft(zuschlag, position) -> bool:
-    auf = zuschlag.zuschlag_auf
-    return (not auf or position.position == auf
-            or position.position.startswith(f'{auf}.'))
+    nummern = [n.strip() for n in zuschlag.zuschlag_auf.split(',')]
+    return any(not n or position.position == n
+               or position.position.startswith(f'{n}.') for n in nummern)
 
 
 def _gewicht(position, zuschlaege) -> Decimal:
@@ -96,7 +96,9 @@ def gegenprobe_rechnen(rechnung: Beleg) -> Gegenprobe | None:
                  .values_list('bezeichnung', flat=True))
     in_teilabnahme = set(Abnahme.objects.filter(
         auftrag__projekt=rechnung.projekt_id, art=Abnahmeart.TEIL)
-        .exclude(positionen=None).values_list('positionen', flat=True))
+        .exclude(positionen=None)
+        .exclude(rechnungen__status=BelegStatus.FESTGESCHRIEBEN)
+        .values_list('positionen', flat=True))
     eigene_teilleistung = (
         set(rechnung.abnahme.positionen.values_list('pk', flat=True))
         if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS

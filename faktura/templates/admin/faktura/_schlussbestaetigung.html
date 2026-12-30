@@ -7,10 +7,10 @@
     <div class="flex flex-col gap-4">
       {% if pruefung.fehlbetrag %}
         <div>
-          <p class="mb-2 font-semibold text-red-600 text-sm dark:text-red-500">{{ pruefung.fehlbetrag|euro }} netto unter dem Auftrag</p>
+          <p class="mb-2 font-semibold text-red-600 text-sm dark:text-red-500">{{ pruefung.fehlbetrag|euro }} netto weniger als Auftrag und Abschläge erwarten lassen</p>
           <ul class="list-disc mb-2 ml-5 text-red-600 text-sm dark:text-red-500">
-            {% for position, betrag in pruefung.vergleich.fehlend %}
-              <li>{{ position.beleg.nummer }}, Position {{ position.position }} {{ position.bezeichnung }}: {{ betrag|euro }}</li>
+            {% for posten in pruefung.vergleich.fehlend %}
+              <li>{{ posten.text }}: {{ posten.betrag|euro }}</li>
             {% endfor %}
           </ul>
           <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">

@@ -1162,10 +1162,10 @@ class Belegposition(ErhoehtElternversion):
     #: Leistungen des Belegs, "01" den Titel 01, "01.0020" genau diese
     #: Position. Ein Zuschlag bezieht sich nie auf einen anderen.
     zuschlag_auf = models.CharField(
-        'Zuschlag auf', max_length=30, blank=True, default='',
+        'Zuschlag auf', max_length=1000, blank=True, default='',
         help_text='Leer: auf alle Leistungen. Eine Titelnummer (01): auf '
                   'diesen Titel. Eine Positionsnummer (01.0020): auf genau '
-                  'diese Position.',
+                  'diese Position. Mehrere mit Komma (10, 20).',
     )
 
     #: Kopie aus dem Katalog wie Preis und Einheit, danach frei änderbar.
@@ -1379,7 +1379,9 @@ class Belegposition(ErhoehtElternversion):
             # Steht nicht im Formular, das die übrigen Felder ohne Bedeutung
             # sperrt.
             self.lieferant = None
-        self.zuschlag_auf = (self.zuschlag_auf or '').strip()
+        self.zuschlag_auf = ', '.join(
+            n for teil in (self.zuschlag_auf or '').split(',')
+            if (n := teil.strip()))
         self.position = str(self.position).strip()
         self.sortierung = sortierschluessel(self.position)
         if kwargs.get('update_fields') and 'position' in kwargs['update_fields']:

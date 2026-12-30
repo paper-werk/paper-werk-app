@@ -242,7 +242,14 @@ def test_jede_rechnungsart_zaehlt_ihre_eigenen_entwuerfe(client, verwalterin):
     import re
 
     from faktura import services
-    from faktura.models import Beleg, BelegStatus, BelegTyp, Kontakt, Rechnungsart
+    from faktura.models import (
+        Beleg,
+        BelegStatus,
+        BelegTyp,
+        Kontakt,
+        Projekt,
+        Rechnungsart,
+    )
 
     client.force_login(verwalterin)
 
@@ -254,8 +261,12 @@ def test_jede_rechnungsart_zaehlt_ihre_eigenen_entwuerfe(client, verwalterin):
         nummer="K-1", name="Muster", strasse="Weg 1", plz="80331", ort="München"
     )
     for art, anzahl in ((Rechnungsart.ABSCHLAG, 2), (Rechnungsart.SCHLUSS, 3)):
-        for _ in range(anzahl):
-            services.beleg_anlegen(kunde=kunde, typ=BelegTyp.RECHNUNG, rechnungsart=art)
+        for i in range(anzahl):
+            # Je Projekt nur ein Entwurf (services.pruefe_nacheinander).
+            projekt = Projekt.objects.create(
+                nummer=f"{art}-{i}", bezeichnung="Haus", kunde=kunde)
+            services.beleg_anlegen(
+                projekt=projekt, typ=BelegTyp.RECHNUNG, rechnungsart=art)
     Beleg.objects.create(
         typ=BelegTyp.RECHNUNG,
         status=BelegStatus.ENTWURF,

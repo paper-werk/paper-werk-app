@@ -388,11 +388,17 @@ class TestZuschlaegeMehrererPositionen:
         assert _netto(rechnung) == D('1075.00')
         assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
 
-    def test_hinweis_bei_nachlass_nur_im_hauptauftrag(self, projekt, person):
+    def test_nachlass_nur_im_hauptauftrag(self, projekt, person):
+        """1.050 - 5 % auf 1.000. Der Hinweis erscheint, wenn der Bezug von
+        Hand auf alles gestellt ist."""
         a, b = self._auftrag_und_nachtrag(projekt, ('Nachlass', '-5'), None)
 
         rechnung = _uebernehmen(*self._mengen(person, a, b))
 
+        assert _netto(rechnung) == D('1000.00')
+        assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
+        rechnung.positionen.filter(bezeichnung='Nachlass').update(
+            zuschlag_auf='')
         nachlass, = services.zuschlaege_auf_fremdem_auftrag(rechnung)
         assert nachlass.bezeichnung == 'Nachlass'
 

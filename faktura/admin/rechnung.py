@@ -122,12 +122,17 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             umlage = services.fehlende_umlage(beleg)
             if umlage:
                 satz = formate.prozent(beleg.projekt.umlage_prozent)
+                bezug = ('je Steuersatz, „Zuschlag auf“ mit der Nummer der '
+                         'Position oder des Titels'
+                         if services.mehrere_steuersaetze(
+                             beleg.positionen.all())
+                         else '„Zuschlag auf“ leer')
                 self.message_user(request, format_html(
                     'Keine Zeile „{}“ vom Netto. Anlegen als Zuschlag mit '
-                    '-{}, „Zuschlag auf“ leer, Bezeichnung wie im Projekt. '
+                    '-{}, {}, Bezeichnung wie im Projekt. '
                     'Steht die Umlage unter anderem Namen im Beleg, die '
                     'Zeile umbenennen.{}',
-                    umlage, satz, hilfelink('einbehalt')),
+                    umlage, satz, bezug, hilfelink('einbehalt')),
                     messages.WARNING)
             if im_entwurf := self._regie_im_entwurf(request, beleg):
                 self.message_user(request, format_html(
@@ -138,7 +143,15 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     request, f'„{zuschlag.bezeichnung}“ (Position '
                              f'{zuschlag.position}) rechnet auch auf '
                              f'Positionen eines Auftrags ohne diesen '
-                             f'Zuschlag. „Zuschlag auf“ prüfen.',
+                             f'Zuschlag. Bei „Zuschlag auf“ die Nummern der '
+                             f'gemeinten Positionen eintragen, mit Komma.',
+                    messages.WARNING)
+            for zuschlag, nummern in services.zuschlaege_mit_luecken(beleg):
+                self.message_user(
+                    request, f'„{zuschlag.bezeichnung}“ (Position '
+                             f'{zuschlag.position}) rechnet nicht auf Position '
+                             f'{", ".join(nummern)}, laut Auftrag schon. '
+                             f'„Zuschlag auf“ prüfen.',
                     messages.WARNING)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
@@ -887,18 +900,30 @@ class SchlussrechnungAdmin(RechnungAdmin):
     def detail_abschlaege(self, request, object_id):
         """Setzt die gestellten, noch nicht angerechneten Abschläge des
         Projekts ab; idempotent, es kommt nur Fehlendes hinzu."""
+        def betrag():
+            beleg = Beleg.objects.filter(pk=object_id).first()
+            return beleg and services.belegsummen(beleg).brutto
+        vorher = betrag()
         try:
             neu = services.abschlaege_absetzen(beleg_id=object_id)
         except services.FakturaError as fehler:
             self.message_user(request, str(fehler), level=messages.ERROR)
         else:
+            jetzt = betrag()
+            texte = []
+            if neu:
+                texte.append(f'{len(neu)} Abzugszeile(n) eingefügt.')
+            if jetzt != vorher:
+                if not neu:
+                    texte.append('Zahlungen auf die Abschläge abgeglichen.')
+                texte.append(f'Rechnungsbetrag {formate.euro(jetzt)} brutto, '
+                             f'vorher {formate.euro(vorher)}.')
             self.message_user(
-                request,
-                f'{len(neu)} Abzugszeile(n) eingefügt.' if neu else
+                request, ' '.join(texte) or
                 'Es gibt keinen Abschlag, der hier noch abzusetzen wäre. '
                 'Der nicht bezahlte Teil der abgesetzten ist auf dem Stand '
                 'der Zahlungen.',
-                level=messages.SUCCESS if neu else messages.INFO)
+                level=messages.SUCCESS if texte else messages.INFO)
         return self._zurueck_zum_beleg(request, object_id)
 
     @unfold_action(

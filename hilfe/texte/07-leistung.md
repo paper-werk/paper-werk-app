@@ -202,9 +202,20 @@ Teilschluss- und Schlussrechnung.
 4. Die Rechnung hat für diese Position noch keinen Zuschlag mit derselben
    Bezeichnung. Groß- und Kleinschreibung zählen dabei nicht.
 
-Enthält eine Rechnung Positionen mehrerer Aufträge, etwa aus Hauptauftrag und
-Nachtrag, und gilt ein Zuschlag nur in einem davon, zeigt der Entwurf einen
-Hinweis. Tragen Sie dann bei „Zuschlag auf“ die gemeinte Nummer ein.
+**Leistungen, für die der Zuschlag nicht vereinbart ist.** Ein Zuschlag
+rechnet nur auf die Leistungen seines Auftrags. Kommen beim Übernehmen
+Leistungen eines anderen Auftrags, etwa eines Nachtrags, Regie, Zukauf oder
+Katalogleistungen dazu, trägt Paper-Werk bei „Zuschlag auf“ die Nummern der
+eigenen ein, etwa „10, 20“. Gelten in Hauptauftrag und Nachtrag 3 % und 5 %
+Nebenkosten, stehen zwei Zeilen auf der Rechnung; ist der Zuschlag überall
+gleich, bleibt es bei einer. Später übernommene Leistungen des Auftrags
+werden ergänzt. Soll der Zuschlag auch für eine andere Position gelten,
+tragen Sie deren Nummer dazu.
+
+Haben Sie „Zuschlag auf“ selbst eingegrenzt, bleibt das so; der Entwurf
+nennt dann oben die Positionen, auf die der Zuschlag laut Auftrag rechnen
+müsste. Rechnet er auf Positionen eines Auftrags, der ihn nicht vorsieht,
+steht das ebenfalls dort.
 
 **Betrag.** Der Betrag rechnet sich immer aus den Positionen der
 Rechnung, nicht aus der Auftragssumme. Im Auftrag stehen 2.10 Probenahme
@@ -224,7 +235,7 @@ Entwurf, rechnet Paper-Werk die Zuschläge neu.
 
 **Zweimal übernehmen.** Übernehmen Sie später weitere Leistung in
 dieselbe Rechnung, kommt kein zweiter Zuschlag dazu. Der vorhandene wird
-auf alle Positionen der Rechnung neu berechnet. Das gilt auch für einen
+neu berechnet. Das gilt auch für einen
 Zuschlag, den Sie selbst mit derselben Bezeichnung angelegt haben: Er
 bleibt mit Ihrem Satz und Ihrer Nummer. Heißt Ihr Zuschlag anders, etwa
 „Nebenkosten pauschal“ statt „Nebenkosten“, kommt der aus dem Auftrag

@@ -30,7 +30,11 @@ from ..models import (
 )
 from ..models import einheit as einheit_tabelle
 from ..models import steuersatz as steuersatz_tabelle
-from .anlegen import beleg_anlegen, position_hinzufuegen
+from .anlegen import (
+    auftragszuschlaege_ergaenzen,
+    beleg_anlegen,
+    position_hinzufuegen,
+)
 from .fehler import FalscherStatus, StundensatzFehlt
 
 #: Leistungsposition ohne Rechnung und nicht von der Berechnung ausgenommen.
@@ -217,6 +221,8 @@ def regie_uebernehmen(*, beleg_id: int, position_ids,
         Belegposition.objects.filter(pk=regie.pk).update(
             regie_berechnet_in=position)
         angelegt.append(position)
+    # Zuschläge eines Auftrags gelten nicht für Regie.
+    auftragszuschlaege_ergaenzen(beleg, nur_vorhandene=True)
     return angelegt
 
 

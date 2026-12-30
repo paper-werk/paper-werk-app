@@ -29,6 +29,7 @@ from ..models import (
     Abnahmestand,
     Beleg,
     Belegposition,
+    BelegStatus,
     BelegTyp,
 )
 from .gemeinsam import adresse_im_admin, fehlertext
@@ -199,4 +200,5 @@ class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
             return True
         abnahme = Abnahme.objects.filter(pk=object_id).first()
         return (abnahme is not None and bool(abnahme.abgenommen_am)
-                and not abnahme.rechnungen.exists())
+                and not abnahme.rechnungen.exclude(
+                    status=BelegStatus.STORNIERT).exists())

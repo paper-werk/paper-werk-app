@@ -23,6 +23,7 @@ from faktura.models import (
     BelegTyp,
     Kontakt,
 )
+from faktura.tests.hilfen import kunde_oder_projekt
 
 pytestmark = pytest.mark.django_db
 
@@ -240,9 +241,13 @@ class TestInDerAbnahme:
 
     @pytest.fixture
     def auftrag(self, kunde):
-        return services.beleg_festschreiben(beleg_id=_beleg(
-            kunde, BelegTyp.AUFTRAG, ('10', '50.00', False),
-            ('12.5', '48.20', True)).pk)
+        beleg = _beleg(kunde, BelegTyp.AUFTRAG, ('10', '50.00', False),
+                       ('12.5', '48.20', True))
+        beleg.kunde = None
+        beleg.projekt = kunde_oder_projekt(
+            kunde, 'teilschluss')['projekt']
+        beleg.save()
+        return services.beleg_festschreiben(beleg_id=beleg.pk)
 
     def test_das_entgelt_ohne_sie(self, auftrag):
         abnahme = Abnahme.objects.create(auftrag=auftrag, art=Abnahmeart.GESAMT)

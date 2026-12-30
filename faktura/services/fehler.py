@@ -43,6 +43,16 @@ class FalscherStatus(FakturaError):
     http_status = 409
 
 
+class ProjektFehlt(FalscherStatus):
+    """Abschlags-, Teilschluss- oder Schlussrechnung ohne Projekt."""
+
+    def __init__(self):
+        super().__init__(
+            'Abschlags- und Schlussrechnungen brauchen ein Projekt, sonst '
+            'werden Abschläge nicht abgesetzt. Projekt am Auftrag oder am '
+            'Beleg eintragen.')
+
+
 class EntwurfVorhanden(FalscherStatus):
     """Im Projekt ist noch eine Abschlags-, Teilschluss- oder
     Schlussrechnung im Entwurf (``pruefe_nacheinander``)."""

@@ -21,7 +21,7 @@ from ..models import (
 from ..positionsnummer import naechste_nummern, sortierschluessel
 from .anlegen import anschriftgeber
 from .fehler import NichtZusammenfuegbar
-from .zuschlaege import zuschlaege_nachrechnen
+from .zuschlaege import bezugsnummern, zuschlaege_nachrechnen
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ def zusammenfuegen_pruefen(eine: Beleg, andere: Beleg) -> None:
         raise NichtZusammenfuegbar(
             f'Der Zuschlag „{name}“ gilt für alle Positionen und beträfe '
             f'danach auch die der anderen Rechnung. Vorher bei „Zuschlag '
-            f'auf“ eine Nummer eintragen oder ihn löschen.')
+            f'auf“ die Nummern eintragen oder ihn löschen.')
 
 
 def _kunde(beleg: Beleg):
@@ -123,7 +123,8 @@ def rechnungen_zusammenfuegen(*, bleibt_id: int,
         Belegposition.objects.filter(pk=p.pk).update(
             beleg=bleibt, position=nummer,
             sortierung=sortierschluessel(nummer),
-            zuschlag_auf=_umgesetzt(p.zuschlag_auf, neu))
+            zuschlag_auf=', '.join(_umgesetzt(n, neu) for n in
+                                   bezugsnummern(p.zuschlag_auf)))
 
     angebot = _vorgaenger_uebernehmen(bleibt, entfaellt)
     _zeitraum_erweitern(bleibt, entfaellt)

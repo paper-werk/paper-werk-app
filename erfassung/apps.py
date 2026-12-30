@@ -23,6 +23,7 @@ class ZeitenConfig(AppConfig):
             nachweis_zur_rechnung,
         )
         from .services import (
+            abweichende_mengen,
             hat_nachweis,
             nicht_abgerechnet,
             unter_einkaufspreis,
@@ -84,6 +85,7 @@ class ZeitenConfig(AppConfig):
         )
 
         erweiterungen.schlusshinweis(nicht_abgerechnet)
+        erweiterungen.schlusshinweis(abweichende_mengen)
         erweiterungen.schlusshinweis(unter_einkaufspreis)
         erweiterungen.rechnungshinweis(unter_einkaufspreis)
 

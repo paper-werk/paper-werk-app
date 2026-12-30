@@ -46,6 +46,7 @@ from .fehler import (
 )
 from .schlusspruefung import pruefe_schlussrechnung, zu_pruefen
 from .summen import POSITIONSNETTO, belegsummen
+from .vollstaendigkeit import pruefe_grundlage, pruefe_ohne_abschlaege
 from .zahlungen import nachlass
 from .zuschlaege import bezugsfehler, ohne_bezug, zuschlaege_nachrechnen
 
@@ -455,7 +456,18 @@ def beleg_festschreiben(
 
     # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe
     # der Nummer.
+    if beleg.typ == BelegTyp.RECHNUNG:
+        if beleg.rechnungsart in Rechnungsart.gegen_auftrag():
+            pruefe_grundlage(beleg)
+        else:
+            pruefe_ohne_abschlaege(beleg)
     if zu_pruefen(beleg):
+        # Row Lock wie in ``zahlung_verbuchen``, damit während der Prüfung
+        # keine Zahlung auf einen Abschlag eingeht.
+        list(Beleg.objects.select_for_update().filter(
+            projekt=beleg.projekt_id, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG,
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'))
         beleg.pruefvermerk = pruefe_schlussrechnung(
             beleg, betrag_bestaetigt=betrag_bestaetigt,
             fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)

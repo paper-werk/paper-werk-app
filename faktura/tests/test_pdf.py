@@ -27,6 +27,7 @@ from faktura.models import (
     Kontakt,
     Rechnungsart,
 )
+from faktura.tests.hilfen import kunde_oder_projekt
 
 
 @pytest.fixture
@@ -714,7 +715,8 @@ class TestLeistungsdaten:
 
     def _rechnung(self, kunde, von, bis=None, art=Rechnungsart.NORMAL):
         beleg = services.beleg_anlegen(
-            kunde=kunde, typ=BelegTyp.RECHNUNG, rechnungsart=art,
+            **kunde_oder_projekt(kunde, art), typ=BelegTyp.RECHNUNG,
+            rechnungsart=art,
             betreff='Gutachten', leistungsdatum=von, leistungsdatum_bis=bis)
         services.position_hinzufuegen(
             beleg=beleg, bezeichnung='Gutachten', menge=Decimal('1'),
@@ -1299,6 +1301,9 @@ class TestWieDieBelegartAufDemPapierHeisst:
         from faktura.models import Rechnungsart
 
         rechnung.rechnungsart = Rechnungsart.ABSCHLAG
+        rechnung.kunde = None
+        rechnung.projekt = kunde_oder_projekt(
+            kunde, Rechnungsart.ABSCHLAG)['projekt']
         # Ein Abschlag braucht den Zeitraum, auf den er sich bezieht.
         rechnung.leistungsdatum_bis = rechnung.leistungsdatum
         rechnung.save()

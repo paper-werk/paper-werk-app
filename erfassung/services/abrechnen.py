@@ -751,6 +751,40 @@ def unter_einkaufspreis(rechnung: Beleg) -> list[str]:
     return texte
 
 
+def abweichende_mengen(rechnung: Beleg) -> list[str]:
+    """Hinweise zur Teilschlussrechnung: Positionen nach Zeit oder Menge,
+    deren berechnete Menge von der erfassten abweicht. Die
+    Teilschlussrechnung nimmt die beauftragte Menge (R-172). Ohne erfasste
+    Leistung kein Hinweis, weil dann nicht erfasst wird."""
+    if rechnung.rechnungsart != Rechnungsart.TEILSCHLUSS:
+        return []
+    from faktura.formate import menge as zeigen
+
+    texte = []
+    for p in rechnung.abnahme.positionen.filter(
+            zeilenart=Zeilenart.LEISTUNG).order_by('beleg', 'sortierung'):
+        if p.erfassungsart == Leistungsart.PAUSCHALE:
+            continue
+        zeilen = list(p.kontierungen.all().abzurechnen())
+        fremd = list(p.fremdkontierungen.filter(
+            einheit=p.einheit, weiterberechenbar=True))
+        erfasst = (
+            aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in zeilen
+                                    if z.leistungsart == Leistungsart.ZEIT))
+            + sum((z.menge or Decimal('0') for z in zeilen
+                   if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
+            + sum((f.menge for f in fremd), Decimal('0')))
+        berechnet = p.abgerechnete_menge + sum(
+            (q.menge for q in rechnung.positionen.filter(
+                auftragsposition=p, ist_abzug=False)), Decimal('0'))
+        if erfasst and erfasst != berechnet:
+            texte.append(
+                f'Position {p.position} {p.bezeichnung}: berechnet '
+                f'{zeigen(berechnet)} {p.einheit_anzeige}, erfasst '
+                f'{zeigen(erfasst)} {p.einheit_anzeige}')
+    return texte
+
+
 def _einheitlich(werte: list):
     """Der gemeinsame Wert der Gruppe, sonst ``None``."""
     return werte[0] if all(w == werte[0] for w in werte) else None
