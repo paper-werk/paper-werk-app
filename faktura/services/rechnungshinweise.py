@@ -359,7 +359,8 @@ def _betrifft_andere(abschlag: Beleg, rechnung: Beleg, auftraege) -> bool:
 def _abschlag_nach_schlussrechnung(abschlag: Beleg) -> list[str]:
     """Abschlag, dessen Auftrag schon schlussgerechnet ist. Ohne
     Auftragsposition gilt das nur, wenn kein Auftrag des Projekts mehr offen
-    ist."""
+    ist; ein ohne Schlussrechnung ganz abgerechneter, etwa über
+    Teilschlussrechnungen, ist es auch nicht."""
     auftraege = list(Beleg.objects.filter(
         positionen__abrechnungen__beleg=abschlag).distinct())
     schluss = None
@@ -371,9 +372,14 @@ def _abschlag_nach_schlussrechnung(abschlag: Beleg) -> list[str]:
             projekt=abschlag.projekt_id, typ=BelegTyp.RECHNUNG,
             rechnungsart=Rechnungsart.SCHLUSS,
             status=BelegStatus.FESTGESCHRIEBEN).order_by('-pk').first()
-    rechnungen = [schlussrechnung_zu(a) for a in auftraege]
-    if not all(rechnungen):
-        return []
+    rechnungen = []
+    for a in auftraege:
+        if rechnung := schlussrechnung_zu(a):
+            rechnungen.append(rechnung)
+        elif schluss is None or any(p.offene_menge > 0 for p in (
+                a.positionen.filter(zeilenart=Zeilenart.LEISTUNG,
+                                    optional=False))):
+            return []
     schluss = rechnungen[0] if rechnungen else schluss
     if schluss is None:
         return []

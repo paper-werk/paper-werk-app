@@ -308,6 +308,21 @@ class TestNachDerSchlussrechnung:
             teil.delete()
         assert netto(fest(schluss_von_hand(gesamt))) == D('10000')
 
+    @pytest.mark.parametrize('abgerechnet', [True, False])
+    def test_pauschaler_abschlag_wenn_alles_abgerechnet_ist(
+            self, projekt, abgerechnet):
+        """Dach schlussgerechnet, der spätere Nachtrag über eine
+        Teilschlussrechnung. Regression: kein Hinweis."""
+        a = dach(projekt)
+        s = fest(schluss_von_hand(abnahme(a)))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '2000'),
+                    nachtrag_zu=a)
+        if abgerechnet:
+            fest(rechnung(abnahme(a, pos(n, '10'))))
+        ab = abschlagsentwurf(projekt, leistung('1', 'Abschlag', '1', '500'))
+        assert any(s.nummer in h
+                   for h in services.rechnungshinweise(ab)) is abgerechnet
+
     def test_umstellen_neben_vorhandener_gesamtabnahme(self, projekt):
         """Regression: Umstellen scheiterte an der zweiten Gesamtabnahme, die
         Meldung nannte sie nicht."""
