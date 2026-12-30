@@ -34,7 +34,12 @@ from .fehler import (
     UngueltigerBetrag,
 )
 from .kalkulation import kalkulationen_kopieren
-from .zuschlaege import bezug_auf, gehoert_zu, zuschlaege_nachrechnen
+from .zuschlaege import (
+    bezug_auf,
+    bezugsnummern,
+    gehoert_zu,
+    zuschlaege_nachrechnen,
+)
 
 
 def anschriftgeber(beleg: Beleg) -> Kontakt | None:
@@ -533,8 +538,12 @@ def _bezug_anpassen(zeile: Belegposition, leistungen, ziele, uebrige) -> None:
     """Nimmt Leistungen aus, für die der Zuschlag nicht vereinbart ist, und
     ergänzt später hinzugekommene. Fehlt eine, die es beim Anlegen der Zeile
     schon gab, hat der Benutzer eingegrenzt; das bleibt
-    (``zuschlaege_mit_luecken``)."""
+    (``zuschlaege_mit_luecken``). Ebenso bleibt die Nummer einer anderen
+    Leistung, die er dazugeschrieben hat: ``bezug_auf`` nennt keine."""
     auf = zeile.zuschlag_auf
+    dazu = [n for n in uebrige if n in bezugsnummern(auf)]
+    ziele = [*ziele, *dazu]
+    uebrige = [n for n in uebrige if n not in dazu]
     fehlend = {n for n in ziele if not gehoert_zu(n, auf)}
     von_hand = any(p.position in fehlend and p.pk < zeile.pk
                    for p in leistungen)

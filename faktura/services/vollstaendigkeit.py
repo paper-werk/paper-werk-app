@@ -718,32 +718,34 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
             and _umlage(rechnung) not in aus_abschlaegen):
         umbenannt.add(-rechnung.projekt.umlage_prozent)
     einzeln = set()
+    soll, anzahl = NULL, 0
     for name, z in aus_abschlaegen.items():
         if name == _umlage(rechnung) or name not in optional | vereinbart and (
                 z.saetze & umbenannt):
             continue
+        if name in vereinbart:
+            # Der Zuschlag des Auftrags, im Abschlag auch auf Leistungen, für
+            # die der Auftrag ihn nicht vorsieht, etwa eine von Hand.
+            soll += z.betrag
+            anzahl += z.anzahl
+            continue
         einzeln.add(name)
-        # Auch als Leistung eingetragen. Neben dem gleichnamigen des Auftrags
-        # nur der feste Betrag.
-        ist = _summe([*(p for p in alle if _klein(p) == name
-                        and (name not in vereinbart
-                             or not p.zuschlag_prozent)),
-                      *(p for p in eigene if _klein(p) == name)])
+        # Auch als Leistung eingetragen.
+        ist = _summe(p for p in (*alle, *eigene) if _klein(p) == name)
         spielraum = rechnen.CENT * (z.anzahl + 1)
         if z.betrag - ist > spielraum and z.betrag > 0:
             ergebnis.fehlend.append(Posten(z.text, z.betrag - ist))
         elif ist - z.betrag > spielraum and z.betrag < 0:
             ergebnis.zuviel.append(
                 Posten(f'{z.text} nicht abgezogen', ist - z.betrag))
-        elif ist - z.betrag > spielraum and name not in optional | vereinbart:
+        elif ist - z.betrag > spielraum and name not in optional:
             ergebnis.zuviel.append(Posten(z.text, ist - z.betrag))
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
         ergebnis.fehlend.extend(_abgenommene_zuschlaege(rechnung, eigene, alle))
     # Optionale und die einzeln geprüften zählen hier nicht.
-    zeilen = [z for z in alle if _klein(z) in vereinbart and (
-                  z.zuschlag_prozent or _klein(z) not in einzeln)
-              or _klein(z) not in vereinbart | optional | einzeln]
-    soll, anzahl = NULL, len(zeilen)
+    zeilen = [z for z in alle if _klein(z) in vereinbart
+              or _klein(z) not in optional | einzeln]
+    anzahl += len(zeilen)
     for z in zuschlaege:
         if z.optional:
             continue
@@ -801,7 +803,7 @@ def _zuschlaege_der_abschlaege(rechnung: Beleg
     """Je Name die Zuschläge, die mit den abgesetzten Leistungen berechnet
     sind, ohne die im Auftrag fest vereinbarten."""
     quellen = [q for q in abgesetzte_leistungen(rechnung)
-               if hat_leistungsbezug(q)]
+               if hat_leistungsbezug(q) or not ist_zahlung(q)]
     ergebnis: dict[str, _AusAbschlaegen] = {}
     for (name, _), anteil in zuschlagsanteile(rechnung, quellen).items():
         alt = ergebnis.get(name)
@@ -832,6 +834,36 @@ def _abgenommene_zuschlaege(rechnung: Beleg, eigene, zeilen) -> list[Posten]:
         if betrag > 0 and _klein(z) not in hier:
             posten.append(Posten(_name(z), betrag))
     return posten
+
+
+def zuschlaege_nicht_auf_zusatz(rechnung: Beleg) -> list[str]:
+    """Zuschläge des Auftrags auf alle Leistungen, die nicht auf die ohne
+    Auftragsposition rechnen, etwa Nebenkosten auf „Kranstunden“. Ohne
+    Regieleistungen, die eigene Sätze haben."""
+    from ..formate import euro
+
+    zusatz = [p for p in rechnung.positionen.filter(
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, auftragsposition=None,
+        regiepositionen=None).order_by('sortierung') if _netto(p) > 0]
+    if not zusatz:
+        return []
+    zeilen = list(rechnung.positionen.filter(
+        zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False))
+    im_auftrag = {_klein(z): z for z in Belegposition.objects.filter(
+        beleg__in=auftragspositionen_zu(rechnung).values('beleg'),
+        zeilenart=Zeilenart.ZUSCHLAG, optional=False, zuschlag_auf='')}
+    texte = []
+    for name, z in im_auftrag.items():
+        eigene = [p for p in zeilen if _klein(p) == name]
+        ohne = [p for p in zusatz if not any(
+            gehoert_zu(p.position, e.zuschlag_auf) for e in eigene)]
+        if eigene and ohne:
+            namen = ', '.join(f'{p.position} {p.bezeichnung}' for p in ohne)
+            texte.append(
+                f'„{z.bezeichnung}“ rechnet nicht auf {namen} '
+                f'({euro(_summe(ohne))}). Soll er das, die Nummer bei '
+                f'„Zuschlag auf“ ergänzen')
+    return texte
 
 
 def zuschlaege_auf_einen_teil(rechnung: Beleg) -> list[str]:

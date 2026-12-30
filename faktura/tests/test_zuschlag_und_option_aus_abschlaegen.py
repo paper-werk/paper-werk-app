@@ -301,3 +301,68 @@ def test_samstag_auf_stunden_mit_hinweis(projekt):  # noqa: F811
     assert ergebnis(s) == (D('4000'), D('0'), [])
     hinweis, = nur_auf_einen_teil(s)
     assert '1.000,00' in hinweis and '5.000,00' in hinweis
+
+
+class TestNebenkostenAufZusatzposition:
+    """10 % Nebenkosten auf alles im Auftrag, im Abschlag auch auf eine von
+    Hand ergänzte Position. Regression: In der Schlussrechnung fehlten sie
+    ohne Hinweis."""
+
+    @pytest.fixture
+    def montage(self, projekt):  # noqa: F811
+        return auftrag(projekt, leistung('10', 'Montage', '50', '80', **STD),
+                       leistung('20', 'Pfosten', '20', '150', einheit='H87'),
+                       zuschlag('90', 'Nebenkosten', '10'))
+
+    def _abschlag(self, a, *zusatz):
+        e = abschlagsentwurf(a.projekt, leistung(
+            '10', 'Montage', '20', '80', pos(a, '10'), **STD))
+        services.position_hinzufuegen(beleg=e, **leistung('60', *zusatz))
+        e.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG).update(
+            zuschlag_auf='10, 60')
+        services.zuschlaege_nachrechnen(e)
+        return fest(e)
+
+    def test_nach_menge(self, montage):
+        """7.000 + 2.000 + 900 - 3.960."""
+        b = self._abschlag(montage, 'Kranstunden', '10', '200', None, 'HUR')
+        assert netto(b) == D('3960')
+        services.zahlung_verbuchen(beleg_id=b.pk, datum=TAG,
+                                   betrag=services.offener_betrag(b))
+        s = rechnung(abnahme(montage))
+        uebernehmen(s)
+
+        assert ergebnis(s)[:2] == (D('5940'), D('0'))
+
+    def test_pauschale(self, montage):
+        """Die Anfahrt trägt der Benutzer ein; ihre 50 Nebenkosten fehlen,
+        bis er „Zuschlag auf“ ergänzt."""
+        self._abschlag(montage, 'Zusätzliche Anfahrt', '1', '500')
+        s = rechnung(abnahme(montage))
+        uebernehmen(s)
+        eintragen(s, leistung('60', 'Zusätzliche Anfahrt', '1', '500'))
+        assert pruefung(s).fehlbetrag == 50
+
+        s.positionen.filter(zuschlag_prozent=10).update(
+            zuschlag_auf='10, 20, 60')
+        services.zuschlaege_nachrechnen(s)
+        assert pruefung(s).fehlbetrag == 0
+
+    @pytest.mark.parametrize('schritt', [
+        lambda s: services.abschlaege_absetzen(beleg_id=s.pk), uebernehmen,
+        services.zuschlaege_ergaenzen])
+    def test_ergaenzte_nummer_bleibt(self, montage, schritt):
+        """Regression: Der nächste Schritt setzte „Zuschlag auf“ zurück."""
+        s = rechnung(abnahme(montage))
+        eintragen(s, leistung('10', 'Montage', '20', '80', pos(montage, '10'),
+                              **STD), leistung('60', 'Kran', '10', '200'))
+        zeile = s.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG)
+        assert zeile.get().zuschlag_auf == '10'
+        assert any('nicht auf 60 Kran' in h for h in pruefung(s).hinweise)
+        zeile.update(zuschlag_auf='10, 60')
+        assert not any('nicht auf' in h for h in pruefung(s).hinweise)
+
+        schritt(s)
+
+        assert services.gehoert_zu('60', zeile.get().zuschlag_auf)
+        assert services.gehoert_zu('10', zeile.get().zuschlag_auf)
