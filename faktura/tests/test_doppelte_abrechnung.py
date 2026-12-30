@@ -286,6 +286,27 @@ class TestNachDerSchlussrechnung:
         schluss = schluss_von_hand(gesamt, '1000', 'Rinne')
         assert netto(fest(schluss)) == D('1000')
 
+    @pytest.mark.parametrize('weg', ['abrechnen', 'loeschen'])
+    def test_abgenommene_option_ohne_rechnung_zuerst(self, projekt, weg):
+        """Die Teilabnahme belegt den Abruf der Option. Regression: Die
+        Schlussrechnung ging ohne die 2.000 hinaus."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Gaube', '1', '2000', optional=True))
+        teil, gesamt = abnahme(a, pos(a, '20')), abnahme(a)
+        schluss = schluss_von_hand(gesamt)
+        assert 'noch nicht abgerechnet' in sperre(schluss)
+
+        schluss.delete()
+        if weg == 'abrechnen':
+            r = rechnung(teil)
+            services.position_hinzufuegen(
+                beleg=r, **leistung('10', 'Gaube', '1', '2000',
+                                      bezug=pos(a, '20')))
+            assert netto(fest(r)) == D('2000')
+        else:
+            teil.delete()
+        assert netto(fest(schluss_von_hand(gesamt))) == D('10000')
+
     def test_neufassung_der_teilschlussrechnung(self, projekt):
         a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
                     leistung('20', 'Rinne', '1', '1000'))

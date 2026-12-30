@@ -135,7 +135,9 @@ def _leistung_bleibt_offen(rechnung: Beleg) -> bool:
 def _teilabnahmen_ohne_rechnung(rechnung: Beleg) -> list[Abnahme]:
     """Teilabnahmen des schlussgerechneten Auftrags, deren Leistung weder
     abgerechnet ist noch in dieser Rechnung steht. Danach ließen sie sich
-    nicht mehr abrechnen (``pruefe_nicht_schlussgerechnet``)."""
+    nicht mehr abrechnen (``pruefe_nicht_schlussgerechnet``). Auch Optionen,
+    weil die Abnahme den Abruf belegt und ``auftragsvergleich`` eine nicht
+    berechnete Option nicht nennt."""
     teil = Abnahme.objects.filter(art=Abnahmeart.TEIL).exclude(
         rechnungen__status=BelegStatus.FESTGESCHRIEBEN)
     teil = (teil.filter(auftrag=rechnung.abnahme.auftrag_id)
@@ -147,7 +149,7 @@ def _teilabnahmen_ohne_rechnung(rechnung: Beleg) -> list[Abnahme]:
         hier[p.auftragsposition_id] += p.menge
     return [a for a in teil.order_by('pk')
             if any(p.offene_menge > hier[p.pk] for p in a.positionen.filter(
-                zeilenart=Zeilenart.LEISTUNG, optional=False))]
+                zeilenart=Zeilenart.LEISTUNG))]
 
 
 def pruefe_alle_abgesetzt(rechnung: Beleg) -> None:
