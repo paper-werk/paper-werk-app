@@ -43,6 +43,7 @@ from .abzuege import abzuege_nach_steuer, zahlbetrag
 from .fehler import (
     AbschlagNichtAbgesetzt,
     FakturaError,
+    LeistungFehlt,
     PruefungNichtBestaetigt,
     RechnungWiderspruechlich,
 )
@@ -114,11 +115,9 @@ def zu_pruefen(beleg: Beleg) -> bool:
 def _pruefe_leistung(rechnung: Beleg) -> None:
     if not rechnung.positionen.filter(
             ist_abzug=False, zeilenart=Zeilenart.LEISTUNG).exists():
-        raise RechnungWiderspruechlich(
+        raise LeistungFehlt(
             'Die Rechnung enthält keine Leistung. Mit „Leistung aus dem '
-            'Auftrag“ oder „Erbrachte Leistungen hinzufügen“ übernehmen. Ist '
-            'schon alles abgerechnet, ein Guthaben des Kunden mit „Nachlass '
-            'gewähren“ an der letzten Rechnung ausgleichen.')
+            'Auftrag“ oder „Erbrachte Leistungen hinzufügen“ übernehmen.')
 
 
 def _pruefe_nicht_doppelt(rechnung: Beleg) -> None:

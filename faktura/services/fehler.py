@@ -107,6 +107,10 @@ class NichtZusammenfuegbar(FakturaError):
     http_status = 409
 
 
+class LeistungFehlt(RechnungWiderspruechlich):
+    """Eine (Teil-)Schlussrechnung ohne Leistung, nur mit Abzügen."""
+
+
 class StandVeraltet(FakturaError):
     """Der Betrag, den die Maske angezeigt hat, gilt nicht mehr."""
 

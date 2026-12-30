@@ -70,7 +70,7 @@
       </ul>
       {% if absetzen_url %}
         {% component "unfold/components/button.html" with href=absetzen_url %}Abschläge absetzen{% endcomponent %}
-      {% elif auftragsleistung_url %}
+      {% elif leistung_fehlt and auftragsleistung_url %}
         {% component "unfold/components/button.html" with href=auftragsleistung_url %}Leistung aus dem Auftrag{% endcomponent %}
       {% endif %}
     {% endcomponent %}

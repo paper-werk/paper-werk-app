@@ -416,10 +416,13 @@ Hinweis oben dorthin. Die Seite zeigt die Positionen des Auftrags und
 seiner Nachträge, die noch nicht ganz berechnet sind, bei der
 Teilschlussrechnung nur die der Teilabnahme.
 
-1. Leistungen anhaken.
-2. Unter **Menge** die erbrachte Menge eintragen. Vorbelegt ist, was vom
+1. Leistungen anhaken. „Alle auswählen“ lässt optionale Positionen aus.
+2. Unter **Menge** eintragen, was noch dazukommt. Vorbelegt ist, was vom
    Auftrag noch offen ist.
 3. „Übernehmen“.
+
+Von Hand angelegte Schlussrechnungen brauchen vorher „Abschläge absetzen“, der
+Auftrag muss festgeschrieben sein.
 
 **Berechnet** zählt frühere Rechnungen und diesen Entwurf, Abschläge nicht.
 Preis, Steuersatz, Titel und Zuschläge kommen aus dem Auftrag. Steht die
@@ -428,7 +431,8 @@ Position schon in der Rechnung, erhöht sich ihre Menge.
 Unter der Bezeichnung steht, wenn eine Leistung
 
 - **erfasst und nicht berechnet** ist: Übernehmen Sie sie mit „Erbrachte
-  Leistungen hinzufügen“, sonst bleiben die Stunden offen,
+  Leistungen hinzufügen“, sonst bleiben die Stunden offen. Das Mengenfeld ist
+  dann leer,
 - schon in dieser oder einer anderen Rechnung steht: unter derselben
   Bezeichnung ohne Bezug zum Auftrag, in einer anderen Einheit oder in einem
   Entwurf. „Berechnet“ zählt sie nicht.

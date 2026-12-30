@@ -275,8 +275,9 @@ Felder, die in einer Zeilenart keine Bedeutung haben, sind gesperrt.
 An Angebot und Auftrag markiert der Haken **Optional** eine Position, die
 der Kunde zusätzlich abrufen kann. Sie zählt nicht in die Summe; im PDF
 steht ihr Betrag in Klammern. Beim Erzeugen einer Rechnung oder eines
-Lieferscheins bleibt sie weg: Wird die Option abgerufen, tragen Sie sie in
-der Rechnung als gewöhnliche Position ein.
+Lieferscheins bleibt sie weg: Wird die Option abgerufen, übernehmen Sie sie
+in der Schlussrechnung mit [Leistung aus dem Auftrag](#leistung-aus-auftrag);
+in anderen Rechnungen tragen Sie sie als gewöhnliche Position ein.
 
 Auch ein Zuschlag kann optional sein, etwa 50 % für Messungen an Samstagen.
 Im PDF steht dann nur der Satz („50 % auf Pos. 3.1“), kein Betrag, denn

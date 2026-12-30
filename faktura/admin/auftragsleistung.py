@@ -25,7 +25,8 @@ from .gemeinsam import adresse_im_admin
 class AuftragsleistungForm(forms.Form):
     """Je offener Auftragsposition ein Häkchen und die Menge, vorbelegt mit
     der offenen. Angehakt ist nichts, weil die Mengen des Auftrags nicht die
-    erbrachten sein müssen."""
+    erbrachten sein müssen. Ohne Vorbelegung, wenn dazu Leistung erfasst und
+    nicht berechnet ist, weil sie sonst doppelt in die Rechnung käme."""
 
     stand = forms.CharField(widget=forms.HiddenInput, required=False)
 
@@ -43,7 +44,8 @@ class AuftragsleistungForm(forms.Form):
             self.fields[f'menge_{p.pk}'] = forms.DecimalField(
                 label=f'Menge {p.bezeichnung}', required=False,
                 max_digits=13, decimal_places=6, localize=True,
-                initial=o.offen or None, widget=MengeWidget(attrs={'step': 'any'}))
+                initial=(None if p.pk in self.erfasst
+                         else o.offen or None), widget=MengeWidget(attrs={'step': 'any'}))
 
     @property
     def zeilen(self) -> list[dict]:
@@ -52,6 +54,9 @@ class AuftragsleistungForm(forms.Form):
             'position': o.position,
             'nehmen': self[f'nehmen_{o.position.pk}'],
             'menge': self[f'menge_{o.position.pk}'],
+            #: „Alle auswählen“ ohne Optionen und Erfasstes.
+            'mit_allen': not (o.position.optional
+                              or o.position.pk in self.erfasst),
             'hinweise': [*o.hinweise,
                          *self.erfasst.get(o.position.pk, [])],
         } for o in self.offene]
@@ -97,7 +102,8 @@ class AuftragsleistungMixin:
         offene = services.offene_auftragspositionen(beleg)
         if not offene:
             # Auch nach doppelt gesendetem Formular.
-            self.message_user(request, 'Im Auftrag ist keine Leistung offen.',
+            self.message_user(request, 'Kein festgeschriebener '
+                              'Auftrag mit offener Leistung.',
                               messages.INFO)
             return self._zurueck_zum_beleg(request, beleg.pk)
         form = AuftragsleistungForm(request.POST or None, offene=offene)
