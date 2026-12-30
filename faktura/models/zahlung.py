@@ -375,8 +375,11 @@ class Zahlungszuordnung(ErhoehtElternversion):
         if (self.beleg_id and self.betrag is not None
                 and not self._gleicht_nicht_mehr_aus()):
             from .. import services
+            from ..formate import geld
 
             offen = services.offener_betrag(self.beleg, ausser=self.pk)
+            offen += services.einbehalten_am_abschlag(self.beleg,
+                                                      ausser=self.pk)
             schluss = services.abgerechnet_in(self.beleg)
             if schluss is not None and self.ausgleich > offen:
                 raise ValidationError({
@@ -386,6 +389,9 @@ class Zahlungszuordnung(ErhoehtElternversion):
                 })
             if self.ausgleich > offen:
                 raise ValidationError({
-                    'betrag': f'Auf diese Rechnung sind nur noch {offen} EUR '
-                              f'offen.',
+                    'betrag': f'Auf diese Rechnung sind nur noch '
+                              f'{geld(offen)} EUR offen. Mehr Gezahltes unter '
+                              f'„Zahlungseingänge“ mit dem vollen Betrag '
+                              f'erfassen; der Rest wird erstattet oder einer '
+                              f'anderen Rechnung zugeordnet.',
                 })

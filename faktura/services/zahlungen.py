@@ -333,9 +333,9 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
         raise StandVeraltet(
             'Der offene Betrag hat sich inzwischen geändert. Zahlungen '
             'prüfen.')
-    if betrag + skonto + einbehalten <= 0:
+    if betrag + skonto + einbehalten + kuerzung <= 0:
         raise UngueltigerBetrag(
-            'Betrag, Skonto oder Einbehalt eintragen.')
+            'Betrag, Skonto, Kürzung oder Einbehalt eintragen.')
 
     kunde = anschriftgeber(beleg)
     zahlung = Zahlung(
@@ -380,6 +380,18 @@ def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
     return [z for z in Zahlung.objects.filter(bezug)
             .prefetch_related('zuordnungen').order_by('datum', 'pk')
             if z.rest > 0]
+
+
+def mahnungshinweise(mahnung: Beleg) -> list[str]:
+    """Nicht zugeordnete Zahlungen des Kunden, vor dem Festschreiben oder
+    Versenden der Mahnung."""
+    from ..formate import euro
+
+    if mahnung.typ != BelegTyp.MAHNUNG or mahnung.vorgaenger is None:
+        return []
+    return [f'Zahlung vom {z.datum:%d.%m.%Y}: {euro(z.rest)} nicht '
+            f'zugeordnet. Gehört sie zu {mahnung.vorgaenger}, vorher zuordnen'
+            for z in nicht_zugeordnete_zahlungen(mahnung.vorgaenger)]
 
 
 def gekuerzte_abschlaege(zahlung: Zahlung) -> list[Zahlungszuordnung]:
@@ -433,7 +445,8 @@ def einbehalten(belege) -> Einbehalten:
     endet mit der Schlussrechnung, die ihn über die Restzeile zurückfordert
     (R-174); danach steht er in deren offenem Betrag.
     """
-    sicherheit = sum((a.einbehalt for a in _abschlaege_mit_einbehalt(belege)),
+    sicherheit = sum((einbehalten_am_abschlag(a)
+                      for a in _abschlaege_mit_einbehalt(belege)),
                      Decimal('0.00'))
     schluss = einbehalte(belege=belege)
     return Einbehalten(
@@ -543,10 +556,26 @@ def sicherheitseinbehalte() -> list[Sicherheitseinbehalt]:
             Beleg.objects.select_related('projekt__kunde')):
         stand = je_projekt.setdefault(
             abschlag.projekt_id, Sicherheitseinbehalt(abschlag.projekt))
-        stand.betrag += abschlag.einbehalt
-        stand.anzahl += 1
-    return sorted(je_projekt.values(), key=lambda s: (-s.betrag,
-                                                      s.projekt.nummer))
+        if betrag := einbehalten_am_abschlag(abschlag):
+            stand.betrag += betrag
+            stand.anzahl += 1
+    return sorted((s for s in je_projekt.values() if s.betrag),
+                  key=lambda s: (-s.betrag, s.projekt.nummer))
+
+
+def einbehalten_am_abschlag(abschlag: Beleg, ausser: int | None = None
+                            ) -> Decimal:
+    """Noch einbehaltener Teil des Sicherheitseinbehalts eines Abschlags.
+
+    Zahlt der Kunde ihn vor der Schlussrechnung aus, etwa gegen Bürgschaft,
+    wird die Zahlung dem Abschlag zugeordnet und mindert den Einbehalt; die
+    Schlussrechnung setzt sie dann ab.
+    """
+    if not abschlag.einbehalt or abschlag.pk in ganz_abgerechnete(
+            [abschlag.pk]):
+        return Decimal('0.00')
+    ueber = min(_rest(abschlag, ausser), Decimal('0.00'))
+    return max(abschlag.einbehalt + ueber, Decimal('0.00'))
 
 
 def _einbehalt_setzen(zuordnung: Zahlungszuordnung, betrag: Decimal) -> None:

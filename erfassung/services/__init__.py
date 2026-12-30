@@ -17,6 +17,7 @@ from ..models import Erfassungszeile
 from .abrechnen import (
     GRUND_AUFWAND,
     GRUND_EINHEIT_ABWEICHEND,
+    GRUND_MINDERUNG,
     GRUND_NICHT_ABRECHENBAR,
     GRUND_OHNE_AUFTRAGSPOSITION,
     GRUND_OHNE_UMFANG,
@@ -32,6 +33,7 @@ from .abrechnen import (
     Grundlagengruppe,
     Personenzeilen,
     Uebernahmevorschau,
+    abgesetzte_abschlaege_im_zukauf,
     abrechnungsvorschau,
     abweichende_mengen,
     aufgerundete_stunden,
@@ -135,6 +137,7 @@ __all__ = [
     'uebernehmbare_angebote', 'verkaufspreis',
     'GRUND_AUFWAND', 'GRUND_EINHEIT_ABWEICHEND', 'GRUND_NICHT_ABRECHENBAR',
     'GRUND_OHNE_AUFTRAGSPOSITION', 'GRUND_OHNE_UMFANG', 'GRUND_OHNE_WERT',
+    'GRUND_MINDERUNG', 'abgesetzte_abschlaege_im_zukauf',
     'GRUND_SCHON_ABGERECHNET', 'NOCH_NICHT_ABGERECHNET', 'VIERTELSTUNDE',
     'Abrechnungsposition', 'Altersklasse', 'Auftragsgruppe', 'Ausschluss',
     'Aufwandszeile',

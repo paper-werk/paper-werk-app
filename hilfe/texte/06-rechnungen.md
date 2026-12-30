@@ -594,12 +594,13 @@ Aufstellung selbst mit „Offene Forderung“ und „Betrag“.
 Versendet wird wie jeder Beleg. Beim Festschreiben prüft Paper-Werk, ob
 die Rechnung inzwischen bezahlt ist oder sich der offene Betrag geändert
 hat; dann ist die Mahnung zu löschen und neu zu erzeugen. Geht die Zahlung
-nach dem Festschreiben ein, lässt sich die Mahnung nicht mehr versenden.
+nach dem Festschreiben ein, lässt sich die Mahnung nicht mehr versenden und
+auf der Versandseite nicht mehr herunterladen.
 Die Zeile mit dem Rechnungsbetrag muss die Rechnungsnummer nennen, der
 übrige Text ist frei.
 
 Hat der Kunde Zahlungen, die nicht ganz zugeordnet sind, nennt die Meldung
-sie beim Erzeugen der Mahnung.
+sie beim Erzeugen der Mahnung und auf der Versandseite.
 
 Der Filter „Mahnstufe“ in der Liste zeigt etwa alle letzten Mahnungen.
 

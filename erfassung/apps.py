@@ -23,6 +23,7 @@ class ZeitenConfig(AppConfig):
             nachweis_zur_rechnung,
         )
         from .services import (
+            abgesetzte_abschlaege_im_zukauf,
             abweichende_mengen,
             hat_nachweis,
             nicht_abgerechnet,
@@ -88,6 +89,9 @@ class ZeitenConfig(AppConfig):
         erweiterungen.schlusshinweis(abweichende_mengen)
         erweiterungen.schlusshinweis(unter_einkaufspreis)
         erweiterungen.rechnungshinweis(unter_einkaufspreis)
+        for register in (erweiterungen.schlusshinweis,
+                         erweiterungen.rechnungshinweis):
+            register(abgesetzte_abschlaege_im_zukauf)
 
         # Positionsprüfung ohne Import in faktura: ``beleg_duplizieren``
         # kopiert keine Positionen aus Fremdleistungen.

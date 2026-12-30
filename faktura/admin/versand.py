@@ -199,6 +199,13 @@ class VersandMixin:
             self.message_user(request, f'{beleg} festgeschrieben.',
                               messages.SUCCESS)
 
+        if 'herunterladen' in request.POST:
+            try:
+                services.pruefe_mahnung_versand(beleg)
+            except services.FakturaError as fehler:
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
+                return self._zurueck_zum_beleg(request, beleg.pk)
+
         if ('herunterladen' in request.POST
                 and services.versandformat(beleg)
                 == services.Versandanhang.XML):
@@ -284,8 +291,9 @@ class VersandMixin:
              'ueberschreitungen': (
                  services.mengenueberschreitungen(beleg)
                  if ist_entwurf else []),
-             'rechnungshinweise': (services.rechnungshinweise(beleg)
-                                   if ist_entwurf else []),
+             'rechnungshinweise': [
+                 *(services.rechnungshinweise(beleg) if ist_entwurf else []),
+                 *services.mahnungshinweise(beleg)],
              'anlagenvorschau': self._anlagenvorschau(beleg),
              'form': formular,
              'title': 'Versenden'},

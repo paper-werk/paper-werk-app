@@ -372,6 +372,8 @@ GRUND_AUFWAND = 'Aufwand, abgerechnet wird die Menge'
 GRUND_SCHON_ABGERECHNET = 'bereits abgerechnet'
 GRUND_OHNE_UMFANG = 'ohne Zeit und ohne Menge'
 GRUND_OHNE_WERT = 'ohne Menge oder ohne Betrag'
+GRUND_MINDERUNG = ('Gutschrift oder Rabatt des Lieferanten, als Position mit '
+                   'negativem Preis eintragen')
 #: Nur an Rechnungsarten ``Rechnungsart.gegen_auftrag``: Die Fremdleistung
 #: käme zum Einkaufspreis auf die Rechnung.
 GRUND_OHNE_AUFTRAGSPOSITION = 'ohne Auftragsposition'
@@ -558,6 +560,8 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
         elif position.abgerechnet_in_id and not (
                 entwuerfe_zaehlen and _liegt_auf_einem_entwurf(position)):
             uebergangen.append((position, GRUND_SCHON_ABGERECHNET))
+        elif position.einkauf_netto < 0:
+            uebergangen.append((position, GRUND_MINDERUNG))
         elif position.menge <= 0 or position.einkauf_netto <= 0:
             # Stünde mit null auf der Rechnung, während die Kosten am
             # Projekt bleiben; deshalb als übergangen gemeldet.
@@ -731,6 +735,19 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
     if fremde := fremd.count():
         texte.append(f'Fremdleistungen ohne Rechnung: {fremde}')
     return texte
+
+
+def abgesetzte_abschlaege_im_zukauf(rechnung: Beleg) -> list[str]:
+    """Eingangsrechnungen, die eigene Abschläge des Lieferanten absetzen. Sie
+    stehen mit der vollen Leistung in der Erfassung; sind auch die Abschläge
+    erfasst, wird die Leistung doppelt weiterberechnet."""
+    from ..models import Eingangsrechnung
+
+    return [f'{e} setzt Abschläge ab. Prüfen, ob diese schon berechnet sind'
+            for e in Eingangsrechnung.objects.filter(
+                positionen__abgerechnet_in__beleg=rechnung,
+                notiz__contains='Abgesetzte Abschläge:')
+            .distinct().order_by('pk')]
 
 
 def unter_einkaufspreis(rechnung: Beleg) -> list[str]:

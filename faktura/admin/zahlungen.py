@@ -28,6 +28,7 @@ from ..models import (
     Beleg,
     BelegStatus,
     BelegTyp,
+    Rechnungsart,
     Zahlung,
     Zahlungszuordnung,
 )
@@ -70,8 +71,11 @@ class ZahlungszuordnungFormSet(forms.BaseInlineFormSet):
         zeilen = [f.cleaned_data for f in self.forms
                   if getattr(f, 'cleaned_data', None)
                   and not self._should_delete_form(f)]
-        if not self.instance.betrag and not any(
-                z.get('einbehalten') or z.get('skonto') for z in zeilen):
+        # Ohne Zeilen nur an einer vorhandenen Zahlung über 0, deren
+        # Zuordnung für ein Storno gelöst wird.
+        if (not self.instance.betrag and (zeilen or not self.instance.pk)
+                and not any(z.get('einbehalten') or z.get('skonto')
+                            or z.get('kuerzung') for z in zeilen)):
             raise forms.ValidationError('Betrag der Zahlung eintragen.')
         verteilt = sum((z.get('betrag') or Decimal('0.00') for z in zeilen),
                        Decimal('0.00'))
@@ -109,6 +113,11 @@ class ZahlungszuordnungInline(Suchauswahl, unfold_admin.TabularInline):
         """
         if db_field.name == 'beleg':
             offene = [p.beleg.pk for p in services.offene_posten().posten]
+            # Bezahlte Abschläge, deren Sicherheitseinbehalt noch aussteht.
+            offene += [b.pk for b in Beleg.objects.filter(
+                rechnungsart=Rechnungsart.ABSCHLAG, einbehalt__gt=0,
+                status=BelegStatus.FESTGESCHRIEBEN)
+                if services.einbehalten_am_abschlag(b)]
             zahlung = request.resolver_match.kwargs.get('object_id')
             eigene = (Zahlungszuordnung.objects.filter(zahlung_id=zahlung)
                       .values_list('beleg_id', flat=True) if zahlung else [])
@@ -193,7 +202,18 @@ class ZahlungAdmin(Kopfleiste, VersionAdminMixin,
              .values_list('pk', flat=True))
         if any(z.absetzung() for z in obj.zuordnungen.all()):
             raise PermissionDenied
+        betroffen = [z.beleg for z in obj.zuordnungen.select_related('beleg')
+                     if z.beleg.rechnungsart in (Rechnungsart.SCHLUSS,
+                                                 Rechnungsart.TEILSCHLUSS)]
         super().delete_model(request, obj)
+        for beleg in betroffen:
+            if offen := services.offener_betrag(beleg):
+                self.message_user(
+                    request,
+                    f'Auf {beleg} sind {formate.geld_mit_waehrung(offen)} '
+                    f'offen. War die Zahlung die Auszahlung eines Einbehalts, '
+                    f'ihn an der ersten Zahlung wieder eintragen, sonst wird '
+                    f'er gemahnt.', messages.WARNING)
 
     def get_fieldsets(self, request, obj=None):  # type: ignore[override]
         """Beim Anlegen ohne "Erfasst am", das dann noch leer ist."""

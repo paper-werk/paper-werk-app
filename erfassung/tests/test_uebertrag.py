@@ -156,6 +156,32 @@ class TestDerZweiteUebertrag:
         assert wieder.positionen.first().einkaufspreis == Decimal('1758.00')
 
 
+class TestErneuteUebernahme:
+    """Von Hand Geändertes bleibt, Berichtigtes aus Paperless kommt an."""
+
+    def test_gekuerzter_betrag_bleibt(self, projekt):
+        rechnung, _ = _uebertragen()
+        position = rechnung.positionen.get()
+        position.einkaufspreis = Decimal('600.00')
+        position.save()
+
+        wieder, _ = _uebertragen()
+
+        assert wieder.positionen.get().einkaufspreis == Decimal('600.00')
+
+    def test_berichtigtes_projekt_kommt_an(self, projekt):
+        """Regression: Der Kunde des falschen Projekts bekam die Kosten."""
+        _uebertragen()
+        richtig = Projekt.objects.create(
+            nummer='2026-098', bezeichnung='Richtig', kunde=projekt.kunde)
+
+        wieder, _ = _uebertragen(projekt='2026-098')
+        assert wieder.positionen.get().projekt == richtig
+
+        zurueck, _ = _uebertragen()
+        assert zurueck.positionen.get().projekt == projekt
+
+
 class TestDasProjekt:
 
     def test_ohne_projekt_kommt_sie_trotzdem_an(self, projekt):

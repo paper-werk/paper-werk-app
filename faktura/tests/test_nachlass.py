@@ -146,7 +146,7 @@ class TestZahlung:
     def test_mehr_als_der_rest_wird_abgelehnt(self, rechnung):
         _nachlass(rechnung, '100.00')
 
-        with pytest.raises(services.UngueltigerBetrag, match='1071'):
+        with pytest.raises(services.UngueltigerBetrag, match='1.071,00'):
             _zahlung(rechnung, '1190.00')
 
     def test_der_rest_gleicht_aus(self, rechnung):

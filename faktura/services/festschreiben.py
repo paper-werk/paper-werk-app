@@ -452,6 +452,11 @@ def beleg_festschreiben(
         _pruefe_mahnung(beleg)
 
     if beleg.typ == BelegTyp.GUTSCHRIFT:
+        # Row Lock auf die Rechnung, damit zwei Nachlässe oder Nachlass und
+        # Storno nicht gleichzeitig durchgehen; danach neu gelesen.
+        beleg.vorgaenger = (
+            Beleg.objects.select_for_update().get(pk=beleg.vorgaenger_id)
+            if beleg.vorgaenger_id else None)
         pruefe_rechnungskorrektur(beleg)
 
     # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe

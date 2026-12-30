@@ -478,13 +478,17 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
             Decimal('0.00'))
         betrag = -services.belegsummen(korrektur).brutto
-        if betrag > offen:
+        # Höchstens das Gezahlte: Skonto ist erlassen, nicht überwiesen.
+        gezahlt = sum((z.betrag for z in rechnung.zahlungszuordnungen.all()),
+                      Decimal('0.00'))
+        if min(betrag - offen, gezahlt) > 0:
             self.message_user(
                 request,
                 f'Auf {rechnung} sind nur noch '
                 f'{formate.geld_mit_waehrung(offen)} offen oder einbehalten. '
                 f'Ist der Nachlass festgeschrieben, hat der Kunde '
-                f'{formate.geld_mit_waehrung(betrag - offen)} zu viel '
+                f'{formate.geld_mit_waehrung(min(betrag - offen, gezahlt))} '
+                f'zu viel '
                 f'bezahlt. Betrag überweisen, an der Zahlung die Zuordnung '
                 f'um ihn senken und ihn unter „Erstattet“ eintragen.',
                 messages.WARNING,
