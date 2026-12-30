@@ -131,11 +131,12 @@ class TestRechnungNebenAbschlag:
 
     def test_abgesetzter_abschlag_still(self, projekt):
         a = dach(projekt)
-        anzahlung(projekt)
-        fest(schluss_von_hand(abnahme(a)))
+        ab = anzahlung(projekt)
+        s = fest(schluss_von_hand(abnahme(a)))
 
-        assert services.rechnungshinweise(von_hand(
-            projekt, leistung('10', 'Reparatur', '1', '200'))) == []
+        hinweis, = services.rechnungshinweise(von_hand(
+            projekt, leistung('10', 'Reparatur', '1', '200')))
+        assert s.nummer in hinweis and ab.nummer not in hinweis
 
     def test_abschlag_eines_anderen_auftrags_still(self, projekt):
         """Beide mit Bezug: der Abschlag zum Dach, die Rechnung zum Zaun."""

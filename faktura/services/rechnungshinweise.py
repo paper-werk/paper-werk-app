@@ -25,7 +25,7 @@ from .abschlaege import (
     schlussrechnung_zu,
     von_hand_abgesetzt,
 )
-from .abzuege import auftragssumme
+from .abzuege import auftragssumme, fehlende_umlage
 from .summen import belegsummen, positionssumme
 
 
@@ -36,6 +36,7 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
         return warnungen_zuerst([
             *abweichender_steuerfall(rechnung), *_schon_abgerechnet(rechnung),
             *ohne_preis(rechnung), *_abweichender_preis(rechnung),
+            *_umlage(rechnung),
             *(_abschlag_nach_schlussrechnung(rechnung)
               or _abschlaege_ueber_auftrag(rechnung)),
             *erweiterungen.rechnungshinweise(rechnung)])
@@ -44,8 +45,9 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     return warnungen_zuerst([
         *abweichender_steuerfall(rechnung),
         *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
+        *_gegen_den_auftrag(rechnung),
         *_offene_abschlaege(rechnung), *_schlussgerechnet(rechnung),
-        *_fremde_umlagen(rechnung),
+        *_umlage(rechnung), *_fremde_umlagen(rechnung),
         *_abweichende_regie(rechnung)])
 
 
@@ -65,6 +67,114 @@ def _projekte(rechnung: Beleg) -> set[int]:
                 'regiepositionen__beleg__projekt'):
         gefunden |= set(rechnung.positionen.values_list(weg, flat=True))
     return gefunden - {None}
+
+
+def _umlage(rechnung: Beleg) -> list[str]:
+    """Umlage vom Netto fehlt oder hat einen anderen Satz als im Projekt, etwa
+    nach dem Duplizieren in ein anderes. An einer Sammelrechnung ohne Projekt
+    gilt ``_fremde_umlagen``."""
+    from ..formate import prozent
+
+    projekt = rechnung.projekt
+    if projekt is None:
+        return []
+    if fehlend := fehlende_umlage(rechnung):
+        return [f'Umlage laut Projekt fehlt: {fehlend}']
+    vereinbart = (projekt.umlage_prozent
+                  if projekt.umlage_grundlage == Abzugsgrundlage.NETTO
+                  else None)
+    namen = {'umlage', *(n.strip().casefold() for n in Projekt.objects.order_by()
+                         .values_list('umlage_bezeichnung', flat=True)
+                         .distinct()
+                         if n.strip())}
+    return [
+        f'{z.bezeichnung} {prozent(z.zuschlag_prozent)}, im Projekt '
+        + (f'-{prozent(vereinbart)}' if vereinbart else 'nicht vereinbart')
+        for z in rechnung.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False,
+            zuschlag_prozent__lt=0).order_by('sortierung')
+        if z.bezeichnung.strip().casefold() in namen
+        and (vereinbart is None or z.zuschlag_prozent != -vereinbart)]
+
+
+def _gegen_den_auftrag(rechnung: Beleg) -> list[str]:
+    """Abweichungen einer gewöhnlichen Rechnung von ihrem Auftrag, die
+    ``mengenueberschreitungen`` nicht sieht."""
+    from .vollstaendigkeit import ohne_bezug_berechnet
+
+    return [*ohne_bezug_berechnet(rechnung), *_geaenderter_auftrag(rechnung),
+            *_je_position(rechnung), *_offene_nachtraege(rechnung)]
+
+
+def _geaenderter_auftrag(rechnung: Beleg) -> list[str]:
+    auftraege = Beleg.objects.filter(
+        positionen__abrechnungen__beleg=rechnung).distinct().order_by('pk')
+    return [
+        f'{a} ist wieder geöffnet. Zuerst festschreiben, dann Preise und '
+        f'Mengen vergleichen' if a.status == BelegStatus.ENTWURF else
+        f'{a} wurde geändert, nachdem dieser Entwurf entstand. Preise, '
+        f'Mengen und Zuschläge vergleichen'
+        for a in auftraege
+        if a.status == BelegStatus.ENTWURF or (
+            a.geaendert_am and a.geaendert_am > rechnung.erstellt_am)]
+
+
+def _je_position(rechnung: Beleg) -> list[str]:
+    """Preis anders als im Auftrag, Leistung schon in anderer Einheit
+    berechnet, Option ein weiteres Mal."""
+    from ..formate import euro
+    from .festschreiben import abgerechnete_mengen
+
+    zeilen = list(rechnung.positionen.filter(
+        auftragsposition__isnull=False, zeilenart=Zeilenart.LEISTUNG,
+        ist_abzug=False).select_related('auftragsposition')
+        .order_by('sortierung'))
+    frueher = abgerechnete_mengen([p.auftragsposition for p in zeilen])
+    texte = []
+    for p in zeilen:
+        vertrag = p.auftragsposition
+        name = f'Position {p.position} {p.bezeichnung}'
+        if p.einheit == vertrag.einheit and (
+                p.einzelpreis != vertrag.einzelpreis):
+            texte.append(
+                f'{name}: {euro(p.einzelpreis)} je {p.einheit_anzeige}, im '
+                f'Auftrag {euro(vertrag.einzelpreis)}. Die Menge gilt danach '
+                f'als ganz berechnet')
+        andere = Belegposition.objects.filter(
+            auftragsposition=vertrag, ist_abzug=False,
+            beleg__typ=BelegTyp.RECHNUNG,
+            beleg__status=BelegStatus.FESTGESCHRIEBEN,
+            beleg__rechnungsart__in=Rechnungsart.endgueltige()).exclude(
+            einheit=vertrag.einheit).select_related('beleg').order_by('pk')
+        texte += [f'{name}: {euro(_netto(q))} netto schon in {q.beleg}, in '
+                  f'anderer Einheit' for q in andere]
+        vorher = frueher.get(vertrag.pk, 0)
+        if vertrag.optional and vorher and vertrag.menge and (
+                vorher + p.menge > vertrag.menge):
+            texte.append(f'{name} (optional): schon in einer anderen Rechnung '
+                         f'berechnet')
+    return texte
+
+
+def _offene_nachtraege(rechnung: Beleg) -> list[str]:
+    """Nachträge zum Auftrag, aus dem die Rechnung entstand, die in keiner
+    Rechnung stehen, auch Minderungen."""
+    from ..formate import euro
+
+    auftrag = rechnung.vorgaenger
+    if auftrag is None or auftrag.typ != BelegTyp.AUFTRAG:
+        return []
+    texte = []
+    for nachtrag in auftrag.nachtraege.filter(
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'):
+        offen = [p for p in nachtrag.positionen.filter(
+                     zeilenart=Zeilenart.LEISTUNG, optional=False)
+                 if p.offene_menge > 0]
+        if offen and not rechnung.positionen.filter(
+                auftragsposition__beleg=nachtrag).exists():
+            texte.append(f'Nachtrag {nachtrag.nummer} noch nicht berechnet: '
+                         f'{euro(sum(_netto(p) for p in offen))} netto')
+    return texte
 
 
 def abweichender_steuerfall(rechnung: Beleg) -> list[str]:

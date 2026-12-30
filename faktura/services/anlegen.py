@@ -663,10 +663,12 @@ def anschrift_uebernehmen(*, beleg_id: int) -> AndereAnschrift:
     return abweichung
 
 
+@transaction.atomic
 def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
     """Wandelt um (``UMWANDLUNGEN``): kopiert, ändert den Typ und setzt den
-    Vorgänger."""
-    original = Beleg.objects.get(pk=beleg_id)
+    Vorgänger. Row Lock, damit aus einem Angebot nicht zwei gleichzeitige
+    Aufrufe je eine Rechnung erzeugen."""
+    original = Beleg.objects.select_for_update().get(pk=beleg_id)
 
     if not umwandelbar(original, neuer_typ):
         raise FalscherStatus(
@@ -754,6 +756,9 @@ def projektbindung(beleg: Beleg) -> str:
             return 'Zu dem Auftrag gibt es Rechnungen.'
         if beleg.abnahmen.exists():
             return 'Zu dem Auftrag gibt es eine Abnahme.'
+        for nachtrag in beleg.nachtraege.filter(projekt=beleg.projekt_id):
+            if projektbindung(nachtrag):
+                return f'Zu {nachtrag} gibt es Rechnungen oder eine Abnahme.'
     if beleg.typ == BelegTyp.RECHNUNG and (
             beleg.positionen.filter(auftragsposition__isnull=False).exists()
             or beleg.positionen.filter(regiepositionen__isnull=False).exists()

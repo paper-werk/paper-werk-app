@@ -187,6 +187,17 @@ und Leistungen; auch deren Umlage steht dort, wenn sie in der Rechnung fehlt.
 Hat das Projekt mehrere laufende Aufträge und nennt der Abschlag keinen,
 bleibt es ebenfalls bei diesem Hinweis.
 
+An einer Rechnung aus Auftrag oder Angebot steht dort außerdem, was nicht zum
+Auftrag passt: ein anderer Preis je Position, ein nach dem Entwurf geänderter
+oder wieder geöffneter Auftrag, ein noch nicht berechneter Nachtrag, eine
+zweite Berechnung in anderer Einheit oder einer optionalen Position. Frühere
+Rechnungen ohne Bezug zum Auftrag nennt sie mit Betrag; dazu gehören alle, die
+Paper-Werk bis Version 0.2.9 aus einem Auftrag erzeugt hat. Fehlt die Umlage
+des Projekts oder hat sie einen anderen Satz, steht das ebenfalls dort.
+
+Senken Sie für einen Teilbetrag die Menge, nicht den Preis: Mit der vollen
+Menge gilt die Position als ganz berechnet.
+
 Am Abschlag steht dort, wenn mit ihm mehr berechnet ist als beauftragt, wenn
 der Auftrag schon schlussgerechnet ist oder wenn eine Leistung nach Zeit oder
 Menge einen anderen Preis hat als im Auftrag; die Schlussrechnung rechnet mit

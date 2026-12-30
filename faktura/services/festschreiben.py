@@ -220,6 +220,11 @@ def _pruefe_mengen(beleg: Beleg, *, bestaetigt: bool) -> None:
     vorher und verlangt eine Bestätigung; die API verlangt
     ``mengen_bestaetigt``.
     """
+    # Row Lock, weil zwei Rechnungen zum selben Auftrag sonst gleichzeitig
+    # dieselbe offene Menge lesen.
+    list(Beleg.objects.filter(pk__in=beleg.positionen.exclude(
+        auftragsposition=None).values('auftragsposition__beleg'))
+        .order_by('pk').select_for_update().values_list('pk', flat=True))
     if bestaetigt:
         return
     ueberschreitungen = mengenueberschreitungen(beleg)

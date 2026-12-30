@@ -267,9 +267,14 @@ def _von_hand_berechnet(rechnung: Beleg):
     """Von Hand eingetragene Leistungen ohne Auftragsposition in endgültigen
     Rechnungen des Projekts. Sie mindern die offene Menge des Auftrags nicht.
     Ohne Regie und Leistung aus der Erfassung, weil diese neben dem Auftrag
-    stehen, und ohne die Schlussrechnung eines anderen Auftrags."""
+    stehen, und ohne die Schlussrechnung eines anderen Auftrags. Ohne Projekt
+    die Rechnungen aus demselben Auftrag oder Angebot.
+
+    Dazu gehören im Bestand die Rechnungen, die Versionen bis 0.2.9 aus einem
+    Auftrag erzeugt haben."""
     positionen = Belegposition.objects.filter(
-        beleg__projekt=rechnung.projekt_id,
+        Q(beleg__projekt=rechnung.projekt_id) if rechnung.projekt_id else
+        Q(beleg__vorgaenger=rechnung.vorgaenger_id or 0),
         beleg__typ=BelegTyp.RECHNUNG,
         beleg__status=BelegStatus.FESTGESCHRIEBEN,
         beleg__rechnungsart__in=Rechnungsart.endgueltige(),
@@ -298,17 +303,24 @@ def gleiche_ohne_bezug(rechnung: Beleg) -> dict[str, list[Beleg]]:
 
 def ohne_bezug_berechnet(rechnung: Beleg) -> list[str]:
     """Hinweise zu früheren Rechnungen des Projekts mit Leistungen oder
-    Anzahlungen ohne Bezug zum Auftrag; keine Prüfung kann sie zuordnen.
+    Anzahlungen ohne Bezug zum Auftrag; keine Prüfung kann sie zuordnen. An
+    der gewöhnlichen Rechnung nur, wenn sie selbst Auftrag oder Angebot
+    abrechnet.
     Gleiche Bezeichnungen mit der Position."""
     from ..formate import euro
 
-    if not rechnung.projekt_id:
+    # Positionen aus einem Angebot haben selbst keinen Bezug.
+    aus_angebot = (rechnung.vorgaenger is not None
+                   and rechnung.vorgaenger.typ == BelegTyp.ANGEBOT)
+    eigene = rechnung.positionen.filter(zeilenart=Zeilenart.LEISTUNG,
+                                        ist_abzug=False)
+    if not aus_angebot:
+        eigene = eigene.filter(auftragsposition__isnull=False)
+    if not eigene.exists() and rechnung.rechnungsart == Rechnungsart.NORMAL:
         return []
     frueher = gleiche_ohne_bezug(rechnung)
     texte, genannt = [], set()
-    for p in rechnung.positionen.filter(
-            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
-            auftragsposition__isnull=False).order_by('sortierung'):
+    for p in eigene.order_by('sortierung'):
         if belege := frueher.get(p.bezeichnung.strip().casefold()):
             texte.append(
                 f'Position {p.position} {p.bezeichnung}: steht auch in '
