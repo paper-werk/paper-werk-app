@@ -94,6 +94,12 @@ def gegenprobe_rechnen(rechnung: Beleg) -> Gegenprobe | None:
     texte = list(lebend.filter(abgesetzte_position=None)
                  .exclude(beleg__status=BelegStatus.STORNIERT)
                  .values_list('bezeichnung', flat=True))
+    # Negative Leistungspositionen, weil die Maske keine Abzugszeilen kennt.
+    minderungen = list(Belegposition.objects.filter(
+        beleg__projekt=rechnung.projekt_id, beleg__typ=BelegTyp.RECHNUNG,
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, einzelpreis__lt=0,
+        auftragsposition=None)
+        .exclude(beleg__status=BelegStatus.STORNIERT))
     in_teilabnahme = set(Abnahme.objects.filter(
         auftrag__projekt=rechnung.projekt_id, art=Abnahmeart.TEIL)
         .exclude(positionen=None)
@@ -110,7 +116,16 @@ def gegenprobe_rechnen(rechnung: Beleg) -> Gegenprobe | None:
         status=BelegStatus.FESTGESCHRIEBEN,
     ).prefetch_related('positionen', 'zahlungszuordnungen')
     for abschlag in abschlaege:
-        if any(abschlag.nummer in text for text in texte):
+        bezahlt = sum((z.betrag + z.skonto
+                       for z in abschlag.zahlungszuordnungen.all()), NULL)
+        gemindert = -sum((_netto(p) for p in minderungen
+                          if abschlag.nummer in p.bezeichnung), NULL)
+        gestellt = _summen(abschlag.positionen.all())
+        anteil = bezahlt / gestellt.brutto if bezahlt and gestellt.brutto else 1
+        if (any(abschlag.nummer in text for text in texte)
+                # Ein Euro für gerundete Beträge; darunter eine Minderung.
+                or gemindert > 0
+                and gemindert >= gestellt.netto * anteil - 1):
             continue
         leistungen = {p.pk: p for p in abschlag.positionen.all()
                       if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug}
@@ -138,8 +153,6 @@ def gegenprobe_rechnen(rechnung: Beleg) -> Gegenprobe | None:
                 and _ohne_zuschlag_abgesetzt(frueher, leistungen, zuschlaege)):
             return None
 
-        bezahlt = sum((z.betrag + z.skonto
-                       for z in abschlag.zahlungszuordnungen.all()), NULL)
         uebrig = bezahlt + _summen(frueher).brutto
         if hier and len(hier) < len(offen):
             gesamt = sum((_gewicht(p, zuschlaege) for p in offen), NULL)

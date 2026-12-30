@@ -9,13 +9,14 @@ Liest Aufträge und Abschläge selbst und verwendet die Auswahl aus
 ``abschlaege.py`` nicht, weil sich eine Lücke dort sonst wiederholte.
 """
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db.models import Q
 
-from core import rechnen
+from core import erweiterungen, rechnen
 
 from ..models import (
     Abnahme,
@@ -31,6 +32,7 @@ from ..models import (
 from .abschlaege import (
     hat_leistungsbezug,
     schlussrechnung_zu,
+    von_hand_abgesetzt,
     weitere_auftraege,
 )
 from .fehler import FalscherStatus, ProjektFehlt, RechnungWiderspruechlich
@@ -89,6 +91,7 @@ def nicht_abgesetzt(projekt_id, rechnung: Beleg | None = None
         ist_abzug=True)
     von_hand = list(abzuege.filter(abgesetzte_position=None)
                     .values_list('bezeichnung', flat=True))
+    negativ = von_hand_abgesetzt(projekt_id)
     erledigt = abzuege.filter(ist_abschlagsrest=False,
                               abgesetzte_position__isnull=False)
     return [p for p in Belegposition.objects.filter(
@@ -99,7 +102,8 @@ def nicht_abgesetzt(projekt_id, rechnung: Beleg | None = None
             .exclude(pk__in=erledigt.values('abgesetzte_position'))
             .select_related('beleg', 'auftragsposition')
             .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')
-            if not any(p.beleg.nummer in text for text in von_hand)]
+            if not any(p.beleg.nummer in text for text in von_hand)
+            and p.beleg.nummer not in negativ]
 
 
 def _nummern(positionen) -> str:
@@ -259,41 +263,66 @@ def pruefe_ohne_abschlaege(rechnung: Beleg) -> None:
             f'mit der Schlussrechnung aus der Abnahme abrechnen.')
 
 
+def _von_hand_berechnet(rechnung: Beleg):
+    """Von Hand eingetragene Leistungen ohne Auftragsposition in endgültigen
+    Rechnungen des Projekts. Sie mindern die offene Menge des Auftrags nicht.
+    Ohne Regie und Leistung aus der Erfassung, weil diese neben dem Auftrag
+    stehen, und ohne die Schlussrechnung eines anderen Auftrags."""
+    positionen = Belegposition.objects.filter(
+        beleg__projekt=rechnung.projekt_id,
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN,
+        beleg__rechnungsart__in=Rechnungsart.endgueltige(),
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+        auftragsposition=None, regiepositionen=None,
+        erfassung=None, fremdleistungen=None)
+    if rechnung.abnahme_id:
+        positionen = positionen.exclude(
+            Q(beleg__rechnungsart=Rechnungsart.SCHLUSS)
+            & Q(beleg__abnahme__isnull=False)
+            & ~Q(beleg__abnahme__auftrag=rechnung.abnahme.auftrag_id))
+    return (positionen.exclude(beleg=rechnung.pk).select_related('beleg')
+            .order_by('beleg__pk', 'sortierung'))
+
+
 def gleiche_ohne_bezug(rechnung: Beleg) -> dict[str, list[Beleg]]:
-    """Endgültige Rechnungen des Projekts mit von Hand eingetragenen
-    Leistungen ohne Auftragsposition, nach Bezeichnung (``casefold``). Sie
-    mindern die offene Menge des Auftrags nicht. Ohne Regie und Leistung aus
-    der Erfassung, weil diese neben dem Auftrag stehen."""
+    """Rechnungen zu ``_von_hand_berechnet``, nach Bezeichnung
+    (``casefold``)."""
     ergebnis: dict[str, list[Beleg]] = defaultdict(list)
-    for p in (Belegposition.objects
-              .filter(beleg__projekt=rechnung.projekt_id,
-                      beleg__typ=BelegTyp.RECHNUNG,
-                      beleg__status=BelegStatus.FESTGESCHRIEBEN,
-                      beleg__rechnungsart__in=Rechnungsart.endgueltige(),
-                      zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
-                      auftragsposition=None, regiepositionen=None,
-                      erfassung=None, fremdleistungen=None)
-              .exclude(beleg=rechnung.pk).select_related('beleg')
-              .order_by('beleg__pk')):
+    for p in _von_hand_berechnet(rechnung):
         belege = ergebnis[p.bezeichnung.strip().casefold()]
         if p.beleg not in belege:
             belege.append(p.beleg)
     return dict(ergebnis)
 
 
-def schon_berechnet(rechnung: Beleg) -> list[str]:
-    """Hinweise zu Leistungen des Auftrags in dieser Rechnung, die eine
-    frühere unter derselben Bezeichnung ohne Bezug berechnet."""
+def ohne_bezug_berechnet(rechnung: Beleg) -> list[str]:
+    """Hinweise zu früheren Rechnungen des Projekts mit Leistungen oder
+    Anzahlungen ohne Bezug zum Auftrag; keine Prüfung kann sie zuordnen.
+    Gleiche Bezeichnungen mit der Position."""
+    from ..formate import euro
+
     if not rechnung.projekt_id:
         return []
     frueher = gleiche_ohne_bezug(rechnung)
-    return [
-        f'Position {p.position} {p.bezeichnung}: steht auch in '
-        f'{", ".join(str(b) for b in belege)}, dort ohne Bezug zum Auftrag'
-        for p in rechnung.positionen.filter(
+    texte, genannt = [], set()
+    for p in rechnung.positionen.filter(
             zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
-            auftragsposition__isnull=False).order_by('sortierung')
-        if (belege := frueher.get(p.bezeichnung.strip().casefold()))]
+            auftragsposition__isnull=False).order_by('sortierung'):
+        if belege := frueher.get(p.bezeichnung.strip().casefold()):
+            texte.append(
+                f'Position {p.position} {p.bezeichnung}: steht auch in '
+                f'{", ".join(str(b) for b in belege)}, dort ohne Bezug zum '
+                f'Auftrag')
+            genannt |= {b.pk for b in belege}
+    betraege: dict[Beleg, Decimal] = {}
+    for p in _von_hand_berechnet(rechnung):
+        betraege[p.beleg] = betraege.get(p.beleg, NULL) + _netto(p)
+    return texte + [
+        f'{beleg}: {euro(betrag)} netto ohne Bezug zum Auftrag. Prüfen, ob '
+        f'eine Anzahlung oder Leistung hier noch einmal steht'
+        for beleg, betrag in betraege.items()
+        if beleg.pk not in genannt and betrag > 0]
 
 
 # ── Leistungen und Zuschläge ─────────────────────────────────────────────
@@ -551,6 +580,54 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
         abgezogen=[p for t in teile for p in t.abgezogen])
 
 
+#: Pauschalen, die nur eine Zahlung anfordern.
+ZAHLUNG = re.compile(
+    r'abschlag|zahlung|akonto|[aà][ -]?conto|\brate\b|leistungsstand|'
+    r'fortschritt|teilbetrag|\d\s*(%|prozent)', re.IGNORECASE)
+
+
+def _pauschalen_ohne_leistung(rechnung: Beleg) -> list[str]:
+    """Abgesetzte Pauschalen ohne Auftragsposition, die eine Leistung nennen,
+    die in der Rechnung fehlt, etwa eine von Hand berechnete Option: Der Abzug
+    ginge zu Lasten der übrigen Leistung. Eine Warnung, wenn der Auftrag eine
+    Position dieses Namens hat. Neben Leistungen mit Bezug zählen Pauschalen
+    schon zum Fehlbetrag (``_ohne_auftragsposition``)."""
+    from ..formate import euro
+
+    zeilen = [z.abgesetzte_position for z in rechnung.positionen.filter(
+        abgesetzte_position__isnull=False, ist_abschlagsrest=False)
+        .select_related('abgesetzte_position__beleg').order_by('sortierung')]
+    mit_bezug = {p.beleg_id for p in zeilen if p.auftragsposition_id}
+
+    def namen(positionen) -> set[str]:
+        return {p.bezeichnung.strip().casefold() for p in positionen.filter(
+            zeilenart=Zeilenart.LEISTUNG)}
+
+    hier = namen(rechnung.positionen.filter(ist_abzug=False))
+    auftrag = namen(auftragspositionen_zu(rechnung))
+    texte = []
+    for p in dict.fromkeys(zeilen):
+        name = p.bezeichnung.strip().casefold()
+        if (p.auftragsposition_id or p.beleg_id in mit_bezug or name in hier
+                or hat_leistungsbezug(p) or ZAHLUNG.search(p.bezeichnung)):
+            continue
+        text = (f'„{p.bezeichnung}“ aus {p.beleg.nummer}, '
+                f'{euro(_netto(p))} netto, wird abgezogen und steht nicht in '
+                f'dieser Rechnung. War es eine Leistung, hier eintragen')
+        texte.append(erweiterungen.Warnung(text) if name in auftrag else text)
+    return texte
+
+
+def _anderer_auftrag_moeglich(rechnung: Beleg) -> bool:
+    """Ob ein Abschlag ohne Bezug zu einem anderen Hauptauftrag des Projekts
+    gehören kann, auch zu einem im Entwurf."""
+    auftrag = rechnung.abnahme.auftrag
+    return bool(weitere_auftraege(auftrag)) or Beleg.objects.filter(
+        projekt=rechnung.projekt_id, typ=BelegTyp.AUFTRAG,
+        status=BelegStatus.ENTWURF, nachtrag_zu=None).exclude(
+        pk=auftrag.nachtrag_zu_id or auftrag.pk).exists()
+
+
 def abschlagshinweise(rechnung: Beleg) -> list[str]:
     """Abschläge, die diese Rechnung nicht absetzt, ohne dass das ein
     Widerspruch ist."""
@@ -566,8 +643,9 @@ def abschlagshinweise(rechnung: Beleg) -> list[str]:
                 f'Erst mit der Schlussrechnung abgesetzt, weil ohne '
                 f'Auftragsposition: {_nummern(ohne_bezug)}, '
                 f'{euro(_summe(ohne_bezug))} netto')
+    texte += _pauschalen_ohne_leistung(rechnung)
     if (rechnung.rechnungsart == Rechnungsart.SCHLUSS and rechnung.abnahme_id
-            and weitere_auftraege(rechnung.abnahme.auftrag)):
+            and _anderer_auftrag_moeglich(rechnung)):
         abgesetzt = Beleg.objects.filter(
             positionen__absetzungen__beleg=rechnung).exclude(
             positionen__auftragsposition__isnull=False).distinct()

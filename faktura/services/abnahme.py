@@ -105,6 +105,10 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
         leistungsdatum_bis=abnahme.leistungsende,
         steuerliches_leistungsdatum=abnahme.steuerliches_leistungsdatum,
     )
+    if auftrag.steuerfall and rechnung.steuerfall != auftrag.steuerfall:
+        # Am Auftrag von Hand gewählt, am Kunden nicht hinterlegt.
+        rechnung.steuerfall = auftrag.steuerfall
+        rechnung.save(update_fields=['steuerfall'])
     abschlaege = defaultdict(list)
     for p in anrechenbare_abschlagspositionen(rechnung) if teil else ():
         abschlaege[p.auftragsposition_id].append(p)

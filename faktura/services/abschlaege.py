@@ -247,7 +247,47 @@ def von_hand_abgesetzt(projekt_id) -> set[str]:
     Eine neue Teilschluss- oder Schlussrechnung setzte einen Abschlag ein
     zweites Mal ab, den eine ältere Schlussrechnung bereits abgesetzt
     hatte.
+
+    Die Maske kennt ``ist_abzug`` nicht; eine negative Position mit der
+    Nummer gilt deshalb auch als Absetzung, wenn sie den gestellten oder den
+    bezahlten Betrag erreicht. Darunter ist es eine Minderung.
     """
+    return _mit_abzugszeile(projekt_id) | _mit_negativer_position(projekt_id)
+
+
+def _nennt(text: str, nummer: str) -> bool:
+    return bool(re.search(rf'(?<![\w-]){re.escape(nummer)}(?![\w-])', text))
+
+
+def _mit_negativer_position(projekt_id) -> set[str]:
+    zeilen = list(Belegposition.objects.filter(
+        beleg__projekt=projekt_id, beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status__in=(BelegStatus.ENTWURF, BelegStatus.FESTGESCHRIEBEN),
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, einzelpreis__lt=0,
+        auftragsposition=None))
+    if not zeilen:
+        return set()
+    abschlaege = Beleg.objects.filter(
+        projekt=projekt_id, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.ABSCHLAG,
+        status=BelegStatus.FESTGESCHRIEBEN)
+    ergebnis = set()
+    for abschlag in abschlaege:
+        abgezogen = -sum((positionssumme(menge=z.menge,
+                                         einzelpreis=z.einzelpreis)
+                          for z in zeilen
+                          if _nennt(z.bezeichnung, abschlag.nummer)),
+                         Decimal('0'))
+        summen = belegsummen(abschlag)
+        bezahlt = (summen.netto * vereinnahmt(abschlag) / summen.brutto
+                   if summen.brutto else Decimal('0'))
+        # Ein Euro für gerundete Beträge.
+        if abgezogen > 0 and abgezogen >= (bezahlt or summen.netto) - 1:
+            ergebnis.add(abschlag.nummer)
+    return ergebnis
+
+
+def _mit_abzugszeile(projekt_id) -> set[str]:
     texte = list(
         Belegposition.objects
         .filter(beleg__projekt=projekt_id, ist_abzug=True,
@@ -265,8 +305,7 @@ def von_hand_abgesetzt(projekt_id) -> set[str]:
                .exclude(nummer__isnull=True)
                .values_list('nummer', flat=True))
     return {n for n in nummern
-            if any(re.search(rf'(?<![\w-]){re.escape(n)}(?![\w-])', text)
-                   for text in texte)}
+            if any(_nennt(text, n) for text in texte)}
 
 
 @transaction.atomic
@@ -344,6 +383,11 @@ def gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
     18.000 eine Pauschale ergeben. Mit einer anderen Einheit darunter (500
     pauschal auf 40 m²) die ganze offene Menge.
 
+    Bei einer Option zum Auftragspreis jeder Abruf, auch über ihre Menge
+    hinaus. Mit anderem Preis oder anderer Einheit wie oben, weil es dann ein
+    Teilbetrag ist; ohne beauftragte Menge ist sie nicht bestimmbar, und
+    ``auftragsvergleich`` nennt den Betrag als fehlend.
+
     Regression: Ein abweichender Preis galt als Teilbetrag. Nach einer
     Preisänderung im Auftrag berechnete die Schlussrechnung alle beauftragten
     statt der erbrachten Stunden.
@@ -351,11 +395,11 @@ def gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
     if not gruppe:
         return Decimal('0')
     menge = sum((p.menge for p in gruppe), Decimal('0'))
-    if vertrag.optional:
-        return menge
     if any(p.einheit != vertrag.einheit for p in gruppe):
         return vertrag.offene_menge
     if all(p.einzelpreis == vertrag.einzelpreis for p in gruppe):
+        return menge
+    if vertrag.optional and not vertrag.menge:
         return menge
     return min(menge, vertrag.offene_menge)
 

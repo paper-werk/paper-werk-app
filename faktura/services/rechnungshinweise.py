@@ -42,7 +42,8 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
         return []
     return warnungen_zuerst([
         *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
-        *_offene_abschlaege(rechnung), *_fremde_umlagen(rechnung),
+        *_offene_abschlaege(rechnung), *_schlussgerechnet(rechnung),
+        *_fremde_umlagen(rechnung),
         *_abweichende_regie(rechnung)])
 
 
@@ -62,6 +63,25 @@ def _projekte(rechnung: Beleg) -> set[int]:
                 'regiepositionen__beleg__projekt'):
         gefunden |= set(rechnung.positionen.values_list(weg, flat=True))
     return gefunden - {None}
+
+
+def _schlussgerechnet(rechnung: Beleg) -> list[str]:
+    """Aufträge der Positionen, die schon eine Schlussrechnung haben. Deren
+    von Hand eingetragene Leistung mindert die offene Menge nicht, deshalb
+    fehlt sonst jeder Hinweis. Erfasste Leistung ohne Auftragsposition, wenn
+    alle Aufträge des Projekts schlussgerechnet sind."""
+    auftraege = list(Beleg.objects.filter(
+        positionen__abrechnungen__beleg=rechnung).distinct().order_by('pk'))
+    if not auftraege and rechnung.projekt_id and rechnung.positionen.filter(
+            erfassung__isnull=False).exists():
+        auftraege = list(Beleg.objects.filter(
+            projekt=rechnung.projekt_id, typ=BelegTyp.AUFTRAG,
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'))
+        if not all(schlussrechnung_zu(a) for a in auftraege):
+            return []
+    return [f'{a} ist mit {schluss} schlussgerechnet. Hier nur berechnen, '
+            f'was dort fehlt'
+            for a in auftraege if (schluss := schlussrechnung_zu(a))]
 
 
 def _fremde_umlagen(rechnung: Beleg) -> list[str]:

@@ -193,7 +193,8 @@ Menge einen anderen Preis hat als im Auftrag; die Schlussrechnung rechnet mit
 dem Auftragspreis. An jeder Rechnung stehen dort Positionen mit 0,00 € und
 rot Positionen, deren Menge nach der Übernahme gesenkt wurde: Die erfassten
 Zeilen gelten als berechnet, der Rest fehlt. Enthält eine Rechnung Leistung,
-die auch erfasst und noch offen ist, steht das ebenfalls dort, damit sie nicht
+die auch erfasst und noch offen ist, oder ist ihr Auftrag schon
+schlussgerechnet, steht das ebenfalls dort, damit sie nicht
 ein zweites Mal übernommen wird. In der Liste lassen sich Rechnungen mit
 solchen Hinweisen nicht festschreiben, nur über „Versenden“.
 
@@ -486,6 +487,17 @@ Zuschläge über dem Auftrag, an der Teilschlussrechnung Stunden und Mengen,
 die von den erfassten abweichen, erfasste Stunden, Fremdleistungen und Regie
 ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen
 Auftrags und Aufträge, die nach dem ersten Abschlag wieder geöffnet wurden.
+
+Was ohne Bezug zum Auftrag berechnet ist, kann Paper-Werk nicht zuordnen und
+nennt es deshalb:
+
+- frühere Rechnungen mit von Hand eingetragenen Positionen, etwa einer
+  „Anzahlung laut Vertrag“ als gewöhnliche Rechnung, mit dem Betrag. Er geht
+  nicht von selbst ab,
+- Pauschalen aus Abschlägen, deren Bezeichnung nach einer Leistung klingt
+  („Kamindurchbruch“) und die in dieser Rechnung fehlt. Bezeichnungen wie
+  „Abschlagszahlung“, „2. Rate“ oder „30 %“ gelten als Zahlung.
+
 Rot steht dort zuerst:
 
 - **zu wenig berechnet**: Es ist mehr erfasst als berechnet, etwa weil die
@@ -494,6 +506,14 @@ Rot steht dort zuerst:
 - **Guthaben des Kunden**: Die Abschläge waren höher als die Leistung, der
   Rechnungsbetrag ist negativ. PDF und Mailtext nennen dann ein Guthaben, das
   Sie erstatten, statt um Überweisung zu bitten.
+- **wird abgezogen und steht nicht in dieser Rechnung**: Der Abschlag nennt eine
+  Position des Auftrags, etwa eine optionale, ohne Bezug zu ihr.
+- **hat den Steuerfall**: Ein abgesetzter Abschlag ging ohne Umsatzsteuer
+  hinaus, etwa nach § 13b UStG, diese Rechnung weist sie aus.
+
+Haben Sie einen Abschlag in einer gewöhnlichen Rechnung als Position mit Minus
+und seiner Rechnungsnummer abgezogen („abzüglich RE-2026-0004“), setzt die
+Schlussrechnung ihn nicht noch einmal ab.
 
 Ist inzwischen Geld eingegangen, vermerken Sie erst die Zahlung, dann
 „Abschläge absetzen“, dann versenden.

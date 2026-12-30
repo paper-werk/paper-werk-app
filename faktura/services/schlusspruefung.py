@@ -55,10 +55,10 @@ from .vollstaendigkeit import (
     Auftragsvergleich,
     abschlagshinweise,
     auftragsvergleich,
+    ohne_bezug_berechnet,
     pruefe_alle_abgesetzt,
     pruefe_grundlage,
     pruefe_nicht_schlussgerechnet,
-    schon_berechnet,
 )
 from .zahlungen import nicht_zugeordnete_zahlungen
 
@@ -198,6 +198,20 @@ def _geaenderte_auftraege(rechnung: Beleg) -> list[Beleg]:
         geaendert_am__gt=erster).order_by('nummer'))
 
 
+def _anderer_steuerfall(rechnung: Beleg) -> list[str]:
+    """Abgesetzte Abschläge mit einem Steuerfall ohne Umsatzsteuer, wenn die
+    Rechnung keinen hat; umgekehrt sperrt ``beleg_festschreiben``."""
+    if rechnung.steuerfall:
+        return []
+    return [
+        erweiterungen.Warnung(
+            f'{a.nummer} hat den Steuerfall „{a.get_steuerfall_display()}“, '
+            f'diese Rechnung „{rechnung.get_steuerfall_display()}“')
+        for a in Beleg.objects.filter(
+            positionen__absetzungen__beleg=rechnung)
+        .exclude(steuerfall='').distinct().order_by('pk')]
+
+
 def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     from ..formate import euro
 
@@ -213,7 +227,8 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
                      f'als erwartet: weitere {len(rest)} Positionen')
     texte += [f'{euro(p.betrag)} netto abgezogen: {p.text}'
               for p in vergleich.abgezogen]
-    texte += schon_berechnet(rechnung)
+    texte += ohne_bezug_berechnet(rechnung)
+    texte += _anderer_steuerfall(rechnung)
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:
