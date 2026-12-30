@@ -438,6 +438,8 @@ def beleg_festschreiben(
     if (
         firma is not None and firma.kleinunternehmer
         and beleg.typ in BelegTyp.wertbelege()
+        # Das Storno spiegelt eine Rechnung aus der Zeit davor.
+        and beleg.typ != BelegTyp.STORNO
         and mit_umsatzsteuer(beleg)
     ):
         raise UnzulaessigerSteuersatz(

@@ -68,20 +68,37 @@ class VersandMixin:
         if beleg is None:
             return self._zurueck_zum_beleg(request, object_id)
 
+        # Umlage und Einbehalt hängen auch am Projekt und seinen Aufträgen.
+        # Nachgerechnet wird sonst erst beim Festschreiben, und die Nachricht
+        # nennte einen anderen Betrag als die Rechnung.
+        if beleg.status == BelegStatus.ENTWURF:
+            services.zuschlaege_nachrechnen(beleg)
+            beleg = self._beleg_oder_none(object_id)
+            angezeigt = request.POST.get('zahlbetrag')
+            if angezeigt and angezeigt != str(services.zahlbetrag(beleg)):
+                self.message_user(
+                    request, f'Der Betrag hat sich inzwischen auf '
+                             f'{formate.euro(services.zahlbetrag(beleg))} '
+                             f'geändert. Nachricht prüfen.', messages.WARNING)
+                return self._versandseite(request, beleg,
+                                          self._neues_formular(request, beleg))
+
         if request.method == 'POST':
             return self._versand_ausfuehren(request, beleg)
+        return self._versandseite(request, beleg,
+                                  self._neues_formular(request, beleg))
 
+    def _neues_formular(self, request, beleg):
         betreff, nachricht = (
             self._einbehalt_anfordern(beleg) if 'einbehalt' in request.GET
             else None) or (self._versandbetreff(beleg),
                            self._versandtext(beleg))
-        formular = VersandForm(
+        return VersandForm(
             belegart=beleg.typ, anlagen=self._versandanlagen(beleg), initial={
                 'an': beleg.empfaenger_email,
                 'betreff': betreff,
                 'nachricht': nachricht,
             })
-        return self._versandseite(request, beleg, formular)
 
     @staticmethod
     def _versandanlagen(beleg) -> list[tuple[str, str]]:

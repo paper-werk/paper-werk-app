@@ -540,7 +540,7 @@ class _Rechnungsdokument:
         zeile.agreement.net.amount = preis
         zeile.delivery.billed_quantity = (menge, einheit_code(position.einheit))
         kategorie, satz = _kategorie(
-            position.steuersatz_dezimal, self.firma, self.regel)
+            position.steuersatz_dezimal, self.regel)
         zeile.settlement.trade_tax.type_code = 'VAT'
         zeile.settlement.trade_tax.category_code = kategorie
         # BR-O-05: Bei "nicht steuerbar" fehlt der Satz an der Position
@@ -563,7 +563,7 @@ class _Rechnungsdokument:
         doc, regel = self.doc, self.regel
         doc.trade.settlement.currency_code = 'EUR'
         for anteil in self.voll.anteile:
-            kategorie, satz = _kategorie(anteil.satz, self.firma, regel)
+            kategorie, satz = _kategorie(anteil.satz, regel)
             steuer = ApplicableTradeTax()
             steuer.calculated_amount = self._betrag(anteil.steuer)
             steuer.type_code = 'VAT'
@@ -811,7 +811,7 @@ def _steuerkennung(partei, schema: str, wert: str) -> None:
     partei.tax_registrations.add(kennung)
 
 
-def _kategorie(satz: Decimal, firma, regel=None) -> tuple[str, Decimal]:
+def _kategorie(satz: Decimal, regel=None) -> tuple[str, Decimal]:
     """Steuerkategorie und Satz für das XML.
 
     Der Steuerfall hat Vorrang: § 13b und die EU-Dienstleistung sind 'AE',
@@ -822,11 +822,12 @@ def _kategorie(satz: Decimal, firma, regel=None) -> tuple[str, Decimal]:
 
     Ohne Steuerfall bedeutet ein Satz von 0 steuerfreie Leistung oder
     Kleinunternehmer; die Kategorie ist in beiden Fällen 'E', der Grund
-    verschieden.
+    verschieden. Ein Satz über 0 bleibt auch beim Kleinunternehmer: Der Beleg
+    stammt aus der Zeit davor (Neuausstellung, Storno).
     """
     if regel:
         return regel.kategorie, Decimal('0.00')
-    if satz == 0 or firma.kleinunternehmer:
+    if satz == 0:
         return KATEGORIE_BEFREIT, Decimal('0.00')
     return KATEGORIE_STANDARD, satz
 

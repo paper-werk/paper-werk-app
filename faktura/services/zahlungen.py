@@ -259,8 +259,14 @@ def offene_posten(stichtag=None, *, belege=None) -> Postenstand:
         .values_list('beleg_id', 'summe')
     )
     gemindert = nachlaesse(alle)
+    # Der Übergang auf eine Teilschlussrechnung kann die Forderung auch
+    # erhöhen, wenn sie eine Minderung abrechnet; deshalb nicht hier.
+    teilweise = set(alle.filter(
+        rechnungsart=Rechnungsart.ABSCHLAG,
+        positionen__absetzungen__beleg__status=BelegStatus.FESTGESCHRIEBEN)
+        .values_list('pk', flat=True))
     offen = [pk for pk, wert in brutto.items()
-             if wert - ausgeglichen.get(pk, Decimal('0.00'))
+             if pk in teilweise or wert - ausgeglichen.get(pk, Decimal('0.00'))
              - gemindert.get(pk, Decimal('0.00')) > 0]
     # Ohne Abschläge, deren Forderung mit der Schlussrechnung erloschen
     # ist, weil der Betrag sonst doppelt offen wäre (R-174).
@@ -281,11 +287,12 @@ def offene_posten(stichtag=None, *, belege=None) -> Postenstand:
         brutto = belegsummen(rechnung).brutto
         zuordnungen = list(rechnung.zahlungszuordnungen.all())
         bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
-        ausgeglichen = sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
-        offen = zahlbetrag(rechnung, brutto) - ausgeglichen - gemindert.get(rechnung.pk,
-                                                      Decimal('0.00'))
-        if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
-            offen -= uebergegangene_forderung(rechnung, zuordnungen)
+        if rechnung.pk in teilweise:
+            offen = offener_betrag(rechnung)
+        else:
+            offen = (zahlbetrag(rechnung, brutto)
+                     - sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
+                     - gemindert.get(rechnung.pk, Decimal('0.00')))
         if offen <= 0:
             continue
         posten.append(OffenerPosten(

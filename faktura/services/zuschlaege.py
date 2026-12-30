@@ -126,6 +126,21 @@ def zuschlaege_mit_luecken(rechnung: Beleg
     return list(luecken.values())
 
 
+def zuschlaege_mit_anderem_steuersatz(positionen) -> list[Belegposition]:
+    """Zuschläge auf Leistungen mit einem anderen Steuersatz als dem eigenen,
+    ohne optionale. Die Steuer dieser Leistungen bliebe unverändert."""
+    positionen = list(positionen)
+    leistungen = [p for p in positionen
+                  if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+                  and not p.optional]
+    return [z for z in positionen
+            if z.zeilenart == Zeilenart.ZUSCHLAG and not z.ist_abzug
+            and not z.optional and z.zuschlag_prozent
+            and any(p.steuersatz != z.steuersatz
+                    and gehoert_zu(p.position, z.zuschlag_auf)
+                    for p in leistungen)]
+
+
 def _netto(position: Belegposition) -> Decimal:
     return positionssumme(menge=position.menge,
                           einzelpreis=position.einzelpreis)

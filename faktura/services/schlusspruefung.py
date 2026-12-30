@@ -50,6 +50,7 @@ from .fehler import (
 from .gegenprobe import gegenprobe_rechnen
 from .rechnungshinweise import (
     abweichender_steuerfall,
+    gemischter_zuschlag,
     ohne_preis,
     warnungen_zuerst,
 )
@@ -234,6 +235,7 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     texte += ohne_bezug_berechnet(rechnung)
     texte += _anderer_steuerfall(rechnung)
     texte += abweichender_steuerfall(rechnung)
+    texte += gemischter_zuschlag(rechnung)
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:

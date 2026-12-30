@@ -27,6 +27,7 @@ from .abschlaege import (
 )
 from .abzuege import auftragssumme, fehlende_umlage
 from .summen import belegsummen, positionssumme
+from .zuschlaege import zuschlaege_mit_anderem_steuersatz
 
 
 def rechnungshinweise(rechnung: Beleg) -> list[str]:
@@ -35,6 +36,7 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
         return warnungen_zuerst([
             *abweichender_steuerfall(rechnung), *_schon_abgerechnet(rechnung),
+            *gemischter_zuschlag(rechnung),
             *ohne_preis(rechnung), *_abweichender_preis(rechnung),
             *_umlage(rechnung),
             *(_abschlag_nach_schlussrechnung(rechnung)
@@ -43,7 +45,7 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     if rechnung.rechnungsart != Rechnungsart.NORMAL:
         return []
     return warnungen_zuerst([
-        *abweichender_steuerfall(rechnung),
+        *abweichender_steuerfall(rechnung), *gemischter_zuschlag(rechnung),
         *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
         *_gegen_den_auftrag(rechnung),
         *_offene_abschlaege(rechnung), *_schlussgerechnet(rechnung),
@@ -67,6 +69,19 @@ def _projekte(rechnung: Beleg) -> set[int]:
                 'regiepositionen__beleg__projekt'):
         gefunden |= set(rechnung.positionen.values_list(weg, flat=True))
     return gefunden - {None}
+
+
+def gemischter_zuschlag(rechnung: Beleg) -> list[str]:
+    from ..formate import prozent
+
+    return [
+        erweiterungen.Warnung(
+            f'{z.bezeichnung} (Position {z.position}) mit '
+            f'{prozent(z.steuersatz_dezimal)} USt. rechnet auf Leistungen mit anderem '
+            f'Steuersatz. Je Steuersatz eine Zeile anlegen, „Zuschlag auf“ '
+            f'mit deren Nummern')
+        for z in zuschlaege_mit_anderem_steuersatz(
+            Belegposition.objects.filter(beleg=rechnung))]
 
 
 def _umlage(rechnung: Beleg) -> list[str]:

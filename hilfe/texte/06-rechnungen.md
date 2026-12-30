@@ -520,6 +520,9 @@ Rot steht dort zuerst:
   Sie erstatten, statt um Überweisung zu bitten.
 - **wird abgezogen und steht nicht in dieser Rechnung**: Der Abschlag nennt eine
   Position des Auftrags, etwa eine optionale, ohne Bezug zu ihr.
+- **rechnet auf Leistungen mit anderem Steuersatz**: Ein Zuschlag oder Nachlass
+  mit 19 % gilt auch für Leistungen mit 7 %, die Steuer stimmt dann nicht.
+  Legen Sie je Steuersatz eine Zeile an. Der Hinweis steht an jeder Rechnung.
 - **hat den Steuerfall**: Ein abgesetzter Abschlag ging ohne Umsatzsteuer
   hinaus, etwa nach § 13b UStG, diese Rechnung weist sie aus.
 

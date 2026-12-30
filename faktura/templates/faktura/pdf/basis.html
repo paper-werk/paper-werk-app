@@ -230,7 +230,7 @@
           {{ beleg.steuervermerk }}
           {% if beleg.empfaenger_ust_id %}<br>USt-IdNr. des Leistungsempf&auml;ngers: {{ beleg.empfaenger_ust_id }}{% endif %}
         </p>
-      {% elif firma.kleinunternehmer %}
+      {% elif firma.kleinunternehmer and not summen.steuer %}
         <p class="hinweis">
           Kein Ausweis von Umsatzsteuer, da Kleinunternehmer gem&auml;&szlig; &sect;&nbsp;19 UStG.
         </p>

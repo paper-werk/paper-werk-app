@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load unfold %}
+{% load l10n unfold %}
 
 {% comment %} Zwischenseite "Versenden", aufgebaut wie nachlass.html.
 
@@ -55,6 +55,7 @@
 
     <form method="post">
       {% csrf_token %}
+      {% if ist_entwurf %}<input type="hidden" name="zahlbetrag" value="{{ summe|unlocalize }}">{% endif %}
 
       {% if not pruefung.sperren %}
 
