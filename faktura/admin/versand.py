@@ -330,6 +330,17 @@ class VersandMixin:
             'firma': firma.name if firma else '',
         }
 
+        if beleg.typ == BelegTyp.RECHNUNG and services.zahlbetrag(beleg) < 0:
+            # Der Baustein bittet um Überweisung.
+            guthaben = formate.geld_mit_waehrung(-services.zahlbetrag(beleg))
+            return (
+                'Sehr geehrte Damen und Herren,\n\n'
+                f'im Anhang erhalten Sie unsere {werte["beleg"]}. Daraus '
+                f'ergibt sich ein Guthaben von {guthaben}, das wir Ihnen '
+                f'erstatten.\n\n'
+                'Mit freundlichen Grüßen\n'
+                f'{werte["firma"]}').strip()
+
         baustein = Textbaustein.fuer(
             TextbausteinVerwendung.MAIL, beleg.typ).first()
         if baustein:

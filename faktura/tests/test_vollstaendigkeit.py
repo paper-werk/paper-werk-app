@@ -1221,6 +1221,20 @@ class TestFehlendeLeistung:
         assert b.nummer in posten.text and 'ohne' not in posten.text
 
 
+def test_guthaben_des_kunden(projekt):
+    """80 m² bezahlt, Aufmaß 70: 1.000 netto, 1.190 brutto zurück."""
+    a = auftrag(projekt, leistung('10', 'Putz', '100', '100', einheit='MTK'))
+    abschlag(projekt, leistung('10', 'Putz', '80', '100', pos(a, '10'),
+                               'MTK'))
+    schluss = rechnung(abnahme(a))
+    schluss.positionen.filter(ist_abzug=False).update(menge=D('70'))
+
+    hinweis = pruefung(schluss).hinweise[0]
+
+    assert '1.190,00' in hinweis and hinweis.ist_warnung
+    fest(schluss)
+
+
 @pytest.mark.parametrize('ziele, uebrige, auf', [
     (['10', '20'], ['30'], '10, 20'),
     (['01.10', '01.20'], ['02.10'], '01'),

@@ -39,6 +39,7 @@ from .abschlaege import (
     pruefe_reste_aktuell,
     vereinnahmt,
 )
+from .abzuege import abzuege_nach_steuer, zahlbetrag
 from .fehler import (
     AbschlagNichtAbgesetzt,
     FakturaError,
@@ -84,6 +85,10 @@ class Schlusspruefung:
     netto: Decimal
     steuer: Decimal
     brutto: Decimal
+    #: Nach der Steuer abgezogen, etwa die Umlage: Text und Betrag, positiv.
+    abzuege: list[tuple[str, Decimal]]
+    #: Brutto nach diesen Abzügen (R-191); er wird bestätigt.
+    zahlbetrag: Decimal
     sperren: list[FakturaError]
     hinweise: list[str]
     vergleich: Auftragsvergleich
@@ -197,6 +202,9 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     from ..formate import euro
 
     texte = []
+    if (betrag := zahlbetrag(rechnung)) < 0:
+        texte.append(erweiterungen.Warnung(
+            f'Guthaben des Kunden: {euro(-betrag)}, zu erstatten'))
     texte += ohne_preis(rechnung)
     texte += [f'{euro(p.betrag)} netto mehr als erwartet: {p.text}'
               for p in vergleich.zuviel[:HOECHSTENS]]
@@ -258,6 +266,8 @@ def schluss_pruefen(rechnung: Beleg) -> Schlusspruefung:
         abschlaege=_abschlagsstaende(rechnung),
         leistung=leistungssummen(rechnung).netto,
         netto=summen.netto, steuer=summen.steuer, brutto=summen.brutto,
+        abzuege=abzuege_nach_steuer(rechnung),
+        zahlbetrag=zahlbetrag(rechnung, summen.brutto),
         sperren=_sperren(rechnung),
         hinweise=_hinweise(rechnung, vergleich),
         vergleich=vergleich,
@@ -281,9 +291,9 @@ def _pruefe_bestaetigung(pruefung: Schlusspruefung, betrag: Decimal | None,
                          fehlbetrag: Decimal | None) -> None:
     from ..formate import euro
 
-    if betrag != pruefung.brutto:
+    if betrag != pruefung.zahlbetrag:
         raise PruefungNichtBestaetigt(
-            f'Rechnungsbetrag {euro(pruefung.brutto)} prüfen und '
+            f'Rechnungsbetrag {euro(pruefung.zahlbetrag)} prüfen und '
             f'bestätigen.')
     if pruefung.fehlbetrag and fehlbetrag != pruefung.fehlbetrag:
         raise PruefungNichtBestaetigt(
@@ -294,7 +304,7 @@ def _pruefe_bestaetigung(pruefung: Schlusspruefung, betrag: Decimal | None,
 def _vermerk(pruefung: Schlusspruefung) -> str:
     from ..formate import euro
 
-    zeilen = [f'Betrag {euro(pruefung.brutto)} brutto bestätigt.']
+    zeilen = [f'Betrag {euro(pruefung.zahlbetrag)} brutto bestätigt.']
     if pruefung.fehlbetrag:
         zeilen.append(f'{euro(pruefung.fehlbetrag)} netto unter dem Auftrag '
                       f'bestätigt.')

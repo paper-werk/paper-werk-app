@@ -45,6 +45,18 @@
           <td class="py-1">Brutto</td><td></td><td></td>
           <td class="py-1 text-right">{{ pruefung.brutto|euro }}</td>
         </tr>
+        {% for text, betrag in pruefung.abzuege %}
+          <tr>
+            <td class="py-1">{{ text }}</td><td></td><td></td>
+            <td class="py-1 text-right">-{{ betrag|euro }}</td>
+          </tr>
+        {% endfor %}
+        {% if pruefung.abzuege %}
+          <tr class="font-semibold text-font-important-light dark:text-font-important-dark">
+            <td class="py-1">Zahlbetrag</td><td></td><td></td>
+            <td class="py-1 text-right">{{ pruefung.zahlbetrag|euro }}</td>
+          </tr>
+        {% endif %}
       </tbody>
     </table>
   {% endcomponent %}

@@ -445,15 +445,24 @@ widersprechen:
 **Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung und
 Zuschläge über dem Auftrag, an der Teilschlussrechnung Stunden und Mengen,
 die von den erfassten abweichen, erfasste Stunden, Fremdleistungen und Regie
-ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen Auftrags und Aufträge, die
-nach dem ersten Abschlag wieder geöffnet wurden. Ist inzwischen Geld
-eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
-dann versenden.
+ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen
+Auftrags und Aufträge, die nach dem ersten Abschlag wieder geöffnet wurden.
+Rot steht dort zuerst:
+
+- **zu wenig berechnet**: Es ist mehr erfasst als berechnet, etwa weil die
+  Menge in einem Abschlag gesenkt wurde. Die erfassten Zeilen gelten dort als
+  berechnet. Erhöhen Sie die Menge in der Schlussrechnung.
+- **Guthaben des Kunden**: Die Abschläge waren höher als die Leistung, der
+  Rechnungsbetrag ist negativ. PDF und Mailtext nennen dann ein Guthaben, das
+  Sie erstatten, statt um Überweisung zu bitten.
+
+Ist inzwischen Geld eingegangen, vermerken Sie erst die Zahlung, dann
+„Abschläge absetzen“, dann versenden.
 
 **Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
-bestätigen, bei „Mehr als beauftragt“ auch das. Fehlt etwas, das Auftrag und
-Abschläge erwarten lassen, bestätigen Sie auch den **Fehlbetrag**; die Seite
-nennt, woraus er besteht:
+bestätigen (den Zahlbetrag nach Abzug einer Umlage vom Brutto), bei „Mehr als
+beauftragt“ auch das. Fehlt etwas, das Auftrag und Abschläge erwarten lassen,
+bestätigen Sie auch den **Fehlbetrag**; die Seite nennt, woraus er besteht:
 
 - je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
   Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den

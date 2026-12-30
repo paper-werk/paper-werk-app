@@ -369,7 +369,7 @@ def beleg_festschreiben(
     User-Objekt, kein Request.
     ``mengen_bestaetigt`` lässt eine Rechnung über den Auftrag hinaus zu
     (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt dazu
-    ihren Bruttobetrag als ``betrag_bestaetigt`` und, wenn sie unter dem
+    ihren Zahlbetrag (R-191) als ``betrag_bestaetigt`` und, wenn sie unter dem
     Auftrag bleibt, den ``fehlbetrag_bestaetigt`` (``schlusspruefung``).
     """
     # Row Lock, damit zwei gleichzeitige Requests nicht zwei Nummern

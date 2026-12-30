@@ -21,9 +21,9 @@
         </div>
       {% endif %}
       <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">
-        <input type="checkbox" name="betrag_bestaetigt" value="{{ pruefung.brutto|unlocalize }}" required
+        <input type="checkbox" name="betrag_bestaetigt" value="{{ pruefung.zahlbetrag|unlocalize }}" required
                class="border-base-300 rounded-sm dark:border-base-600">
-        Ich habe Leistungen, Abschläge, Zahlungen und den Betrag von {{ pruefung.brutto|euro }} geprüft.
+        Ich habe Leistungen, Abschläge, Zahlungen und den Betrag von {{ pruefung.zahlbetrag|euro }} geprüft.
       </label>
     </div>
   {% endcomponent %}
