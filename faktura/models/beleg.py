@@ -648,23 +648,29 @@ class Beleg(MitVersion):
     def loeschsperre(self) -> str:
         """Grund, aus dem der Beleg nicht gelöscht werden darf, sonst leer.
 
-        Gelöscht werden nur Entwürfe, die nie eine Nummer hatten. Geprüft
-        wird die Nummer, weil die Lückenlosigkeit des Nummernkreises
-        geschützt ist, unabhängig davon, wie ein Entwurf zu einer Nummer
-        kam (wieder geöffnet).
+        Gelöscht werden Entwürfe, die nie eine Nummer hatten. Angebot und
+        Auftrag auch wieder geöffnet mit Nummer, solange sie nicht versendet
+        sind: Lückenlos muss nur der Nummernkreis der Rechnungen sein. Was an
+        ihnen hängt (Rechnung, Nachtrag, Abnahme, erfasste Leistung),
+        schützen die Fremdschlüssel.
         """
+        loeschbar = self.typ in (BelegTyp.ANGEBOT, BelegTyp.AUFTRAG)
         if not self.ist_entwurf:
-            return (f'{self} ist festgeschrieben und darf nicht gelöscht '
+            return (f'{self} ist festgeschrieben. Zum Löschen zuerst wieder '
+                    f'öffnen.' if loeschbar and not self.versendet_am else
+                    f'{self} ist festgeschrieben und darf nicht gelöscht '
                     f'werden. Für eine Korrektur wird storniert.')
-        if self.nummer:
-            return (f'{self} trägt die Nummer {self.nummer}; sie ist '
-                    f'vergeben und außer Haus. Ein wiedereröffneter Beleg '
-                    f'lässt sich nicht löschen; er wird wieder '
-                    f'festgeschrieben oder storniert.')
+        if self.nummer and loeschbar and self.versendet_am:
+            return (f'{self} ist versendet und lässt sich nicht mehr löschen. '
+                    f'Wieder festschreiben.')
+        if self.nummer and not loeschbar:
+            return (f'{self} trägt die Nummer {self.nummer} und lässt sich '
+                    f'nicht löschen. Wieder festschreiben.')
         return ''
 
     def delete(self, *args, **kwargs):
-        """Löscht nur Belege ohne ``loeschsperre``."""
+        """Löscht nur Belege ohne ``loeschsperre``; die Nummer wird nicht neu
+        vergeben."""
         if self.loeschsperre:
             raise BelegNichtAenderbar(self.loeschsperre)
         return super().delete(*args, **kwargs)

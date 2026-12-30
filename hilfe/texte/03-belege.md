@@ -10,7 +10,11 @@ eine Belegart anders macht, steht bei ihr.
 **Entwurf.** Jeder Beleg beginnt als Entwurf. Sie können ihn beliebig oft
 ändern, sichern und als PDF ansehen; das PDF trägt dann das Wasserzeichen
 „Entwurf“. Ein Entwurf hat noch keine Nummer, in Listen heißt er etwa
-„Entwurf 54“. Nur ein Entwurf lässt sich löschen.
+„Entwurf 54“. Nur ein Entwurf lässt sich löschen. Ein Angebot oder einen
+Auftrag mit Nummer öffnen Sie dafür wieder („Weitere …“, „Wieder öffnen“) und
+löschen dann. Das geht, solange der Beleg nicht versendet ist und nichts an ihm
+hängt, etwa eine Rechnung, ein Nachtrag oder erfasste Stunden. Die Nummer
+wird nicht neu vergeben.
 
 **Festgeschrieben.** Mit dem Versenden (oder beim Auftrag mit
 „Festschreiben“) bekommt der Beleg seine Nummer, sein PDF wird erzeugt und
