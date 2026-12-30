@@ -14,6 +14,7 @@ from faktura import services
 from faktura.models import (
     BelegTyp,
     Firma,
+    Katalogposition,
     Kontakt,
     Projekt,
     Rechnungsart,
@@ -144,3 +145,88 @@ def test_abschlaege_ueber_dem_auftrag(projekt, betraege, anzahl):
         services.beleg_festschreiben(beleg_id=abschlag.pk)
 
     assert len(hinweise) == anzahl
+
+
+class TestErfassteStundenAnDerRechnung:
+    """20 Std Montage zu 60 erfasst, 1.200."""
+
+    @pytest.fixture
+    def montage(self, projekt):
+        leistung = Katalogposition.objects.create(
+            bezeichnung='Montage', einheit='HUR', fester_preis=D('60'),
+            kontierbar=True)
+        person = get_user_model().objects.create_user(username='monteur')
+        for tag in (2, 3):
+            zeile_erfassen(
+                projekt=projekt, benutzer=person, leistung=leistung,
+                datum=date(2026, 11, tag), von=time(8), bis=time(18),
+                beschreibung='Montage')
+
+    def _beleg(self, projekt, typ, text='Montage'):
+        beleg = services.beleg_anlegen(projekt=projekt, typ=typ,
+                                       leistungsdatum=TAG)
+        services.position_hinzufuegen(
+            beleg=beleg, bezeichnung=text, menge=D('20'), einheit='HUR',
+            einzelpreis=D('60'), steuersatz='19.00')
+        return beleg
+
+    def test_rechnung_aus_dem_angebot(self, projekt, montage):
+        """Dieselben Stunden ließen sich danach übernehmen, 2.400."""
+        angebot = self._beleg(projekt, BelegTyp.ANGEBOT, 'Montage pauschal')
+        services.beleg_festschreiben(beleg_id=angebot.pk)
+        rechnung = services.beleg_umwandeln(beleg_id=angebot.pk,
+                                            neuer_typ=BelegTyp.RECHNUNG)
+
+        assert services.rechnungshinweise(rechnung) == [
+            'Erfasste Leistungen ohne Rechnung: 2']
+
+    @pytest.mark.parametrize('text, anzahl', [('Montage', 1),
+                                              ('Reparatur', 0)])
+    def test_von_hand(self, projekt, montage, text, anzahl):
+        rechnung = self._beleg(projekt, BelegTyp.RECHNUNG, text)
+
+        assert len(services.rechnungshinweise(rechnung)) == anzahl
+
+    def test_uebernommene_still(self, projekt, montage):
+        """Eine Zeile übernommen, die andere bleibt für die nächste."""
+        rechnung, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.filter(datum=date(2026, 11, 2)))
+
+        assert services.rechnungshinweise(rechnung) == []
+
+    @pytest.mark.parametrize('art', [Rechnungsart.NORMAL,
+                                     Rechnungsart.ABSCHLAG])
+    def test_menge_nach_der_uebernahme_gesenkt(self, projekt, montage, art,
+                                               admin_client):
+        """15 statt 20 Std: 300 weniger, die Zeilen gelten als berechnet."""
+        rechnung, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.all(), rechnungsart=art)
+        rechnung.positionen.update(menge=D('15'))
+
+        hinweis, = services.rechnungshinweise(rechnung)
+
+        assert '300,00' in hinweis and hinweis.ist_warnung
+        name = ('abschlagsrechnung' if art == Rechnungsart.ABSCHLAG
+                else 'rechnung')
+        assert '300,00' in admin_client.get(reverse(
+            f'admin:faktura_{name}_detail_versenden',
+            args=[rechnung.pk])).content.decode()
+
+    def test_sammelrechnung_mit_abschlag(self, projekt, montage):
+        """Anzahlung 1.000 im Projekt, Rechnung an den Kunden ohne
+        Projekt."""
+        anzahlung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
+            leistungsdatum_bis=TAG)
+        services.position_hinzufuegen(
+            beleg=anzahlung, bezeichnung='Anzahlung', menge=D('1'),
+            einheit='LS', einzelpreis=D('1000'), steuersatz='19.00')
+        services.beleg_festschreiben(beleg_id=anzahlung.pk)
+        sammel = services.beleg_anlegen(kunde=projekt.kunde,
+                                        typ=BelegTyp.RECHNUNG)
+        in_rechnung_uebernehmen(zeilen=Erfassungszeile.objects.all(),
+                                beleg=sammel)
+
+        hinweis, = services.rechnungshinweise(sammel)
+        assert projekt.nummer in hinweis

@@ -10,6 +10,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.forms import modelform_factory
+from django.urls import reverse
 from django.utils import timezone
 
 from erfassung.models import Erfassungszeile
@@ -195,7 +196,7 @@ class TestDuplizieren:
         assert duplikat.ausgelassen == 1
         assert not duplikat.beleg.positionen.exists()
 
-    def test_festgeschrieben_mit_erfasster_leistung(self, rechnung):
+    def test_festgeschrieben_mit_erfasster_leistung(self, rechnung, buero):
         rechnung.leistungsdatum = TAG
         rechnung.save()
         services.beleg_festschreiben(beleg_id=rechnung.pk)
@@ -203,7 +204,13 @@ class TestDuplizieren:
         duplikat = services.beleg_duplizieren(beleg_id=rechnung.pk)
 
         assert duplikat.ausgelassen == 0
-        assert duplikat.beleg.positionen.count() == 1
+        assert duplikat.erfasst == (duplikat.beleg.positionen.get().position,)
+        antwort = buero.post(
+            reverse('admin:faktura_rechnung_detail_duplizieren',
+                    args=[rechnung.pk]), {'_form_submitted': 'on'},
+            follow=True)
+        assert any('erfasst und mit' in str(m)
+                   for m in antwort.context['messages'])
 
 
 class TestProjektwechsel:

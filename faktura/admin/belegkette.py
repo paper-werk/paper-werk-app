@@ -286,6 +286,13 @@ class BelegketteMixin:
                 f'Leistungen, Fremdleistungen oder Regieberichten nicht '
                 f'übernommen; sie werden nur einmal berechnet.',
                 level=messages.WARNING)
+        if duplikat.erfasst:
+            self.message_user(
+                request,
+                f'Position {", ".join(duplikat.erfasst)}: Diese Stunden und '
+                f'Mengen sind erfasst und mit {original} berechnet. Nur für '
+                f'neue Leistung stehen lassen, sonst löschen.',
+                level=messages.WARNING)
         # Über _antwort_auf, weil der Request aus dem Dialog per htmx kommt.
         return self._antwort_auf(request, adresse_im_admin(kopie))
 
@@ -331,6 +338,14 @@ class BelegketteMixin:
         """
         erfolg, fehler = 0, 0
         for beleg in queryset:
+            if hinweise := services.rechnungshinweise(beleg):
+                self.message_user(
+                    request, format_html(
+                        '{}: {}. Prüfen und mit „Versenden“ festschreiben.',
+                        verweis_auf(beleg), '; '.join(hinweise)),
+                    messages.WARNING)
+                fehler += 1
+                continue
             abweichung = services.andere_anschrift(beleg)
             try:
                 festgeschrieben = services.beleg_festschreiben(

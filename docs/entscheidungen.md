@@ -212,6 +212,15 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   `faktura/services/vollstaendigkeit.py` mit eigenen Abfragen, nicht mit der
   Auswahl aus `abschlaege.py`. Abschlags-, Teilschluss- und Schlussrechnung
   gibt es deshalb nur mit Projekt und nur gegen festgeschriebene Aufträge.
+- Was eine Schlussrechnung abrechnet, bestimmt
+  `services.abschlaege.schlussrechnung_zu` über Abnahme, Projekt und Zeitpunkt
+  statt über die offene Menge, weil von Hand eingetragene Positionen keine
+  Auftragsposition haben. Rechnung aus dem Auftrag und Teilschlussrechnung sind
+  danach gesperrt; ein später angelegter Nachtrag oder Auftrag bleibt frei.
+- Eine gewöhnliche Rechnung neben offenen Abschlägen ist gesperrt, wenn Auftrag
+  und Abschlag sicher zusammengehören, sonst nennt ein Hinweis die Abschläge
+  (`services.rechnungshinweise`): Bei mehreren laufenden Aufträgen steht nicht
+  fest, wohin ein Abschlag ohne Auftragsposition gehört.
 - Ein Zuschlag rechnet nur auf die Leistungen seines Auftrags. Enthält eine
   Rechnung andere (Nachtrag, Regie, ohne Auftragsposition), stehen die Nummern
   der eigenen in „Zuschlag auf“ (`services.zuschlaege.bezug_auf`). Leer bleibt

@@ -40,6 +40,7 @@ from .gemeinsam import (
     LieferpositionInline,
     MahnpositionInline,
     RegiepositionInline,
+    hilfelink,
     verweis_auf,
 )
 from .kalkulation import KalkulationAmBelegMixin, KalkulationAnPositionMixin
@@ -302,6 +303,14 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
             request,
             f'{nachtrag.betreff} angelegt; jetzt die Positionen eintragen.',
             level=messages.SUCCESS)
+        haupt = nachtrag.nachtrag_zu
+        if schluss := services.schlussrechnung_zu(haupt):
+            self.message_user(
+                request, format_html(
+                    '{} ist mit {} schlussgerechnet. Für einen Folgeauftrag '
+                    '„Nachtrag zu“ leeren.{}', haupt, schluss,
+                    hilfelink('folgeauftrag')),
+                level=messages.WARNING)
         return redirect('admin:faktura_auftrag_change',
                         nachtrag.pk)
 

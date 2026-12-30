@@ -191,8 +191,9 @@ class FestschreibenEingabeSerializer(serializers.Serializer):
         max_digits=12, decimal_places=2, required=False, default=None,
         allow_null=True,
         help_text='Pflicht an Schluss- und Teilschlussrechnungen: ihr '
-                  'geprüfter Bruttobetrag. Fehlt er oder weicht er ab, '
-                  'antwortet die Schnittstelle mit 409.',
+                  'geprüfter Zahlbetrag, brutto nach Abzug einer Umlage vom '
+                  'Brutto. Fehlt er oder weicht er ab, antwortet die '
+                  'Schnittstelle mit 409.',
     )
     fehlbetrag_bestaetigt = serializers.DecimalField(
         max_digits=12, decimal_places=2, required=False, default=None,

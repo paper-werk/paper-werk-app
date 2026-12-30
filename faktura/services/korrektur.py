@@ -26,7 +26,7 @@ from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
 from .abschlaege import (
     absetzende_rechnung,
-    uebernommener_rest,
+    uebergegangene_forderung,
     von_hand_abgesetzt,
 )
 from .anlegen import _beleg_kopieren, pruefe_nacheinander
@@ -100,8 +100,10 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
-    # Vor dem Storno, weil die Neufassung ein Entwurf ist.
-    pruefe_nacheinander(original.projekt_id, original.rechnungsart)
+    # Vor dem Storno, weil die Neufassung ein Entwurf ist. Bestand ohne Projekt
+    # bleibt stornierbar; die Neufassung verlangt es beim Festschreiben.
+    if original.projekt_id:
+        pruefe_nacheinander(original.projekt_id, original.rechnungsart)
 
     storno = _beleg_kopieren(
         original,
@@ -407,7 +409,7 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
             Decimal('0.00'))),
         ('in der Teilschlussrechnung gefordert',
-         uebernommener_rest(rechnung))]
+         uebergegangene_forderung(rechnung, zuordnungen))]
     bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'

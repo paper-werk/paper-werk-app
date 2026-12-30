@@ -59,6 +59,17 @@ class TestRechenweg:
 
 class TestSperren:
 
+    def test_nicht_abgesetzt_einmal_genannt(self, projekt):  # noqa: F811
+        dach, = _auftrag(projekt, 'Dach')
+        abschlag = _abschlag(projekt, (dach, '3000'))
+        rechnung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+        _position(rechnung, 'Dach', '10000', dach)
+
+        sperre, = _pruefen(rechnung).sperren
+        assert abschlag.nummer in str(sperre)
+
     def test_keine_leistung(self, projekt):  # noqa: F811
         """Nur eine Anzahlung ohne Auftragsbezug, bezahlt."""
         abschlag = services.beleg_anlegen(
@@ -161,6 +172,26 @@ class TestBestaetigung:
         beleg = self._fest(schluss, betrag_bestaetigt=D('8330'))
 
         assert '8.330,00' in Beleg.objects.get(pk=beleg.pk).pruefvermerk
+
+    def test_zahlbetrag_nach_umlage(self, projekt, buero):  # noqa: F811
+        """10.000 netto, 11.900 brutto, 2 % Umlage vom Brutto: 11.662."""
+        projekt.umlage_prozent, projekt.umlage_bezeichnung = D('2'), 'Umlage'
+        projekt.umlage_grundlage = 'brutto'
+        projekt.save()
+        dach, = _auftrag(projekt, 'Dach')
+        rechnung = _schluss(projekt)
+        _position(rechnung, 'Dach', '10000', dach)
+        services.zuschlaege_nachrechnen(rechnung)
+
+        seite = buero.get(reverse(
+            'admin:faktura_schlussrechnung_detail_versenden',
+            args=[rechnung.pk])).content.decode()
+
+        assert 'name="betrag_bestaetigt" value="11662.00"' in seite
+        assert '-238,00' in seite
+        with pytest.raises(services.PruefungNichtBestaetigt):
+            self._fest(rechnung, betrag_bestaetigt=D('11900'))
+        assert self._fest(rechnung, betrag_bestaetigt=D('11662')).nummer
 
     def test_fehlbetrag_eigens(self, projekt):  # noqa: F811
         """Fassade fehlt: 10.000 unter dem Auftrag."""

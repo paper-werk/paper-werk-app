@@ -88,6 +88,8 @@ class ZeitenConfig(AppConfig):
         erweiterungen.schlusshinweis(nicht_abgerechnet)
         erweiterungen.schlusshinweis(abweichende_mengen)
         erweiterungen.schlusshinweis(unter_einkaufspreis)
+        erweiterungen.rechnungshinweis(nicht_abgerechnet)
+        erweiterungen.rechnungshinweis(abweichende_mengen)
         erweiterungen.rechnungshinweis(unter_einkaufspreis)
         for register in (erweiterungen.schlusshinweis,
                          erweiterungen.rechnungshinweis):

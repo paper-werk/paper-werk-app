@@ -21,11 +21,12 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Q
 
-from core import rechnen
+from core import erweiterungen, rechnen
 from faktura.models import (
     Beleg,
     Belegposition,
     BelegStatus,
+    BelegTyp,
     Leistungsart,
     Rechnungsart,
     Zeilenart,
@@ -716,9 +717,15 @@ def _fremdpositionen(positionen) -> list:
 
 
 def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
-    """Hinweise zur Schluss- oder Teilschlussrechnung: erfasste Leistung des
-    Projekts auf keiner Rechnung (``erweiterungen.schlusshinweis``). Bei der
-    Teilschlussrechnung nur die ihrer Teilleistung."""
+    """Erfasste Leistung des Projekts auf keiner Rechnung. Bei der
+    Teilschlussrechnung nur die ihrer Teilleistung.
+
+    Bei der gewöhnlichen Rechnung aus Auftrag oder Angebot alle, weil deren
+    Positionen nicht aus der Erfassung kommen. Sonst nur Zeilen zu derselben
+    Auftragsposition oder Leistung wie eine Position ohne erfasste Zeilen:
+    Dieselben Stunden ließen sich später noch einmal berechnen. Am Abschlag
+    kein Hinweis, weil danach noch eine Rechnung folgt.
+    """
     if not rechnung.projekt_id:
         return []
     zeilen = Erfassungszeile.objects.filter(
@@ -728,6 +735,18 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
         teil = rechnung.abnahme.positionen.all()
         zeilen = zeilen.filter(auftragsposition__in=teil)
         fremd = fremd.filter(auftragsposition__in=teil)
+    elif rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
+        return []
+    elif (rechnung.rechnungsart == Rechnungsart.NORMAL
+            and (rechnung.vorgaenger is None or rechnung.vorgaenger.typ
+                 not in (BelegTyp.AUFTRAG, BelegTyp.ANGEBOT))):
+        eigene = rechnung.positionen.filter(
+            zeilenart=Zeilenart.LEISTUNG, erfassung=None, fremdleistungen=None)
+        namen = eigene.values('bezeichnung')
+        vertrag = Q(auftragsposition__in=eigene.exclude(
+            auftragsposition=None).values('auftragsposition'))
+        zeilen = zeilen.filter(vertrag | Q(leistung__bezeichnung__in=namen))
+        fremd = fremd.filter(vertrag | Q(bezeichnung__in=namen))
     texte = []
     offen = sum(1 for z in zeilen if _abzurechnende_menge(z) > 0)
     if offen:
@@ -769,37 +788,107 @@ def unter_einkaufspreis(rechnung: Beleg) -> list[str]:
 
 
 def abweichende_mengen(rechnung: Beleg) -> list[str]:
-    """Hinweise zur Teilschlussrechnung: Positionen nach Zeit oder Menge,
-    deren berechnete Menge von der erfassten abweicht. Die
-    Teilschlussrechnung nimmt die beauftragte Menge (R-172). Ohne erfasste
-    Leistung kein Hinweis, weil dann nicht erfasst wird."""
-    if rechnung.rechnungsart != Rechnungsart.TEILSCHLUSS:
-        return []
-    from faktura.formate import menge as zeigen
+    """Hinweise zu Leistungen nach Zeit oder Menge, deren berechnete Menge von
+    der erfassten abweicht. Ohne erfasste Leistung kein Hinweis, weil dann
+    nicht erfasst wird.
 
+    Gewöhnliche Rechnung und Abschlag: Positionen, deren Menge nach der
+    Übernahme gesenkt wurde.
+
+    Die Teilschlussrechnung nimmt die beauftragte Menge (R-172). An der
+    Schlussrechnung fehlt, was im Abschlag gesenkt wurde: Die erfassten Zeilen
+    gelten dort als berechnet. Mehr als erfasst ist dort üblich, weil nicht
+    alles erfasst sein muss.
+    """
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        return [text for p in rechnung.abnahme.positionen.filter(
+                    zeilenart=Zeilenart.LEISTUNG)
+                .order_by('beleg', 'sortierung')
+                if p.erfassungsart != Leistungsart.PAUSCHALE
+                for text in _mengenabweichung(
+                    p, _erfasste_menge(p, p.kontierungen,
+                                       p.fremdkontierungen),
+                    _berechnete_menge(p, rechnung))]
+    if rechnung.rechnungsart != Rechnungsart.SCHLUSS:
+        return [text for p in rechnung.positionen.filter(
+                    zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+                .order_by('sortierung')
+                if p.erfassungsart != Leistungsart.PAUSCHALE
+                and (erfasst := _erfasste_menge(
+                    p, p.erfassung, p.fremdleistungen)) > p.menge
+                for text in _mengenabweichung(p, erfasst, p.menge)]
+
+    eigene = list(rechnung.positionen.filter(
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+        .select_related('auftragsposition'))
+    abgesetzt = [z.abgesetzte_position for z in rechnung.positionen.filter(
+        abgesetzte_position__isnull=False, ist_abschlagsrest=False)
+        .select_related('abgesetzte_position__auftragsposition')]
+    gruppen: dict = {}
+    for p in dict.fromkeys([*eigene, *abgesetzt]):
+        vertrag = p.auftragsposition
+        if (vertrag or p).erfassungsart != Leistungsart.PAUSCHALE:
+            gruppen.setdefault(vertrag or (p.bezeichnung, p.einheit),
+                               []).append(p)
     texte = []
-    for p in rechnung.abnahme.positionen.filter(
-            zeilenart=Zeilenart.LEISTUNG).order_by('beleg', 'sortierung'):
-        if p.erfassungsart == Leistungsart.PAUSCHALE:
-            continue
-        zeilen = list(p.kontierungen.all().abzurechnen())
-        fremd = list(p.fremdkontierungen.filter(
-            einheit=p.einheit, weiterberechenbar=True))
-        erfasst = (
-            aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in zeilen
-                                    if z.leistungsart == Leistungsart.ZEIT))
-            + sum((z.menge or Decimal('0') for z in zeilen
-                   if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
-            + sum((f.menge for f in fremd), Decimal('0')))
-        berechnet = p.abgerechnete_menge + sum(
-            (q.menge for q in rechnung.positionen.filter(
-                auftragsposition=p, ist_abzug=False)), Decimal('0'))
-        if erfasst and erfasst != berechnet:
-            texte.append(
-                f'Position {p.position} {p.bezeichnung}: berechnet '
-                f'{zeigen(berechnet)} {p.einheit_anzeige}, erfasst '
-                f'{zeigen(erfasst)} {p.einheit_anzeige}')
+    for gruppe in gruppen.values():
+        vertrag = gruppe[0].auftragsposition
+        if vertrag:
+            # Dazu, was Teilschluss- und gewöhnliche Rechnungen berechnen.
+            gruppe = vertrag.abrechnungen.filter(
+                Q(beleg=rechnung)
+                | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
+                beleg__typ=BelegTyp.RECHNUNG)
+            berechnet = _berechnete_menge(vertrag, rechnung)
+        else:
+            berechnet = sum((p.menge for p in gruppe
+                             if p.beleg_id == rechnung.pk), Decimal('0'))
+        # Je Rechnungsposition, weil jede für sich aufgerundet wird.
+        erfasst = sum((_erfasste_menge(p, p.erfassung, p.fremdleistungen)
+                       for p in gruppe), Decimal('0'))
+        if erfasst > berechnet:
+            texte += _mengenabweichung(vertrag or gruppe[0], erfasst,
+                                       berechnet)
     return texte
+
+
+def _erfasste_menge(position, zeilen, fremdleistungen) -> Decimal:
+    """Menge der Zeilen und der Fremdleistungen in der Einheit der
+    Position."""
+    zeilen = list(zeilen.all().abzurechnen())
+    return (
+        aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in zeilen
+                                 if z.leistungsart == Leistungsart.ZEIT))
+        + sum((z.menge or Decimal('0') for z in zeilen
+               if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
+        + sum((f.menge for f in fremdleistungen.filter(weiterberechenbar=True)
+               if _einheit_passt(position, f)), Decimal('0')))
+
+
+def _berechnete_menge(auftragsposition, rechnung: Beleg) -> Decimal:
+    return auftragsposition.abgerechnete_menge + sum(
+        (q.menge for q in rechnung.positionen.filter(
+            auftragsposition=auftragsposition, ist_abzug=False)),
+        Decimal('0'))
+
+
+def _mengenabweichung(position, erfasst: Decimal,
+                      berechnet: Decimal) -> list[str]:
+    from faktura.formate import euro
+    from faktura.formate import menge as zeigen
+    from faktura.services import positionssumme
+
+    if not erfasst or erfasst == berechnet:
+        return []
+    text = (f'Position {position.position} {position.bezeichnung}: berechnet '
+            f'{zeigen(berechnet)} {position.einheit_anzeige}, erfasst '
+            f'{zeigen(erfasst)} {position.einheit_anzeige}')
+    if erfasst < berechnet:
+        return [text]
+    fehlt = positionssumme(menge=erfasst - berechnet,
+                           einzelpreis=position.einzelpreis)
+    return [erweiterungen.Warnung(
+        f'{euro(fehlt)} netto zu wenig berechnet. {text}')]
 
 
 def _einheitlich(werte: list):

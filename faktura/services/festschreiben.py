@@ -340,9 +340,13 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
     if bisher + dieser > brutto:
         frueher = (f', davon schon gewährt {formate.geld(bisher)} EUR'
                    if bisher else '')
+        # Der Betrag ist nur der Rest nach den Abschlägen.
+        weg = (f' {rechnung} stornieren und in der Neufassung die Minderung '
+               f'als Position mit negativem Preis eintragen.'
+               if zu_pruefen(rechnung) else '')
         raise UngueltigerBetrag(
             f'Der Nachlass von {formate.geld(dieser)} EUR brutto ist höher '
-            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.')
+            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.{weg}')
 
 
 @transaction.atomic
@@ -365,7 +369,7 @@ def beleg_festschreiben(
     User-Objekt, kein Request.
     ``mengen_bestaetigt`` lässt eine Rechnung über den Auftrag hinaus zu
     (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt dazu
-    ihren Bruttobetrag als ``betrag_bestaetigt`` und, wenn sie unter dem
+    ihren Zahlbetrag (R-191) als ``betrag_bestaetigt`` und, wenn sie unter dem
     Auftrag bleibt, den ``fehlbetrag_bestaetigt`` (``schlusspruefung``).
     """
     # Row Lock, damit zwei gleichzeitige Requests nicht zwei Nummern
@@ -442,6 +446,17 @@ def beleg_festschreiben(
         and beleg.typ in BelegTyp.wertbelege()
         and mit_umsatzsteuer(beleg)
     ):
+        abschlaege = Beleg.objects.filter(
+            positionen__absetzungen__in=beleg.positionen.exclude(
+                steuersatz=STEUERFREI)).distinct()
+        if abschlaege:
+            nummern = ', '.join(a.nummer for a in abschlaege)
+            raise UnzulaessigerSteuersatz(
+                f'{beleg} hat den Steuerfall '
+                f'„{beleg.get_steuerfall_display()}“, der abgesetzte Abschlag '
+                f'{nummern} weist Umsatzsteuer aus. Diesen Entwurf löschen, '
+                f'{nummern} stornieren und mit dem Steuerfall neu schreiben. '
+                f'Oder diese Rechnung auf den Regelfall stellen.')
         raise UnzulaessigerSteuersatz(
             f'{beleg} hat den Steuerfall „{beleg.get_steuerfall_display()}“ '
             f'und darf keine Umsatzsteuer ausweisen. Stellen Sie alle '

@@ -49,9 +49,9 @@ class AbnahmeForm(forms.ModelForm):
         auftrag = daten.get('auftrag')
 
         if art == Abnahmeart.GESAMT and positionen:
-            self.add_error('positionen', 'Die Gesamtabnahme umfasst den '
-                           'ganzen Auftrag; Positionen nur bei der '
-                           'Teilabnahme.')
+            # Sie umfasst den ganzen Auftrag. Häkchen bleiben beim Umstellen
+            # einer Teilabnahme stehen.
+            positionen = daten['positionen'] = Belegposition.objects.none()
         if art == Abnahmeart.TEIL and not positionen:
             self.add_error('positionen', 'Welche Teilleistung abgenommen '
                            'wurde, steht in den Positionen.')

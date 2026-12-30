@@ -16,6 +16,9 @@ Belegs wie in der Basis. {% endcomment %}
 {% block zahlungshinweis %}
   <div class="zahlung">
     <table>
+      {% if zahlbetrag < 0 %}
+      <tr><th>Guthaben</th><td>Der Betrag wird Ihnen erstattet.</td></tr>
+      {% else %}
       <tr>
         <th>Zahlbar</th>
         <td>{% if beleg.faellig_am %}bis <strong>{{ beleg.faellig_am|date:"d.m.Y" }}</strong>
@@ -26,6 +29,7 @@ Belegs wie in der Basis. {% endcomment %}
       {% endif %}
       {% if beleg.nummer %}
         <tr><th>Verwendungszweck</th><td>{{ beleg.nummer }}</td></tr>
+      {% endif %}
       {% endif %}
     </table>
   </div>

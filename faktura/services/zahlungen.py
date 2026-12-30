@@ -24,7 +24,7 @@ from ..models import (
     Zahlungsart,
     Zahlungszuordnung,
 )
-from .abschlaege import ganz_abgerechnete, uebernommener_rest
+from .abschlaege import ganz_abgerechnete, uebergegangene_forderung
 from .abzuege import zahlbetrag
 from .anlegen import anschriftgeber
 from .fehler import FalscherStatus, StandVeraltet, UngueltigerBetrag
@@ -87,8 +87,8 @@ def offener_betrag(beleg: Beleg, ausser: int | None = None) -> Decimal:
 
     Ein Abschlag, den eine festgeschriebene Schlussrechnung vollständig
     absetzt, hat nichts mehr offen, weil sie den Rest fordert (R-174).
-    Setzt bisher nur eine Teilschlussrechnung einen Teil ab, mindert ihre
-    Restzeile den offenen Betrag.
+    Setzt bisher nur eine Teilschlussrechnung einen Teil ab, bleibt der
+    Anteil der übrigen Leistungen offen (``uebergegangene_forderung``).
 
     Festgeschriebene Rechnungskorrekturen mindern die Forderung (R-182).
     Gefordert ist der Zahlbetrag, ohne Umlage nach Steuer und Einbehalt
@@ -108,14 +108,13 @@ def _rest(beleg: Beleg, ausser: int | None = None) -> Decimal:
     if ist_abschlag and beleg.pk in ganz_abgerechnete([beleg.pk]):
         return Decimal('0.00')
 
-    zuordnungen = beleg.zahlungszuordnungen.all()
-    if ausser is not None:
-        zuordnungen = zuordnungen.exclude(pk=ausser)
+    zuordnungen = [z for z in beleg.zahlungszuordnungen.all()
+                   if ausser is None or z.pk != ausser]
     ausgeglichen = sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
 
     rest = zahlbetrag(beleg) - ausgeglichen - nachlass(beleg)
     if ist_abschlag:
-        rest -= uebernommener_rest(beleg)
+        rest -= uebergegangene_forderung(beleg, zuordnungen)
     return rest
 
 
@@ -274,7 +273,7 @@ def offene_posten(stichtag=None, *, belege=None) -> Postenstand:
         offen = zahlbetrag(rechnung, brutto) - ausgeglichen - gemindert.get(rechnung.pk,
                                                       Decimal('0.00'))
         if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
-            offen -= uebernommener_rest(rechnung)
+            offen -= uebergegangene_forderung(rechnung, zuordnungen)
         if offen <= 0:
             continue
         posten.append(OffenerPosten(

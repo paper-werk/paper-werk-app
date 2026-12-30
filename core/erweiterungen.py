@@ -240,11 +240,17 @@ def verweise_zur_kalkulation(request, position) -> list[tuple[str, str]]:
             for verweis in quelle(request, position)]
 
 
+class Warnung(str):
+    """Hinweis auf einen vermutlich falschen Betrag; steht zuerst und rot."""
+
+    ist_warnung = True
+
+
 def schlusshinweis(quelle: Callable) -> None:
     """Registriert Hinweise zur Schluss- und Teilschlussrechnung vor dem
     Festschreiben, etwa noch nicht abgerechnete Stunden.
 
-    ``quelle(rechnung) -> list[str]``.
+    ``quelle(rechnung) -> list[str]``, auch mit ``Warnung``.
     """
     _SCHLUSSHINWEISE.append(quelle)
 

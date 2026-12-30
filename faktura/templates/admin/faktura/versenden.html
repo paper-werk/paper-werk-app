@@ -117,7 +117,7 @@
           {% component "unfold/components/card.html" with title="Vor dem Festschreiben prüfen" %}
             <ul class="list-disc ml-5 text-sm text-font-important-light dark:text-font-important-dark">
               {% for hinweis in rechnungshinweise %}
-                <li>{{ hinweis }}</li>
+                <li{% if hinweis.ist_warnung %} class="font-semibold text-red-600 dark:text-red-500"{% endif %}>{{ hinweis }}</li>
               {% endfor %}
             </ul>
           {% endcomponent %}
