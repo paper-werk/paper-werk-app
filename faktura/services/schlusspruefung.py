@@ -114,9 +114,9 @@ def _pruefe_leistung(rechnung: Beleg) -> None:
     if not rechnung.positionen.filter(
             ist_abzug=False, zeilenart=Zeilenart.LEISTUNG).exists():
         raise RechnungWiderspruechlich(
-            'Die Rechnung enthält keine Leistung. Mit „Erbrachte Leistungen '
-            'hinzufügen“ übernehmen oder als Position eintragen. Ist schon '
-            'alles abgerechnet, ein Guthaben des Kunden mit „Nachlass '
+            'Die Rechnung enthält keine Leistung. Mit „Leistung aus dem '
+            'Auftrag“ oder „Erbrachte Leistungen hinzufügen“ übernehmen. Ist '
+            'schon alles abgerechnet, ein Guthaben des Kunden mit „Nachlass '
             'gewähren“ an der letzten Rechnung ausgleichen.')
 
 

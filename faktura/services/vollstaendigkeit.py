@@ -283,7 +283,7 @@ class Auftragsvergleich:
         return sum((p.betrag for p in self.fehlend), NULL)
 
 
-def _auftragspositionen(rechnung: Beleg):
+def auftragspositionen_zu(rechnung: Beleg):
     """Leistungen und Zuschläge, die diese Rechnung zusammen mit den früheren
     abrechnet: bei der Teilschlussrechnung die der Teilabnahme, sonst die des
     abgenommenen Auftrags mit Nachträgen, ohne Abnahme alle des Projekts."""
@@ -328,7 +328,7 @@ def _soll(position: Belegposition, abschlagszeilen) -> Decimal:
 def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     """Je Auftragsposition und nicht als Summe, weil Mehrleistung an einer
     Stelle sonst eine vergessene Leistung an anderer verdeckte."""
-    auftrag = {p.pk: p for p in _auftragspositionen(rechnung).filter(
+    auftrag = {p.pk: p for p in auftragspositionen_zu(rechnung).filter(
         zeilenart=Zeilenart.LEISTUNG)}
     if not auftrag:
         return Auftragsvergleich()
@@ -445,7 +445,7 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
     ein_auftrag = len(ab) <= 1
     zuschlaege = list(
         Belegposition.objects.filter(
-            Q(beleg__in=ab) | Q(beleg__in=_auftragspositionen(rechnung)
+            Q(beleg__in=ab) | Q(beleg__in=auftragspositionen_zu(rechnung)
                                 .values('beleg')),
             zeilenart=Zeilenart.ZUSCHLAG).select_related('beleg'))
     haupt = min((z.beleg_id for z in zuschlaege if not z.beleg.nachtrag_zu_id),

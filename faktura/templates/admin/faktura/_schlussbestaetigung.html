@@ -13,6 +13,9 @@
               <li>{{ posten.text }}: {{ posten.betrag|euro }}</li>
             {% endfor %}
           </ul>
+          {% if auftragsleistung_url %}
+            <p class="mb-2 text-sm"><a class="text-primary-600 underline dark:text-primary-500" href="{{ auftragsleistung_url }}">Leistung aus dem Auftrag übernehmen</a></p>
+          {% endif %}
           <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">
             <input type="checkbox" name="fehlbetrag_bestaetigt" value="{{ pruefung.fehlbetrag|unlocalize }}" required
                    class="border-base-300 rounded-sm dark:border-base-600">

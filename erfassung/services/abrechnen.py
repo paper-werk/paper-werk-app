@@ -756,6 +756,39 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
     return texte
 
 
+def offene_erfassung_je_position(positionen) -> dict[int, list[str]]:
+    """Hinweis je Auftragsposition mit erfasster Leistung, die auf keiner
+    Rechnung steht: Aus dem Auftrag übernommen, bliebe sie offen und ließe
+    sich ein zweites Mal berechnen."""
+    from faktura.formate import menge as zeigen
+
+    zeilen: dict[int, list] = {}
+    for z in Erfassungszeile.objects.filter(
+            auftragsposition__in=positionen).im_zustand(Zustand.OFFEN):
+        zeilen.setdefault(z.auftragsposition_id, []).append(z)
+    fremd: dict[int, list] = {}
+    for f in Fremdleistung.objects.filter(
+            auftragsposition__in=positionen, weiterberechenbar=True,
+            abgerechnet_in__isnull=True):
+        fremd.setdefault(f.auftragsposition_id, []).append(f)
+    texte = {}
+    for p in positionen:
+        eigene = zeilen.get(p.pk, [])
+        menge = (
+            aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in eigene
+                                     if z.leistungsart == Leistungsart.ZEIT))
+            + sum((z.menge or Decimal('0') for z in eigene
+                   if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
+            + sum((f.menge for f in fremd.get(p.pk, [])
+                   if _einheit_passt(p, f)), Decimal('0')))
+        if menge > 0:
+            texte[p.pk] = [
+                f'Erfasst und nicht berechnet: {zeigen(menge)} '
+                f'{p.einheit_anzeige}. Mit „Erbrachte Leistungen '
+                f'hinzufügen“ übernehmen']
+    return texte
+
+
 def abgesetzte_abschlaege_im_zukauf(rechnung: Beleg) -> list[str]:
     """Eingangsrechnungen, die eigene Abschläge des Lieferanten absetzen. Sie
     stehen mit der vollen Leistung in der Erfassung; sind auch die Abschläge
@@ -902,21 +935,6 @@ def _abzurechnende_menge(zeile) -> Decimal:
     return zeile.menge or Decimal('0')
 
 
-def _nummer_aus_auftrag(beleg: Beleg, auftragsposition) -> str | None:
-    """Positionsnummer der Auftragsposition, damit die Rechnung die Ordnung
-    des LV behält.
-
-    ``None``, wenn es keine gibt oder sie auf ``beleg`` bereits vergeben
-    ist; dann vergibt ``position_hinzufuegen`` die nächste freie. Wie bei
-    der Abnahme.
-    """
-    if auftragsposition is None:
-        return None
-    if beleg.positionen.filter(position=auftragsposition.position).exists():
-        return None
-    return auftragsposition.position
-
-
 #: Rechnungsarten, die beim Übernehmen neu angelegt werden können. Ohne
 #: Teilschlussrechnung, die nur aus einer Teilabnahme entsteht.
 NEU_ANLEGBAR = (Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG,
@@ -966,6 +984,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
     from faktura.services import (
         EntwurfVorhanden,
         abschlaege_absetzen,
+        anfuegen_oder_kumulieren,
         beleg_anlegen,
         titel_ergaenzen,
         zuschlaege_ergaenzen,
@@ -1050,7 +1069,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         # ihrer Tätigkeiten. Die Tage selbst gehen nicht in die Rechnung.
         tage = [z.datum for z in position.zeilen]
         # Mit Auftragsposition immer zu deren Preis, also kumulierbar.
-        angelegt = _anfuegen_oder_kumulieren(
+        angelegt = anfuegen_oder_kumulieren(
             beleg, kumulierbar=True,
             bezeichnung=position.bezeichnung,
             menge=position.menge,
@@ -1071,7 +1090,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         # Wie bei den Stunden erstes bis letztes Leistungsdatum der Gruppe;
         # Fremdleistungen ohne Datum zählen nicht.
         tage = [z.leistungsdatum for z in position.zeilen if z.leistungsdatum]
-        angelegt = _anfuegen_oder_kumulieren(
+        angelegt = anfuegen_oder_kumulieren(
             beleg, kumulierbar=position.zum_auftragspreis,
             bezeichnung=position.bezeichnung,
             menge=position.menge,
@@ -1094,45 +1113,3 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         abschlaege_absetzen(beleg_id=beleg.pk)
 
     return beleg, vorschau
-
-
-def _anfuegen_oder_kumulieren(beleg: Beleg, *, kumulierbar: bool,
-                              **felder) -> Belegposition:
-    """Fügt eine Position an oder erhöht die vorhandene derselben
-    Auftragsposition.
-
-    Kumuliert wird zum Preis der Auftragsposition (``kumulierbar``), wenn
-    der Beleg schon eine Leistungsposition zu ihr mit gleicher Einheit und
-    gleichem Preis hat: Menge addiert, Zeitraum erweitert. Sonst entstünde
-    bei zweimaligem Übernehmen eine zweite Position mit fortlaufender
-    Nummer, die nicht im Auftrag steht. Eine von Hand geänderte Position
-    (Preis, Einheit) bleibt unberührt; dann wird angefügt.
-
-    Gerundet wird je Übernahme: Zeit zweimal übernommen ergibt die Summe
-    zweier gerundeter Mengen.
-    """
-    from faktura.services import position_hinzufuegen, zuschlaege_nachrechnen
-
-    auftrag = felder['auftragsposition']
-    if kumulierbar and auftrag is not None:
-        vorhanden = (beleg.positionen
-                     .filter(auftragsposition=auftrag,
-                             zeilenart=Zeilenart.LEISTUNG,
-                             ist_abzug=False, ist_abschlagsrest=False,
-                             einheit=felder['einheit'],
-                             einzelpreis=felder['einzelpreis'])
-                     .order_by('sortierung', 'pk').first())
-        if vorhanden is not None:
-            vorhanden.menge += felder['menge']
-            tage_von = [t for t in (vorhanden.leistung_von,
-                                    felder['leistung_von']) if t]
-            tage_bis = [t for t in (vorhanden.leistung_bis,
-                                    felder['leistung_bis']) if t]
-            vorhanden.leistung_von = min(tage_von, default=None)
-            vorhanden.leistung_bis = max(tage_bis, default=None)
-            vorhanden.save(update_fields=['menge', 'leistung_von',
-                                          'leistung_bis'])
-            zuschlaege_nachrechnen(beleg)
-            return vorhanden
-    return position_hinzufuegen(
-        beleg=beleg, position=_nummer_aus_auftrag(beleg, auftrag), **felder)

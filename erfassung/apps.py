@@ -27,6 +27,7 @@ class ZeitenConfig(AppConfig):
             abweichende_mengen,
             hat_nachweis,
             nicht_abgerechnet,
+            offene_erfassung_je_position,
             unter_einkaufspreis,
         )
 
@@ -94,6 +95,8 @@ class ZeitenConfig(AppConfig):
         for register in (erweiterungen.schlusshinweis,
                          erweiterungen.rechnungshinweis):
             register(abgesetzte_abschlaege_im_zukauf)
+
+        erweiterungen.erfassungsstand(offene_erfassung_je_position)
 
         # Positionsprüfung ohne Import in faktura: ``beleg_duplizieren``
         # kopiert keine Positionen aus Fremdleistungen.

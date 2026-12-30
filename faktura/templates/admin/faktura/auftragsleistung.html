@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+{% load faktura_extras unfold %}
+
+{% comment %} Offene Positionen des Auftrags für die Schluss- und
+   Teilschlussrechnung (faktura/admin/auftragsleistung.py). {% endcomment %}
+
+{% block content %}
+<div class="max-w-5xl">
+  <div class="font-semibold mb-2 text-2xl text-font-important-light dark:text-font-important-dark">
+    {{ title }}
+  </div>
+  <p class="mb-6 text-font-subtle-light text-sm dark:text-font-subtle-dark">
+    Projekt:
+    <strong class="font-medium text-font-important-light dark:text-font-important-dark">{{ beleg.projekt }}</strong>
+    &nbsp;&middot;&nbsp; Ziel:
+    <strong class="font-medium text-font-important-light dark:text-font-important-dark">{{ beleg.rechnungsbezeichnung|default:beleg.get_typ_display }}</strong>
+  </p>
+
+  {% for fehler in form.non_field_errors %}
+    <p class="mb-4 text-red-600 text-sm dark:text-red-500">{{ fehler }}</p>
+  {% endfor %}
+
+  <form method="post">{% csrf_token %}
+    {{ form.stand }}
+
+    {% component "unfold/components/card.html" %}
+      <p class="mb-4 text-font-default-light text-sm dark:text-font-default-dark">Leistungen anhaken und die erbrachte Menge eintragen.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" style="font-variant-numeric: tabular-nums">
+          <thead>
+            <tr class="border-b border-base-200 text-font-subtle-light text-left dark:border-base-800 dark:text-font-subtle-dark">
+              <th class="pb-2 pr-2 w-8"><input type="checkbox" data-alle aria-label="Alle auswählen" class="border-base-300 rounded-sm dark:border-base-600"></th>
+              <th class="font-medium pb-2 pr-4">Auftrag</th>
+              <th class="font-medium pb-2 pr-4">Pos.</th>
+              <th class="font-medium pb-2 pr-4">Bezeichnung</th>
+              <th class="font-medium pb-2 pr-4 text-right">Beauftragt</th>
+              <th class="font-medium pb-2 pr-4 text-right">Berechnet</th>
+              <th class="font-medium pb-2 pr-4 text-right">Menge</th>
+              <th class="font-medium pb-2 text-right">Preis netto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for zeile in form.zeilen %}
+              <tr class="align-top border-b border-base-200 dark:border-base-800">
+                <td class="py-2 pr-2"><input type="checkbox" name="{{ zeile.nehmen.html_name }}" id="{{ zeile.nehmen.id_for_label }}" data-zeile {% if zeile.nehmen.value %}checked{% endif %} class="border-base-300 rounded-sm dark:border-base-600"></td>
+                <td class="py-2 pr-4 whitespace-nowrap">{{ zeile.position.beleg.nummer }}</td>
+                <td class="py-2 pr-4 whitespace-nowrap">{{ zeile.position.position }}</td>
+                <td class="py-2 pr-4">
+                  <label for="{{ zeile.nehmen.id_for_label }}">{{ zeile.position.bezeichnung }}{% if zeile.position.optional %} (optional){% endif %}</label>
+                  {% for hinweis in zeile.hinweise %}<p class="text-orange-700 text-xs dark:text-orange-400">{{ hinweis }}</p>{% endfor %}
+                </td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap">{{ zeile.position.menge|menge }}&nbsp;{{ zeile.position.einheit_anzeige }}</td>
+                <td class="py-2 pr-4 text-right whitespace-nowrap">{% if zeile.offen.berechnet %}{{ zeile.offen.berechnet|menge }}&nbsp;{{ zeile.position.einheit_anzeige }}{% endif %}</td>
+                <td class="py-1 pr-4 text-right">
+                  <div class="inline-block w-28">{{ zeile.menge }}</div>
+                  {% for fehler in zeile.menge.errors %}<p class="text-red-600 text-xs dark:text-red-500">{{ fehler }}</p>{% endfor %}
+                </td>
+                <td class="py-2 text-right whitespace-nowrap">{{ zeile.position.einzelpreis|euro }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endcomponent %}
+
+    <div class="flex gap-3 justify-end mt-6">
+      {% component "unfold/components/button.html" with href=zurueck variant="default" %}Abbrechen{% endcomponent %}
+      {% component "unfold/components/button.html" with submit=1 %}Übernehmen{% endcomponent %}
+    </div>
+  </form>
+</div>
+{% include "admin/faktura/_alle_auswaehlen.html" %}
+{% endblock %}

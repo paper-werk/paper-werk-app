@@ -37,6 +37,7 @@ from ..models import (
     Schlussrechnung,
     Teilschlussrechnung,
 )
+from .auftragsleistung import AuftragsleistungMixin
 from .beleg import BelegAdmin
 from .gemeinsam import (
     SchlusspositionInline,
@@ -837,7 +838,7 @@ class AbschlagsrechnungAdmin(RechnungAdmin):
 
 
 @admin.register(Schlussrechnung)
-class SchlussrechnungAdmin(RechnungAdmin):
+class SchlussrechnungAdmin(AuftragsleistungMixin, RechnungAdmin):
     """Schlussrechnung über die volle Leistung mit Absetzung der Abschläge
     (§ 14 Abs. 5 Satz 2 UStG).
 
@@ -882,15 +883,17 @@ class SchlussrechnungAdmin(RechnungAdmin):
 
     @property
     def actions_detail(self):
-        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte und
-        "Auszahlung vermerken" nach "Zahlung vermerken".
+        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" und "Leistung aus
+        dem Auftrag" nach der Akte und "Auszahlung vermerken" nach "Zahlung
+        vermerken".
 
         Eingefügt nach Name, weil die Liste der Elternklasse registrierte
         Belegaktionen enthält (``RechnungAdmin.actions_detail``) und ein fester
         Index sich verschieben könnte.
         """
         basis = list(super().actions_detail)
-        basis.insert(basis.index('detail_akte') + 1, 'detail_abschlaege')
+        stelle = basis.index('detail_akte') + 1
+        basis[stelle:stelle] = ['detail_abschlaege', 'detail_auftragsleistung']
         punkte = basis[-1]['items']
         punkte.insert(punkte.index('detail_zahlung') + 1, 'detail_auszahlung')
         return basis

@@ -17,6 +17,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``angebote``       offene Angebote, Ergebnis und Trefferquote
 ``zuschlaege``     Titelsummen und Zuschläge aus der Positionsnummer
 ``kumuliert``      kumulierte Darstellung der Abschlagsrechnung
+``auftragsleistung`` Leistung aus dem Auftrag in die Schlussrechnung
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
 ``regie``          Abrechnung von Regieberichten
 ``kalkulation``    Kalkulation einer Position und ihr Einheitspreis
@@ -75,6 +76,7 @@ from .anlegen import (
     AndereAnschrift,
     Duplikat,
     andere_anschrift,
+    anfuegen_oder_kumulieren,
     anschrift_uebernehmen,
     anschriftgeber,
     beleg_anlegen,
@@ -98,6 +100,13 @@ from .archivierung import (
     archivierung_vermerken,
     beleg_archivieren,
     belegarchiv_pruefen,
+)
+from .auftragsleistung import (
+    OffeneAuftragsposition,
+    auftragsleistung_stand,
+    auftragsleistung_uebernehmen,
+    offene_auftragspositionen,
+    pruefe_abschlaege_uebernommen,
 )
 from .auswertung import (
     Kundenumsatz,
@@ -353,6 +362,9 @@ __all__ = [
     'zusammenfuegen_pruefen',
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
     'rechnungsentwuerfe_fuer_regie', 'regie_in_neue_rechnung',
+    'OffeneAuftragsposition', 'auftragsleistung_stand',
+    'auftragsleistung_uebernehmen', 'offene_auftragspositionen',
+    'pruefe_abschlaege_uebernommen', 'anfuegen_oder_kumulieren',
     'regie_uebernehmen', 'regieberichte_im_entwurf', 'regiepositionen', 'stundensaetze',
     'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',
     'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',

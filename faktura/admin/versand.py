@@ -260,6 +260,12 @@ class VersandMixin:
             f'{self.model._meta.model_name}_detail_abschlaege',
             args=[beleg.pk])
 
+    def _auftragsleistung_url(self, beleg) -> str:
+        return reverse(
+            f'admin:{self.model._meta.app_label}_'
+            f'{self.model._meta.model_name}_detail_auftragsleistung',
+            args=[beleg.pk])
+
     def _versandseite(self, request, beleg, formular):
         ist_entwurf = beleg.status == BelegStatus.ENTWURF
         pruefung = (services.schluss_pruefen(beleg)
@@ -277,6 +283,10 @@ class VersandMixin:
                               if pruefung and any(
                                   isinstance(f, ABSETZEN_HILFT)
                                   for f in pruefung.sperren) else ''),
+             'auftragsleistung_url': (
+                 self._auftragsleistung_url(beleg)
+                 if pruefung and self.has_auftragsleistung_permission(
+                     request, beleg.pk) else ''),
              'entsperrbar': beleg.typ in BelegTyp.entsperrbar(),
              'kopie_an': services.kopieadresse(beleg),
              'mit_kopie': getattr(settings, 'FAKTURA_VERSAND_KOPIE', True),

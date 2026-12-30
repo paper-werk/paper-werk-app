@@ -332,6 +332,61 @@ def position_hinzufuegen(
     return neu
 
 
+def _nummer_aus_auftrag(beleg: Beleg, auftragsposition) -> str | None:
+    """Positionsnummer der Auftragsposition, damit die Rechnung die Ordnung
+    des LV behält.
+
+    ``None``, wenn es keine gibt oder sie auf ``beleg`` bereits vergeben
+    ist; dann vergibt ``position_hinzufuegen`` die nächste freie. Wie bei
+    der Abnahme.
+    """
+    if auftragsposition is None:
+        return None
+    if beleg.positionen.filter(position=auftragsposition.position).exists():
+        return None
+    return auftragsposition.position
+
+
+def anfuegen_oder_kumulieren(beleg: Beleg, *, kumulierbar: bool, **felder
+                             ) -> Belegposition:
+    """Fügt eine Position an oder erhöht die vorhandene derselben
+    Auftragsposition.
+
+    Kumuliert wird zum Preis der Auftragsposition (``kumulierbar``), wenn
+    der Beleg schon eine Leistungsposition zu ihr mit gleicher Einheit und
+    gleichem Preis hat: Menge addiert, Zeitraum erweitert. Sonst entstünde
+    bei zweimaligem Übernehmen eine zweite Position mit fortlaufender
+    Nummer, die nicht im Auftrag steht. Eine von Hand geänderte Position
+    (Preis, Einheit) bleibt unberührt; dann wird angefügt.
+
+    Gerundet wird je Übernahme: Zeit zweimal übernommen ergibt die Summe
+    zweier gerundeter Mengen.
+    """
+    auftrag = felder['auftragsposition']
+    if kumulierbar and auftrag is not None:
+        vorhanden = (beleg.positionen
+                     .filter(auftragsposition=auftrag,
+                             zeilenart=Zeilenart.LEISTUNG,
+                             ist_abzug=False, ist_abschlagsrest=False,
+                             einheit=felder['einheit'],
+                             einzelpreis=felder['einzelpreis'])
+                     .order_by('sortierung', 'pk').first())
+        if vorhanden is not None:
+            vorhanden.menge += felder['menge']
+            tage_von = [t for t in (vorhanden.leistung_von,
+                                    felder['leistung_von']) if t]
+            tage_bis = [t for t in (vorhanden.leistung_bis,
+                                    felder['leistung_bis']) if t]
+            vorhanden.leistung_von = min(tage_von, default=None)
+            vorhanden.leistung_bis = max(tage_bis, default=None)
+            vorhanden.save(update_fields=['menge', 'leistung_von',
+                                          'leistung_bis'])
+            zuschlaege_nachrechnen(beleg)
+            return vorhanden
+    return position_hinzufuegen(
+        beleg=beleg, position=_nummer_aus_auftrag(beleg, auftrag), **felder)
+
+
 def titel_ergaenzen(beleg: Beleg) -> list[Belegposition]:
     """Legt die Titel der Aufträge an, unter denen Positionen des Belegs
     stehen, soweit der Beleg die Nummer noch nicht hat.

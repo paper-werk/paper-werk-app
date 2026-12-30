@@ -384,8 +384,10 @@ Abnahme, die Leistung aus den Abschlägen und setzt die Abschläge gleich
 ab. Die Titel des Auftrags kommen mit, damit die Zwischensummen stehen,
 ebenso seine Zuschläge (Nebenkosten), einmal auf die volle Leistung
 (siehe [Zuschläge beim Übernehmen](#zuschlag-uebernehmen)).
-Was in keinem Abschlag stand, holen Sie mit „Erbrachte Leistungen
-hinzufügen“ dazu. Von Hand angelegt (Liste, „+“) fehlen die Abzüge, bis
+Was in keinem Abschlag stand, holen Sie mit
+[Leistung aus dem Auftrag](#leistung-aus-auftrag) oder „Erbrachte Leistungen
+hinzufügen“ dazu. Nach einem pauschalen Abschlag („Abschlagszahlung“, 1 psch)
+ist das die ganze Leistung. Von Hand angelegt (Liste, „+“) fehlen die Abzüge, bis
 Sie **Abschläge absetzen** klicken.
 
 **Die Abzüge** stehen unter den Positionen in einem eigenen Block, je
@@ -405,6 +407,32 @@ einen Abschlag ein, verlangt das Festschreiben, den Knopf erneut zu
 klicken. Fehlt ein gestellter Abschlag, lässt sich die Schlussrechnung nicht
 festschreiben.
 
+### Leistung aus dem Auftrag {#leistung-aus-auftrag}
+
+Der Knopf steht am Entwurf der Schluss- und Teilschlussrechnung, solange im
+Auftrag Leistung offen ist. Die Seite zeigt die Positionen des Auftrags und
+seiner Nachträge, die noch nicht ganz berechnet sind, bei der
+Teilschlussrechnung nur die der Teilabnahme.
+
+1. Leistungen anhaken.
+2. Unter **Menge** die erbrachte Menge eintragen. Vorbelegt ist, was vom
+   Auftrag noch offen ist.
+3. „Übernehmen“.
+
+**Berechnet** zählt frühere Rechnungen und diesen Entwurf, Abschläge nicht.
+Preis, Steuersatz, Titel und Zuschläge kommen aus dem Auftrag. Steht die
+Position schon in der Rechnung, erhöht sich ihre Menge.
+
+Unter der Bezeichnung steht, wenn eine Leistung
+
+- **erfasst und nicht berechnet** ist: Übernehmen Sie sie mit „Erbrachte
+  Leistungen hinzufügen“, sonst bleiben die Stunden offen,
+- schon von Hand in dieser Rechnung oder in einem anderen Entwurf steht.
+
+Positionen, die Sie von Hand in die Rechnung eintragen, haben keinen Bezug
+zum Auftrag. Die Prüfung vor dem Festschreiben zählt deren Leistung als
+Fehlbetrag.
+
 ### Prüfung vor dem Festschreiben {#schlusspruefung}
 
 Beim **Versenden** steht über der Nachricht der Rechenweg: die Leistung, je
@@ -421,7 +449,8 @@ widersprechen:
   Entwurf. Schreiben Sie ihn zuerst fest. Das gilt auch für
   Abschlagsrechnungen, weil sonst Auftragssumme und Obergrenze des
   Einbehalts fehlen.
-- Eine Teilabnahme des Auftrags hat noch keine Rechnung. Rechnen Sie sie
+- Eine Teilabnahme des Auftrags hat noch keine Rechnung, auch wenn sie nur
+  eine optionale Position enthält. Rechnen Sie sie
   zuerst ab, oder löschen Sie sie, wenn sie nicht gebraucht wird.
 - Die Teilschlussrechnung rechnet die letzte offene Leistung des Projekts ab,
   aber ein Abschlag ohne Auftragsposition bliebe übrig. Löschen Sie den
@@ -434,10 +463,9 @@ widersprechen:
   berechnen Sie sie mit einer gewöhnlichen Rechnung.
 - Ein Abschlag ist doppelt abgesetzt.
 - Die Rechnung enthält keine Leistung, etwa weil alle Abschläge pauschal
-  waren. Übernehmen Sie sie mit „Erbrachte Leistungen hinzufügen“, oder
-  tragen Sie sie als Position ein. Ist schon alles abgerechnet, gleichen Sie
-  ein Guthaben des Kunden mit „Nachlass gewähren“ an der letzten Rechnung
-  aus.
+  waren. Übernehmen Sie sie mit „Leistung aus dem Auftrag“ oder „Erbrachte
+  Leistungen hinzufügen“. Ist schon alles abgerechnet, gleichen Sie ein
+  Guthaben des Kunden mit „Nachlass gewähren“ an der letzten Rechnung aus.
 - Leistung minus bezahlte Abschläge ergibt einen anderen Betrag als die
   Rechnung. Paper-Werk rechnet dafür ein zweites Mal, ausgehend von den
   Zahlungen.
@@ -462,7 +490,9 @@ Ist inzwischen Geld eingegangen, vermerken Sie erst die Zahlung, dann
 **Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
 bestätigen (den Zahlbetrag nach Abzug einer Umlage vom Brutto), bei „Mehr als
 beauftragt“ auch das. Fehlt etwas, das Auftrag und Abschläge erwarten lassen,
-bestätigen Sie auch den **Fehlbetrag**; die Seite nennt, woraus er besteht:
+bestätigen Sie auch den **Fehlbetrag**, oder Sie holen das Fehlende mit
+„Leistung aus dem Auftrag übernehmen“ in die Rechnung. Die Seite nennt, woraus
+der Fehlbetrag besteht:
 
 - je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
   Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den

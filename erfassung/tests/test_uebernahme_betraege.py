@@ -8,6 +8,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from core import erweiterungen
 from erfassung.models import Eingangsrechnung, Erfassungszeile, Fremdleistung
 from erfassung.services import in_rechnung_uebernehmen, zeile_erfassen
 from faktura import services
@@ -230,3 +231,24 @@ class TestErfassteStundenAnDerRechnung:
 
         hinweis, = services.rechnungshinweise(sammel)
         assert projekt.nummer in hinweis
+
+
+def test_erfasstes_in_der_auswahl_aus_dem_auftrag(projekt):
+    """8 Stunden und 2 zugekaufte, in passender Einheit; ohne Erfassung und
+    nach der Übernahme kein Hinweis."""
+    person = get_user_model().objects.create_user(username='monteur')
+    stunden = _position(projekt, '100', 'HUR', '60')
+    leer = _position(projekt, '1', 'LS', '500')
+    zeile_erfassen(projekt=projekt, benutzer=person, datum=TAG,
+                   auftragsposition=stunden, von=time(8), bis=time(16),
+                   beschreibung='Montage')
+    _fremdleistung(projekt, '2', 'HUR', '40', stunden)
+
+    hinweise = erweiterungen.offene_erfassung([stunden, leer])
+
+    assert hinweise.keys() == {stunden.pk}
+    assert ' 10 ' in hinweise[stunden.pk][0]
+
+    in_rechnung_uebernehmen(zeilen=Erfassungszeile.objects.all(),
+                            fremdleistungen=Fremdleistung.objects.all())
+    assert erweiterungen.offene_erfassung([stunden, leer]) == {}
