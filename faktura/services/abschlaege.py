@@ -754,20 +754,62 @@ def abgerechnet_in(abschlag: Beleg) -> Beleg | None:
             .distinct().order_by('-belegdatum', '-pk').first())
 
 
+def schlussrechnung_zu(auftrag: Beleg, *, mit_entwurf: bool = False
+                       ) -> Beleg | None:
+    """Schlussrechnung, die den Auftrag abrechnet.
+
+    Eine ohne Abnahme gilt für die Aufträge des Projekts, die bei ihrem
+    Festschreiben schon angelegt waren, eine aus der Gesamtabnahme für den
+    Hauptauftrag und seine bis dahin angelegten Nachträge. Ein späterer
+    Nachtrag oder Folgeauftrag bleibt frei.
+    """
+    status = [BelegStatus.FESTGESCHRIEBEN]
+    if mit_entwurf:
+        status.append(BelegStatus.ENTWURF)
+    spaeter = (Q(festgeschrieben_am__isnull=True)
+               | Q(festgeschrieben_am__gt=auftrag.erstellt_am))
+    zugeordnet = Q(abnahme__auftrag=auftrag.pk)
+    if auftrag.nachtrag_zu_id:
+        zugeordnet |= spaeter & Q(abnahme__auftrag=auftrag.nachtrag_zu_id)
+    if auftrag.projekt_id:
+        zugeordnet |= spaeter & Q(abnahme__isnull=True,
+                                  projekt=auftrag.projekt_id)
+    return (Beleg.objects.filter(
+        zugeordnet, typ=BelegTyp.RECHNUNG, status__in=status,
+        rechnungsart=Rechnungsart.SCHLUSS).order_by('pk').first())
+
+
+def weitere_auftraege(auftrag: Beleg) -> list[Beleg]:
+    """Andere Hauptaufträge des Projekts, von denen noch etwas abzurechnen
+    ist, auch für ein Angebot. Gibt es welche, steht nicht fest, zu welchem
+    Auftrag ein Abschlag ohne Auftragsposition gehört."""
+    if not auftrag.projekt_id:
+        return []
+    return [a for a in Beleg.objects.filter(
+                projekt=auftrag.projekt_id, typ=BelegTyp.AUFTRAG,
+                status=BelegStatus.FESTGESCHRIEBEN, nachtrag_zu=None)
+            .exclude(pk=auftrag.nachtrag_zu_id or auftrag.pk).order_by('pk')
+            if a.vorgaenger_id != auftrag.pk
+            and schlussrechnung_zu(a) is None
+            and any(p.offene_menge > 0 for p in a.positionen.filter(
+                zeilenart=Zeilenart.LEISTUNG, optional=False))]
+
+
 def hat_abschlaege(auftrag: Beleg) -> bool:
     """Ob der Auftrag mit Abschlägen abgerechnet wird, auch im Entwurf: ein
     Abschlag mit einer seiner Positionen, oder ein noch nicht abgerechneter
-    des Projekts ohne Bezug auf irgendeinen Auftrag. Eine gewöhnliche
-    Rechnung setzte sie nicht ab."""
-    abschlaege = Beleg.objects.filter(
-        typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
-        status__in=(BelegStatus.ENTWURF, BelegStatus.FESTGESCHRIEBEN))
-    if abschlaege.filter(positionen__auftragsposition__beleg=auftrag).exists():
+    des Projekts ohne Bezug auf irgendeinen Auftrag, der auch zu einem der
+    ``weitere_auftraege`` gehören kann. Eine gewöhnliche Rechnung setzte sie
+    nicht ab."""
+    if _hat_eigene_abschlaege(auftrag):
         return True
     if not auftrag.projekt_id:
         return False
     ohne_bezug = set(
-        abschlaege.filter(projekt=auftrag.projekt_id)
+        Beleg.objects.filter(
+            projekt=auftrag.projekt_id, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG,
+            status__in=(BelegStatus.ENTWURF, BelegStatus.FESTGESCHRIEBEN))
         .exclude(positionen__auftragsposition__isnull=False)
         .values_list('pk', flat=True))
     return bool(ohne_bezug - ganz_abgerechnete(ohne_bezug))
@@ -778,23 +820,29 @@ def ueber_schlussrechnung(auftrag: Beleg) -> bool:
     sodass eine gewöhnliche Rechnung daraus Berechnetes noch einmal
     forderte.
 
-    Eine Schlussrechnung ohne Abnahme gilt für die Aufträge, die bei ihrem
-    Festschreiben schon angelegt waren; ein Folgeauftrag bleibt frei. Regression:
-    Nach der Schlussrechnung mit von Hand eingetragener Leistung ließ sich
-    der ganze Auftrag ein zweites Mal berechnen.
+    Regression: Nach der Schlussrechnung mit von Hand eingetragener Leistung
+    ließ sich der ganze Auftrag ein zweites Mal berechnen.
     """
-    if hat_abschlaege(auftrag):
+    if _hat_eigene_abschlaege(auftrag) or (
+            hat_abschlaege(auftrag) and not weitere_auftraege(auftrag)):
         return True
-    rechnungen = Beleg.objects.filter(
-        typ=BelegTyp.RECHNUNG, rechnungsart__in=ABSETZENDE).exclude(
-        status=BelegStatus.STORNIERT)
-    if rechnungen.filter(
-            abnahme__auftrag=auftrag.nachtrag_zu_id or auftrag.pk).exists():
+    if schlussrechnung_zu(auftrag, mit_entwurf=True):
         return True
-    return bool(auftrag.projekt_id) and rechnungen.filter(
-        Q(festgeschrieben_am__isnull=True)
-        | Q(festgeschrieben_am__gt=auftrag.erstellt_am),
-        projekt=auftrag.projekt_id, abnahme__isnull=True).exists()
+    haupt = auftrag.nachtrag_zu or auftrag
+    if schlussrechnung_zu(haupt):
+        # Nachtrag, der nach der Schlussrechnung dazukam.
+        return False
+    return Beleg.objects.filter(
+        typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.TEILSCHLUSS,
+        abnahme__auftrag=haupt).exclude(
+        status=BelegStatus.STORNIERT).exists()
+
+
+def _hat_eigene_abschlaege(auftrag: Beleg) -> bool:
+    return Beleg.objects.filter(
+        typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
+        status__in=(BelegStatus.ENTWURF, BelegStatus.FESTGESCHRIEBEN),
+        positionen__auftragsposition__beleg=auftrag).exists()
 
 
 def pruefe_abschlaege_abgesetzt(rechnung: Beleg) -> None:

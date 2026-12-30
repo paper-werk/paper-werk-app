@@ -59,6 +59,17 @@ class TestRechenweg:
 
 class TestSperren:
 
+    def test_nicht_abgesetzt_einmal_genannt(self, projekt):  # noqa: F811
+        dach, = _auftrag(projekt, 'Dach')
+        abschlag = _abschlag(projekt, (dach, '3000'))
+        rechnung = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+        _position(rechnung, 'Dach', '10000', dach)
+
+        sperre, = _pruefen(rechnung).sperren
+        assert abschlag.nummer in str(sperre)
+
     def test_keine_leistung(self, projekt):  # noqa: F811
         """Nur eine Anzahlung ohne Auftragsbezug, bezahlt."""
         abschlag = services.beleg_anlegen(

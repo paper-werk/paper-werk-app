@@ -5,18 +5,27 @@ Keine Sperren, weil jeder Fall gewollt sein kann. Die Schluss- und
 Teilschlussrechnung prüft ``schlusspruefung.py``.
 """
 
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 
 from core import erweiterungen
 
 from ..models import (
+    Abzugsgrundlage,
     Beleg,
     Belegposition,
     BelegStatus,
     BelegTyp,
+    Leistungsart,
+    Projekt,
     Rechnungsart,
+    Zeilenart,
 )
-from .abschlaege import ganz_abgerechnete
+from .abschlaege import (
+    ganz_abgerechnete,
+    schlussrechnung_zu,
+    von_hand_abgesetzt,
+)
+from .abzuege import auftragssumme
 from .summen import belegsummen, positionssumme
 
 
@@ -24,66 +33,212 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     if rechnung.typ != BelegTyp.RECHNUNG:
         return []
     if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
-        return [*_abschlaege_ueber_auftrag(rechnung),
-                *erweiterungen.rechnungshinweise(rechnung)]
+        return warnungen_zuerst([
+            *ohne_preis(rechnung), *_abweichender_preis(rechnung),
+            *(_abschlag_nach_schlussrechnung(rechnung)
+              or _abschlaege_ueber_auftrag(rechnung)),
+            *erweiterungen.rechnungshinweise(rechnung)])
     if rechnung.rechnungsart != Rechnungsart.NORMAL:
         return []
-    texte = [*erweiterungen.rechnungshinweise(rechnung),
-             *_offene_abschlaege(rechnung), *_abweichende_regie(rechnung)]
-    if (rechnung.vorgaenger_id
-            and rechnung.vorgaenger.typ == BelegTyp.AUFTRAG):
-        # Die Positionen kommen aus dem Auftrag, nicht aus der Erfassung,
-        # deren Zeilen deshalb offen bleiben.
-        texte += erweiterungen.schlusshinweise(rechnung)
-    return texte
+    return warnungen_zuerst([
+        *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
+        *_offene_abschlaege(rechnung), *_fremde_umlagen(rechnung),
+        *_abweichende_regie(rechnung)])
+
+
+def warnungen_zuerst(texte: list[str]) -> list[str]:
+    return sorted(texte, key=lambda t: not isinstance(
+        t, erweiterungen.Warnung))
+
+
+def _projekte(rechnung: Beleg) -> set[int]:
+    """Projekte, deren Leistung die Rechnung enthält: ihr eigenes und die der
+    Aufträge, erfassten Leistungen und Regieberichte ihrer Positionen. Eine
+    Sammelrechnung hat selbst keines. Über die Reverse Relations, weil faktura
+    nicht von erfassung abhängt."""
+    gefunden = {rechnung.projekt_id}
+    for weg in ('auftragsposition__beleg__projekt', 'erfassung__projekt',
+                'fremdleistungen__projekt',
+                'regiepositionen__beleg__projekt'):
+        gefunden |= set(rechnung.positionen.values_list(weg, flat=True))
+    return gefunden - {None}
+
+
+def _fremde_umlagen(rechnung: Beleg) -> list[str]:
+    """Umlagen anderer Projekte als dem der Rechnung; abgezogen wird nur
+    dessen."""
+    from ..formate import prozent
+
+    namen = {z.bezeichnung.strip().casefold() for z in
+             rechnung.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG)}
+    return [
+        f'Projekt {p.nummer}: {p.umlage_bezeichnung.strip() or "Umlage"} '
+        f'{prozent(p.umlage_prozent)} vereinbart, hier nicht abgezogen'
+        for p in Projekt.objects.filter(
+            pk__in=_projekte(rechnung) - {rechnung.projekt_id},
+            umlage_prozent__gt=0).order_by('nummer')
+        if (p.umlage_bezeichnung.strip() or 'Umlage').casefold() not in namen]
+
+
+def ohne_preis(rechnung: Beleg) -> list[str]:
+    nummern = rechnung.positionen.filter(
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, einzelpreis=0,
+        ).order_by('sortierung').values_list('position', flat=True)
+    return ([f'Ohne Preis, 0,00 €: Position {", ".join(nummern)}']
+            if nummern else [])
+
+
+def _abweichender_preis(abschlag: Beleg) -> list[str]:
+    """Leistungen nach Zeit oder Menge, die der Abschlag zu einem anderen Preis
+    berechnet als der Auftrag. Die Schlussrechnung nimmt den Auftragspreis
+    (R-179). Ohne Pauschalen, dort ist es ein Teilbetrag."""
+    from ..formate import euro
+
+    return [
+        f'Position {p.position} {p.bezeichnung}: {euro(p.einzelpreis)} je '
+        f'{p.einheit_anzeige}, im Auftrag '
+        f'{euro(p.auftragsposition.einzelpreis)}. Die Schlussrechnung rechnet '
+        f'mit dem Auftragspreis'
+        for p in abschlag.positionen.filter(
+            auftragsposition__isnull=False, zeilenart=Zeilenart.LEISTUNG,
+            ist_abzug=False, einheit=F('auftragsposition__einheit'))
+        .exclude(einzelpreis=F('auftragsposition__einzelpreis'))
+        .select_related('auftragsposition').order_by('sortierung')
+        if p.erfassungsart != Leistungsart.PAUSCHALE]
 
 
 def _offene_abschlaege(rechnung: Beleg) -> list[str]:
-    """Abschläge des Projekts, die eine Rechnung gegen einen Auftrag nicht
-    absetzt."""
+    """Abschläge, die diese Rechnung nicht absetzt: die ihrer ``_projekte``
+    und, fehlt an Rechnung, Auftrag oder Abschlag das Projekt, die des Kunden.
+    Ohne solche, die nur zu Aufträgen gehören, die hier nicht berechnet
+    werden."""
     from ..formate import euro
 
-    if not (rechnung.projekt_id and rechnung.positionen.filter(
-            auftragsposition__isnull=False).exists()):
-        return []
-    abschlaege = list(Beleg.objects.filter(
-        projekt=rechnung.projekt_id, typ=BelegTyp.RECHNUNG,
-        rechnungsart=Rechnungsart.ABSCHLAG,
-        status=BelegStatus.FESTGESCHRIEBEN).order_by('belegdatum', 'pk'))
+    kunde = (rechnung.projekt.kunde_id if rechnung.projekt_id
+             else rechnung.kunde_id)
+    auftraege = {p.auftragsposition.beleg for p in rechnung.positionen
+                 .filter(auftragsposition__isnull=False)
+                 .select_related('auftragsposition__beleg')}
+    projekte = _projekte(rechnung)
+    gemeint = Q(projekt__in=projekte)
+    if kunde:
+        gemeint |= Q(kunde=kunde, projekt=None)
+        if not projekte or any(
+                not a.projekt_id for a in auftraege):
+            gemeint |= Q(kunde=kunde) | Q(projekt__kunde=kunde)
+    abschlaege = list(
+        Beleg.objects.filter(
+            gemeint, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG,
+            status=BelegStatus.FESTGESCHRIEBEN)
+        .select_related('projekt').order_by('belegdatum', 'pk'))
     erledigt = ganz_abgerechnete([a.pk for a in abschlaege])
-    return [f'{a.rechnungsbezeichnung} {a.nummer} über '
+    texte = []
+    for a in abschlaege:
+        if a.pk in erledigt or (a.projekt_id and a.nummer
+                                in von_hand_abgesetzt(a.projekt_id)):
+            continue
+        if _betrifft_andere(a, rechnung, auftraege):
+            continue
+        wo = ('' if a.projekt_id == rechnung.projekt_id else
+              f' ({a.projekt or "ohne Projekt"})')
+        texte.append(
+            f'{a.rechnungsbezeichnung} {a.nummer}{wo} über '
             f'{euro(belegsummen(a).netto)} netto wird hier nicht abgesetzt. '
-            f'Den Auftrag mit einer Schlussrechnung abrechnen'
-            for a in abschlaege if a.pk not in erledigt]
+            f'Für dieselbe Leistung eine Schlussrechnung anlegen')
+    return texte
+
+
+def _betrifft_andere(abschlag: Beleg, rechnung: Beleg, auftraege) -> bool:
+    """Ob Abschlag und Rechnung mit allen Leistungen zu verschiedenen
+    Hauptaufträgen gehören."""
+    eigene = rechnung.positionen.filter(ist_abzug=False,
+                                        zeilenart=Zeilenart.LEISTUNG)
+    fremde = abschlag.positionen.filter(ist_abzug=False,
+                                        zeilenart=Zeilenart.LEISTUNG)
+    if (not auftraege or eigene.filter(auftragsposition=None).exists()
+            or fremde.filter(auftragsposition=None).exists()):
+        return False
+    haupt = {a.nachtrag_zu_id or a.pk for a in auftraege}
+    return not haupt & {
+        p.auftragsposition.beleg.nachtrag_zu_id or p.auftragsposition.beleg_id
+        for p in fremde.select_related('auftragsposition__beleg')}
+
+
+def _abschlag_nach_schlussrechnung(abschlag: Beleg) -> list[str]:
+    """Abschlag, dessen Auftrag schon schlussgerechnet ist. Ohne
+    Auftragsposition gilt das nur, wenn kein Auftrag des Projekts mehr offen
+    ist."""
+    auftraege = list(Beleg.objects.filter(
+        positionen__abrechnungen__beleg=abschlag).distinct())
+    schluss = None
+    if not auftraege:
+        auftraege = list(Beleg.objects.filter(
+            projekt=abschlag.projekt_id, typ=BelegTyp.AUFTRAG,
+            status=BelegStatus.FESTGESCHRIEBEN))
+        schluss = Beleg.objects.filter(
+            projekt=abschlag.projekt_id, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS,
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('-pk').first()
+    rechnungen = [schlussrechnung_zu(a) for a in auftraege]
+    if not all(rechnungen):
+        return []
+    schluss = rechnungen[0] if rechnungen else schluss
+    if schluss is None:
+        return []
+    return [f'Die Leistung ist schon mit {schluss} schlussgerechnet. Dieser '
+            f'Abschlag wird zusätzlich gefordert']
 
 
 def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
-    """Auftragspositionen, auf die alle Abschläge zusammen mehr fordern als
-    beauftragt. Keine Sperre (R-157): Eine Mehrmenge ist zulässig, zeigt sich
-    sonst aber erst an der Schlussrechnung."""
+    """Auftragspositionen, auf die mit diesem Abschlag mehr berechnet ist als
+    beauftragt, sonst die Summe des Projekts über der Auftragssumme. Keine
+    Sperre (R-157): Eine Mehrmenge ist zulässig, zeigt sich sonst aber erst an
+    der Schlussrechnung."""
     from ..formate import euro
 
+    zeilen = Belegposition.objects.filter(
+        Q(beleg=abschlag) | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
+        beleg__projekt=abschlag.projekt_id, beleg__typ=BelegTyp.RECHNUNG,
+        ist_abschlagsrest=False)
+    abgesetzt = {p.abgesetzte_position_id for p in zeilen}
     texte = []
     vertraege = (Belegposition.objects
                  .filter(abrechnungen__beleg=abschlag, optional=False)
                  .distinct().select_related('beleg')
                  .order_by('beleg', 'sortierung'))
     for vertrag in vertraege:
-        beauftragt = positionssumme(menge=vertrag.menge,
-                                    einzelpreis=vertrag.einzelpreis)
-        gefordert = sum(
-            positionssumme(menge=p.menge, einzelpreis=p.einzelpreis)
-            for p in vertrag.abrechnungen.filter(
-                Q(beleg=abschlag)
-                | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
-                beleg__typ=BelegTyp.RECHNUNG,
-                beleg__rechnungsart=Rechnungsart.ABSCHLAG))
-        if beauftragt > 0 and gefordert > beauftragt:
+        beauftragt = _netto(vertrag)
+        berechnet = sum(_netto(p) for p in zeilen
+                        if p.auftragsposition_id == vertrag.pk
+                        and p.pk not in abgesetzt)
+        if beauftragt > 0 and berechnet > beauftragt:
             texte.append(
                 f'{vertrag.beleg.nummer}, Position {vertrag.position} '
-                f'{vertrag.bezeichnung}: Abschläge zusammen '
-                f'{euro(gefordert)} netto, beauftragt {euro(beauftragt)}')
+                f'{vertrag.bezeichnung}: mit diesem Abschlag '
+                f'{euro(berechnet)} netto berechnet, beauftragt '
+                f'{euro(beauftragt)}')
+    if texte:
+        return texte
+    beauftragt = auftragssumme(abschlag.projekt, Abzugsgrundlage.NETTO)
+    # Leistung neben dem Auftrag: eine abgerufene Option, Regie und Erfasstes
+    # ohne Auftragsposition.
+    zusaetzlich = set(zeilen.filter(
+        Q(auftragsposition__optional=True) | Q(auftragsposition=None) & (
+            Q(regiepositionen__isnull=False) | Q(erfassung__isnull=False)
+            | Q(fremdleistungen__isnull=False))).values_list('pk', flat=True))
+    berechnet = sum(_netto(p) for p in zeilen
+                    if (p.abgesetzte_position_id or p.pk) not in zusaetzlich)
+    if beauftragt > 0 and berechnet > beauftragt:
+        texte.append(
+            f'Mit diesem Abschlag {euro(berechnet)} netto berechnet, '
+            f'beauftragt {euro(beauftragt)}')
     return texte
+
+
+def _netto(position: Belegposition):
+    return positionssumme(menge=position.menge,
+                          einzelpreis=position.einzelpreis)
 
 
 def _abweichende_regie(rechnung: Beleg) -> list[str]:

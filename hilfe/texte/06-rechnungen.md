@@ -174,9 +174,27 @@ Teilschluss- oder Schlussrechnung im Entwurf, lässt sich keine weitere
 anlegen, auch nicht mit „Stornieren und neu schreiben“ oder „Rechnung
 duplizieren“. Die Meldung verweist auf den Entwurf; versenden oder löschen
 Sie ihn zuerst. Beim Löschen werden übernommene Stunden und
-Fremdleistungen wieder offen. Gewöhnliche Rechnungen setzen keine Abschläge
-ab. Aus Auftrag oder Angebot erzeugt, lassen sie sich deshalb neben offenen
-Abschlägen nicht festschreiben; von Hand angelegte werden nicht geprüft.
+Fremdleistungen wieder offen.
+
+**Gewöhnliche Rechnungen setzen keine Abschläge ab.** Aus Auftrag oder
+Angebot erzeugt, lassen sie sich neben dessen Abschlägen oder dessen
+Schlussrechnung nicht festschreiben. Sonst nennt die Versandseite unter „Vor
+dem Festschreiben prüfen“ die nicht abgesetzten Abschläge des Projekts und,
+wenn an Rechnung, Auftrag oder Abschlag das Projekt fehlt, die des Kunden. An
+einer Sammelrechnung ohne Projekt zählen die Projekte der enthaltenen Aufträge
+und Leistungen; auch deren Umlage steht dort, wenn sie in der Rechnung fehlt.
+Hat das Projekt mehrere laufende Aufträge und nennt der Abschlag keinen,
+bleibt es ebenfalls bei diesem Hinweis.
+
+Am Abschlag steht dort, wenn mit ihm mehr berechnet ist als beauftragt, wenn
+der Auftrag schon schlussgerechnet ist oder wenn eine Leistung nach Zeit oder
+Menge einen anderen Preis hat als im Auftrag; die Schlussrechnung rechnet mit
+dem Auftragspreis. An jeder Rechnung stehen dort Positionen mit 0,00 € und
+rot Positionen, deren Menge nach der Übernahme gesenkt wurde: Die erfassten
+Zeilen gelten als berechnet, der Rest fehlt. Enthält eine Rechnung Leistung,
+die auch erfasst und noch offen ist, steht das ebenfalls dort, damit sie nicht
+ein zweites Mal übernommen wird. In der Liste lassen sich Rechnungen mit
+solchen Hinweisen nicht festschreiben, nur über „Versenden“.
 
 Im PDF steht „1. Abschlagsrechnung“, „2. Abschlagsrechnung“ und so
 weiter, gezählt je Projekt nach Belegdatum; die Liste zeigt die Zählung in
@@ -403,13 +421,17 @@ widersprechen:
   Entwurf. Schreiben Sie ihn zuerst fest. Das gilt auch für
   Abschlagsrechnungen, weil sonst Auftragssumme und Obergrenze des
   Einbehalts fehlen.
-- Ein Abschlag gehört zu einer Teilabnahme, die noch keine Rechnung hat.
-  Rechnen Sie die Teilabnahme zuerst ab, oder löschen Sie sie, wenn sie
-  nicht gebraucht wird.
+- Eine Teilabnahme des Auftrags hat noch keine Rechnung. Rechnen Sie sie
+  zuerst ab, oder löschen Sie sie, wenn sie nicht gebraucht wird.
 - Die Teilschlussrechnung rechnet die letzte offene Leistung des Projekts ab,
   aber ein Abschlag ohne Auftragsposition bliebe übrig. Löschen Sie den
   Entwurf und stellen Sie die Teilabnahme auf „Gesamtabnahme“ um. Die
-  Schlussrechnung daraus setzt alle Abschläge ab.
+  Schlussrechnung daraus setzt alle Abschläge ab. Gehört die Leistung zu
+  einem Nachtrag, der nach der Schlussrechnung dazukam, machen Sie ihn zum
+  [Folgeauftrag](#folgeauftrag).
+- Eine Teilschlussrechnung betrifft einen Auftrag, der schon schlussgerechnet
+  ist. Löschen Sie den Entwurf. Fehlte in der Schlussrechnung eine Leistung,
+  berechnen Sie sie mit einer gewöhnlichen Rechnung.
 - Ein Abschlag ist doppelt abgesetzt.
 - Die Rechnung enthält keine Leistung, etwa weil alle Abschläge pauschal
   waren. Übernehmen Sie sie mit „Erbrachte Leistungen hinzufügen“, oder

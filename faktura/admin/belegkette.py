@@ -331,6 +331,14 @@ class BelegketteMixin:
         """
         erfolg, fehler = 0, 0
         for beleg in queryset:
+            if hinweise := services.rechnungshinweise(beleg):
+                self.message_user(
+                    request, format_html(
+                        '{}: {}. Prüfen und mit „Versenden“ festschreiben.',
+                        verweis_auf(beleg), '; '.join(hinweise)),
+                    messages.WARNING)
+                fehler += 1
+                continue
             abweichung = services.andere_anschrift(beleg)
             try:
                 festgeschrieben = services.beleg_festschreiben(

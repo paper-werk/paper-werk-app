@@ -245,6 +245,11 @@ Hauptauftrag gibt es eine Gesamtabnahme und damit eine Schlussrechnung.
 | Abschläge | kumuliert mit denen des Hauptauftrags | neue Reihe, ohne die schlussgerechneten |
 | Schlussrechnung | eine gemeinsame über Hauptauftrag und Nachträge | eine eigene; die erste bleibt unverändert |
 
+Ist ein Nachtrag schon angelegt, der nach der Schlussrechnung kam, öffnen Sie
+ihn wieder, leeren „Nachtrag zu“ und schreiben ihn fest; er ist dann ein
+Folgeauftrag mit eigener Abnahme. Ohne Abschläge geht auch „Rechnung
+erzeugen“ am Nachtrag.
+
 Beim Folgeauftrag verweist der Kopftext auf den ersten Auftrag, etwa
 „Folgeauftrag zu AB-2026-0003 vom 03.02.2026.“, und der Kopftext der
 Schlussrechnung auf die erste Schlussrechnung. Die Projektakte zählt beide

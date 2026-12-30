@@ -340,9 +340,13 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
     if bisher + dieser > brutto:
         frueher = (f', davon schon gewährt {formate.geld(bisher)} EUR'
                    if bisher else '')
+        # Der Betrag ist nur der Rest nach den Abschlägen.
+        weg = (f' {rechnung} stornieren und in der Neufassung die Minderung '
+               f'als Position mit negativem Preis eintragen.'
+               if zu_pruefen(rechnung) else '')
         raise UngueltigerBetrag(
             f'Der Nachlass von {formate.geld(dieser)} EUR brutto ist höher '
-            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.')
+            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.{weg}')
 
 
 @transaction.atomic

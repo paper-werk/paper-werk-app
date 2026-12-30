@@ -20,7 +20,8 @@ from ..models import (
 )
 from ..positionsnummer import naechste_nummern, sortierschluessel
 from .anlegen import anschriftgeber
-from .fehler import NichtZusammenfuegbar
+from .fehler import FakturaError, NichtZusammenfuegbar
+from .vollstaendigkeit import pruefe_ohne_abschlaege
 from .zuschlaege import bezugsnummern, zuschlaege_nachrechnen
 
 
@@ -51,6 +52,12 @@ def zusammenfuegen_pruefen(eine: Beleg, andere: Beleg) -> None:
             raise NichtZusammenfuegbar(
                 f'{beleg}: Zusammenfügen lassen sich nur Entwürfe '
                 f'gewöhnlicher Rechnungen.')
+        # Danach wäre der Vorgänger, an dem die Sperre hängt, nicht mehr
+        # sicher erkennbar.
+        try:
+            pruefe_ohne_abschlaege(beleg)
+        except FakturaError as fehler:
+            raise NichtZusammenfuegbar(str(fehler)) from fehler
     if _kunde(eine) != _kunde(andere):
         raise NichtZusammenfuegbar(
             'Die Rechnungen gehören zu verschiedenen Kunden.')

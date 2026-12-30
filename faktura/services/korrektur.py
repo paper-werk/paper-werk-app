@@ -100,8 +100,10 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
-    # Vor dem Storno, weil die Neufassung ein Entwurf ist.
-    pruefe_nacheinander(original.projekt_id, original.rechnungsart)
+    # Vor dem Storno, weil die Neufassung ein Entwurf ist. Bestand ohne Projekt
+    # bleibt stornierbar; die Neufassung verlangt es beim Festschreiben.
+    if original.projekt_id:
+        pruefe_nacheinander(original.projekt_id, original.rechnungsart)
 
     storno = _beleg_kopieren(
         original,

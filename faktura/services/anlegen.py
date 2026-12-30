@@ -623,11 +623,20 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
             f'den Status "{original.get_status_display()}".'
         )
     # Lokaler Import, weil abschlaege.py dieses Modul importiert.
-    from .abschlaege import ueber_schlussrechnung
+    from .abschlaege import schlussrechnung_zu, ueber_schlussrechnung
     if (original.typ == BelegTyp.AUFTRAG and neuer_typ == BelegTyp.RECHNUNG
             and ueber_schlussrechnung(original)):
+        if schluss := schlussrechnung_zu(original, mit_entwurf=True):
+            raise FalscherStatus(
+                f'Zu {original} gibt es {schluss} als Schlussrechnung.')
+        haupt = original.nachtrag_zu
+        if haupt and (schluss := schlussrechnung_zu(haupt)):
+            from .vollstaendigkeit import FOLGEAUFTRAG
+            raise FalscherStatus(
+                f'Zu {original} gibt es Abschläge, {haupt} ist schon mit '
+                f'{schluss} schlussgerechnet. {FOLGEAUFTRAG}')
         raise FalscherStatus(
-            f'Zu {original} gibt es Abschläge oder eine Schlussrechnung. '
+            f'Zu {original} gibt es Abschläge oder Teilabnahmen. '
             f'Abrechnen mit einer Schlussrechnung aus der Abnahme.')
 
     if original.typ == BelegTyp.ANGEBOT and (folge := folgebeleg(original)):

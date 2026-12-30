@@ -39,6 +39,7 @@ from .abschlaege import (
     anrechenbare_abschlagspositionen,
     hat_abschlaege,
     offene_abgesetzte_abschlaege,
+    schlussrechnung_zu,
     ueber_schlussrechnung,
     veraltete_abschlagsreste,
 )
@@ -292,7 +293,7 @@ __all__ = [
     'leistungssummen', 'umsatzsummen', 'OffenerAbschlag', 'abschlaege_absetzen',
     'abschlaege_anderer_auftraege', 'anrechenbare_abschlagspositionen',
     'offene_abgesetzte_abschlaege', 'hat_abschlaege',
-    'ueber_schlussrechnung',
+    'schlussrechnung_zu', 'ueber_schlussrechnung',
     'AbschlagNichtAbgesetzt', 'AbsetzungVeraltet', 'EntwurfVorhanden',
     'ProjektFehlt', 'PruefungNichtBestaetigt', 'RechnungWiderspruechlich',
     'Schlusspruefung', 'gegenprobe_rechnen', 'pruefe_nacheinander',

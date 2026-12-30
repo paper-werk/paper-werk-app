@@ -29,11 +29,19 @@ from ..models import (
     Rechnungsart,
     Zeilenart,
 )
+from .abschlaege import (
+    schlussrechnung_zu,
+    weitere_auftraege,
+)
 from .fehler import FalscherStatus, ProjektFehlt, RechnungWiderspruechlich
 from .summen import positionssumme
 from .zuschlaege import gehoert_zu
 
 NULL = Decimal('0.00')
+
+#: Weg für einen Nachtrag, dessen Hauptauftrag schon schlussgerechnet ist.
+FOLGEAUFTRAG = ('Den Nachtrag wieder öffnen, „Nachtrag zu“ leeren und mit '
+                'eigener Abnahme abrechnen.')
 
 
 def _netto(position: Belegposition) -> Decimal:
@@ -114,12 +122,32 @@ def _leistung_bleibt_offen(rechnung: Beleg) -> bool:
                                         auftragsposition__isnull=False):
         hier[p.auftragsposition_id] += p.menge
     return any(p.offene_menge > hier[p.pk]
+               # Von Hand eingetragene Leistung mindert die offene Menge nicht.
+               and schlussrechnung_zu(p.beleg) is None
                for p in Belegposition.objects.filter(
                    beleg__projekt=rechnung.projekt_id,
                    beleg__typ=BelegTyp.AUFTRAG,
                    beleg__status=BelegStatus.FESTGESCHRIEBEN,
                    zeilenart=Zeilenart.LEISTUNG, optional=False,
-                   einzelpreis__gt=0))
+                   einzelpreis__gt=0).select_related('beleg'))
+
+
+def _teilabnahmen_ohne_rechnung(rechnung: Beleg) -> list[Abnahme]:
+    """Teilabnahmen des schlussgerechneten Auftrags, deren Leistung weder
+    abgerechnet ist noch in dieser Rechnung steht. Danach ließen sie sich
+    nicht mehr abrechnen (``pruefe_nicht_schlussgerechnet``)."""
+    teil = Abnahme.objects.filter(art=Abnahmeart.TEIL).exclude(
+        rechnungen__status=BelegStatus.FESTGESCHRIEBEN)
+    teil = (teil.filter(auftrag=rechnung.abnahme.auftrag_id)
+            if rechnung.abnahme_id else
+            teil.filter(auftrag__projekt=rechnung.projekt_id))
+    hier = defaultdict(Decimal)
+    for p in rechnung.positionen.filter(ist_abzug=False,
+                                        auftragsposition__isnull=False):
+        hier[p.auftragsposition_id] += p.menge
+    return [a for a in teil.order_by('pk')
+            if any(p.offene_menge > hier[p.pk] for p in a.positionen.filter(
+                zeilenart=Zeilenart.LEISTUNG, optional=False))]
 
 
 def pruefe_alle_abgesetzt(rechnung: Beleg) -> None:
@@ -127,48 +155,106 @@ def pruefe_alle_abgesetzt(rechnung: Beleg) -> None:
     Teilschlussrechnung über die letzte offene Leistung, weil danach keine
     Rechnung mehr folgt."""
     offen = nicht_abgesetzt(rechnung.projekt_id, rechnung)
-    if not offen:
-        return
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
-        if not _leistung_bleibt_offen(rechnung):
+        if offen and not _leistung_bleibt_offen(rechnung):
+            weg = ('Diesen Entwurf löschen und die Teilabnahme auf '
+                   '„Gesamtabnahme“ umstellen.')
+            if schlussrechnung_zu(rechnung.abnahme.auftrag):
+                # Je Auftrag nur eine Gesamtabnahme.
+                weg = f'Diesen Entwurf und die Teilabnahme löschen. {FOLGEAUFTRAG}'
             raise RechnungWiderspruechlich(
                 f'Letzte offene Leistung des Projekts, nicht abgesetzt: '
-                f'{_nummern(offen)}. Diesen Entwurf löschen und die '
-                f'Teilabnahme auf „Gesamtabnahme“ umstellen.')
+                f'{_nummern(offen)}. {weg}')
         return
-    for position in offen:
-        abnahme = _offene_teilabnahme(position)
+    # Bestand aus Versionen, die mehrere Entwürfe je Projekt zuließen.
+    entwurf = Beleg.objects.filter(
+        status=BelegStatus.ENTWURF, typ=BelegTyp.RECHNUNG,
+        positionen__abgesetzte_position__in=offen).exclude(
+        pk=rechnung.pk).order_by('pk').first()
+    if entwurf is not None:
+        raise RechnungWiderspruechlich(
+            f'{_nummern(offen)} ist in {entwurf} abgesetzt. Einen der beiden '
+            f'Entwürfe löschen, dann „Abschläge absetzen“ ausführen.')
+    for abnahme in (*(_offene_teilabnahme(p) for p in offen),
+                    *_teilabnahmen_ohne_rechnung(rechnung)):
         if abnahme is not None:
             loeschen = ('' if abnahme.rechnungen.exists() else
                         ' Oder die Teilabnahme löschen und „Abschläge '
                         'absetzen“ ausführen.')
             raise RechnungWiderspruechlich(
-                f'{position.beleg.nummer} gehört zu {abnahme}, noch nicht '
-                f'abgerechnet. Diesen Entwurf löschen und zuerst die '
-                f'Teilabnahme abrechnen.{loeschen}')
-    raise RechnungWiderspruechlich(
-        f'Nicht abgesetzt: {_nummern(offen)}. Zuerst „Abschläge absetzen“ '
-        f'ausführen.')
+                f'{abnahme} ist noch nicht abgerechnet. Diesen Entwurf '
+                f'löschen und zuerst die Teilabnahme abrechnen.{loeschen}')
+    if offen:
+        raise RechnungWiderspruechlich(
+            f'Nicht abgesetzt: {_nummern(offen)}. Zuerst „Abschläge '
+            f'absetzen“ ausführen.')
+
+
+def pruefe_nicht_schlussgerechnet(rechnung: Beleg) -> None:
+    """Keine Teilschlussrechnung über Leistung, die eine Schlussrechnung schon
+    abrechnet; deren von Hand eingetragene Positionen mindern die offene Menge
+    des Auftrags nicht. Zulässig bleibt die Neufassung einer
+    Teilschlussrechnung, die erst nach der Schlussrechnung storniert ist."""
+    if rechnung.rechnungsart != Rechnungsart.TEILSCHLUSS:
+        return
+    for auftrag in Beleg.objects.filter(
+            positionen__teilabnahmen=rechnung.abnahme).distinct():
+        schluss = schlussrechnung_zu(auftrag)
+        if schluss is not None and not Beleg.objects.filter(
+                typ=BelegTyp.STORNO, vorgaenger__abnahme=rechnung.abnahme,
+                festgeschrieben_am__gt=schluss.festgeschrieben_am).exists():
+            raise RechnungWiderspruechlich(
+                f'{auftrag} ist mit {schluss} schlussgerechnet. Diesen '
+                f'Entwurf löschen. Fehlt dort eine Leistung, dafür eine '
+                f'gewöhnliche Rechnung anlegen.')
 
 
 def pruefe_ohne_abschlaege(rechnung: Beleg) -> None:
     """Eine gewöhnliche Rechnung aus Auftrag oder Angebot setzt keine
-    Abschläge ab. Von Hand angelegte werden nicht geprüft."""
+    Abschläge ab und fordert nicht, was eine Schlussrechnung abrechnet. Von
+    Hand angelegte werden nicht geprüft (``rechnungshinweise``), ebenso
+    Abschläge ohne Bezug bei mehreren Aufträgen im Projekt."""
     vorgaenger = rechnung.vorgaenger
+    #: Storno, zu dem dieser Entwurf die Neufassung ist.
+    neufassung = None
+    while vorgaenger is not None and vorgaenger.typ == BelegTyp.RECHNUNG:
+        neufassung = neufassung or vorgaenger.nachfolger.filter(
+            typ=BelegTyp.STORNO).first()
+        vorgaenger = vorgaenger.vorgaenger
     if vorgaenger is None or vorgaenger.typ not in (BelegTyp.AUFTRAG,
                                                     BelegTyp.ANGEBOT):
         return
-    auftraege = {vorgaenger.pk, *vorgaenger.nachfolger.filter(
-        typ=BelegTyp.AUFTRAG).values_list('pk', flat=True)}
+    folgen = list(vorgaenger.nachfolger.filter(typ=BelegTyp.AUFTRAG))
+    for auftrag in (vorgaenger, *folgen):
+        schluss = schlussrechnung_zu(auftrag, mit_entwurf=True)
+        if schluss is None or (
+                neufassung and schluss.festgeschrieben_am
+                and neufassung.festgeschrieben_am
+                > schluss.festgeschrieben_am):
+            continue
+        raise RechnungWiderspruechlich(
+            f'Zu {auftrag} gibt es {schluss} als Schlussrechnung. Diesen '
+            f'Entwurf löschen. Fehlt dort eine Leistung, dafür eine '
+            f'gewöhnliche Rechnung anlegen.')
+    if neufassung:
+        # Neben Abschlägen, die nach dem Original kamen, bleibt es beim
+        # Hinweis, damit sich das Original berichtigen lässt.
+        return
+    if not rechnung.projekt_id:
+        return
+    auftraege = {vorgaenger.pk, *(a.pk for a in folgen)}
+    unklar = bool(weitere_auftraege(vorgaenger))
     offen = [p for p in nicht_abgesetzt(rechnung.projekt_id)
-             if p.auftragsposition is None
-             or p.auftragsposition.beleg_id in auftraege] \
-        if rechnung.projekt_id else []
+             if (not unklar if p.auftragsposition is None
+                 else p.auftragsposition.beleg_id in auftraege)]
     if offen:
+        # Eine Abnahme gibt es nur am Auftrag.
+        auftrag = ('' if vorgaenger.typ == BelegTyp.AUFTRAG or folgen else
+                   f', aus {vorgaenger} einen Auftrag erzeugen')
         raise RechnungWiderspruechlich(
             f'Zu {vorgaenger} gibt es Abschläge, die diese Rechnung nicht '
-            f'absetzt: {_nummern(offen)}. Diesen Entwurf löschen und mit der '
-            f'Schlussrechnung aus der Abnahme abrechnen.')
+            f'absetzt: {_nummern(offen)}. Diesen Entwurf löschen{auftrag} und '
+            f'mit der Schlussrechnung aus der Abnahme abrechnen.')
 
 
 # ── Leistungen und Zuschläge ─────────────────────────────────────────────
@@ -394,6 +480,18 @@ def abschlagshinweise(rechnung: Beleg) -> list[str]:
                 f'Erst mit der Schlussrechnung abgesetzt, weil ohne '
                 f'Auftragsposition: {_nummern(ohne_bezug)}, '
                 f'{euro(_summe(ohne_bezug))} netto')
+    if (rechnung.rechnungsart == Rechnungsart.SCHLUSS and rechnung.abnahme_id
+            and weitere_auftraege(rechnung.abnahme.auftrag)):
+        abgesetzt = Beleg.objects.filter(
+            positionen__absetzungen__beleg=rechnung).exclude(
+            positionen__auftragsposition__isnull=False).distinct()
+        if abgesetzt:
+            texte.append(
+                f'Mehrere Aufträge im Projekt, hier abgesetzt ohne '
+                f'Auftragsbezug: {", ".join(b.nummer for b in abgesetzt)}. '
+                f'Gehört das zu einem anderen Auftrag, diesen Entwurf löschen '
+                f'und {rechnung.abnahme.auftrag} mit „Rechnung erzeugen“ '
+                f'abrechnen')
     kunde = rechnung.projekt.kunde_id if rechnung.projekt_id else None
     fremd = Beleg.objects.filter(
         projekt=None, kunde=kunde, typ=BelegTyp.RECHNUNG,
