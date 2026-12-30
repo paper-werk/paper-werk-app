@@ -1146,9 +1146,10 @@ def offene_abgesetzte_abschlaege(rechnung: Beleg) -> list[OffenerAbschlag]:
         # Gegen den Zahlbetrag, weil der Einbehalt vereinbart ist und über
         # die Restzeile ohnehin zurückkommt (R-190). Ohne Kürzungen, weil die
         # Rechnung sie fordert.
-        offen = (zahlbetrag(abschlag) - vereinnahmt(abschlag)
-                 - uebergegangene_forderung(abschlag))
-        if offen > 0:
+        uebergegangen = uebergegangene_forderung(abschlag)
+        offen = zahlbetrag(abschlag) - vereinnahmt(abschlag) - uebergegangen
+        # Ein Cent bleibt, weil die Teilschlussrechnung je Leistung rundet.
+        if offen > (rechnen.CENT if uebergegangen else 0):
             befund.append(OffenerAbschlag(abschlag=abschlag, offen=offen))
     return befund
 

@@ -529,6 +529,8 @@ Rot steht dort zuerst:
   Legen Sie je Steuersatz eine Zeile an. Der Hinweis steht an jeder Rechnung.
 - **Umsatzsteuer, im Auftrag**: Eine Position hat einen anderen Steuersatz als
   im Auftrag, etwa weil er dort nach dem Anlegen der Rechnung geändert wurde.
+  Eine neue Zeile ist mit 19 % vorbelegt, auch wenn der Auftrag nur 7 % hat.
+  Der Hinweis steht an jeder Rechnung.
 - **hat den Steuerfall**: Ein abgesetzter Abschlag ging ohne Umsatzsteuer
   hinaus, etwa nach § 13b UStG, diese Rechnung weist sie aus.
 

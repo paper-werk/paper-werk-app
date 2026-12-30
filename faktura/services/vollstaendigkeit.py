@@ -30,6 +30,7 @@ from ..models import (
     Zeilenart,
 )
 from .abschlaege import (
+    hat_abschlaege,
     hat_leistungsbezug,
     schlussrechnung_zu,
     von_hand_abgesetzt,
@@ -910,9 +911,12 @@ def abschlagshinweise(rechnung: Beleg) -> list[str]:
             texte.append(
                 f'Mehrere Aufträge im Projekt, hier abgesetzt ohne '
                 f'Auftragsbezug: {", ".join(b.nummer for b in abgesetzt)}. '
-                f'Gehört das zu einem anderen Auftrag, diesen Entwurf löschen '
-                f'und {rechnung.abnahme.auftrag} mit „Rechnung erzeugen“ '
-                f'abrechnen')
+                + ('Prüfen, ob das zu diesem Auftrag gehört'
+                   # Dann hat der Auftrag kein „Rechnung erzeugen“.
+                   if hat_abschlaege(rechnung.abnahme.auftrag) else
+                   f'Gehört das zu einem anderen Auftrag, diesen Entwurf '
+                   f'löschen und {rechnung.abnahme.auftrag} mit „Rechnung '
+                   f'erzeugen“ abrechnen'))
     kunde = rechnung.projekt.kunde_id if rechnung.projekt_id else None
     fremd = Beleg.objects.filter(
         projekt=None, kunde=kunde, typ=BelegTyp.RECHNUNG,

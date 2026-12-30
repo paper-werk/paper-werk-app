@@ -834,28 +834,13 @@ def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
     """
     from faktura.formate import menge as zeigen
 
-    arten = (Rechnungsart.values if rechnung.rechnungsart in (
-        Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG)
-        else Rechnungsart.endgueltige())
     texte = []
     for p in rechnung.positionen.filter(
             Q(erfassung__isnull=False) | Q(fremdleistungen__isnull=False),
             ist_abzug=False).distinct().order_by('sortierung'):
         vertrag = p.auftragsposition
-        frueher = Belegposition.objects.filter(
-            beleg__typ=BelegTyp.RECHNUNG,
-            beleg__status=BelegStatus.FESTGESCHRIEBEN,
-            beleg__rechnungsart__in=arten,
-            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
-            einheit=p.einheit).exclude(beleg=rechnung.pk)
-        frueher = (
-            frueher.filter(auftragsposition=vertrag) if vertrag else
-            frueher.filter(auftragsposition=None, regiepositionen=None,
-                           beleg__projekt=rechnung.projekt_id,
-                           bezeichnung=p.bezeichnung))
-        zeilen = list(frueher.select_related('beleg').order_by('pk'))
-        ohne = [z for z in zeilen if z.menge > _erfasste_menge(
-            z, z.erfassung, z.fremdleistungen)]
+        zeilen = _frueher_berechnet(p, rechnung)
+        ohne = [z for z in zeilen if z.menge > _belegte_menge(z)]
         if not ohne:
             continue
         if vertrag and sum((z.menge for z in zeilen), p.menge) <= (
@@ -867,6 +852,40 @@ def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
                   f'dort nicht aus der Erfassung. Prüfen, ob es dieselbe '
                   f'Leistung ist' for z in ohne]
     return texte
+
+
+def _frueher_berechnet(position, rechnung: Beleg) -> list[Belegposition]:
+    """Positionen anderer Rechnungen über dieselbe Leistung in derselben
+    Einheit, siehe ``schon_ohne_erfassung_berechnet``."""
+    arten = (Rechnungsart.values if rechnung.rechnungsart in (
+        Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG)
+        else Rechnungsart.endgueltige())
+    frueher = Belegposition.objects.filter(
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN,
+        beleg__rechnungsart__in=arten,
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+        einheit=position.einheit).exclude(beleg=rechnung.pk)
+    frueher = (
+        frueher.filter(auftragsposition=position.auftragsposition_id)
+        if position.auftragsposition_id else
+        frueher.filter(auftragsposition=None, regiepositionen=None,
+                       beleg__projekt=rechnung.projekt_id,
+                       bezeichnung=position.bezeichnung))
+    return list(frueher.select_related('beleg').order_by('pk'))
+
+
+def _belegte_menge(position) -> Decimal:
+    """Erfasste Menge einer Rechnungsposition. An der (Teil-)Schlussrechnung
+    auch die der abgesetzten Abschläge, deren Leistung dort noch einmal
+    steht."""
+    quellen = Belegposition.objects.filter(
+        absetzungen__beleg=position.beleg_id, einheit=position.einheit,
+        auftragsposition=position.auftragsposition_id)
+    if not position.auftragsposition_id:
+        quellen = quellen.filter(bezeichnung=position.bezeichnung)
+    return sum((_erfasste_menge(z, z.erfassung, z.fremdleistungen)
+                for z in (position, *quellen.distinct())), Decimal('0'))
 
 
 def eingangsrechnung_zweimal(rechnung: Beleg) -> list[str]:
@@ -920,7 +939,8 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
     nicht erfasst wird.
 
     Gewöhnliche Rechnung und Abschlag: Positionen, deren Menge nach der
-    Übernahme gesenkt wurde.
+    Übernahme gesenkt wurde, ohne das, was eine frühere Rechnung schon ohne
+    Erfassung berechnet (``schon_ohne_erfassung_berechnet``).
 
     Die Teilschlussrechnung nimmt die beauftragte Menge (R-172), an der
     Schlussrechnung schlägt „Leistung aus dem Auftrag“ sie vor; genannt wird
@@ -944,6 +964,9 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
                 if p.erfassungsart != Leistungsart.PAUSCHALE
                 and (erfasst := _erfasste_menge(
                     p, p.erfassung, p.fremdleistungen)) > p.menge
+                and erfasst > p.menge + sum(
+                    (max(z.menge - _belegte_menge(z), Decimal('0'))
+                     for z in _frueher_berechnet(p, rechnung)), Decimal('0'))
                 for text in _mengenabweichung(p, erfasst, p.menge)]
 
     eigene = list(rechnung.positionen.filter(

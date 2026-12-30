@@ -35,7 +35,8 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
         return []
     if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
         return warnungen_zuerst([
-            *abweichender_steuerfall(rechnung), *_schon_abgerechnet(rechnung),
+            *abweichender_steuerfall(rechnung),
+            *abweichender_steuersatz(rechnung), *_schon_abgerechnet(rechnung),
             *gemischter_zuschlag(rechnung),
             *ohne_preis(rechnung), *_abweichender_preis(rechnung),
             *_umlage(rechnung),
@@ -45,7 +46,8 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     if rechnung.rechnungsart != Rechnungsart.NORMAL:
         return []
     return warnungen_zuerst([
-        *abweichender_steuerfall(rechnung), *gemischter_zuschlag(rechnung),
+        *abweichender_steuerfall(rechnung),
+        *abweichender_steuersatz(rechnung), *gemischter_zuschlag(rechnung),
         *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
         *_gegen_den_auftrag(rechnung),
         *_offene_abschlaege(rechnung), *_schlussgerechnet(rechnung),
@@ -69,6 +71,37 @@ def _projekte(rechnung: Beleg) -> set[int]:
                 'regiepositionen__beleg__projekt'):
         gefunden |= set(rechnung.positionen.values_list(weg, flat=True))
     return gefunden - {None}
+
+
+def abweichender_steuersatz(rechnung: Beleg) -> list[str]:
+    """Positionen mit einem anderen Steuersatz als ihre Auftragsposition, ohne
+    diese mit einem Satz, den kein Auftrag des Projekts hat: Eine neue Zeile
+    ist mit dem Regelsatz vorbelegt. Nicht bei einem Steuerfall ohne
+    Umsatzsteuer; der Auftragsvergleich rechnet netto."""
+    from ..formate import prozent
+
+    if rechnung.steuerfall:
+        return []
+    auftraege = Belegposition.objects.filter(
+        beleg__projekt=rechnung.projekt_id, beleg__typ=BelegTyp.AUFTRAG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN, beleg__steuerfall='',
+        zeilenart=Zeilenart.LEISTUNG) if rechnung.projekt_id else ()
+    im_projekt = {p.steuersatz_dezimal for p in auftraege}
+    texte = []
+    for p in (rechnung.positionen
+              .filter(ist_abzug=False, zeilenart=Zeilenart.LEISTUNG)
+              .select_related('auftragsposition__beleg')
+              .order_by('sortierung')):
+        vertrag = p.auftragsposition
+        if vertrag and vertrag.beleg.steuerfall:
+            continue
+        saetze = {vertrag.steuersatz_dezimal} if vertrag else im_projekt
+        if saetze and p.steuersatz_dezimal not in saetze:
+            texte.append(erweiterungen.Warnung(
+                f'Position {p.position} {p.bezeichnung}: '
+                f'{prozent(p.steuersatz_dezimal)} Umsatzsteuer, im Auftrag '
+                f'{" und ".join(prozent(s) for s in sorted(saetze))}'))
+    return texte
 
 
 def gemischter_zuschlag(rechnung: Beleg) -> list[str]:

@@ -369,6 +369,17 @@ class TestHinweise:
 
         assert bool(warnungen) is meldet
 
+    @pytest.mark.parametrize('satz, meldet', [('7.00', False), ('19.00', True)])
+    def test_pauschaler_abschlag_mit_anderem_steuersatz(
+            self, projekt, satz, meldet):  # noqa: F811
+        """Der Auftrag hat nur 7 %, die neue Zeile ist mit 19 % vorbelegt."""
+        auftrag(projekt, leistung('10', 'Bücher', '100', '30', satz='7.00'))
+        a = abschlagsentwurf(projekt, leistung(
+            '1', 'Abschlagszahlung', '1', '1000', satz=satz))
+
+        assert any('Umsatzsteuer' in h
+                   for h in services.rechnungshinweise(a)) is meldet
+
     @pytest.mark.parametrize('name, fehlt', [
         ('Samstagszuschlag 50 %', '600'), ('Teilbetrag Gerüst', '600'),
         ('Zahlungsplan', '600'), ('Anzahlung', '0'),
