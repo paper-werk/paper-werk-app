@@ -462,11 +462,7 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
         if name in aus_auftrag:
             continue
         auf = _bezug_hier(quelle, rechnung)
-        if auf is None or any(
-                z.bezeichnung.strip().casefold() == name
-                and z.zuschlag_auf == auf
-                for z in rechnung.positionen.filter(
-                    zeilenart=Zeilenart.ZUSCHLAG)):
+        if auf is None:
             continue
         # Mit der Nummer aus dem Abschlag, die meist die des Auftrags ist;
         # eine fortlaufende träfe eine Nummer des Leistungsverzeichnisses.
@@ -484,23 +480,34 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
 
 def _bezug_hier(zuschlag: Belegposition, rechnung: Beleg) -> str | None:
     """„Zuschlag auf“ einer Zeile aus einem Abschlag mit den Nummern, die
-    dieselben Leistungen in ``rechnung`` haben; None, wenn alle davon schon
-    abgerechnet sind. Fehlt eine Leistung ohne Auftragsposition, bleibt die
-    Nummer und das Festschreiben meldet den Zuschlag ohne Leistung."""
+    dieselben Leistungen in ``rechnung`` haben, ohne die, auf die dort schon
+    eine gleichnamige Zeile rechnet: Die Umlage steht im Abschlag je
+    Steuersatz, hier bei nur einem Satz auf alles. None, wenn keine bleibt
+    oder alle schon abgerechnet sind. Fehlt eine Leistung ohne
+    Auftragsposition, bleibt die Nummer und das Festschreiben meldet den
+    Zuschlag ohne Leistung."""
     def leistungen(beleg):
         return list(Belegposition.objects.filter(
             beleg=beleg, zeilenart=Zeilenart.LEISTUNG, ist_abzug=False))
 
-    if not zuschlag.zuschlag_auf:
-        return ''
+    vorhanden = [z.zuschlag_auf for z in rechnung.positionen.filter(
+                     zeilenart=Zeilenart.ZUSCHLAG)
+                 if z.bezeichnung.strip().casefold()
+                 == zuschlag.bezeichnung.strip().casefold()]
     gemeint = {p.auftragsposition_id or p.bezeichnung
                for p in leistungen(zuschlag.beleg_id)
                if gehoert_zu(p.position, zuschlag.zuschlag_auf)}
-    ziele, uebrige = [], []
+    ziele, uebrige, erledigt = [], [], False
     for p in leistungen(rechnung):
-        ist_ziel = (p.auftragsposition_id or p.bezeichnung) in gemeint
+        ist_ziel = not zuschlag.zuschlag_auf or (
+            p.auftragsposition_id or p.bezeichnung) in gemeint
+        if ist_ziel and any(gehoert_zu(p.position, auf) for auf in vorhanden):
+            erledigt = True
+            ist_ziel = False
         (ziele if ist_ziel else uebrige).append(p.position)
-    if not ziele and all(isinstance(g, int) for g in gemeint):
+    if not ziele and (erledigt or {'', zuschlag.zuschlag_auf} & set(vorhanden)
+                      or zuschlag.zuschlag_auf and all(
+                          isinstance(g, int) for g in gemeint)):
         return None
     if not ziele or (all(gehoert_zu(n, zuschlag.zuschlag_auf) for n in ziele)
                      and not any(gehoert_zu(n, zuschlag.zuschlag_auf)

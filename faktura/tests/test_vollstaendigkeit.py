@@ -68,10 +68,11 @@ def fest(beleg, **felder):
     return services.beleg_festschreiben(beleg_id=beleg.pk, **felder)
 
 
-def auftrag(projekt, *zeilen, nachtrag_zu=None):
+def auftrag(projekt, *zeilen, nachtrag_zu=None, **felder):
     beleg = (services.nachtrag_anlegen(beleg_id=nachtrag_zu.pk)
              if nachtrag_zu else
-             services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG))
+             services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG,
+                                    **felder))
     for zeile in zeilen:
         services.position_hinzufuegen(beleg=beleg, **zeile)
     return fest(beleg)
@@ -1048,6 +1049,57 @@ class TestErfassteMenge:
         assert bool(abweichung) == erwartet
         if erwartet:
             assert '10 Std' in abweichung[0] and '6 Std' in abweichung[0]
+
+
+class TestUmlageJeSatzImAbschlag:
+    """Umlage 2 %. Der Abschlag hat zwei Steuersätze und je Satz eine
+    Umlagezeile; die Schlussrechnung nur einen Satz und eine Zeile auf alles.
+
+    Regression: Beide Zeilen standen in der Schlussrechnung, die Umlage ging
+    zweimal ab."""
+
+    @pytest.fixture
+    def projekt(self, projekt):
+        projekt.umlage_prozent, projekt.umlage_bezeichnung = D('2'), 'Umlage'
+        projekt.save()
+        return projekt
+
+    def _abschlag(self, projekt, *zeilen):
+        entwurf = abschlagsentwurf(projekt, *zeilen)
+        for i, z in enumerate(zeilen):
+            services.position_hinzufuegen(beleg=entwurf, **(zuschlag(
+                str(90 + i), 'Umlage', '-2', z['position'])
+                | {'steuersatz': z['steuersatz']}))
+        services.zuschlaege_nachrechnen(entwurf)
+        zahlen(fest(entwurf))
+
+    def test_neben_einer_anzahlung(self, projekt):
+        """Pflanzen 10.000 zu 7 %, im Abschlag 3.000 und 1.000 Anzahlung zu
+        19 %: 9.800 - 2.940 - 980."""
+        a = auftrag(projekt, leistung('10', 'Pflanzen', '1', '10000',
+                                      satz='7.00'))
+        self._abschlag(projekt, leistung('10', 'Pflanzen', '1', '3000',
+                                         pos(a, '10'), satz='7.00'),
+                       leistung('20', 'Anzahlung', '1', '1000'))
+        schluss = rechnung(abnahme(a))
+
+        umlage = schluss.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (umlage.zuschlag_auf, umlage.einzelpreis) == ('', D('-200'))
+        assert netto(schluss) == D('5880')
+
+    def test_andere_leistung_schon_abgerechnet(self, projekt):
+        """Der zweite Satz ist mit der Teilschlussrechnung abgerechnet."""
+        a = auftrag(projekt, leistung('10', 'Pflanzen', '1', '10000',
+                                      satz='7.00'),
+                    leistung('20', 'Mauer', '1', '5000'))
+        self._abschlag(projekt, leistung('10', 'Pflanzen', '1', '3000',
+                                         pos(a, '10'), satz='7.00'),
+                       leistung('20', 'Mauer', '1', '2000', pos(a, '20')))
+        assert netto(fest(rechnung(abnahme(a, pos(a, '20'))))) == D('2940')
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == D('6860')
+        assert unauffaellig(schluss)
 
 
 @pytest.mark.parametrize('ziele, uebrige, auf', [
