@@ -383,6 +383,9 @@ def gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
     18.000 eine Pauschale ergeben. Mit einer anderen Einheit darunter (500
     pauschal auf 40 m²) die ganze offene Menge.
 
+    Eine andere Einheit zum selben Einzelpreis (0,3 pauschal auf 1 Stück) ist
+    nur anders bezeichnet und zählt mit ihrer Menge.
+
     Bei einer Option zum Auftragspreis jeder Abruf, auch über ihre Menge
     hinaus. Mit anderem Preis oder anderer Einheit wie oben, weil es dann ein
     Teilbetrag ist; ohne beauftragte Menge ist sie nicht bestimmbar, und
@@ -395,7 +398,8 @@ def gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
     if not gruppe:
         return Decimal('0')
     menge = sum((p.menge for p in gruppe), Decimal('0'))
-    if any(p.einheit != vertrag.einheit for p in gruppe):
+    if any(p.einheit != vertrag.einheit
+           and p.einzelpreis != vertrag.einzelpreis for p in gruppe):
         return vertrag.offene_menge
     if all(p.einzelpreis == vertrag.einzelpreis for p in gruppe):
         return menge

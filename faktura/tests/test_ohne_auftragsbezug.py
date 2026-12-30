@@ -234,3 +234,34 @@ def test_ein_cent_rundung_ist_nicht_ueber_dem_auftrag(projekt):
     zeile = leistung('10', 'Dach', '0.5', '7777.77', pos(a, '10'))
     bezahlt(projekt, zeile)
     assert services.rechnungshinweise(abschlagsentwurf(projekt, zeile)) == []
+
+
+class TestAndereEinheitGleicherPreis:
+    """Im Auftrag Stück, im Abschlag pauschal, derselbe Einzelpreis: Nur die
+    Bezeichnung der Einheit weicht ab."""
+
+    def test_option_ohne_menge(self, projekt):
+        """Regression: Die Schlussrechnung ließ die Leistung weg."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Prüfung', '0', '800', einheit='C62',
+                             optional=True))
+        for menge in ('0.3', '1'):
+            bezahlt(projekt, leistung('20', 'Prüfung', menge, '800',
+                                      pos(a, '20')))
+        s = rechnung(abnahme(a))
+        uebernehmen(s, {pos(a, '10').pk: D('1')})
+        assert netto(s) == D('10000')
+        assert services.schluss_pruefen(s).fehlbetrag == 0
+
+    def test_teilmengen_statt_der_ganzen(self, projekt):
+        """0,45 Stück und 0,35 pauschal von 1: geleistet sind 0,8."""
+        a = auftrag(projekt, leistung('10', 'Planung', '1', '1000',
+                                      einheit='C62'))
+        bezahlt(projekt, leistung('10', 'Planung', '0.45', '1000',
+                                  pos(a, '10'), 'C62'))
+        bezahlt(projekt, leistung('10', 'Planung', '0.35', '1000',
+                                  pos(a, '10')))
+        s = rechnung(abnahme(a))
+        assert s.positionen.get(ist_abzug=False).menge == D('0.8')
+        assert services.schluss_pruefen(s).fehlbetrag == D('200')
+
