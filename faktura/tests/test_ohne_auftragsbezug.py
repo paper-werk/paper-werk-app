@@ -216,3 +216,21 @@ class TestSteuerfall:
         s = rechnung(abnahme(a))
         uebernehmen(s)
         assert any('§ 13b' in h and ab.nummer in h for h in hinweise(s))
+
+
+def test_abschlagszahlung_neben_leistungen_fehlt_nicht(projekt):
+    """Regression: Die Bestätigung verlangte die bezahlte Abschlagszahlung
+    noch einmal, sobald der Abschlag auch Leistungen enthielt."""
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+    bezahlt(projekt, leistung('10', 'Dach', '1', '4000', pos(a, '10')),
+            leistung('20', 'Abschlagszahlung', '1', '2000'))
+    s = rechnung(abnahme(a))
+    assert services.schluss_pruefen(s).fehlbetrag == 0
+    assert netto(fest(s)) == D('4000')
+
+
+def test_ein_cent_rundung_ist_nicht_ueber_dem_auftrag(projekt):
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '7777.77'))
+    zeile = leistung('10', 'Dach', '0.5', '7777.77', pos(a, '10'))
+    bezahlt(projekt, zeile)
+    assert services.rechnungshinweise(abschlagsentwurf(projekt, zeile)) == []

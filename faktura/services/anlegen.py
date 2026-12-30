@@ -708,6 +708,9 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
         als_auftragsposition=(original.typ == BelegTyp.AUFTRAG
                               and neuer_typ == BelegTyp.RECHNUNG),
     )
+    if neuer_typ == BelegTyp.RECHNUNG:
+        from .abzuege import umlage_ergaenzen
+        umlage_ergaenzen(kopie)
     if original.typ == BelegTyp.RECHNUNG:
         # Lieferdatum ist das Leistungsdatum der Rechnung, bei einem Zeitraum
         # dessen Ende. Kopf- und Fußtext sprechen von Rechnung und Zahlung.

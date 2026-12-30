@@ -95,6 +95,7 @@ class ZeitenConfig(AppConfig):
         erweiterungen.rechnungshinweis(abweichende_mengen)
         erweiterungen.rechnungshinweis(unter_einkaufspreis)
         erweiterungen.rechnungshinweis(schon_ohne_erfassung_berechnet)
+        erweiterungen.schlusshinweis(schon_ohne_erfassung_berechnet)
         for register in (erweiterungen.schlusshinweis,
                          erweiterungen.rechnungshinweis):
             register(abgesetzte_abschlaege_im_zukauf)

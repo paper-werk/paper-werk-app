@@ -495,9 +495,8 @@ widersprechen:
   Zahlungen.
 
 **Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung und
-Zuschläge über dem Auftrag, an der Teilschlussrechnung Stunden und Mengen,
-die von den erfassten abweichen, erfasste Stunden, Fremdleistungen und Regie
-ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen
+Zuschläge über dem Auftrag, Stunden und Mengen, die von den erfassten
+abweichen, erfasste Stunden, Fremdleistungen und Regie ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen
 Auftrags und Aufträge, die nach dem ersten Abschlag wieder geöffnet wurden.
 
 Was ohne Bezug zum Auftrag berechnet ist, kann Paper-Werk nicht zuordnen und
@@ -544,11 +543,13 @@ der Fehlbetrag besteht:
   Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den
   Zuschlägen darauf; steht die Position in einem anderen Entwurf, nennt die
   Seite ihn,
-- Leistungen ohne Auftragsposition aus einem Abschlag, etwa Stunden zum
-  Katalogpreis, deren Zeile hier gelöscht oder kleiner ist,
-- Pauschalen ohne Auftragsposition aus einem Abschlag, der auch Positionen
-  des Auftrags enthält, etwa „Zusätzliche Anfahrt“; tragen Sie sie in der
-  Schlussrechnung ein, wenn sie zur Leistung gehören,
+- Leistungen ohne Auftragsposition aus Abschlägen, etwa Stunden zum
+  Katalogpreis, die hier fehlen oder kleiner sind; verglichen wird je
+  Bezeichnung und Einheit,
+- ebenso Pauschalen, etwa „Zusätzliche Anfahrt“, wenn ihr Abschlag auch
+  Positionen des Auftrags enthält oder die Bezeichnung hier schon steht;
+  tragen Sie sie mit derselben Bezeichnung ein. Bezeichnungen wie
+  „Abschlagszahlung“ gelten als Zahlung,
 - Zuschläge und Umlage, wenn sie niedriger sind als nach den Aufträgen. Jeder
   Zuschlag rechnet auf die Leistungen seines Auftrags; prüfen Sie „Zuschlag
   auf“.

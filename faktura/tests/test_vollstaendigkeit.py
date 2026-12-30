@@ -740,8 +740,8 @@ class TestZuschlaege:
         schluss = rechnung(abnahme(a))
         eintragen(schluss, zeilen[1])
         assert netto(schluss) == 0
-        assert [p.text for p in pruefung(schluss).vergleich.zuviel] == [
-            'Zukauf, ohne Auftragsposition']
+        # Er stand im Abschlag; ohne die Zeile fehlte er.
+        assert pruefung(schluss).vergleich.zuviel == []
 
     def test_obergrenze_kappt_die_grundlage(self, projekt):
         """Minderung ohne Auftragsposition: 3 % auf 9.000, nicht auf

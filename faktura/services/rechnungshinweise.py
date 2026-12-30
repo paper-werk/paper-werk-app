@@ -7,7 +7,7 @@ Teilschlussrechnung prüft ``schlusspruefung.py``.
 
 from django.db.models import F, Q, Sum
 
-from core import erweiterungen
+from core import erweiterungen, rechnen
 
 from ..models import (
     Abzugsgrundlage,
@@ -406,10 +406,13 @@ def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
                  .order_by('beleg', 'sortierung'))
     for vertrag in vertraege:
         beauftragt = _netto(vertrag)
-        berechnet = sum(_netto(p) for p in zeilen
-                        if p.auftragsposition_id == vertrag.pk
-                        and p.pk not in abgesetzt)
-        if beauftragt > 0 and berechnet > beauftragt:
+        einzeln = [_netto(p) for p in zeilen
+                   if p.auftragsposition_id == vertrag.pk
+                   and p.pk not in abgesetzt]
+        berechnet = sum(einzeln)
+        # Ein Cent je Zeile, weil einzeln gerundet wird.
+        if beauftragt > 0 and (
+                berechnet > beauftragt + rechnen.CENT * len(einzeln)):
             texte.append(
                 f'{vertrag.beleg.nummer}, Position {vertrag.position} '
                 f'{vertrag.bezeichnung}: mit diesem Abschlag '
@@ -424,9 +427,11 @@ def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
         Q(auftragsposition__optional=True) | Q(auftragsposition=None) & (
             Q(regiepositionen__isnull=False) | Q(erfassung__isnull=False)
             | Q(fremdleistungen__isnull=False))).values_list('pk', flat=True))
-    berechnet = sum(_netto(p) for p in zeilen
-                    if (p.abgesetzte_position_id or p.pk) not in zusaetzlich)
-    if beauftragt > 0 and berechnet > beauftragt:
+    einzeln = [_netto(p) for p in zeilen
+               if (p.abgesetzte_position_id or p.pk) not in zusaetzlich]
+    berechnet = sum(einzeln)
+    if beauftragt > 0 and (
+            berechnet > beauftragt + rechnen.CENT * len(einzeln)):
         texte.append(
             f'Mit diesem Abschlag {euro(berechnet)} netto berechnet, '
             f'beauftragt {euro(beauftragt)}')

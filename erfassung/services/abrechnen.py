@@ -739,6 +739,7 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
     zeilen = Erfassungszeile.objects.filter(
         projekt=rechnung.projekt_id).im_zustand(Zustand.OFFEN)
     fremd = _offene_fremdleistungen(rechnung.projekt)
+    von_hand = False
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
         teil = rechnung.abnahme.positionen.all()
         zeilen = zeilen.filter(auftragsposition__in=teil)
@@ -747,6 +748,7 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
             rechnung.rechnungsart == Rechnungsart.NORMAL
             and (rechnung.vorgaenger is None or rechnung.vorgaenger.typ
                  not in (BelegTyp.AUFTRAG, BelegTyp.ANGEBOT))):
+        von_hand = True
         eigene = rechnung.positionen.filter(pk__in=[
             p.pk for p in rechnung.positionen.filter(
                 zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
@@ -756,8 +758,18 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
             auftragsposition=None).values('auftragsposition'))
         zeilen = zeilen.filter(vertrag | Q(leistung__bezeichnung__in=namen))
         fremd = fremd.filter(vertrag | Q(bezeichnung__in=namen))
+    # Schon aus dem Auftrag berechnet, ohne dass die Zeilen daran hängen.
+    # Noch einmal übernommen, nennt es ``schon_ohne_erfassung_berechnet``.
+    berechnet = set() if von_hand else {
+        p.pk for p in Belegposition.objects.filter(
+            Q(kontierungen__in=zeilen) | Q(fremdkontierungen__in=fremd))
+        .distinct()
+        if _erfasste_menge(p, p.kontierungen, p.fremdkontierungen)
+        <= _berechnete_menge(p, rechnung)}
+    fremd = fremd.exclude(auftragsposition__in=berechnet)
     texte = []
-    offen = sum(1 for z in zeilen if _abzurechnende_menge(z))
+    offen = sum(1 for z in zeilen if _abzurechnende_menge(z)
+                and z.auftragsposition_id not in berechnet)
     if offen:
         texte.append(f'Erfasste Leistungen ohne Rechnung: {offen}')
     if fremde := fremd.count():
@@ -816,14 +828,15 @@ def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
     Erfassung berechnet, etwa nach „Rechnung erzeugen“ am Auftrag.
 
     Zu einer Auftragsposition nur, wenn damit mehr berechnet ist als erfasst;
-    ohne Auftragsposition nach Bezeichnung und Einheit. An der Schlussrechnung
-    vergleicht ``abweichende_mengen``.
+    ohne Auftragsposition nach Bezeichnung und Einheit. An Schluss- und
+    Teilschlussrechnung ohne Abschläge, deren Leistung dort noch einmal
+    steht; duplizierte vergleicht ``abweichende_mengen``.
     """
     from faktura.formate import menge as zeigen
 
-    if rechnung.rechnungsart not in (Rechnungsart.NORMAL,
-                                     Rechnungsart.ABSCHLAG):
-        return []
+    arten = (Rechnungsart.values if rechnung.rechnungsart in (
+        Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG)
+        else Rechnungsart.endgueltige())
     texte = []
     for p in rechnung.positionen.filter(
             Q(erfassung__isnull=False) | Q(fremdleistungen__isnull=False),
@@ -832,6 +845,7 @@ def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
         frueher = Belegposition.objects.filter(
             beleg__typ=BelegTyp.RECHNUNG,
             beleg__status=BelegStatus.FESTGESCHRIEBEN,
+            beleg__rechnungsart__in=arten,
             zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
             einheit=p.einheit).exclude(beleg=rechnung.pk)
         frueher = (
@@ -908,11 +922,11 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
     Gewöhnliche Rechnung und Abschlag: Positionen, deren Menge nach der
     Übernahme gesenkt wurde.
 
-    Die Teilschlussrechnung nimmt die beauftragte Menge (R-172). An der
-    Schlussrechnung fehlt, was im Abschlag gesenkt wurde: Die erfassten Zeilen
-    gelten dort als berechnet. Mehr als erfasst ist dort üblich, weil nicht
-    alles erfasst sein muss; genannt wird es nur an einer Option über der
-    beauftragten Menge.
+    Die Teilschlussrechnung nimmt die beauftragte Menge (R-172), an der
+    Schlussrechnung schlägt „Leistung aus dem Auftrag“ sie vor; genannt wird
+    jede Abweichung an einer Auftragsposition. Mehr als erfasst kann stimmen,
+    weil nicht alles erfasst sein muss. Weniger steht rot: Die im Abschlag
+    gesenkte Menge gilt in der Erfassung als berechnet.
     """
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
         return [text for p in rechnung.abnahme.positionen.filter(
@@ -960,11 +974,12 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
         # Je Rechnungsposition, weil jede für sich aufgerundet wird.
         erfasst = sum((_erfasste_menge(p, p.erfassung, p.fremdleistungen)
                        for p in gruppe), Decimal('0'))
-        if erfasst > berechnet or (
-                # Aus dem Auftrag und noch einmal aus der Erfassung; an den
-                # übrigen Positionen nennt es ``auftragsvergleich``.
-                vertrag and vertrag.optional
-                and berechnet > max(erfasst, vertrag.menge)):
+        if vertrag and erfasst <= berechnet:
+            # Auch, was auf keiner Rechnung steht; mindestens die je
+            # Übernahme gerundete Menge.
+            erfasst = max(erfasst, min(berechnet, _erfasste_menge(
+                vertrag, vertrag.kontierungen, vertrag.fremdkontierungen)))
+        if erfasst > berechnet or vertrag:
             texte += _mengenabweichung(vertrag or gruppe[0], erfasst,
                                        berechnet)
     return texte

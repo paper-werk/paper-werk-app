@@ -243,3 +243,39 @@ class TestAusDemAuftragUndDerErfassung:
         zweite, _ = in_rechnung_uebernehmen(
             zeilen=Erfassungszeile.objects.filter(abgerechnet_in=None))
         assert services.rechnungshinweise(zweite) == []
+
+
+class TestSchlussrechnungGegenErfasstes:
+    """40 Stunden beauftragt, 10 erfasst."""
+
+    @pytest.fixture
+    def schluss(self, projekt, person):  # noqa: F811
+        bezug = _position(projekt, '40', 'HUR', '60')
+        zeile_erfassen(projekt=projekt, benutzer=person, datum=TAG,
+                       auftragsposition=bezug, von=time(8), bis=time(18),
+                       beschreibung='')
+        s = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+
+        def mit(menge):
+            services.position_hinzufuegen(
+                beleg=s, bezeichnung='Materialprobe', menge=D(menge),
+                einheit='HUR', einzelpreis=D('60'), steuersatz='19.00',
+                auftragsposition=bezug)
+            return services.schluss_pruefen(s).hinweise
+        return mit
+
+    def test_mehr_als_erfasst(self, schluss):
+        """Regression: 30 nicht erfasste Stunden ohne Hinweis. Die erfassten
+        gelten als berechnet und nicht als vergessen."""
+        hinweise = schluss('40')
+        assert sum('erfasst 10' in h for h in hinweise) == 1
+        assert not any('ohne Rechnung' in h for h in hinweise)
+
+    def test_genau_das_erfasste(self, schluss):
+        hinweise = schluss('10')
+        assert not any('rfasst' in h for h in hinweise)
+
+    def test_weniger_als_erfasst(self, schluss):
+        assert any('ohne Rechnung' in h for h in schluss('4'))

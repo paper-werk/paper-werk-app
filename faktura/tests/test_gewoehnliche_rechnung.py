@@ -152,6 +152,8 @@ class TestUmlage:
     def test_fehlt(self, projekt, dach):
         umlage(projekt)
         r = aus(dach)
+        assert not nennt(r, 'Bauwesenversicherung')
+        r.positionen.filter(zuschlag_prozent__isnull=False).delete()
         assert nennt(r, 'Bauwesenversicherung')
         services.zuschlaege_ergaenzen(r)
         assert not nennt(r, 'Bauwesenversicherung')

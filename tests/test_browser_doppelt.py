@@ -88,3 +88,17 @@ class TestPunktImZahlenfeld:
         page.keyboard.type('5')
         page.keyboard.press('Tab')
         assert betrag.input_value() == '15'
+
+    def test_sichern_ohne_das_feld_zu_verlassen(self, page, betrag):
+        """Regression: Der Klick speicherte mit leerem Feld."""
+        page.locator('#id_zahlername').fill('Bauherr')
+        betrag.click()
+        page.keyboard.type('1.000')
+        page.locator('[name=_save]').click()
+        page.wait_for_timeout(500)
+        assert page.url.endswith('/add/')
+        assert page.locator('#id_zahlername').input_value() == 'Bauherr'
+
+        betrag.fill('1000')
+        with page.expect_request(lambda r: r.method == 'POST'):
+            page.locator('[name=_save]').click()

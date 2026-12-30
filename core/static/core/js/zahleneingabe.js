@@ -4,7 +4,8 @@
  * Dezimalzeichen: Aus "1.000" Stück wird 1. Am Wert ist das nicht erkennbar,
  * weil "1,000" denselben ergibt. Deshalb wird das Feld geleert und die
  * Schreibweise genannt; umgerechnet wird nicht, weil "1.5" auch 1,5 heißen
- * kann.
+ * kann. Gespeichert wird erst nach einer neuen Eingabe, weil ein Klick auf
+ * "Sichern" sonst das geleerte Feld übernähme.
  */
 'use strict';
 
@@ -12,6 +13,9 @@
     if (!(1.1).toLocaleString(navigator.language).includes(',')) {
         return;
     }
+
+    const MELDUNG =
+        'Tausender ohne Punkt, Nachkommastellen mit Komma: 1000 oder 1,5';
 
     function istZahl(feld) {
         return feld instanceof HTMLInputElement && feld.type === 'number';
@@ -46,8 +50,19 @@
         }
         delete feld.dataset.pwPunkt;
         feld.value = '';
-        feld.setCustomValidity(
-            'Tausender ohne Punkt, Nachkommastellen mit Komma: 1000 oder 1,5');
+        feld.setCustomValidity(MELDUNG);
         feld.reportValidity();
+    }, true);
+
+    /* Die Masken des Admins haben novalidate; der Browser prüft nicht. */
+    window.addEventListener('submit', function (ereignis) {
+        const feld = Array.from(ereignis.target.elements).find(function (f) {
+            return istZahl(f) && f.validationMessage === MELDUNG;
+        });
+        if (feld) {
+            ereignis.preventDefault();
+            ereignis.stopImmediatePropagation();
+            feld.reportValidity();
+        }
     }, true);
 })();
