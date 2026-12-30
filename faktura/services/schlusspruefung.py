@@ -46,7 +46,11 @@ from .fehler import (
 from .gegenprobe import gegenprobe_rechnen
 from .regie import offene_regiepositionen
 from .summen import belegsummen, leistungssummen, positionssumme
-from .vollstaendigkeit import pruefe_grundlage
+from .vollstaendigkeit import (
+    abschlagshinweise,
+    pruefe_alle_abgesetzt,
+    pruefe_grundlage,
+)
 
 NULL = Decimal('0.00')
 
@@ -152,7 +156,8 @@ def _pruefe_gegenprobe(rechnung: Beleg) -> None:
 #: In der Reihenfolge der Anzeige. Die Gegenprobe zuletzt, weil sie bei jeder
 #: der übrigen Sperren ebenfalls abweicht.
 PRUEFUNGEN = (pruefe_grundlage, pruefe_abschlaege_abgesetzt,
-              pruefe_reste_aktuell, _pruefe_leistung, _pruefe_nicht_doppelt)
+              pruefe_alle_abgesetzt, pruefe_reste_aktuell, _pruefe_leistung,
+              _pruefe_nicht_doppelt)
 
 
 def _sperren(rechnung: Beleg) -> list[FakturaError]:
@@ -262,6 +267,7 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
         if regie:
             texte.append(f'Regieleistungen ohne Rechnung: {regie}')
     texte += erweiterungen.schlusshinweise(rechnung)
+    texte += abschlagshinweise(rechnung)
     texte += [f'{a}. Eingegangene Zahlung vorher vermerken'
               for a in offene_abgesetzte_abschlaege(rechnung)]
     texte += [f'{auftrag} nach dem ersten Abschlag wieder geöffnet'

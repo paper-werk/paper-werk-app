@@ -385,6 +385,17 @@ widersprechen:
   ist inzwischen eine Zahlung eingegangen. **Abschläge absetzen** auf der
   Seite behebt beides.
 - Im Projekt liegt noch ein Abschlag im Entwurf.
+- Ein Auftrag des Projekts ist wieder geöffnet, oder ein Nachtrag ist noch
+  Entwurf. Schreiben Sie ihn zuerst fest. Das gilt auch für
+  Abschlagsrechnungen, weil sonst Auftragssumme und Obergrenze des
+  Einbehalts fehlen.
+- Ein Abschlag gehört zu einer Teilabnahme, die noch keine Rechnung hat.
+  Rechnen Sie die Teilabnahme zuerst ab, oder löschen Sie sie, wenn sie
+  nicht gebraucht wird.
+- Die Teilschlussrechnung rechnet die letzte offene Leistung des Projekts ab,
+  aber ein Abschlag ohne Auftragsposition bliebe übrig. Löschen Sie den
+  Entwurf und stellen Sie die Teilabnahme auf „Gesamtabnahme“ um. Die
+  Schlussrechnung daraus setzt alle Abschläge ab.
 - Ein Abschlag ist doppelt abgesetzt.
 - Die Rechnung enthält keine Leistung. Dann ist alles schon abgerechnet; ein
   Guthaben des Kunden gleichen Sie mit „Nachlass gewähren“ an der letzten

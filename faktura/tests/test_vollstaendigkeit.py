@@ -10,12 +10,14 @@ from datetime import date
 from decimal import Decimal as D
 
 import pytest
+from django.urls import reverse
 
 from faktura import services
 from faktura.models import (
     Abnahme,
     Abnahmeart,
     Beleg,
+    BelegStatus,
     BelegTyp,
     Kontakt,
     Projekt,
@@ -124,8 +126,118 @@ def sperre(beleg):
     return str(fehler.value)
 
 
+def unauffaellig(beleg):
+    p = pruefung(beleg)
+    return p.sperren == [] and p.hinweise == [] and p.fehlbetrag == 0
+
+
 class TestAbschlaege:
     """Teil A."""
+
+    def _mit_teilabnahme(self, projekt):
+        """Dach 10.000 mit 5.000 Abschlag und Teilabnahme ohne Rechnung,
+        Fassade 10.000; Entwurf der Schlussrechnung über alles."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Fassade', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        teil = abnahme(a, pos(a, '10'))
+        gesamt = abnahme(a)
+        schluss = rechnung(gesamt)
+        eintragen(schluss, *(leistung(p.position, p.bezeichnung, '1',
+                                      '10000', p) for p in a.positionen.all()))
+        return a, teil, gesamt, schluss
+
+    def test_teilabnahme_loeschen_und_absetzen(self, projekt):
+        """20.000 ohne Absetzung ist gesperrt; danach 15.000."""
+        _, teil, _, schluss = self._mit_teilabnahme(projekt)
+        assert 'Teilabnahme löschen' in sperre(schluss)
+
+        teil.delete()
+        # Die Leistung kommt mit dem Absetzen aus dem Abschlag dazu.
+        schluss.positionen.filter(bezeichnung='Dach').delete()
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+
+        assert netto(schluss) == D('15000')
+        fest(schluss)
+
+    def test_teilabnahme_zuerst_abrechnen(self, projekt):
+        """5.000 + 10.000."""
+        a, teil, gesamt, schluss = self._mit_teilabnahme(projekt)
+        sperre(schluss)
+
+        schluss.delete()
+        t = rechnung(teil)
+        assert netto(t) == D('5000')
+        fest(t)
+        schluss = rechnung(gesamt)
+        eintragen(schluss, leistung('20', 'Fassade', '1', '10000',
+                                    pos(a, '20')))
+        assert netto(schluss) == D('10000')
+        fest(schluss)
+
+    def test_nach_storno_der_teilschlussrechnung(self, buero, projekt):
+        """Neufassung gelöscht: Aus derselben Abnahme entsteht wieder eine
+        Rechnung, und die Schlussrechnung verweist darauf, nicht auf das
+        Löschen der Abnahme."""
+        a, teil, _, schluss = self._mit_teilabnahme(projekt)
+        schluss.delete()
+        _, neu = services.rechnung_korrigieren(
+            beleg_id=fest(rechnung(teil)).pk)
+        neu.delete()
+
+        schluss = rechnung(Abnahme.objects.get(art=Abnahmeart.GESAMT))
+        eintragen(schluss, leistung('20', 'Fassade', '1', '10000',
+                                    pos(a, '20')))
+        text = sperre(schluss)
+        assert 'abrechnen' in text and 'löschen und „Absch' not in text
+        schluss.delete()
+
+        antwort = buero.get(reverse('admin:faktura_abnahme_detail_rechnung',
+                                    args=[teil.pk]))
+        assert antwort.status_code == 302
+        t = Beleg.objects.get(abnahme=teil, status=BelegStatus.ENTWURF)
+        assert netto(t) == D('5000')
+        fest(t)
+
+    def test_abschlag_nach_der_teilschlussrechnung(self, projekt):
+        """2 Std nach der Teilschlussrechnung über 10 Std bezahlt: Die
+        Schlussrechnung setzt sie ab, 10.000 + 2.000 - 2.000."""
+        a = auftrag(projekt, leistung('10', 'Dach', '10', '1000',
+                                      einheit='HUR'),
+                    leistung('20', 'Fassade', '1', '10000'))
+        fest(rechnung(abnahme(a, pos(a, '10'))))
+        abschlag(projekt, leistung('10', 'Dach', '2', '1000', pos(a, '10'),
+                                   'HUR'))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('20', 'Fassade', '1', '10000',
+                                    pos(a, '20')))
+
+        assert netto(schluss) == D('10000')
+        fest(schluss, mengen_bestaetigt=True)
+
+    def test_letzte_teilschlussrechnung(self, projekt):
+        """Dach und Fassade je 10.000, Abschlagszahlung 3.000 ohne Bezug.
+        Nach dem Umstellen der letzten Teilabnahme 10.000 + 7.000."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Fassade', '1', '10000'))
+        abschlag(projekt, leistung('1', 'Abschlagszahlung', '1', '3000'))
+        erste = rechnung(abnahme(a, pos(a, '10')))
+        assert any('3.000,00' in h for h in pruefung(erste).hinweise)
+        fest(erste)
+        letzte = abnahme(a, pos(a, '20'))
+        entwurf = rechnung(letzte)
+        assert 'Gesamtabnahme' in sperre(entwurf)
+
+        entwurf.delete()
+        letzte.art = Abnahmeart.GESAMT
+        letzte.full_clean()
+        letzte.save()
+        letzte.positionen.clear()
+        schluss = rechnung(letzte)
+        eintragen(schluss, leistung('20', 'Fassade', '1', '10000',
+                                    pos(a, '20')))
+        assert netto(schluss) == D('7000')
+        fest(schluss)
 
     def test_auftrag_ohne_projekt(self, projekt):
         """Kein Abschlag und keine Schlussrechnung ohne Projekt; nach dem
@@ -147,6 +259,17 @@ class TestAbschlaege:
         schluss = rechnung(gesamt)
         eintragen(schluss, leistung('10', 'Dach', '1', '10000', pos(a, '10')))
         fest(schluss)
+
+    def test_bestand_abschlag_ohne_projekt(self, projekt):
+        """Wird an der Schlussrechnung desselben Kunden genannt."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        alt = abschlag(projekt, leistung('1', 'Abschlagszahlung', '1',
+                                         '3000'))
+        Beleg.objects.filter(pk=alt.pk).update(projekt=None,
+                                               kunde=projekt.kunde)
+        schluss = rechnung(abnahme(a))
+
+        assert any(alt.nummer in h for h in pruefung(schluss).hinweise)
 
 
 class TestAuftraege:
@@ -201,3 +324,18 @@ class TestAuftraege:
 
         fest(a)
         assert fest(entwurf).einbehalt == D('500.00')
+
+
+def test_negativer_abschlag(projekt):
+    """50 Std bezahlt, danach -1.000 als Abschlag gestellt: Die Gegenprobe
+    sperrt nicht. 5.000 - 5.000, die -1.000 sind weder bezahlt noch
+    abgesetzt."""
+    a = auftrag(projekt, leistung('10', 'Montage', '50', '100',
+                                  einheit='HUR'))
+    abschlag(projekt, leistung('10', 'Montage', '50', '100', pos(a, '10'),
+                               'HUR'))
+    abschlag(projekt, leistung('1', 'Korrektur', '1', '-1000'))
+    schluss = rechnung(abnahme(a))
+
+    assert netto(schluss) == 0
+    fest(schluss)

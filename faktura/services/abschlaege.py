@@ -48,6 +48,7 @@ from django.db.models import Count, F, Q
 from core import rechnen
 
 from ..models import (
+    Abnahme,
     Abnahmeart,
     Beleg,
     Belegposition,
@@ -108,8 +109,12 @@ def anrechenbare_abschlagspositionen(rechnung: Beleg) -> list[Belegposition]:
 
     # Die Schlussrechnung setzt alle übrigen ab, ausgenommen Positionen
     # einer Teilleistung, deren Teilschlussrechnung noch aussteht und sie
-    # selbst absetzt. (``teilabnahmen`` gibt es nur bei der Teilabnahme.)
-    return [*kandidaten.exclude(auftragsposition__teilabnahmen__isnull=False),
+    # selbst absetzt.
+    ausstehend = (Abnahme.objects
+                  .filter(art=Abnahmeart.TEIL, positionen__isnull=False)
+                  .exclude(rechnungen__status=BelegStatus.FESTGESCHRIEBEN))
+    return [*kandidaten.exclude(
+                auftragsposition__in=ausstehend.values('positionen')),
             *_nachzuholende_zuschlaege(rechnung)]
 
 
@@ -572,8 +577,6 @@ def abschlagsrest(abzug: Belegposition) -> Decimal:
     """
     abschlag = abzug.abgesetzte_position.beleg
     gestellt = belegsummen(abschlag).brutto
-    if gestellt <= 0:
-        return Decimal('0.00')
     brutto = gestellt + _abgesetzt(abschlag, rest=False)
     if brutto == 0:
         return Decimal('0.00')
