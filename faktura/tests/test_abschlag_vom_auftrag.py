@@ -70,3 +70,23 @@ def test_wieder_geoeffneten_auftrag_loeschen(dach, admin_client, berechnet):
     if berechnet:
         with pytest.raises(ProtectedError):
             Beleg.objects.get(pk=dach.pk).delete()
+
+
+def test_fehlende_bestaetigung_ist_markiert(dach, admin_client,
+                                             mit_bestaetigung):
+    """„Nur festschreiben“ ohne Haken und ohne Empfänger. Regression: Rot war
+    der Empfänger, den nur der Mailversand braucht."""
+    abschlag(dach.projekt, leistung('10', 'Dach', '1', '3000',
+                                    pos(dach, '10')))
+    s = rechnung(abnahme(dach))
+    adresse = reverse('admin:faktura_schlussrechnung_detail_versenden',
+                      args=[s.pk])
+
+    antwort = admin_client.post(adresse, {'nur_festschreiben': '1', 'an': ''})
+
+    inhalt = antwort.content.decode()
+    s.refresh_from_db()
+    assert s.ist_entwurf
+    assert not antwort.context['form'].errors
+    haken = inhalt.split('name="betrag_bestaetigt"')[1].split('>')[0]
+    assert 'aria-invalid' in haken and 'checked' not in haken
