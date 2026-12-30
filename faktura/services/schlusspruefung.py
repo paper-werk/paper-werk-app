@@ -48,7 +48,11 @@ from .fehler import (
     RechnungWiderspruechlich,
 )
 from .gegenprobe import gegenprobe_rechnen
-from .rechnungshinweise import ohne_preis, warnungen_zuerst
+from .rechnungshinweise import (
+    abweichender_steuerfall,
+    ohne_preis,
+    warnungen_zuerst,
+)
 from .regie import offene_regiepositionen
 from .summen import belegsummen, leistungssummen, positionssumme
 from .vollstaendigkeit import (
@@ -229,6 +233,7 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
               for p in vergleich.abgezogen]
     texte += ohne_bezug_berechnet(rechnung)
     texte += _anderer_steuerfall(rechnung)
+    texte += abweichender_steuerfall(rechnung)
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:

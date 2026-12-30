@@ -176,13 +176,18 @@ def einbehaltsgrundlage(beleg: Beleg) -> Decimal:
     return summen.netto - umlage
 
 
-def auftragssumme(projekt, grundlage: str) -> Decimal:
+def auftragssumme(projekt, grundlage: str, *,
+                  ohne_schlussgerechnete: bool = False) -> Decimal:
     """Summe der festgeschriebenen Aufträge des Projekts einschließlich
     Nachträgen, netto oder brutto, ohne optionale Positionen (R-178)."""
+    from .abschlaege import schlussrechnung_zu
+
     auftraege = Beleg.objects.filter(projekt=projekt, typ=BelegTyp.AUFTRAG,
                                      status=BelegStatus.FESTGESCHRIEBEN)
     summe = NULL
     for auftrag in auftraege.prefetch_related('positionen'):
+        if ohne_schlussgerechnete and schlussrechnung_zu(auftrag):
+            continue
         s = belegsummen(auftrag)
         summe += s.brutto if grundlage == Abzugsgrundlage.BRUTTO else s.netto
     return summe
@@ -207,7 +212,11 @@ def _einbehalt(beleg: Beleg) -> tuple[Decimal, str]:
 
     begrenzt = ''
     if projekt.einbehalt_grenze is not None:
-        summe = auftragssumme(projekt, projekt.einbehalt_grundlage)
+        # Die Abschläge schlussgerechneter Aufträge zählen auch nicht mit
+        # (R-183). Sind alle schlussgerechnet, gelten alle.
+        summe = (auftragssumme(projekt, projekt.einbehalt_grundlage,
+                               ohne_schlussgerechnete=True)
+                 or auftragssumme(projekt, projekt.einbehalt_grundlage))
         grenze = rechnen.auf_cent(summe * projekt.einbehalt_grenze / 100)
         if summe > 0 and soll > grenze:
             soll = grenze

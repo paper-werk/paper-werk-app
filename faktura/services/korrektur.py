@@ -278,7 +278,7 @@ def rechnungskorrektur_erstellen(
     (``pruefe_rechnungskorrektur``); Begründung in
     ``docs/entscheidungen.md``, „Rechnungskorrektur und Nachlass“.
     """
-    original = Beleg.objects.get(pk=beleg_id)
+    original = Beleg.objects.select_for_update().get(pk=beleg_id)
 
     if original.typ != BelegTyp.RECHNUNG:
         raise FalscherStatus(
@@ -306,6 +306,15 @@ def rechnungskorrektur_erstellen(
         raise UngueltigerBetrag(
             'Der Nachlass ist als positiver Betrag anzugeben.'
         )
+
+    # Einer nach dem anderen, weil ein zweimal gesendetes Formular den
+    # Nachlass sonst doppelt gewährt.
+    entwurf = original.nachfolger.filter(
+        typ=BelegTyp.GUTSCHRIFT, status=BelegStatus.ENTWURF).first()
+    if entwurf is not None:
+        raise FalscherStatus(
+            f'Zu {original} gibt es schon einen Nachlass im Entwurf: '
+            f'{entwurf}. Zuerst festschreiben oder löschen.')
 
     steuersatz = steuersatz or next(iter(steuersaetze(original)), None)
     korrektur = Beleg.objects.create(

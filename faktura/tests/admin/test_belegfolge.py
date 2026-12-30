@@ -274,6 +274,21 @@ class TestDasAngebotImMenue:
         assert antwort['HX-Redirect'] == reverse(
             'admin:faktura_angebot_change', args=[kopie.pk])
 
+    def test_nachtrag_aus_dem_dialog(self, buero, angebot):
+        """Regression: Der Dialog blieb nach „Nachtrag anlegen“ stehen, jeder
+        weitere Klick legte einen Nachtrag an."""
+        auftrag = services.beleg_umwandeln(
+            beleg_id=services.beleg_festschreiben(beleg_id=angebot.pk).pk,
+            neuer_typ=BelegTyp.AUFTRAG)
+        services.beleg_festschreiben(beleg_id=auftrag.pk)
+        antwort = buero.post(
+            reverse('admin:faktura_auftrag_detail_nachtrag',
+                    args=[auftrag.pk]),
+            {'_form_submitted': 'on'}, HTTP_HX_REQUEST='true')
+        assert antwort['HX-Redirect'] == reverse(
+            'admin:faktura_auftrag_change',
+            args=[auftrag.nachtraege.get().pk])
+
     def test_ohne_bestaetigung_entsteht_nichts(self, buero, angebot):
         antwort = buero.get(reverse('admin:faktura_angebot_detail_duplizieren',
                                     args=[angebot.pk]))

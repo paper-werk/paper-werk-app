@@ -278,3 +278,25 @@ def test_option_aus_auftrag_und_erfassung(projekt):
         einzelpreis=D('60'), steuersatz='19.00', auftragsposition=position)
 
     assert len(services.schluss_pruefen(schluss).hinweise) == vorher + 1
+
+
+def test_duplizierter_abschlag_wird_genannt(projekt):
+    """Regression: Der Hinweis stand nur direkt nach dem Duplizieren."""
+    bezug = _position(projekt, '100', 'HUR', '60')
+    zeile_erfassen(
+        projekt=projekt, datum=TAG, auftragsposition=bezug,
+        benutzer=get_user_model().objects.create_user(username='monteur'),
+        von=time(8), bis=time(16), beschreibung='Montage')
+    erster, _ = in_rechnung_uebernehmen(
+        zeilen=Erfassungszeile.objects.all(),
+        rechnungsart=Rechnungsart.ABSCHLAG)
+    erster.leistungsdatum = erster.leistungsdatum_bis = TAG
+    erster.save()
+    erster = services.beleg_festschreiben(beleg_id=erster.pk)
+    kopie = services.beleg_duplizieren(beleg_id=erster.pk).beleg
+
+    assert any(erster.nummer in h for h in services.rechnungshinweise(kopie))
+
+    kopie.positionen.update(menge=D('5'))
+    assert not any(erster.nummer in h
+                   for h in services.rechnungshinweise(kopie))

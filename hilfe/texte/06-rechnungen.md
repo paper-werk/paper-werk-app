@@ -311,7 +311,8 @@ Gerechnet wird über alle festgeschriebenen Abschläge des Projekts:
 Satz mal Summe aller Abschläge bis einschließlich diesem, höchstens die
 Obergrenze, abzüglich dessen, was frühere Abschläge schon einbehalten
 haben. Ist die Obergrenze erreicht, behält der Abschlag nur den Rest ein,
-danach 0,00. Ein neuer Nachtrag hebt die Obergrenze.
+danach 0,00. Ein neuer Nachtrag hebt die Obergrenze. Schlussgerechnete
+Aufträge zählen dafür nicht mehr.
 
 Beispiel mit 10 % vom Netto bis 5 % von 10.000,00 Auftragssumme, drei
 Abschläge über je 3.000,00: 300,00, dann 200,00, dann 0,00.
@@ -623,6 +624,10 @@ Danach meldet Paper-Werk, ob die Rechnung ausgeglichen ist oder was offen
 bleibt. Alle Zahlungen auf eine Rechnung stehen in ihrem Reiter
 „Zahlungen“.
 
+Eine zweite Zahlung mit gleichem Datum und Betrag nimmt die Seite nicht an.
+Hat der Kunde wirklich zweimal gezahlt, erfassen Sie sie unter
+„Zahlungseingänge“.
+
 ### Die Liste Zahlungseingänge
 
 Hier stehen alle Geldeingänge, auch solche, die mehrere Rechnungen
@@ -801,6 +806,8 @@ hat der Kunde noch nicht.
   „Erstattet“ ein, siehe [Erstattung](#erstattung).
 - **Nur Steuersätze der Rechnung.** Zur Wahl stehen die Sätze, die in der
   Rechnung vorkommen.
+- **Einer nach dem anderen.** Liegt zu der Rechnung schon ein Nachlass im
+  Entwurf, schreiben Sie ihn zuerst fest oder löschen ihn.
 - **Kein Nachlass auf einen Abschlag.** Den Abschlag rechnet die
   Schlussrechnung ab. Erkennt der Kunde einen Teil des Abschlags nicht
   an, tragen Sie beim Zahlungseingang den Betrag unter **Gekürzt** ein

@@ -114,7 +114,9 @@ class TestNichtZugeordnet:
     @pytest.mark.parametrize('felder, treffer', [
         ({'kunde': True}, True),
         ({'verwendungszweck': 'Danke, {}'}, True),
-        ({'verwendungszweck': 'Miete'}, False),
+        ({'verwendungszweck': 'Miete', 'betrag': D('700')}, False),
+        # Ohne Kunden der gleiche Betrag.
+        ({'verwendungszweck': 'Dach'}, True),
         ({'kunde': True, 'erstattet': D('1190')}, False),
     ])
     def test_zahlung_mit_rest(self, kunde, felder, treffer):
@@ -126,7 +128,7 @@ class TestNichtZugeordnet:
             werte['verwendungszweck'] = werte['verwendungszweck'].format(
                 rechnung.nummer)
         zahlung = Zahlung.objects.create(
-            datum=timezone.localdate(), betrag=D('1190'), **werte)
+            datum=timezone.localdate(), **{'betrag': D('1190'), **werte})
 
         gefunden = services.nicht_zugeordnete_zahlungen(rechnung)
 

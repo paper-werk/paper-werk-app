@@ -34,6 +34,7 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
         return []
     if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
         return warnungen_zuerst([
+            *abweichender_steuerfall(rechnung), *_schon_abgerechnet(rechnung),
             *ohne_preis(rechnung), *_abweichender_preis(rechnung),
             *(_abschlag_nach_schlussrechnung(rechnung)
               or _abschlaege_ueber_auftrag(rechnung)),
@@ -41,6 +42,7 @@ def rechnungshinweise(rechnung: Beleg) -> list[str]:
     if rechnung.rechnungsart != Rechnungsart.NORMAL:
         return []
     return warnungen_zuerst([
+        *abweichender_steuerfall(rechnung),
         *ohne_preis(rechnung), *erweiterungen.rechnungshinweise(rechnung),
         *_offene_abschlaege(rechnung), *_schlussgerechnet(rechnung),
         *_fremde_umlagen(rechnung),
@@ -65,15 +67,59 @@ def _projekte(rechnung: Beleg) -> set[int]:
     return gefunden - {None}
 
 
+def abweichender_steuerfall(rechnung: Beleg) -> list[str]:
+    """Steuerfall nur am Auftrag gewählt: Eine neue Rechnung bekommt den des
+    Kunden. Verglichen mit den Aufträgen der Positionen, sonst denen des
+    Projekts, wenn alle denselben haben."""
+    auftraege = list(Beleg.objects.filter(
+        positionen__abrechnungen__beleg=rechnung).distinct())
+    if not auftraege and rechnung.projekt_id:
+        auftraege = list(Beleg.objects.filter(
+            projekt=rechnung.projekt_id, typ=BelegTyp.AUFTRAG,
+            status=BelegStatus.FESTGESCHRIEBEN))
+    if (len({a.steuerfall for a in auftraege}) != 1
+            or auftraege[0].steuerfall == rechnung.steuerfall):
+        return []
+    return [erweiterungen.Warnung(
+        f'Steuerfall „{rechnung.get_steuerfall_display()}“, im Auftrag '
+        f'„{auftraege[0].get_steuerfall_display()}“')]
+
+
+def _schon_abgerechnet(abschlag: Beleg) -> list[str]:
+    """Zeilen ohne erfasste Leistung, die ein früherer Abschlag mit gleicher
+    Menge und gleichem Preis aus der Erfassung berechnet, meist nach „Rechnung
+    duplizieren“."""
+    texte = []
+    for p in abschlag.positionen.filter(
+            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, erfassung=None,
+            fremdleistungen=None).order_by('sortierung'):
+        frueher = Belegposition.objects.filter(
+            beleg__projekt=abschlag.projekt_id, beleg__typ=BelegTyp.RECHNUNG,
+            beleg__rechnungsart=Rechnungsart.ABSCHLAG,
+            beleg__status=BelegStatus.FESTGESCHRIEBEN,
+            bezeichnung=p.bezeichnung, menge=p.menge, einheit=p.einheit,
+            einzelpreis=p.einzelpreis, auftragsposition=p.auftragsposition_id,
+        ).filter(Q(erfassung__isnull=False)
+                 | Q(fremdleistungen__isnull=False)).order_by('pk').first()
+        if frueher is not None:
+            texte.append(
+                f'Position {p.position} {p.bezeichnung}: dieselbe Menge ist '
+                f'erfasst und mit {frueher.beleg} berechnet. Nur für neue '
+                f'Leistung stehen lassen')
+    return texte
+
+
 def _schlussgerechnet(rechnung: Beleg) -> list[str]:
     """Aufträge der Positionen, die schon eine Schlussrechnung haben. Deren
     von Hand eingetragene Leistung mindert die offene Menge nicht, deshalb
-    fehlt sonst jeder Hinweis. Erfasste Leistung ohne Auftragsposition, wenn
-    alle Aufträge des Projekts schlussgerechnet sind."""
+    fehlt sonst jeder Hinweis. Ohne Auftragsposition, wenn alle Aufträge des
+    Projekts schlussgerechnet sind; nicht an Regieleistungen, die daneben
+    stehen."""
     auftraege = list(Beleg.objects.filter(
         positionen__abrechnungen__beleg=rechnung).distinct().order_by('pk'))
     if not auftraege and rechnung.projekt_id and rechnung.positionen.filter(
-            erfassung__isnull=False).exists():
+            zeilenart=Zeilenart.LEISTUNG, einzelpreis__gt=0,
+            regiepositionen=None).exists():
         auftraege = list(Beleg.objects.filter(
             projekt=rechnung.projekt_id, typ=BelegTyp.AUFTRAG,
             status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'))

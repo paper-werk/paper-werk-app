@@ -120,7 +120,13 @@ def _rest(beleg: Beleg, ausser: int | None = None) -> Decimal:
 
     rest = zahlbetrag(beleg) - ausgeglichen - nachlass(beleg)
     if ist_abschlag:
-        rest -= uebergegangene_forderung(beleg, zuordnungen)
+        uebergang = uebergegangene_forderung(beleg, zuordnungen)
+        rest -= uebergang
+        # Je Restzeile der Teilschlussrechnung und beim Übergang auf den Cent
+        # gerundet; ein ausgeglichener Abschlag bliebe sonst offen.
+        if uebergang and abs(rest) <= rechnen.CENT * (
+                beleg.positionen.count() + 1):
+            return Decimal('0.00')
     return rest
 
 
@@ -338,6 +344,16 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
         raise StandVeraltet(
             'Der offene Betrag hat sich inzwischen geändert. Zahlungen '
             'prüfen.')
+    if stand is not None and betrag and beleg.zahlungszuordnungen.filter(
+            betrag=betrag, zahlung__datum=datum).exists():
+        from ..formate import geld
+
+        # Nach „Zurück“ stellt der Browser die Eingaben wieder her, ``stand``
+        # ist aber neu.
+        raise StandVeraltet(
+            f'{geld(betrag)} EUR vom {datum:%d.%m.%Y} sind auf {beleg} schon '
+            f'vermerkt. Eine zweite gleiche Zahlung unter '
+            f'„Zahlungseingänge“ erfassen.')
     if betrag + skonto + einbehalten + kuerzung <= 0:
         raise UngueltigerBetrag(
             'Betrag, Skonto, Kürzung oder Einbehalt eintragen.')
@@ -376,27 +392,60 @@ def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
     """Zahlungen mit Rest, die zu dieser Rechnung gehören können: vom Kunden
     der Rechnung oder mit ihrer Nummer im Verwendungszweck. Für den Hinweis
     vor einer Mahnung und einer Schlussrechnung, die sonst Bezahltes
-    forderten."""
+    forderten.
+
+    Zahlungen ohne Kunden nur mit genau dem offenen Betrag, weil sonst jede
+    an jeder Rechnung stünde."""
     kunden = {rechnung.kunde_id, rechnung.projekt_id
               and rechnung.projekt.kunde_id} - {None}
     bezug = Q(kunde__in=kunden)
     if rechnung.nummer:
         bezug |= Q(verwendungszweck__contains=rechnung.nummer)
+    offen = offener_betrag(rechnung)
+    if offen:
+        bezug |= Q(kunde=None, betrag__gte=offen)
     return [z for z in Zahlung.objects.filter(bezug)
             .prefetch_related('zuordnungen').order_by('datum', 'pk')
-            if z.rest > 0]
+            if z.rest > 0 and (z.kunde_id or z.rest == offen
+                               or rechnung.nummer
+                               and rechnung.nummer in z.verwendungszweck)]
+
+
+def _zahlungen_auf_vorgaenger(rechnung: Beleg) -> list[Zahlungszuordnung]:
+    """Zuordnungen auf stornierte Fassungen der Rechnung, Bestand aus der Zeit
+    vor der Sperre in ``rechnung_korrigieren``."""
+    kette, vorige = [], rechnung.vorgaenger
+    while (vorige is not None and vorige.typ == BelegTyp.RECHNUNG
+            and vorige.status == BelegStatus.STORNIERT):
+        kette.append(vorige.pk)
+        vorige = vorige.vorgaenger
+    return list(Zahlungszuordnung.objects.filter(
+        beleg__in=kette, betrag__gt=0)
+        .select_related('beleg', 'zahlung').order_by('pk'))
 
 
 def mahnungshinweise(mahnung: Beleg) -> list[str]:
-    """Nicht zugeordnete Zahlungen des Kunden, vor dem Festschreiben oder
-    Versenden der Mahnung."""
+    """Nicht zugeordnete Zahlungen des Kunden, Zahlungen auf stornierte
+    Fassungen der Rechnung und Nachlässe im Entwurf, vor dem Festschreiben
+    oder Versenden der Mahnung."""
     from ..formate import euro
 
     if mahnung.typ != BelegTyp.MAHNUNG or mahnung.vorgaenger is None:
         return []
-    return [f'Zahlung vom {z.datum:%d.%m.%Y}: {euro(z.rest)} nicht '
-            f'zugeordnet. Gehört sie zu {mahnung.vorgaenger}, vorher zuordnen'
-            for z in nicht_zugeordnete_zahlungen(mahnung.vorgaenger)]
+    rechnung = mahnung.vorgaenger
+    return [
+        *(f'Zahlung vom {z.datum:%d.%m.%Y}: {euro(z.rest)} nicht '
+          f'zugeordnet. Gehört sie zu {rechnung}, vorher zuordnen'
+          for z in nicht_zugeordnete_zahlungen(rechnung)),
+        *(f'Zahlung vom {z.zahlung.datum:%d.%m.%Y}: {euro(z.betrag)} noch der '
+          f'stornierten {z.beleg} zugeordnet. Zuordnung löschen und '
+          f'{rechnung} zuordnen'
+          for z in _zahlungen_auf_vorgaenger(rechnung)),
+        *(f'Nachlass im Entwurf: {korrektur}. Vorher festschreiben oder '
+          f'löschen'
+          for korrektur in rechnung.nachfolger.filter(
+              typ=BelegTyp.GUTSCHRIFT, status=BelegStatus.ENTWURF)
+          .order_by('pk'))]
 
 
 def gekuerzte_abschlaege(zahlung: Zahlung) -> list[Zahlungszuordnung]:

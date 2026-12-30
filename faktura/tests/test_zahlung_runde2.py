@@ -211,9 +211,13 @@ def test_zahlung_ueber_null_loesen(admin_client):
 def test_zwei_nachlaesse_gleichzeitig(monkeypatch):
     """Zweimal 714 brutto auf 1.190: nur einer geht durch."""
     rechnung = _rechnung(_projekt())
-    entwuerfe = [services.rechnungskorrektur_erstellen(
-        beleg_id=rechnung.pk, betrag_netto=D('600'), grund='Mangel').pk
-        for _ in range(2)]
+    entwuerfe = []
+    for _ in range(2):
+        entwuerfe.append(services.rechnungskorrektur_erstellen(
+            beleg_id=rechnung.pk, betrag_netto=D('600'), grund='Mangel').pk)
+        # Bestand: Zwei Entwürfe ließen sich nebeneinander anlegen.
+        Beleg.objects.filter(pk__in=entwuerfe).update(vorgaenger=None)
+    Beleg.objects.filter(pk__in=entwuerfe).update(vorgaenger=rechnung)
     drin, weiter = threading.Event(), threading.Event()
     echt = festschreiben.pruefe_rechnungskorrektur
 

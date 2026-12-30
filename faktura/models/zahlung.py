@@ -304,6 +304,27 @@ class Zahlungszuordnung(ErhoehtElternversion):
                 'betrag': f'{rechnung} setzt den Abschlag mit dieser Zahlung '
                           f'ab. Für eine Änderung zuerst diese stornieren.'})
 
+    def _pruefe_kuerzung(self) -> None:
+        """Eine Kürzung nicht nachträglich erhöhen, wenn seither eine
+        Teilschlussrechnung einen Teil des Abschlags abgesetzt hat: Welcher
+        Teil auf sie überging, ergibt sich aus dem Zeitpunkt der Zahlung
+        (``services.uebergegangene_forderung``)."""
+        bisher = (type(self).objects.filter(pk=self.pk, beleg=self.beleg_id)
+                  .first() if self.pk else None)
+        if (bisher is None or self.kuerzung is None
+                or self.kuerzung <= bisher.kuerzung):
+            return
+        teilschluss = Beleg.objects.filter(
+            positionen__abgesetzte_position__beleg=self.beleg_id,
+            typ=BelegTyp.RECHNUNG, status=BelegStatus.FESTGESCHRIEBEN,
+            festgeschrieben_am__gt=self.zahlung.erfasst_am,
+        ).order_by('pk').first()
+        if teilschluss is not None:
+            raise ValidationError({
+                'kuerzung': f'{teilschluss} setzt einen Teil des Abschlags '
+                            f'ab. Die Kürzung als neue Zahlung über 0,00 EUR '
+                            f'erfassen.'})
+
     def clean(self):
         """Nur auf festgeschriebene Rechnungen, höchstens der überwiesene
         Betrag verteilt, höchstens der offene ausgeglichen.
@@ -312,6 +333,7 @@ class Zahlungszuordnung(ErhoehtElternversion):
         doppelt zählt.
         """
         self._pruefe_absetzung()
+        self._pruefe_kuerzung()
         if self.beleg_id:
             if self.beleg.typ != BelegTyp.RECHNUNG:
                 raise ValidationError({

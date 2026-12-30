@@ -40,6 +40,7 @@ from .gemeinsam import (
     LieferpositionInline,
     MahnpositionInline,
     RegiepositionInline,
+    adresse_im_admin,
     hilfelink,
     verweis_auf,
 )
@@ -311,8 +312,9 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
                     '„Nachtrag zu“ leeren.{}', haupt, schluss,
                     hilfelink('folgeauftrag')),
                 level=messages.WARNING)
-        return redirect('admin:faktura_auftrag_change',
-                        nachtrag.pk)
+        # Der Dialog sendet per htmx; ein einfacher Redirect ließe ihn stehen,
+        # und jeder weitere Klick legte einen Nachtrag an.
+        return self._antwort_auf(request, adresse_im_admin(nachtrag))
 
     def has_nachtragsfaehig_permission(self, request, object_id=None):
         """Nur an einem festgeschriebenen Hauptauftrag, nicht an einem
