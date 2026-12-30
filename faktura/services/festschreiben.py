@@ -287,6 +287,13 @@ def pruefe_mahnung_versand(mahnung: Beleg) -> None:
             f'versenden, bei Bedarf neu mahnen.')
 
 
+def mit_umsatzsteuer(beleg: Beleg) -> bool:
+    """Ob eine Position Umsatzsteuer ausweist. Ohne Titel und Text, deren
+    Steuersatz keine Bedeutung hat und in der Maske nicht erscheint."""
+    return (beleg.positionen.exclude(steuersatz=STEUERFREI)
+            .exclude(zeilenart__in=Zeilenart.ohne_betrag()).exists())
+
+
 def steuersaetze(rechnung: Beleg) -> list[str]:
     """Steuersätze der Rechnung in der Reihenfolge ihrer Positionen."""
     return list(dict.fromkeys(
@@ -421,7 +428,7 @@ def beleg_festschreiben(
     if (
         firma is not None and firma.kleinunternehmer
         and beleg.typ in BelegTyp.wertbelege()
-        and beleg.positionen.exclude(steuersatz=STEUERFREI).exists()
+        and mit_umsatzsteuer(beleg)
     ):
         raise UnzulaessigerSteuersatz(
             f'{firma} ist Kleinunternehmer nach § 19 UStG und darf '
@@ -432,7 +439,7 @@ def beleg_festschreiben(
     if (
         beleg.steuerfall
         and beleg.typ in BelegTyp.wertbelege()
-        and beleg.positionen.exclude(steuersatz=STEUERFREI).exists()
+        and mit_umsatzsteuer(beleg)
     ):
         raise UnzulaessigerSteuersatz(
             f'{beleg} hat den Steuerfall „{beleg.get_steuerfall_display()}“ '

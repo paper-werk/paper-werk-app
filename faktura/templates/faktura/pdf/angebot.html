@@ -23,6 +23,6 @@
 {% endblock %}
 
 {% block zahlungshinweis %}
-  <p class="hinweis">Dieses Angebot ist 30 Tage g&uuml;ltig. Alle Preise verstehen
-  sich zuz&uuml;glich der gesetzlichen Umsatzsteuer.</p>
+  <p class="hinweis">Dieses Angebot ist 30 Tage g&uuml;ltig.{% if not firma.kleinunternehmer and not beleg.steuerfall %} Alle Preise verstehen
+  sich zuz&uuml;glich der gesetzlichen Umsatzsteuer.{% endif %}</p>
 {% endblock %}

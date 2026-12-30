@@ -263,7 +263,7 @@ class VersandMixin:
             {**self.admin_site.each_context(request),
              'beleg': beleg,
              'andere_anschrift': services.andere_anschrift(beleg),
-             'summe': services.belegsummen(beleg).brutto,
+             'summe': services.zahlbetrag(beleg),
              'ist_entwurf': ist_entwurf,
              'pruefung': pruefung,
              'absetzen_url': (self._absetzen_url(beleg)

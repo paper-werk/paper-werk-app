@@ -145,3 +145,10 @@ def hat_lesewert(feld) -> bool:
     wert = getattr(objekt, name, None)
     # "is False", weil 0 == False gilt und 0 ein Wert ist.
     return wert is not False and wert not in (None, '')
+
+
+@register.filter
+def gegenbetrag(wert):
+    """Der Betrag mit umgekehrtem Vorzeichen, für Abzüge: im Storno steht
+    dort sonst ein doppeltes Minus."""
+    return -wert

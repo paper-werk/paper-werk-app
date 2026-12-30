@@ -34,7 +34,7 @@ from core.exceptions import FachlicherFehler
 
 from . import services
 from . import steuerfall as steuerfall_modul
-from .models import STEUERFREI, BelegStatus, BelegTyp, Firma, Zeilenart
+from .models import BelegStatus, BelegTyp, Firma, Zeilenart
 from .models.einheit import OHNE_EINHEIT
 
 #: Dateiname des Anhangs, von Factur-X vorgeschrieben; daran erkennen
@@ -601,7 +601,7 @@ class _Rechnungsdokument:
         # BT-20: Umlage nach Steuer und Einbehalt (R-189 bis R-191). EN 16931
         # kennt keinen Abzug nach der Steuer, BT-115 bleibt nach BR-CO-16 das
         # Brutto abzüglich BT-113; der Zahlbetrag steht hier im Text wie im PDF.
-        hinweis = zahlungshinweis(beleg)
+        hinweis = zahlungshinweis(beleg, self.vorzeichen)
         if beleg.faellig_am or hinweis:
             bedingung = PaymentTerms()
             if hinweis:
@@ -661,17 +661,19 @@ def abschlagshinweis(beleg, voll, summen, vorzeichen: int) -> str:
             *(geld(wert) for wert in summe))])
 
 
-def zahlungshinweis(beleg) -> str:
+def zahlungshinweis(beleg, vorzeichen: int = 1) -> str:
     """Text für BT-20 mit Umlage nach Steuer, Einbehalt und Zahlbetrag, leer
-    ohne solche Abzüge."""
+    ohne solche Abzüge. ``vorzeichen`` wie bei den Beträgen des Dokuments."""
     from . import services
     from .formate import geld
 
     zeilen = services.abzuege_nach_steuer(beleg)
     if not zeilen:
         return ''
-    teile = [f'Abzüglich {text}: {geld(wert)} EUR' for text, wert in zeilen]
-    teile.append(f'Zahlbetrag {geld(services.zahlbetrag(beleg))} EUR')
+    teile = [f'Abzüglich {text}: {geld(wert * vorzeichen)} EUR'
+             for text, wert in zeilen]
+    teile.append(
+        f'Zahlbetrag {geld(services.zahlbetrag(beleg) * vorzeichen)} EUR')
     return '. '.join(teile) + '.'
 
 
@@ -785,7 +787,7 @@ def _steuerfall_pruefen(beleg, firma, regel) -> None:
     if regel.ohne_ust_id and not (firma.handelsregister or firma.steuernummer):
         fehlt.append('die Steuernummer oder Handelsregisternummer der '
                      'eigenen Firma')
-    if beleg.positionen.exclude(steuersatz=STEUERFREI).exists():
+    if services.mit_umsatzsteuer(beleg):
         fehlt.append('0 % an allen Positionen')
     if fehlt:
         raise FacturxFehler(

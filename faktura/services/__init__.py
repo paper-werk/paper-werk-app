@@ -142,6 +142,7 @@ from .festschreiben import (
     berechneter_wert,
     erechnung_neu_ausstellen,
     mengenueberschreitungen,
+    mit_umsatzsteuer,
     naechste_belegnummer,
     steuersaetze,
 )
@@ -324,7 +325,8 @@ __all__ = [
     'naechste_belegnummer', 'nachtrag_anlegen',
     'Einbehalt', 'Einbehalten', 'einbehalt_auszahlen', 'einbehalte',
     'einbehalten', 'gekuerzte_abschlaege',
-    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'folgebeleg',
+    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'mit_umsatzsteuer',
+    'folgebeleg',
     'projektbindung', 'rechnungshinweise', 'offene_posten', 'offener_betrag',
     'position_hinzufuegen',
     'titel_ergaenzen',

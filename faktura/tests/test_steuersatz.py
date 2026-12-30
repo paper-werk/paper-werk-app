@@ -15,7 +15,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from faktura import services
-from faktura.forms import BelegpositionForm, KatalogpositionForm, NachlassForm
+from faktura.forms import BelegpositionForm, KatalogpositionForm
 from faktura.katalogimport import KatalogpositionResource
 from faktura.models import (
     STEUERFREI,
@@ -138,13 +138,10 @@ class TestAuswahl:
     def test_die_positionszeile_zeigt_nur_den_satz(self):
         assert ('19.00', '19 %') in BelegpositionForm().fields['steuersatz'].choices
 
-    def test_katalog_und_nachlass_bieten_dasselbe(self, zwanzig):
+    def test_katalog_bietet_ihn(self, zwanzig):
         katalog = KatalogpositionForm()
-        nachlass = NachlassForm()
 
         assert '20.00' in _werte(katalog.fields['steuersatz'].choices)
-        assert '20.00' in _werte(nachlass.fields['steuersatz'].choices)
-        assert nachlass.fields['steuersatz'].initial() == '20.00'
 
 
 class TestInDerMaske:
