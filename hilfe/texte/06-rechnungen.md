@@ -456,7 +456,11 @@ Abschläge erwarten lassen, bestätigen Sie auch den **Fehlbetrag**; die Seite
 nennt, woraus er besteht:
 
 - je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
-  Abschläge schon berechnet haben, auch bei optionalen Positionen,
+  Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den
+  Zuschlägen darauf; steht die Position in einem anderen Entwurf, nennt die
+  Seite ihn,
+- Leistungen ohne Auftragsposition aus einem Abschlag, etwa Stunden zum
+  Katalogpreis, deren Zeile hier gelöscht oder kleiner ist,
 - Pauschalen ohne Auftragsposition aus einem Abschlag, der auch Positionen
   des Auftrags enthält, etwa „Zusätzliche Anfahrt“; tragen Sie sie in der
   Schlussrechnung ein, wenn sie zur Leistung gehören,

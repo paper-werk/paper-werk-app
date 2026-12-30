@@ -25,11 +25,11 @@ from ..models import (
     Belegposition,
     BelegStatus,
     BelegTyp,
-    Leistungsart,
     Rechnungsart,
     Zeilenart,
 )
 from .abschlaege import (
+    hat_leistungsbezug,
     schlussrechnung_zu,
     weitere_auftraege,
 )
@@ -350,11 +350,15 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
         if abs(differenz) <= rechnen.CENT * zeilen[pk]:
             continue
         if differenz < 0:
-            ergebnis.fehlend.append(Posten(_name(p), -differenz))
+            ergebnis.fehlend.append(_fehlende_leistung(p, -differenz,
+                                                       rechnung))
         elif differenz > 0 and not p.optional:
             ergebnis.zuviel.append(Posten(_name(p), differenz))
     ergebnis.zuviel.extend(
-        Posten(f'{p.bezeichnung}, ohne Auftragsposition', _netto(p))
+        Posten(f'{p.bezeichnung}, ohne Auftragsposition'
+               if p.auftragsposition is None else
+               f'{p.bezeichnung}, gehört zu {p.auftragsposition.beleg}',
+               _netto(p))
         for p in eigene if p.auftragsposition_id not in auftrag
         and _netto(p) > 0)
     ergebnis.abgezogen.extend(
@@ -364,35 +368,70 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     return ergebnis
 
 
-def _pauschalen_ohne_bezug(rechnung: Beleg, eigene) -> Auftragsvergleich:
-    """Pauschale Positionen ohne Auftragsposition aus Abschlägen, die auch
-    Leistungen des Auftrags enthalten („Zusätzliche Anfahrt“). Die
-    Schlussrechnung setzt sie ab, übernimmt sie aber nicht. Ein Abschlag nur
-    aus Pauschalen ist eine Abschlagszahlung und keine Leistung."""
+def _fehlende_leistung(position: Belegposition, betrag: Decimal,
+                       rechnung: Beleg) -> Posten:
+    """Mit den Zuschlägen des Auftrags darauf, die mit der Leistung fehlen.
+    ``_zuschlaege`` rechnet nur auf Leistungen, die in der Rechnung stehen."""
+    text = _name(position)
+    prozent = sum((z.zuschlag_prozent for z in Belegposition.objects.filter(
+        beleg=position.beleg_id, zeilenart=Zeilenart.ZUSCHLAG, optional=False)
+        if gehoert_zu(position.position, z.zuschlag_auf)), NULL)
+    if prozent:
+        text += ' mit Zuschlägen'
+    entwurf = Beleg.objects.filter(
+        status=BelegStatus.ENTWURF, typ=BelegTyp.RECHNUNG,
+        positionen__auftragsposition=position).exclude(
+        pk=rechnung.pk).order_by('pk').first()
+    if entwurf is not None:
+        text += f', steht in {entwurf}'
+    return Posten(text, betrag + rechnen.auf_cent(betrag * prozent / 100))
+
+
+def _ohne_auftragsposition(rechnung: Beleg, eigene) -> Auftragsvergleich:
+    """Positionen ohne Auftragsposition aus den abgesetzten Abschlägen.
+
+    Leistungen (``hat_leistungsbezug``) stehen mit Bezeichnung und Einheit
+    auch hier; ist ihre Zeile gelöscht oder kleiner, fehlt der Unterschied.
+    Pauschalen aus Abschlägen, die auch Leistungen des Auftrags enthalten
+    („Zusätzliche Anfahrt“), setzt die Schlussrechnung ab, übernimmt sie aber
+    nicht. Ein Abschlag nur aus Pauschalen ist eine Abschlagszahlung und keine
+    Leistung."""
     zeilen = [z.abgesetzte_position for z in rechnung.positionen.filter(
         abgesetzte_position__isnull=False, ist_abschlagsrest=False)
         .select_related('abgesetzte_position__beleg')]
     mit_bezug = {p.beleg_id for p in zeilen if p.auftragsposition_id}
-    ohne = [p for p in dict.fromkeys(zeilen) if not p.auftragsposition_id]
-    pauschal = [p for p in ohne if p.beleg_id in mit_bezug
-                and p.erfassungsart == Leistungsart.PAUSCHALE]
-    # Mengen ohne Auftragsposition übernimmt die Schlussrechnung selbst.
-    uebernommen = [p for p in ohne
-                   if p.erfassungsart != Leistungsart.PAUSCHALE]
+    leistungen = defaultdict(list)
+    pauschal = []
+    for p in dict.fromkeys(zeilen):
+        if p.auftragsposition_id:
+            continue
+        if hat_leistungsbezug(p):
+            leistungen[p.bezeichnung, p.einheit].append(p)
+        elif p.beleg_id in mit_bezug:
+            pauschal.append(p)
+    hier = [p for p in eigene if not p.auftragsposition_id]
+    uebrige = [p for p in hier
+               if (p.bezeichnung, p.einheit) not in leistungen]
+    vergleiche = [(gruppe, [p for p in hier
+                            if (p.bezeichnung, p.einheit) == schluessel])
+                  for schluessel, gruppe in leistungen.items()]
+    vergleiche.append((pauschal, uebrige))
 
     ergebnis = Auftragsvergleich()
-    for vorzeichen, ziel in ((1, ergebnis.fehlend), (-1, ergebnis.zuviel)):
-        def anteil(positionen, vorzeichen=vorzeichen):
-            return sum((max(_netto(p) * vorzeichen, NULL)
-                        for p in positionen), NULL)
-        vorhanden = anteil(p for p in eigene if not p.auftragsposition_id)
-        fehlt = anteil(pauschal) - max(vorhanden - anteil(uebernommen), NULL)
-        if fehlt > 0:
-            namen = ', '.join(f'{p.bezeichnung} ({p.beleg.nummer})'
-                              for p in pauschal if _netto(p) * vorzeichen > 0)
-            ziel.append(Posten(
-                namen if vorzeichen > 0 else f'{namen} nicht abgezogen',
-                fehlt))
+    for gruppe, vorhanden in vergleiche:
+        for vorzeichen, ziel in ((1, ergebnis.fehlend), (-1, ergebnis.zuviel)):
+            def anteil(positionen, vorzeichen=vorzeichen):
+                return sum((max(_netto(p) * vorzeichen, NULL)
+                            for p in positionen), NULL)
+            fehlt = anteil(gruppe) - anteil(vorhanden)
+            # Ein Cent je Zeile, weil einzeln gerundet wird.
+            if fehlt > rechnen.CENT * len(gruppe):
+                namen = ', '.join(f'{p.bezeichnung} ({p.beleg.nummer})'
+                                  for p in gruppe
+                                  if _netto(p) * vorzeichen > 0)
+                ziel.append(Posten(
+                    namen if vorzeichen > 0 else f'{namen} nicht abgezogen',
+                    fehlt))
     return ergebnis
 
 
@@ -455,9 +494,9 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
     und was sie darüber hinaus fordert, netto."""
     eigene = list(rechnung.positionen
                   .filter(zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
-                  .select_related('auftragsposition'))
+                  .select_related('auftragsposition__beleg'))
     teile = [_leistungen(rechnung, eigene),
-             _pauschalen_ohne_bezug(rechnung, eigene),
+             _ohne_auftragsposition(rechnung, eigene),
              _zuschlaege(rechnung, eigene)]
     return Auftragsvergleich(
         fehlend=[p for t in teile for p in t.fehlend],

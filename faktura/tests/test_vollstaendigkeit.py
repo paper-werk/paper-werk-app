@@ -1051,6 +1051,90 @@ class TestErfassteMenge:
             assert '10 Std' in abweichung[0] and '6 Std' in abweichung[0]
 
 
+class TestErfasstesOhneAuftragsposition:
+    """Stunden auf Katalogpositionen zu 100, über die Übernahme."""
+
+    @pytest.fixture
+    def uebernehmen(self, projekt):
+        from erfassung.models import Erfassungszeile
+        from erfassung.services import in_rechnung_uebernehmen, zeile_erfassen
+        person = get_user_model().objects.create_user(username='monteur')
+
+        def _uebernehmen(art, tage, text='Montage', bezug=None, minuten=600):
+            satz, _ = Katalogposition.objects.get_or_create(
+                bezeichnung=text, defaults={
+                    'einheit': 'HUR', 'fester_preis': D('100'),
+                    'kontierbar': True})
+            zeilen = [zeile_erfassen(
+                projekt=projekt, benutzer=person, auftragsposition=bezug,
+                leistung=None if bezug else satz, beschreibung=text,
+                datum=date(2026, 10, tag), von=time(8),
+                bis=time(8 + minuten // 60, minuten % 60)).pk
+                for tag in tage]
+            beleg, _ = in_rechnung_uebernehmen(
+                zeilen=Erfassungszeile.objects.filter(pk__in=zeilen),
+                rechnungsart=art)
+            beleg.leistungsdatum = beleg.leistungsdatum_bis = TAG
+            beleg.save()
+            return beleg
+        return _uebernehmen
+
+    def test_geloeschte_zeile_fehlt(self, uebernehmen):
+        """Abschlag 1.000 bezahlt, Schlussrechnung mit 50 Std Meister. Ohne
+        die Zeile „Montage“ 4.000 statt 5.000."""
+        zahlen(fest(uebernehmen(Rechnungsart.ABSCHLAG, [1])))
+        schluss = uebernehmen(Rechnungsart.SCHLUSS, range(2, 7), 'Meister')
+        assert netto(schluss) == D('5000')
+        assert unauffaellig(schluss)
+
+        schluss.positionen.get(bezeichnung='Montage', ist_abzug=False).delete()
+        assert pruefung(schluss).fehlbetrag == D('1000')
+
+        services.position_hinzufuegen(beleg=schluss, **leistung(
+            '90', 'Montage', '10', '100', einheit='HUR'))
+        assert netto(schluss) == D('5000')
+        assert pruefung(schluss).fehlbetrag == 0
+
+    @pytest.mark.parametrize('mit_auftrag', [False, True])
+    def test_im_abschlag_gesenkt(self, projekt, uebernehmen, mit_auftrag,
+                                 buero):
+        """100 Std erfasst, Abschlag auf 80 gesenkt, danach 10 Std: 1.000
+        statt 3.000. Der Hinweis nennt 2.000."""
+        bezug = pos(auftrag(projekt, leistung(
+            '10', 'Montage', '50', '100', einheit='HUR')), '10') \
+            if mit_auftrag else None
+        entwurf = uebernehmen(Rechnungsart.ABSCHLAG, range(1, 11),
+                              bezug=bezug)
+        entwurf.positionen.update(menge=D('80'))
+        zahlen(fest(entwurf, mengen_bestaetigt=True))
+        schluss = uebernehmen(Rechnungsart.SCHLUSS, [12], bezug=bezug)
+        assert netto(schluss) == D('1000')
+
+        hinweis = pruefung(schluss).hinweise[0]
+        assert '2.000,00' in hinweis and hinweis.ist_warnung
+        seite = buero.get(reverse(
+            'admin:faktura_schlussrechnung_detail_versenden',
+            args=[schluss.pk])).content.decode()
+        assert '2.000,00' in seite
+
+        zeile = schluss.positionen.filter(bezeichnung='Montage',
+                                          ist_abzug=False).last()
+        zeile.menge += 20
+        zeile.save()
+        assert netto(schluss) == D('3000')
+        assert not any('zu wenig' in h for h in pruefung(schluss).hinweise)
+
+    def test_je_abschlag_aufgerundet(self, uebernehmen):
+        """Dreimal 70 Minuten, je Rechnung 1,25 Std."""
+        for tag in (1, 2):
+            zahlen(fest(uebernehmen(Rechnungsart.ABSCHLAG, [tag],
+                                    minuten=70)))
+        schluss = uebernehmen(Rechnungsart.SCHLUSS, [3], minuten=70)
+
+        assert netto(schluss) == D('125')
+        assert unauffaellig(schluss)
+
+
 class TestUmlageJeSatzImAbschlag:
     """Umlage 2 %. Der Abschlag hat zwei Steuersätze und je Satz eine
     Umlagezeile; die Schlussrechnung nur einen Satz und eine Zeile auf alles.
@@ -1100,6 +1184,41 @@ class TestUmlageJeSatzImAbschlag:
 
         assert netto(schluss) == D('6860')
         assert unauffaellig(schluss)
+
+
+class TestFehlendeLeistung:
+
+    @pytest.mark.parametrize('satz, betrag', [('3', '10300'), ('-5', '9500')])
+    def test_mit_zuschlaegen(self, projekt, satz, betrag):
+        """Fassade 10.000 fehlt samt ihrem Zuschlag."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '5000'),
+                    leistung('20', 'Fassade', '1', '10000'),
+                    zuschlag('90', 'Zuschlag', satz))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+
+        assert pruefung(rechnung(abnahme(a))).fehlbetrag == D(betrag)
+
+    def test_steht_in_anderem_entwurf(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '5000'),
+                    leistung('20', 'Fassade', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        entwurf = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG, leistungsdatum=TAG)
+        eintragen(entwurf, leistung('20', 'Fassade', '1', '10000',
+                                    pos(a, '20')))
+
+        posten, = pruefung(rechnung(abnahme(a))).vergleich.fehlend
+        assert str(entwurf) in posten.text
+
+    def test_position_eines_anderen_auftrags(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '5000'))
+        b = auftrag(projekt, leistung('10', 'Zaun', '1', '2000'))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('10', 'Dach', '1', '5000', pos(a, '10')),
+                  leistung('20', 'Zaun', '1', '2000', pos(b, '10')))
+
+        posten, = pruefung(schluss).vergleich.zuviel
+        assert b.nummer in posten.text and 'ohne' not in posten.text
 
 
 @pytest.mark.parametrize('ziele, uebrige, auf', [
