@@ -46,6 +46,7 @@ from .fehler import (
 from .gegenprobe import gegenprobe_rechnen
 from .regie import offene_regiepositionen
 from .summen import belegsummen, leistungssummen, positionssumme
+from .vollstaendigkeit import pruefe_grundlage
 
 NULL = Decimal('0.00')
 
@@ -150,8 +151,8 @@ def _pruefe_gegenprobe(rechnung: Beleg) -> None:
 
 #: In der Reihenfolge der Anzeige. Die Gegenprobe zuletzt, weil sie bei jeder
 #: der übrigen Sperren ebenfalls abweicht.
-PRUEFUNGEN = (pruefe_abschlaege_abgesetzt, pruefe_reste_aktuell,
-              _pruefe_leistung, _pruefe_nicht_doppelt)
+PRUEFUNGEN = (pruefe_grundlage, pruefe_abschlaege_abgesetzt,
+              pruefe_reste_aktuell, _pruefe_leistung, _pruefe_nicht_doppelt)
 
 
 def _sperren(rechnung: Beleg) -> list[FakturaError]:

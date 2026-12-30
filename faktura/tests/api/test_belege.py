@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from faktura import services
 from faktura.models import Beleg, BelegStatus, BelegTyp, Rechnungsart
+from faktura.tests.hilfen import kunde_oder_projekt
 
 pytestmark = pytest.mark.django_db
 
@@ -547,7 +548,8 @@ class TestFestschreiben:
         nicht findet, und ``log_actions`` schreibt nichts."""
         abschlag = services.beleg_anlegen(
             typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
-            kunde=kunde, betreff='Abschlag',
+            **kunde_oder_projekt(kunde, Rechnungsart.ABSCHLAG),
+            betreff='Abschlag',
             leistungsdatum=date(2026, 1, 1), leistungsdatum_bis=date(2026, 1, 31))
         services.position_hinzufuegen(
             beleg=abschlag, bezeichnung='Leistungsstand', menge=Decimal('1'),
@@ -641,8 +643,8 @@ class TestFestschreiben:
     def test_schlussrechnung_nur_mit_bestaetigtem_betrag(
             self, client, darf_aendern, kunde):
         beleg = services.beleg_anlegen(
-            kunde=kunde, typ=BelegTyp.RECHNUNG,
-            rechnungsart=Rechnungsart.SCHLUSS,
+            **kunde_oder_projekt(kunde, Rechnungsart.SCHLUSS),
+            typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.SCHLUSS,
             leistungsdatum=date(2026, 8, 1))
         services.position_hinzufuegen(
             beleg=beleg, bezeichnung='Planung', menge=Decimal('1'),

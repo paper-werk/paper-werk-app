@@ -30,6 +30,7 @@ from .fehler import (
     EntwurfVorhanden,
     FalscherStatus,
     MengeFehlt,
+    ProjektFehlt,
     UngueltigerBetrag,
 )
 from .kalkulation import kalkulationen_kopieren
@@ -74,6 +75,8 @@ def pruefe_nacheinander(projekt_id, rechnungsart: str,
     """
     if rechnungsart not in Rechnungsart.gegen_auftrag():
         return
+    if not projekt_id:
+        raise ProjektFehlt()
     entwurf = offener_abrechnungsentwurf(projekt_id, ausser)
     if entwurf is not None:
         raise EntwurfVorhanden(entwurf)

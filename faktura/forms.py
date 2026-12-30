@@ -495,11 +495,14 @@ class BelegForm(forms.ModelForm):
 
         daten = super().clean()
         projekt = daten.get('projekt')
-        if projekt and 'projekt' in self.changed_data:
+        if ('projekt' in self.fields and 'projekt' not in self.errors
+                and (self.instance.pk is None
+                     or 'projekt' in self.changed_data)):
             try:
                 services.pruefe_nacheinander(
-                    projekt.pk, self.rechnungsart, ausser=self.instance.pk)
-            except services.EntwurfVorhanden as fehler:
+                    projekt.pk if projekt else None, self.rechnungsart,
+                    ausser=self.instance.pk)
+            except services.FalscherStatus as fehler:
                 self.add_error('projekt', fehlertext(fehler))
         return daten
 

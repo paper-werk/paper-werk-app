@@ -19,6 +19,7 @@ from faktura.models import (
     Rechnungsart,
 )
 from faktura.tests.admin.hilfen import User
+from faktura.tests.hilfen import kunde_oder_projekt
 
 
 @pytest.mark.django_db
@@ -105,7 +106,8 @@ class TestDieRechnungDupliziert:
 
     def _rechnung(self, kunde, rechnungsart=Rechnungsart.NORMAL):
         beleg = services.beleg_anlegen(
-            kunde=kunde, typ=BelegTyp.RECHNUNG, rechnungsart=rechnungsart,
+            **kunde_oder_projekt(kunde, rechnungsart),
+            typ=BelegTyp.RECHNUNG, rechnungsart=rechnungsart,
             leistungsdatum=timezone.localdate())
         services.position_hinzufuegen(
             beleg=beleg, bezeichnung='Montage', menge=Decimal('1'),

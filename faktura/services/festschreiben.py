@@ -46,6 +46,7 @@ from .fehler import (
 )
 from .schlusspruefung import pruefe_schlussrechnung, zu_pruefen
 from .summen import POSITIONSNETTO, belegsummen
+from .vollstaendigkeit import pruefe_grundlage
 from .zahlungen import nachlass
 from .zuschlaege import bezugsfehler, ohne_bezug, zuschlaege_nachrechnen
 
@@ -406,6 +407,9 @@ def beleg_festschreiben(
 
     # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe
     # der Nummer.
+    if (beleg.typ == BelegTyp.RECHNUNG
+            and beleg.rechnungsart in Rechnungsart.gegen_auftrag()):
+        pruefe_grundlage(beleg)
     if zu_pruefen(beleg):
         beleg.pruefvermerk = pruefe_schlussrechnung(
             beleg, betrag_bestaetigt=betrag_bestaetigt,
