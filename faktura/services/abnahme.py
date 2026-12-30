@@ -7,14 +7,17 @@ Festschreiben unverändert bleiben.
 
 Positionen: Die Teilschlussrechnung übernimmt die Positionen der
 Teilleistung mit offener Menge, Preis und Satz aus dem Vertrag (das
-gesondert vereinbarte Entgelt). Die Schlussrechnung erhält die Leistung aus
+gesondert vereinbarte Entgelt), Optionen und Mehrmengen mit der Menge aus den
+Abschlägen. Die Schlussrechnung erhält die Leistung aus
 den abgesetzten Abschlägen, je Leistung mit der Gesamtmenge
 (``abschlaege._leistung_aus_abschlaegen``). Leistungen ohne Abschlag kommen
 aus der Erfassung ("Leistungen übernehmen"). Die Auftragspositionen werden
 nicht übernommen, weil sie eine zweite Quelle für dieselbe Leistung wären.
 """
 
+from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Max, Min, Q
@@ -27,7 +30,11 @@ from ..models import (
     BelegTyp,
     Rechnungsart,
 )
-from .abschlaege import abschlaege_absetzen
+from .abschlaege import (
+    abschlaege_absetzen,
+    anrechenbare_abschlagspositionen,
+    gesamtmenge,
+)
 from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus
 
@@ -97,12 +104,19 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
         leistungsdatum_bis=abnahme.leistungsende,
         steuerliches_leistungsdatum=abnahme.steuerliches_leistungsdatum,
     )
+    abschlaege = defaultdict(list)
+    for p in anrechenbare_abschlagspositionen(rechnung) if teil else ():
+        abschlaege[p.auftragsposition_id].append(p)
     for position in positionen:
         # Optionale Positionen werden nicht übernommen, auch nicht mit
         # geschätzter Menge, weil der Abruf manuell erfasst wird.
         if position.optional:
             continue
-        menge = position.offene_menge
+        # Eine Option nur, soweit Abschläge sie berechnet haben, weil der
+        # Abruf sonst manuell erfasst wird; ebenso eine Mehrmenge.
+        menge = max(Decimal('0') if position.optional
+                    else position.offene_menge,
+                    gesamtmenge(position, abschlaege[position.pk]))
         if not menge:
             continue
         # Nummer aus dem Auftrag, damit die Ordnung eines

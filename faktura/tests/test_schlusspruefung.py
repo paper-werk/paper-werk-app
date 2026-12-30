@@ -107,8 +107,9 @@ class TestVergleichMitDemAuftrag:
         p = _pruefen(rechnung)
 
         assert p.fehlbetrag == D('10000')
-        assert p.vergleich.fehlend == [(fassade, D('10000'))]
-        assert p.vergleich.mehr == D('500')
+        assert [(f.betrag, fassade.bezeichnung in f.text)
+                for f in p.vergleich.fehlend] == [(D('10000'), True)]
+        assert [z.betrag for z in p.vergleich.zuviel] == [D('500')]
 
     def test_minderung_ohne_auftragsposition(self, projekt):  # noqa: F811
         """Eine Obergrenze verrechnet sich nicht mit Mehrleistung."""
@@ -121,7 +122,8 @@ class TestVergleichMitDemAuftrag:
 
         vergleich = _pruefen(rechnung).vergleich
 
-        assert (vergleich.mehr, vergleich.minderung) == (D('700'), D('642'))
+        assert [z.betrag for z in vergleich.zuviel] == [D('700')]
+        assert [a.betrag for a in vergleich.abgezogen] == [D('642')]
 
     def test_fruehere_rechnungen_zaehlen(self, projekt):  # noqa: F811
         dach, fassade = _auftrag(projekt, 'Dach', 'Fassade')

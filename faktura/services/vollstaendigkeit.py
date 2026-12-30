@@ -1,16 +1,21 @@
 """Vollständigkeit der Abrechnung gegen Aufträge und Abschläge (R-229).
 
-Die Gegenprobe (``gegenprobe.py``) rechnet mit den Abschlägen, die in der
-Rechnung stehen. Hier wird geprüft, ob das alle sind.
+Die Gegenprobe (``gegenprobe.py``) rechnet mit der Leistung, die in der
+Rechnung steht. Hier wird geprüft, ob das alles ist: jeder Abschlag
+abgesetzt, jede Leistung aus Auftrag und Abschlägen enthalten, die Zuschläge
+wie im Auftrag.
 
 Liest Aufträge und Abschläge selbst und verwendet die Auswahl aus
 ``abschlaege.py`` nicht, weil sich eine Lücke dort sonst wiederholte.
 """
 
 from collections import defaultdict
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db.models import Q
+
+from core import rechnen
 
 from ..models import (
     Abnahme,
@@ -19,6 +24,7 @@ from ..models import (
     Belegposition,
     BelegStatus,
     BelegTyp,
+    Leistungsart,
     Rechnungsart,
     Zeilenart,
 )
@@ -161,6 +167,159 @@ def pruefe_ohne_abschlaege(rechnung: Beleg) -> None:
             f'Zu {vorgaenger} gibt es Abschläge, die diese Rechnung nicht '
             f'absetzt: {_nummern(offen)}. Diesen Entwurf löschen und mit der '
             f'Schlussrechnung aus der Abnahme abrechnen.')
+
+
+# ── Leistungen und Zuschläge ─────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Posten:
+    text: str
+    #: Netto, positiv.
+    betrag: Decimal
+
+
+@dataclass(frozen=True)
+class Auftragsvergleich:
+    """Rechnung gegen das, was Auftrag und Abschläge erwarten lassen."""
+
+    fehlend: list[Posten] = field(default_factory=list)
+    zuviel: list[Posten] = field(default_factory=list)
+    #: Negative Positionen ohne Auftragsposition, etwa eine Obergrenze.
+    abgezogen: list[Posten] = field(default_factory=list)
+
+    @property
+    def fehlbetrag(self) -> Decimal:
+        return sum((p.betrag for p in self.fehlend), NULL)
+
+
+def _auftragspositionen(rechnung: Beleg):
+    """Leistungen und Zuschläge, die diese Rechnung zusammen mit den früheren
+    abrechnet: bei der Teilschlussrechnung die der Teilabnahme, sonst die des
+    abgenommenen Auftrags mit Nachträgen, ohne Abnahme alle des Projekts."""
+    positionen = Belegposition.objects.filter(
+        beleg__typ=BelegTyp.AUFTRAG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN,
+    ).select_related('beleg').order_by('beleg', 'sortierung')
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        return positionen.filter(pk__in=rechnung.abnahme.positionen.all())
+    if rechnung.abnahme_id:
+        auftrag = rechnung.abnahme.auftrag_id
+        return positionen.filter(Q(beleg=auftrag)
+                                 | Q(beleg__nachtrag_zu=auftrag))
+    if rechnung.projekt_id:
+        return positionen.filter(beleg__projekt=rechnung.projekt_id)
+    return positionen.none()
+
+
+def _name(position: Belegposition) -> str:
+    return (f'{position.beleg.nummer}, Position {position.position} '
+            f'{position.bezeichnung}')
+
+
+def _soll(position: Belegposition, abschlagszeilen) -> Decimal:
+    """Betrag des Auftrags, oder was Abschläge darüber hinaus berechnet
+    haben (Mehrmenge, abgerufene Option).
+
+    Deren Mengen zählen zum Preis des Auftrags, höchstens mit dem Betrag, den
+    die Abschläge gefordert haben: Zweimal 40 m² zum halben Preis sind keine
+    80 m².
+    """
+    auftrag = NULL if position.optional else _netto(position)
+    gefordert = _summe(abschlagszeilen)
+    zum_auftragspreis = sum(
+        (rechnen.auf_cent(z.menge * position.einzelpreis)
+         if z.einheit == position.einheit else _netto(z)
+         for z in abschlagszeilen), NULL)
+    berechnet = min(gefordert, zum_auftragspreis)
+    return max(auftrag, berechnet) if berechnet > 0 else auftrag
+
+
+def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
+    """Je Auftragsposition und nicht als Summe, weil Mehrleistung an einer
+    Stelle sonst eine vergessene Leistung an anderer verdeckte."""
+    auftrag = {p.pk: p for p in _auftragspositionen(rechnung).filter(
+        zeilenart=Zeilenart.LEISTUNG)}
+    if not auftrag:
+        return Auftragsvergleich()
+    ist = defaultdict(Decimal)
+    zeilen = defaultdict(int)
+    abschlaege = defaultdict(list)
+    for p in Belegposition.objects.filter(
+            Q(beleg=rechnung) | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
+            auftragsposition__in=auftrag, beleg__typ=BelegTyp.RECHNUNG,
+            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+            ).select_related('beleg'):
+        if p.beleg.rechnungsart == Rechnungsart.ABSCHLAG:
+            abschlaege[p.auftragsposition_id].append(p)
+        else:
+            ist[p.auftragsposition_id] += _netto(p)
+        zeilen[p.auftragsposition_id] += 1
+    ergebnis = Auftragsvergleich()
+    for pk, p in auftrag.items():
+        differenz = ist[pk] - _soll(p, abschlaege[pk])
+        # Ein Cent je Zeile, weil einzeln gerundet wird.
+        if abs(differenz) <= rechnen.CENT * zeilen[pk]:
+            continue
+        if differenz < 0:
+            ergebnis.fehlend.append(Posten(_name(p), -differenz))
+        elif differenz > 0 and not p.optional:
+            ergebnis.zuviel.append(Posten(_name(p), differenz))
+    ergebnis.zuviel.extend(
+        Posten(f'{p.bezeichnung}, ohne Auftragsposition', _netto(p))
+        for p in eigene if p.auftragsposition_id not in auftrag
+        and _netto(p) > 0)
+    ergebnis.abgezogen.extend(
+        Posten(p.bezeichnung, -_netto(p))
+        for p in eigene if p.auftragsposition_id not in auftrag
+        and _netto(p) < 0)
+    return ergebnis
+
+
+def _pauschalen_ohne_bezug(rechnung: Beleg, eigene) -> Auftragsvergleich:
+    """Pauschale Positionen ohne Auftragsposition aus Abschlägen, die auch
+    Leistungen des Auftrags enthalten („Zusätzliche Anfahrt“). Die
+    Schlussrechnung setzt sie ab, übernimmt sie aber nicht. Ein Abschlag nur
+    aus Pauschalen ist eine Abschlagszahlung und keine Leistung."""
+    zeilen = [z.abgesetzte_position for z in rechnung.positionen.filter(
+        abgesetzte_position__isnull=False, ist_abschlagsrest=False)
+        .select_related('abgesetzte_position__beleg')]
+    mit_bezug = {p.beleg_id for p in zeilen if p.auftragsposition_id}
+    ohne = [p for p in dict.fromkeys(zeilen) if not p.auftragsposition_id]
+    pauschal = [p for p in ohne if p.beleg_id in mit_bezug
+                and p.erfassungsart == Leistungsart.PAUSCHALE]
+    # Mengen ohne Auftragsposition übernimmt die Schlussrechnung selbst.
+    uebernommen = [p for p in ohne
+                   if p.erfassungsart != Leistungsart.PAUSCHALE]
+
+    ergebnis = Auftragsvergleich()
+    for vorzeichen, ziel in ((1, ergebnis.fehlend), (-1, ergebnis.zuviel)):
+        def anteil(positionen, vorzeichen=vorzeichen):
+            return sum((max(_netto(p) * vorzeichen, NULL)
+                        for p in positionen), NULL)
+        vorhanden = anteil(p for p in eigene if not p.auftragsposition_id)
+        fehlt = anteil(pauschal) - max(vorhanden - anteil(uebernommen), NULL)
+        if fehlt > 0:
+            namen = ', '.join(f'{p.bezeichnung} ({p.beleg.nummer})'
+                              for p in pauschal if _netto(p) * vorzeichen > 0)
+            ziel.append(Posten(
+                namen if vorzeichen > 0 else f'{namen} nicht abgezogen',
+                fehlt))
+    return ergebnis
+
+
+def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
+    """Was der (Teil-)Schlussrechnung gegenüber Auftrag und Abschlägen fehlt
+    und was sie darüber hinaus fordert, netto."""
+    eigene = list(rechnung.positionen
+                  .filter(zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+                  .select_related('auftragsposition'))
+    teile = [_leistungen(rechnung, eigene),
+             _pauschalen_ohne_bezug(rechnung, eigene)]
+    return Auftragsvergleich(
+        fehlend=[p for t in teile for p in t.fehlend],
+        zuviel=[p for t in teile for p in t.zuviel],
+        abgezogen=[p for t in teile for p in t.abgezogen])
 
 
 def abschlagshinweise(rechnung: Beleg) -> list[str]:

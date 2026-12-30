@@ -413,10 +413,20 @@ eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
 dann versenden.
 
 **Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
-bestätigen, bei „Mehr als beauftragt“ auch das. Bleibt die Leistung unter
-dem Auftrag, bestätigen Sie auch den
-Fehlbetrag; die Seite nennt die Positionen, die fehlen. Verglichen wird je
-Auftragsposition und netto, ohne Zuschläge und optionale Positionen, bei
+bestätigen, bei „Mehr als beauftragt“ auch das. Fehlt etwas, das Auftrag und
+Abschläge erwarten lassen, bestätigen Sie auch den **Fehlbetrag**; die Seite
+nennt, woraus er besteht:
+
+- je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
+  Abschläge schon berechnet haben, auch bei optionalen Positionen,
+- Pauschalen ohne Auftragsposition aus einem Abschlag, der auch Positionen
+  des Auftrags enthält, etwa „Zusätzliche Anfahrt“; tragen Sie sie in der
+  Schlussrechnung ein, wenn sie zur Leistung gehören,
+- Zuschläge und Umlage, wenn sie niedriger sind als nach den Aufträgen. Jeder
+  Zuschlag rechnet auf die Leistungen seines Auftrags; prüfen Sie „Zuschlag
+  auf“.
+
+Verglichen wird netto, bei der Teilschlussrechnung mit der Teilleistung, bei
 der Schlussrechnung ohne Abnahme mit allen Aufträgen des Projekts. Der
 bestätigte Betrag und die angezeigten Hinweise stehen danach im Reiter
 „Status“ unter „Prüfung vor dem Festschreiben“.
@@ -443,8 +453,9 @@ entsteht nur aus einer Teilabnahme („Rechnung erzeugen“ an der Abnahme);
 die Liste hat deshalb kein „+“.
 
 Sie übernimmt die Positionen der Teilabnahme mit ihrer offenen Menge und
-dem Preis aus dem Auftrag, Zeitraum und Leistungsdatum aus der Abnahme und
-setzt die Abschläge ab, die zu diesen Positionen gehören, samt den
+dem Preis aus dem Auftrag, optionale Positionen und Mehrmengen, soweit
+Abschläge sie berechnet haben, Zeitraum und Leistungsdatum aus der Abnahme,
+und setzt die Abschläge ab, die zu diesen Positionen gehören, samt den
 Zuschlägen darauf, etwa Nebenkosten. Abschläge ohne Bezug zu einer Position
 bleiben für die Schlussrechnung. Sonst wird sie bedient wie eine
 Schlussrechnung.

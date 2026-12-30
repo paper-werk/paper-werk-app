@@ -7,15 +7,16 @@ danach nur mit Storno berichtigen. Drei Stufen:
   Übergehen; jede nennt den Weg, der den Widerspruch auflöst.
 * **Hinweise**: Es kann Absicht sein, etwa ein nicht bezahlter Abschlag.
 * **Bestätigung** des Bruttobetrags durch den Benutzer, immer. Bleibt die
-  Leistung unter dem Auftrag, dazu die des Fehlbetrags (R-229), weil die
-  Gegenprobe eine zu niedrig angesetzte Leistung nicht erkennt.
+  Leistung unter dem Auftrag, dazu die des Fehlbetrags (R-229,
+  ``vollstaendigkeit.py``), weil die Gegenprobe eine zu niedrig angesetzte
+  Leistung nicht erkennt.
 
 ``beleg_festschreiben`` ruft ``pruefe_schlussrechnung`` auf, damit die Prüfung
 auch für die API gilt; die Versandmaske zeigt dieselbe Prüfung.
 """
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db.models import Min, Q
@@ -47,12 +48,17 @@ from .gegenprobe import gegenprobe_rechnen
 from .regie import offene_regiepositionen
 from .summen import belegsummen, leistungssummen, positionssumme
 from .vollstaendigkeit import (
+    Auftragsvergleich,
     abschlagshinweise,
+    auftragsvergleich,
     pruefe_alle_abgesetzt,
     pruefe_grundlage,
 )
 
 NULL = Decimal('0.00')
+
+#: Einzeln genannte Positionen über dem Auftrag.
+HOECHSTENS = 5
 
 
 @dataclass(frozen=True)
@@ -64,24 +70,6 @@ class Abschlagsstand:
     bezahlt: Decimal
     #: In dieser Rechnung abgesetzt, nach Abzug des nicht bezahlten Teils.
     abgesetzt: Decimal
-
-
-@dataclass(frozen=True)
-class Auftragsvergleich:
-    """Leistung aller Rechnungen gegen den Auftrag, netto, ohne Zuschläge und
-    ohne optionale Positionen (R-229)."""
-
-    #: Je Auftragsposition, was zum Auftrag fehlt.
-    fehlend: list[tuple[Belegposition, Decimal]] = field(default_factory=list)
-    #: Über dem Auftrag oder ohne Auftragsposition.
-    mehr: Decimal = NULL
-    #: Positionen mit negativem Preis ohne Auftragsposition, positiv, etwa
-    #: eine Obergrenze.
-    minderung: Decimal = NULL
-
-    @property
-    def fehlbetrag(self) -> Decimal:
-        return sum((betrag for _, betrag in self.fehlend), NULL)
 
 
 @dataclass(frozen=True)
@@ -178,64 +166,6 @@ def _sperren(rechnung: Beleg) -> list[FakturaError]:
 # ── Vergleich mit dem Auftrag und Hinweise ───────────────────────────────
 
 
-def _auftragspositionen(rechnung: Beleg):
-    """Positionen, die diese Rechnung zusammen mit den früheren abrechnet:
-    bei der Teilschlussrechnung die der Teilabnahme, sonst die des
-    abgenommenen Auftrags mit Nachträgen, ohne Abnahme alle des Projekts."""
-    positionen = Belegposition.objects.filter(
-        beleg__typ=BelegTyp.AUFTRAG,
-        beleg__status=BelegStatus.FESTGESCHRIEBEN,
-        zeilenart=Zeilenart.LEISTUNG, optional=False)
-    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
-        return positionen.filter(
-            pk__in=rechnung.abnahme.positionen.all())
-    if rechnung.abnahme_id:
-        auftrag = rechnung.abnahme.auftrag_id
-        return positionen.filter(Q(beleg=auftrag)
-                                 | Q(beleg__nachtrag_zu=auftrag))
-    if rechnung.projekt_id:
-        return positionen.filter(beleg__projekt=rechnung.projekt_id)
-    return positionen.none()
-
-
-def _netto(position: Belegposition) -> Decimal:
-    return positionssumme(menge=position.menge,
-                          einzelpreis=position.einzelpreis)
-
-
-def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
-    """Je Auftragsposition und nicht als Summe, weil Mehrleistung an einer
-    Stelle sonst eine vergessene Leistung an anderer verdeckte."""
-    auftrag = {p.pk: p for p in _auftragspositionen(rechnung)
-               .select_related('beleg').order_by('beleg', 'sortierung')}
-    if not auftrag:
-        return Auftragsvergleich()
-    berechnet: dict[int, Decimal] = {}
-    mehr = minderung = NULL
-    for p in Belegposition.objects.filter(
-            Q(beleg=rechnung)
-            | Q(auftragsposition__in=auftrag,
-                beleg__status=BelegStatus.FESTGESCHRIEBEN),
-            beleg__typ=BelegTyp.RECHNUNG,
-            beleg__rechnungsart__in=Rechnungsart.endgueltige(),
-            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False):
-        if p.auftragsposition_id in auftrag:
-            berechnet[p.auftragsposition_id] = berechnet.get(
-                p.auftragsposition_id, NULL) + _netto(p)
-        elif _netto(p) < 0:
-            minderung -= _netto(p)
-        else:
-            mehr += _netto(p)
-    fehlend = []
-    for pk, p in auftrag.items():
-        differenz = berechnet.get(pk, NULL) - _netto(p)
-        if differenz < 0:
-            fehlend.append((p, -differenz))
-        else:
-            mehr += differenz
-    return Auftragsvergleich(fehlend=fehlend, mehr=mehr, minderung=minderung)
-
-
 def _geaenderte_auftraege(rechnung: Beleg) -> list[Beleg]:
     """Aufträge, die nach dem ersten Abschlag wieder geöffnet wurden."""
     if not rechnung.projekt_id:
@@ -248,7 +178,7 @@ def _geaenderte_auftraege(rechnung: Beleg) -> list[Beleg]:
     if erster is None:
         return []
     return list(Beleg.objects.filter(
-        pk__in=_auftragspositionen(rechnung).values('beleg'),
+        projekt=rechnung.projekt_id, typ=BelegTyp.AUFTRAG,
         geaendert_am__gt=erster).order_by('nummer'))
 
 
@@ -256,12 +186,13 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     from ..formate import euro
 
     texte = []
-    if vergleich.mehr > 0:
-        texte.append(f'{euro(vergleich.mehr)} netto über dem Auftrag oder '
-                     f'ohne Auftragsposition')
-    if vergleich.minderung > 0:
-        texte.append(f'{euro(vergleich.minderung)} netto abgezogen, ohne '
-                     f'Auftragsposition')
+    texte += [f'{euro(p.betrag)} netto mehr als erwartet: {p.text}'
+              for p in vergleich.zuviel[:HOECHSTENS]]
+    if rest := vergleich.zuviel[HOECHSTENS:]:
+        texte.append(f'{euro(sum((p.betrag for p in rest), NULL))} netto mehr '
+                     f'als erwartet: weitere {len(rest)} Positionen')
+    texte += [f'{euro(p.betrag)} netto abgezogen: {p.text}'
+              for p in vergleich.abgezogen]
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:
@@ -286,7 +217,9 @@ def _abschlagsstaende(rechnung: Beleg) -> list[Abschlagsstand]:
               .filter(abgesetzte_position__isnull=False)
               .select_related('abgesetzte_position__beleg')):
         abschlag = p.abgesetzte_position.beleg
-        abgesetzt[abschlag] = abgesetzt.get(abschlag, NULL) - _netto(p)
+        abgesetzt[abschlag] = abgesetzt.get(
+            abschlag, NULL) - positionssumme(menge=p.menge,
+                                             einzelpreis=p.einzelpreis)
     staende = []
     for abschlag in sorted(abgesetzt, key=lambda b: (b.belegdatum, b.pk)):
         summen = belegsummen(abschlag)

@@ -328,6 +328,114 @@ class TestAuftraege:
         assert fest(entwurf).einbehalt == D('500.00')
 
 
+class TestLeistungen:
+    """Teil C."""
+
+    def test_pauschale_ohne_bezug_fehlt(self, projekt):
+        """Dach 10.000 und Anfahrt 500 bezahlt; die Schlussrechnung setzt
+        beides ab, führt aber nur das Dach auf."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+                 leistung('20', 'Anfahrt', '1', '500'))
+        schluss = rechnung(abnahme(a))
+        assert netto(schluss) == D('-500')
+        assert pruefung(schluss).fehlbetrag == D('500')
+
+        eintragen(schluss, leistung('40', 'Anfahrt', '1', '500'))
+        assert netto(schluss) == 0
+        assert pruefung(schluss).fehlbetrag == 0
+
+    def test_minderung_ohne_bezug_fehlt(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+                 leistung('20', 'Minderung Kratzer', '1', '-500'))
+        schluss = rechnung(abnahme(a))
+
+        assert [z.betrag for z in pruefung(schluss).vergleich.zuviel] == [
+            D('500')]
+        eintragen(schluss, leistung('40', 'Minderung Kratzer', '1', '-500'))
+        assert pruefung(schluss).vergleich.zuviel == []
+
+    def test_menge_ohne_bezug_kommt_von_selbst(self, projekt):
+        """10 Std ohne Auftragsposition übernimmt die Schlussrechnung; sie
+        gleichen die fehlende Pauschale nicht aus."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+                 leistung('20', 'Regie', '10', '60', einheit='HUR'),
+                 leistung('30', 'Anfahrt', '1', '500'))
+
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == D('-500')
+        assert pruefung(schluss).fehlbetrag == D('500')
+
+    def test_option_aus_dem_abschlag_fehlt(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Dämmung', '1', '2000', optional=True))
+        abschlag(projekt, leistung('20', 'Dämmung', '1', '2000',
+                                   pos(a, '20')))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('10', 'Dach', '1', '10000', pos(a, '10')))
+        assert unauffaellig(schluss)
+
+        schluss.positionen.filter(bezeichnung='Dämmung').delete()
+
+        assert pruefung(schluss).fehlbetrag == D('2000')
+
+    def test_mehrmenge_in_der_teilabnahme(self, projekt):
+        """120 von 100 Std bezahlt, Gerüst 5.000: 17.000 - 12.000."""
+        a = auftrag(projekt, leistung('10', 'Montage', '100', '100',
+                                      einheit='HUR'),
+                    leistung('20', 'Gerüst', '1', '5000'))
+        abschlag(projekt, leistung('10', 'Montage', '120', '100',
+                                   pos(a, '10'), 'HUR'))
+
+        teil = rechnung(abnahme(a, *a.positionen.all()))
+
+        assert netto(teil) == D('5000')
+        with pytest.raises(services.MengeUeberschritten):
+            fest(teil)
+        fest(teil, mengen_bestaetigt=True)
+
+    def test_mehrmenge_mit_abweichendem_preis(self, projekt):
+        """60 Std zu 80 und 60 zu 90 bei 100 beauftragten zu 80: Die
+        Schlussrechnung nimmt 100, es fehlen 20 x 80."""
+        a = auftrag(projekt, leistung('10', 'Montage', '100', '80',
+                                      einheit='HUR'))
+        for preis in ('80', '90'):
+            abschlag(projekt, leistung('10', 'Montage', '60', preis,
+                                       pos(a, '10'), 'HUR'))
+        schluss = rechnung(abnahme(a))
+        assert pruefung(schluss).fehlbetrag == D('1600')
+
+        schluss.positionen.filter(ist_abzug=False).update(menge=D('120'))
+        assert pruefung(schluss).fehlbetrag == 0
+
+    def test_minderung_als_nachtrag_nennt_die_position(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        auftrag(projekt, leistung('10', 'Entfall Rinne', '1', '-1000'),
+                nachtrag_zu=a)
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        schluss = rechnung(abnahme(a))
+
+        assert any('Entfall Rinne' in h and '1.000,00' in h
+                   for h in pruefung(schluss).hinweise)
+
+    def test_abschlag_von_hand_neben_der_menge(self, projekt):
+        """60 m² ohne Bezug bezahlt und alle 100 m² eingetragen: 6.000 mehr
+        als erwartet."""
+        a = auftrag(projekt, leistung('10', 'Dach', '100', '100',
+                                      einheit='MTK'))
+        abschlag(projekt, leistung('10', 'Dachfläche', '60', '100',
+                                   einheit='MTK'))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('40', 'Dach', '100', '100', pos(a, '10'),
+                                    'MTK'))
+
+        assert [z.betrag for z in pruefung(schluss).vergleich.zuviel] == [
+            D('6000')]
+
+
 class TestGewoehnlicheRechnung:
     """Teil E."""
 

@@ -336,7 +336,7 @@ def hat_leistungsbezug(quelle: Belegposition) -> bool:
             .exists())
 
 
-def _gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
+def gesamtmenge(vertrag: Belegposition, gruppe) -> Decimal:
     """Leistung einer Auftragsposition aus ihren Abschlagspositionen (R-179).
 
     In der Einheit des Auftrags die Summe der Mengen, bei abweichendem Preis
@@ -371,7 +371,7 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     * **Auf eine Auftragsposition, in deren Einheit** (6 Analysen, dann
       4; "Leistungsphasen 1-4, 1 psch, 5.000 von 18.000"): die Summe der
       Mengen aus allen Abschlägen zum Preis des Auftrags. Bei abweichendem
-      Preis höchstens die offene Menge (``_gesamtmenge``).
+      Preis höchstens die offene Menge (``gesamtmenge``).
     * **Auf eine Auftragsposition, in anderer Einheit** (Teilbetrag,
       "500 pauschal" auf 40 m²): die Auftragsposition mit offener Menge und
       Preis, weil der Teilbetrag keine Menge nennt.
@@ -425,8 +425,8 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     for gruppe in je_auftrag.values():
         vertrag = gruppe[0].auftragsposition
         alt = schon_abgesetzt.get(vertrag.pk, [])
-        menge = (_gesamtmenge(vertrag, [*alt, *gruppe])
-                 - _gesamtmenge(vertrag, alt))
+        menge = (gesamtmenge(vertrag, [*alt, *gruppe])
+                 - gesamtmenge(vertrag, alt))
         if menge > 0:
             zeilen.append((vertrag, gruppe, menge))
     for gruppe in frei.values():
