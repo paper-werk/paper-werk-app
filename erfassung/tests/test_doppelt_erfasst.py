@@ -198,3 +198,48 @@ class TestRueckgabe:
             in_rechnung_uebernehmen(
                 zeilen=Erfassungszeile.objects.filter(pk=rueckgabe.pk))
         assert netto(r) == D('300')
+
+
+class TestAusDemAuftragUndDerErfassung:
+    """30 m² erfasst, Auftrag über 100. Regression: über „Rechnung erzeugen“
+    und noch einmal aus der Erfassung berechnet, ohne Hinweis."""
+
+    @pytest.fixture
+    def schalung(self, projekt, person):  # noqa: F811
+        bezug = _position(projekt, '100', 'MTK', '45')
+
+        def erfassen(menge):
+            zeile_erfassen(projekt=projekt, benutzer=person, datum=TAG,
+                           auftragsposition=bezug, menge=D(menge),
+                           beschreibung=menge)
+        erfassen('30')
+        return bezug, erfassen
+
+    @staticmethod
+    def aus_auftrag(bezug, menge):
+        r = services.beleg_umwandeln(beleg_id=bezug.beleg_id,
+                                     neuer_typ=BelegTyp.RECHNUNG)
+        r.positionen.update(menge=menge)
+        r.leistungsdatum = TAG
+        r.save()
+        return services.beleg_festschreiben(beleg_id=r.pk)
+
+    def test_genannt(self, schalung):
+        bezug, _ = schalung
+        erste = self.aus_auftrag(bezug, 30)
+        zweite, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.all())
+        assert any(erste.nummer in h and 'Erfassung' in h
+                   for h in services.rechnungshinweise(zweite))
+
+    def test_zwei_uebernahmen_ohne_hinweis(self, schalung):
+        _, erfassen = schalung
+        erste, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.all())
+        erste.leistungsdatum = TAG
+        erste.save()
+        services.beleg_festschreiben(beleg_id=erste.pk)
+        erfassen('20')
+        zweite, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.filter(abgerechnet_in=None))
+        assert services.rechnungshinweise(zweite) == []

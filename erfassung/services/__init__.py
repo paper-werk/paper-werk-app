@@ -46,6 +46,7 @@ from .abrechnen import (
     offene_erfassung_je_position,
     offene_fremdleistungen,
     offene_leistungen,
+    schon_ohne_erfassung_berechnet,
     unter_einkaufspreis,
 )
 from .auswertung import (
@@ -162,6 +163,7 @@ __all__ = [
     'offene_fremdleistung_je_projekt', 'offene_fremdleistungen',
     'offene_leistung_gesamt', 'offene_leistung_je_projekt',
     'offene_erfassung_je_position', 'eingangsrechnung_zweimal',
+    'schon_ohne_erfassung_berechnet',
     'abweichende_mengen', 'nicht_abgerechnet', 'unter_einkaufspreis',
     'offene_leistung_nach_alter', 'offene_leistungen',
     'personalkosten_je_projekt', 'stunden_je_projekt',

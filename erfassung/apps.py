@@ -29,6 +29,7 @@ class ZeitenConfig(AppConfig):
             hat_nachweis,
             nicht_abgerechnet,
             offene_erfassung_je_position,
+            schon_ohne_erfassung_berechnet,
             unter_einkaufspreis,
         )
 
@@ -93,6 +94,7 @@ class ZeitenConfig(AppConfig):
         erweiterungen.rechnungshinweis(nicht_abgerechnet)
         erweiterungen.rechnungshinweis(abweichende_mengen)
         erweiterungen.rechnungshinweis(unter_einkaufspreis)
+        erweiterungen.rechnungshinweis(schon_ohne_erfassung_berechnet)
         for register in (erweiterungen.schlusshinweis,
                          erweiterungen.rechnungshinweis):
             register(abgesetzte_abschlaege_im_zukauf)

@@ -811,6 +811,50 @@ def abgesetzte_abschlaege_im_zukauf(rechnung: Beleg) -> list[str]:
             .distinct().order_by('pk')]
 
 
+def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
+    """Erfasste Leistung, die eine frühere Rechnung schon ohne Bezug zur
+    Erfassung berechnet, etwa nach „Rechnung erzeugen“ am Auftrag.
+
+    Zu einer Auftragsposition nur, wenn damit mehr berechnet ist als erfasst;
+    ohne Auftragsposition nach Bezeichnung und Einheit. An der Schlussrechnung
+    vergleicht ``abweichende_mengen``.
+    """
+    from faktura.formate import menge as zeigen
+
+    if rechnung.rechnungsart not in (Rechnungsart.NORMAL,
+                                     Rechnungsart.ABSCHLAG):
+        return []
+    texte = []
+    for p in rechnung.positionen.filter(
+            Q(erfassung__isnull=False) | Q(fremdleistungen__isnull=False),
+            ist_abzug=False).distinct().order_by('sortierung'):
+        vertrag = p.auftragsposition
+        frueher = Belegposition.objects.filter(
+            beleg__typ=BelegTyp.RECHNUNG,
+            beleg__status=BelegStatus.FESTGESCHRIEBEN,
+            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+            einheit=p.einheit).exclude(beleg=rechnung.pk)
+        frueher = (
+            frueher.filter(auftragsposition=vertrag) if vertrag else
+            frueher.filter(auftragsposition=None, regiepositionen=None,
+                           beleg__projekt=rechnung.projekt_id,
+                           bezeichnung=p.bezeichnung))
+        zeilen = list(frueher.select_related('beleg').order_by('pk'))
+        ohne = [z for z in zeilen if z.menge > _erfasste_menge(
+            z, z.erfassung, z.fremdleistungen)]
+        if not ohne:
+            continue
+        if vertrag and sum((z.menge for z in zeilen), p.menge) <= (
+                _erfasste_menge(vertrag, vertrag.kontierungen,
+                                vertrag.fremdkontierungen)):
+            continue
+        texte += [f'Position {p.position} {p.bezeichnung}: '
+                  f'{zeigen(z.menge)} {z.einheit_anzeige} schon in {z.beleg}, '
+                  f'dort nicht aus der Erfassung. Prüfen, ob es dieselbe '
+                  f'Leistung ist' for z in ohne]
+    return texte
+
+
 def eingangsrechnung_zweimal(rechnung: Beleg) -> list[str]:
     """Fremdleistungen aus zwei Eingangsrechnungen mit gleichem Datum, Betrag
     und gleicher Nummer ohne Sonderzeichen: meist dieselbe, einmal von Hand
