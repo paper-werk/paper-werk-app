@@ -61,6 +61,7 @@ _KALKULATIONSVERWEISE: list[Callable] = []
 #: Hinweise vor dem Festschreiben einer Schlussrechnung; siehe
 #: ``schlusshinweis()``.
 _SCHLUSSHINWEISE: list[Callable] = []
+_RECHNUNGSHINWEISE: list[Callable] = []
 
 #: Formate der Preislisten von Lieferanten, nach Schlüssel; siehe
 #: ``preislistenformat()``.
@@ -251,6 +252,17 @@ def schlusshinweis(quelle: Callable) -> None:
 def schlusshinweise(rechnung) -> list[str]:
     """Hinweise aller Quellen, in der Reihenfolge der Registrierung."""
     return [text for quelle in _SCHLUSSHINWEISE for text in quelle(rechnung)]
+
+
+def rechnungshinweis(quelle: Callable) -> None:
+    """Registriert Hinweise zur gewöhnlichen Rechnung und zum Abschlag vor
+    dem Festschreiben. ``quelle(rechnung) -> list[str]``."""
+    _RECHNUNGSHINWEISE.append(quelle)
+
+
+def rechnungshinweise(rechnung) -> list[str]:
+    """Hinweise aller Quellen, in der Reihenfolge der Registrierung."""
+    return [text for quelle in _RECHNUNGSHINWEISE for text in quelle(rechnung)]
 
 
 @dataclass(frozen=True)

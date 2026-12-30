@@ -625,8 +625,11 @@ def _als_liste(werte) -> list:
 
 
 def _einheit_passt(auftragsposition, fremdleistung) -> bool:
-    """Gleicher UN/ECE-Code."""
-    return auftragsposition.einheit == fremdleistung.einheit
+    """Gleicher UN/ECE-Code; C62 und H87 sind beide Stück, E-Rechnungen
+    verwenden den einen oder den anderen."""
+    return (auftragsposition.einheit == fremdleistung.einheit
+            or {auftragsposition.einheit, fremdleistung.einheit}
+            <= einheit_tabelle.STUECKCODES)
 
 
 def _fremdpositionen(positionen) -> list:
@@ -727,6 +730,24 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
         texte.append(f'Erfasste Leistungen ohne Rechnung: {offen}')
     if fremde := fremd.count():
         texte.append(f'Fremdleistungen ohne Rechnung: {fremde}')
+    return texte
+
+
+def unter_einkaufspreis(rechnung: Beleg) -> list[str]:
+    """Positionen mit Fremdleistungen, die weniger bringen als deren Einkauf,
+    etwa eine Rechnung über fünf Proben, die als ein Stück zum Auftragspreis
+    berechnet wird. Ohne den Einkaufspreis, den nicht jeder sehen darf."""
+    from faktura.services import positionssumme
+
+    texte = []
+    for p in (rechnung.positionen.filter(fremdleistungen__isnull=False)
+              .distinct().order_by('sortierung')):
+        einkauf = sum((f.einkauf_netto for f in p.fremdleistungen.all()),
+                      Decimal('0.00'))
+        if positionssumme(menge=p.menge, einzelpreis=p.einzelpreis) < einkauf:
+            texte.append(f'Position {p.position} {p.bezeichnung}: unter dem '
+                         f'Einkaufspreis. Menge und Einheit der '
+                         f'Fremdleistung prüfen')
     return texte
 
 

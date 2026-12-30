@@ -1,23 +1,35 @@
-"""Hinweise zur gewöhnlichen Rechnung vor dem Festschreiben.
+"""Hinweise zur gewöhnlichen Rechnung und zum Abschlag vor dem
+Festschreiben.
 
 Keine Sperren, weil jeder Fall gewollt sein kann. Die Schluss- und
 Teilschlussrechnung prüft ``schlusspruefung.py``.
 """
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from core import erweiterungen
 
-from ..models import Beleg, BelegStatus, BelegTyp, Rechnungsart
+from ..models import (
+    Beleg,
+    Belegposition,
+    BelegStatus,
+    BelegTyp,
+    Rechnungsart,
+)
 from .abschlaege import ganz_abgerechnete
-from .summen import belegsummen
+from .summen import belegsummen, positionssumme
 
 
 def rechnungshinweise(rechnung: Beleg) -> list[str]:
-    if (rechnung.typ != BelegTyp.RECHNUNG
-            or rechnung.rechnungsart != Rechnungsart.NORMAL):
+    if rechnung.typ != BelegTyp.RECHNUNG:
         return []
-    texte = [*_offene_abschlaege(rechnung), *_abweichende_regie(rechnung)]
+    if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
+        return [*_abschlaege_ueber_auftrag(rechnung),
+                *erweiterungen.rechnungshinweise(rechnung)]
+    if rechnung.rechnungsart != Rechnungsart.NORMAL:
+        return []
+    texte = [*erweiterungen.rechnungshinweise(rechnung),
+             *_offene_abschlaege(rechnung), *_abweichende_regie(rechnung)]
     if (rechnung.vorgaenger_id
             and rechnung.vorgaenger.typ == BelegTyp.AUFTRAG):
         # Die Positionen kommen aus dem Auftrag, nicht aus der Erfassung,
@@ -43,6 +55,35 @@ def _offene_abschlaege(rechnung: Beleg) -> list[str]:
             f'{euro(belegsummen(a).netto)} netto wird hier nicht abgesetzt. '
             f'Den Auftrag mit einer Schlussrechnung abrechnen'
             for a in abschlaege if a.pk not in erledigt]
+
+
+def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
+    """Auftragspositionen, auf die alle Abschläge zusammen mehr fordern als
+    beauftragt. Keine Sperre (R-157): Eine Mehrmenge ist zulässig, zeigt sich
+    sonst aber erst an der Schlussrechnung."""
+    from ..formate import euro
+
+    texte = []
+    vertraege = (Belegposition.objects
+                 .filter(abrechnungen__beleg=abschlag, optional=False)
+                 .distinct().select_related('beleg')
+                 .order_by('beleg', 'sortierung'))
+    for vertrag in vertraege:
+        beauftragt = positionssumme(menge=vertrag.menge,
+                                    einzelpreis=vertrag.einzelpreis)
+        gefordert = sum(
+            positionssumme(menge=p.menge, einzelpreis=p.einzelpreis)
+            for p in vertrag.abrechnungen.filter(
+                Q(beleg=abschlag)
+                | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
+                beleg__typ=BelegTyp.RECHNUNG,
+                beleg__rechnungsart=Rechnungsart.ABSCHLAG))
+        if beauftragt > 0 and gefordert > beauftragt:
+            texte.append(
+                f'{vertrag.beleg.nummer}, Position {vertrag.position} '
+                f'{vertrag.bezeichnung}: Abschläge zusammen '
+                f'{euro(gefordert)} netto, beauftragt {euro(beauftragt)}')
+    return texte
 
 
 def _abweichende_regie(rechnung: Beleg) -> list[str]:

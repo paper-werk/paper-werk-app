@@ -92,7 +92,7 @@ nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt.
 | Nicht abrechenbar | „Abrechenbar“ ausgeschaltet |
 
 Eine Zeile, die auf einer Rechnung steht, auch auf einem Entwurf, lässt
-sich nicht mehr ändern. Soll sie geändert werden, nehmen Sie die Position
+sich nicht mehr ändern oder löschen. Soll sie geändert werden, nehmen Sie die Position
 aus dem Rechnungsentwurf; danach ist die Zeile wieder frei.
 
 Jede Änderung einer Zeile steht im **Verlauf** („Weitere …“): wer, wann,

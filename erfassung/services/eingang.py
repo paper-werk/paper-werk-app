@@ -179,7 +179,9 @@ def _position_nachziehen(rechnung: Eingangsrechnung, projekt) -> None:
         projekt=projekt,
         bezeichnung=f'Rechnung {rechnung.nummer}',
         menge=Decimal('1'),
-        einheit=einheit_tabelle.STUECK,
+        # Pauschal, weil die Zeile die ganze Rechnung enthält. Als Stück
+        # würde sie an einer Auftragsposition in Stk als ein Stück berechnet.
+        einheit=einheit_tabelle.PAUSCHAL,
         einkaufspreis=rechnung.betrag_netto,
     )
 
@@ -469,7 +471,7 @@ def _positionen_aus_xml(rechnung: Eingangsrechnung, gelesen, projekt) -> None:
             projekt=projekt,
             bezeichnung=f'Rechnung {rechnung.nummer}',
             menge=Decimal('1'),
-            einheit=einheit_tabelle.STUECK,
+            einheit=einheit_tabelle.PAUSCHAL,
             einkaufspreis=rechnung.betrag_netto,
         )
         return

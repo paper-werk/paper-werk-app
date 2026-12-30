@@ -41,6 +41,7 @@ from .abrechnen import (
     nur_zum_auftragspreis,
     offene_fremdleistungen,
     offene_leistungen,
+    unter_einkaufspreis,
 )
 from .auswertung import (
     Altersklasse,
@@ -154,7 +155,7 @@ __all__ = [
     'offene_fremdleistung_gesamt',
     'offene_fremdleistung_je_projekt', 'offene_fremdleistungen',
     'offene_leistung_gesamt', 'offene_leistung_je_projekt',
-    'nicht_abgerechnet', 'offene_leistung_nach_alter', 'offene_leistungen',
+    'nicht_abgerechnet', 'unter_einkaufspreis', 'offene_leistung_nach_alter', 'offene_leistungen',
     'personalkosten_je_projekt', 'stunden_je_projekt',
     'unvollstaendige_eingangsrechnungen', 'zeile_aendern', 'zeile_erfassen',
     'hat_nachweis', 'nachweis_zur_rechnung',
