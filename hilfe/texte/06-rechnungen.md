@@ -411,9 +411,11 @@ widersprechen:
   Entwurf und stellen Sie die Teilabnahme auf „Gesamtabnahme“ um. Die
   Schlussrechnung daraus setzt alle Abschläge ab.
 - Ein Abschlag ist doppelt abgesetzt.
-- Die Rechnung enthält keine Leistung. Dann ist alles schon abgerechnet; ein
-  Guthaben des Kunden gleichen Sie mit „Nachlass gewähren“ an der letzten
-  Rechnung aus.
+- Die Rechnung enthält keine Leistung, etwa weil alle Abschläge pauschal
+  waren. Übernehmen Sie sie mit „Erbrachte Leistungen hinzufügen“, oder
+  tragen Sie sie als Position ein. Ist schon alles abgerechnet, gleichen Sie
+  ein Guthaben des Kunden mit „Nachlass gewähren“ an der letzten Rechnung
+  aus.
 - Leistung minus bezahlte Abschläge ergibt einen anderen Betrag als die
   Rechnung. Paper-Werk rechnet dafür ein zweites Mal, ausgehend von den
   Zahlungen.
