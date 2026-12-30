@@ -446,6 +446,17 @@ def beleg_festschreiben(
         and beleg.typ in BelegTyp.wertbelege()
         and mit_umsatzsteuer(beleg)
     ):
+        abschlaege = Beleg.objects.filter(
+            positionen__absetzungen__in=beleg.positionen.exclude(
+                steuersatz=STEUERFREI)).distinct()
+        if abschlaege:
+            nummern = ', '.join(a.nummer for a in abschlaege)
+            raise UnzulaessigerSteuersatz(
+                f'{beleg} hat den Steuerfall '
+                f'„{beleg.get_steuerfall_display()}“, der abgesetzte Abschlag '
+                f'{nummern} weist Umsatzsteuer aus. Diesen Entwurf löschen, '
+                f'{nummern} stornieren und mit dem Steuerfall neu schreiben. '
+                f'Oder diese Rechnung auf den Regelfall stellen.')
         raise UnzulaessigerSteuersatz(
             f'{beleg} hat den Steuerfall „{beleg.get_steuerfall_display()}“ '
             f'und darf keine Umsatzsteuer ausweisen. Stellen Sie alle '

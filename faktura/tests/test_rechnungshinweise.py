@@ -13,6 +13,7 @@ from faktura.models import (
     Kontakt,
     Projekt,
     Rechnungsart,
+    Steuerfall,
 )
 
 from .test_vollstaendigkeit import (
@@ -22,9 +23,12 @@ from .test_vollstaendigkeit import (
     abschlagsentwurf,
     auftrag,
     eintragen,
+    fest,
     leistung,
     pos,
     rechnung,
+    sperre,
+    zahlen,
 )
 
 pytestmark = pytest.mark.django_db
@@ -92,3 +96,31 @@ class TestGuthaben:
 
         assert '1.190,00' in text and '-1.190,00' not in text
         assert 'überweisen' not in text
+
+
+def test_abschlag_mit_steuer_vor_schlussrechnung_13b(projekt):
+    """Der genannte Weg: Abschlag mit § 13b neu schreiben. 10.000 - 3.000."""
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+    alt = abschlag(projekt, leistung('1', 'Abschlag', '1', '3000'))
+    gesamt = abnahme(a)
+
+    def schluss_13b():
+        beleg = rechnung(gesamt)
+        eintragen(beleg, leistung('10', 'Dach', '1', '10000', satz='0.00'))
+        beleg.steuerfall = Steuerfall.INLAND_13B
+        beleg.empfaenger_ust_id = 'DE123456789'
+        beleg.save()
+        return beleg
+    entwurf = schluss_13b()
+    assert alt.nummer in sperre(entwurf)
+
+    entwurf.delete()
+    alt.zahlungszuordnungen.get().zahlung.delete()
+    _, neu = services.rechnung_korrigieren(beleg_id=alt.pk)
+    neu.positionen.update(steuersatz='0.00')
+    neu.steuerfall = Steuerfall.INLAND_13B
+    neu.empfaenger_ust_id = 'DE123456789'
+    neu.save()
+    zahlen(fest(neu))
+
+    assert services.belegsummen(fest(schluss_13b())).brutto == D('7000')

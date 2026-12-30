@@ -148,10 +148,14 @@ class TestFormular:
         assert not formular.is_valid()
         assert 'positionen' in formular.errors
 
-    def test_gesamtabnahme_hat_keine_positionen(self, auftrag, lph_1_4):
-        formular = self._formular(auftrag, Abnahmeart.GESAMT, [lph_1_4])
+    def test_umstellen_auf_gesamtabnahme(self, auftrag, lph_1_4,
+                                         teilabnahme):
+        """Die Häkchen der Teilabnahme zählen nicht mehr."""
+        formular = self._formular(auftrag, Abnahmeart.GESAMT, [lph_1_4],
+                                  teilabnahme)
 
-        assert not formular.is_valid()
+        assert formular.is_valid(), formular.errors
+        assert not formular.save().positionen.exists()
 
     def test_eine_position_gehoert_zu_hoechstens_einer_teilabnahme(
             self, auftrag, lph_1_4, teilabnahme):

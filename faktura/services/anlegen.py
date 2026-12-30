@@ -722,6 +722,9 @@ class Duplikat:
     beleg: Beleg
     #: Nicht übernommene Positionen aus erfassten Leistungen.
     ausgelassen: int = 0
+    #: Nummern übernommener Positionen, deren erfasste Zeilen das Original
+    #: berechnet.
+    erfasst: tuple[str, ...] = ()
 
 
 #: Duplizierbare Belegarten. Ohne Schlussrechnung, weil ein Duplikat die
@@ -805,7 +808,9 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
     kopie.empfaenger_email = original.empfaenger_email
     kopie.save(update_fields=['ansprechpartner', 'empfaenger_email'])
     return Duplikat(beleg=kopie,
-                    ausgelassen=len(positionen) - len(uebernommen))
+                    ausgelassen=len(positionen) - len(uebernommen),
+                    erfasst=tuple(p.position for p in uebernommen
+                                  if _hat_erfassung(p)))
 
 
 def _beleg_kopieren(
