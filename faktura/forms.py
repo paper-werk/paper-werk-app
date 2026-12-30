@@ -506,6 +506,12 @@ class BelegForm(forms.ModelForm):
                     projekt.pk, self.rechnungsart, ausser=self.instance.pk)
             except services.EntwurfVorhanden as fehler:
                 self.add_error('projekt', fehlertext(fehler))
+        if self.instance.pk and 'projekt' in self.changed_data:
+            # Der gespeicherte Beleg, weil ``instance`` im Formular schon das
+            # neue Projekt tragen kann.
+            if grund := services.projektbindung(
+                    Beleg.objects.get(pk=self.instance.pk)):
+                self.add_error('projekt', f'Projekt nicht änderbar: {grund}')
         return daten
 
 

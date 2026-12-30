@@ -78,8 +78,10 @@ from .anlegen import (
     beleg_duplizieren,
     beleg_umwandeln,
     empfaenger_abweichungen,
+    folgebeleg,
     nachtrag_anlegen,
     position_hinzufuegen,
+    projektbindung,
     pruefe_nacheinander,
     stammdaten_uebernehmen,
     stammdatenwerte,
@@ -184,6 +186,7 @@ from .projekte import (
     projektakte,
     projektstaende,
 )
+from .rechnungshinweise import rechnungshinweise
 from .regie import (
     Regiestand,
     berechnung_ausnehmen,
@@ -319,7 +322,8 @@ __all__ = [
     'naechste_belegnummer', 'nachtrag_anlegen',
     'Einbehalt', 'Einbehalten', 'einbehalt_auszahlen', 'einbehalte',
     'einbehalten', 'gekuerzte_abschlaege',
-    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'offene_posten', 'offener_betrag',
+    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'folgebeleg',
+    'projektbindung', 'rechnungshinweise', 'offene_posten', 'offener_betrag',
     'position_hinzufuegen',
     'titel_ergaenzen',
     'zuschlaege_ergaenzen',

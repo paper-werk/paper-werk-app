@@ -279,9 +279,9 @@ class BelegketteMixin:
         if duplikat.ausgelassen:
             self.message_user(
                 request,
-                f'{duplikat.ausgelassen} Position(en) aus Fremdleistungen '
-                f'oder Regieberichten nicht übernommen; beide werden nur '
-                f'einmal berechnet.',
+                f'{duplikat.ausgelassen} Position(en) aus erfassten '
+                f'Leistungen, Fremdleistungen oder Regieberichten nicht '
+                f'übernommen; sie werden nur einmal berechnet.',
                 level=messages.WARNING)
         # Über _antwort_auf, weil der Request aus dem Dialog per htmx kommt.
         return self._antwort_auf(request, adresse_im_admin(kopie))

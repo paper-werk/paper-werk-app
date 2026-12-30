@@ -411,6 +411,21 @@ Positionen gehen nur in einen Auftrag mit. Der Vorgänger steht im Reiter
 „Status“.
 
 Ein Entwurf lässt sich nicht umwandeln; schreiben Sie ihn vorher fest.
+Aus einem Angebot entsteht ein Auftrag oder eine Rechnung, nur einmal. Für
+einen weiteren Auftrag duplizieren Sie das Angebot.
+
+Bei „Rechnung erzeugen“ am Auftrag kommen die Mengen aus dem Auftrag. Sind
+dazu Stunden oder Fremdleistungen erfasst, bleiben sie offen; die
+Versandseite nennt sie. Nach erfasster Leistung rechnen Sie über „Erbrachte
+Leistungen hinzufügen“ ab.
+
+### Projekt und Einheit ändern {#projekt-aendern}
+
+Das Projekt eines Auftrags lässt sich nicht mehr ändern, sobald es dazu
+Rechnungen oder eine Abnahme gibt, das einer Rechnung nicht, solange
+Positionen zu einem Auftrag oder zu erfassten Leistungen gehören. Die
+Einheit einer Auftragsposition steht fest, sobald sie auf einer Rechnung
+steht.
 
 Dieselben Vorgänge gibt es als Aktion in den Listen, für mehrere Belege
 auf einmal.
@@ -427,6 +442,8 @@ einen anderen Kunden oder die nächste Rechnung gleichen Inhalts.
 
 Bei Rechnungen gilt: Positionen aus Fremdleistungen kommen nicht mit,
 denn eine Fremdleistung wird nur einmal weiterberechnet. Erfasste Stunden
-bleiben auf der ursprünglichen Rechnung abgerechnet. Schlussrechnungen
+bleiben auf der ursprünglichen Rechnung abgerechnet. Ist diese noch ein
+Entwurf, kommen Positionen aus erfassten Stunden nicht mit, weil die
+Stunden wieder offen sind, wenn der Entwurf gelöscht wird. Schlussrechnungen
 lassen sich nicht duplizieren, sie würden die Abschläge ein zweites Mal
 absetzen.

@@ -1301,6 +1301,21 @@ class Belegposition(ErhoehtElternversion):
         return (self._geladene_menge == 0 and self.beleg_id is not None
                 and self.beleg.typ == BelegTyp.RECHNUNG)
 
+    #: ``einheit`` beim Laden, für ``clean``.
+    _geladene_einheit = None
+
+    def _pruefe_einheit(self) -> None:
+        """Die Einheit einer Auftragsposition steht fest, sobald eine
+        Rechnung sie berechnet: Abgerechnete Mengen zählen nur in derselben
+        Einheit, die Position gälte sonst wieder als offen."""
+        if (self.pk and self._geladene_einheit is not None
+                and self.einheit != self._geladene_einheit
+                and self.abrechnungen.filter(beleg__typ=BelegTyp.RECHNUNG)
+                .exclude(beleg__status=BelegStatus.STORNIERT).exists()):
+            raise ValidationError({
+                'einheit': 'Schon berechnet. Für eine andere Einheit eine '
+                           'neue Position anlegen.'})
+
     #: ``auftragsposition_id`` beim Laden aus der Datenbank (``from_db``),
     #: für ``clean``; ``None`` bei einer neuen Position.
     _geladene_auftragsposition_id = None
@@ -1311,6 +1326,7 @@ class Belegposition(ErhoehtElternversion):
         position._geladene_auftragsposition_id = position.__dict__.get(
             'auftragsposition_id')
         position._geladene_menge = position.__dict__.get('menge')
+        position._geladene_einheit = position.__dict__.get('einheit')
         return position
 
     def __str__(self) -> str:
@@ -1392,6 +1408,7 @@ class Belegposition(ErhoehtElternversion):
                                         'in Prozent.'})
         if self.zeilenart in Zeilenart.ohne_betrag():
             return
+        self._pruefe_einheit()
         # Negative Mengen meldet der Validator des Felds.
         if (self.menge == 0 and not self.optional
                 and not self._menge_darf_fehlen()

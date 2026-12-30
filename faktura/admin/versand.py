@@ -284,6 +284,8 @@ class VersandMixin:
              'ueberschreitungen': (
                  services.mengenueberschreitungen(beleg)
                  if ist_entwurf else []),
+             'rechnungshinweise': (services.rechnungshinweise(beleg)
+                                   if ist_entwurf else []),
              'anlagenvorschau': self._anlagenvorschau(beleg),
              'form': formular,
              'title': 'Versenden'},

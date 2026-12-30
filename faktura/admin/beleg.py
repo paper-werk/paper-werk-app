@@ -35,7 +35,9 @@ from ..forms import (
 )
 from ..models import (
     Beleg,
+    Zeilenart,
 )
+from ..models.steuersatz import STEUERFREI
 from .belegkette import BelegketteMixin
 from .dokumente import DokumentMixin
 from .formular import FormularMixin
@@ -249,6 +251,24 @@ class BelegAdmin(
                             if f.name not in immer and f.editable]
         return immer
 
+    def _auf_entfallenen_steuerfall_hinweisen(self, request, form, change):
+        """Nach dem Wechsel zu einem Kunden ohne Steuerfall stehen die
+        Positionen weiter auf 0 %; die Umsatzsteuer fehlte ohne Hinweis."""
+        beleg = form.instance
+        if not (change and form.initial.get('steuerfall')
+                and not beleg.steuerfall):
+            return
+        frei = list(beleg.positionen.filter(steuersatz=STEUERFREI)
+                    .exclude(zeilenart__in=Zeilenart.ohne_betrag())
+                    .order_by('sortierung')
+                    .values_list('position', flat=True))
+        if frei:
+            self.message_user(
+                request,
+                f'Der Steuerfall ist entfallen. Ohne Umsatzsteuer stehen '
+                f'noch Position {", ".join(frei)}. Steuersatz prüfen.',
+                messages.WARNING)
+
     def save_related(self, request, form, formsets, change):
         """Meldet ``geaendert``, einmal je Speichervorgang eines Entwurfs mit
         Änderungen an Kopf oder Positionen (``docs/webhooks.md``).
@@ -258,6 +278,7 @@ class BelegAdmin(
         """
         super().save_related(request, form, formsets, change)
         beleg = form.instance
+        self._auf_entfallenen_steuerfall_hinweisen(request, form, change)
         if change and beleg.ist_aenderbar and (
                 form.has_changed() or any(f.has_changed() for f in formsets)):
             ereignisse.melden(ereignisse.GEAENDERT, beleg)

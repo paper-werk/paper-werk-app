@@ -112,6 +112,18 @@
          festgeschrieben wird nur mit Bestätigung, sonst lehnt der Service ab
          und die Seite erscheint mit Meldung erneut. "Abbrechen" führt zurück
          in den Entwurf. {% endcomment %}
+      {% if rechnungshinweise %}
+        <div class="mt-6">
+          {% component "unfold/components/card.html" with title="Vor dem Festschreiben prüfen" %}
+            <ul class="list-disc ml-5 text-sm text-font-important-light dark:text-font-important-dark">
+              {% for hinweis in rechnungshinweise %}
+                <li>{{ hinweis }}</li>
+              {% endfor %}
+            </ul>
+          {% endcomponent %}
+        </div>
+      {% endif %}
+
       {% if ueberschreitungen %}
         <div class="mt-6">
           {% component "unfold/components/card.html" with title="Mehr als beauftragt" %}

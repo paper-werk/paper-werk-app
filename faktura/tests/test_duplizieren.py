@@ -258,6 +258,7 @@ class TestRechnungDuplizieren:
         alte_position = rechnung.positionen.get()
         zeile.abgerechnet_in = alte_position
         zeile.save(update_fields=['abgerechnet_in'])
+        services.beleg_festschreiben(beleg_id=rechnung.pk)
 
         kopie = services.beleg_duplizieren(beleg_id=rechnung.pk).beleg
 

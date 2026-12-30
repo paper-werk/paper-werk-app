@@ -119,7 +119,7 @@ kommen mit neuen Nummern dahinter, der Leistungszeitraum umfasst danach beide.
 Die andere wird gelöscht. Stunden, Fremdleistungen und Regie bleiben berechnet.
 
 Beide müssen Entwürfe gewöhnlicher Rechnungen an denselben Kunden sein und
-denselben Steuerfall haben. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
+denselben Steuerfall haben, ihre Projekte dieselbe Umlage. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
 gleich sein; er steht danach einmal in der Rechnung.
 
 ### E-Rechnung neu ausstellen

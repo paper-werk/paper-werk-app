@@ -558,6 +558,11 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
             f'Zu {original} gibt es Abschläge. Abrechnen mit einer '
             f'Schlussrechnung aus der Abnahme.')
 
+    if original.typ == BelegTyp.ANGEBOT and (folge := folgebeleg(original)):
+        raise FalscherStatus(
+            f'Aus {original} gibt es schon {folge}. Für einen weiteren '
+            f'Auftrag das Angebot duplizieren.')
+
     kopie = _beleg_kopieren(
         original, typ=neuer_typ, vorgaenger=original,
         betreff=original.betreff,
@@ -578,13 +583,63 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
     return kopie
 
 
+def folgebeleg(angebot: Beleg) -> Beleg | None:
+    """Auftrag oder Rechnung aus dem Angebot, auch als Neufassung einer
+    stornierten Rechnung, sonst ``None``."""
+    offen = [angebot.pk]
+    while offen:
+        folgen = list(Beleg.objects.filter(
+            vorgaenger__in=offen,
+            typ__in=(BelegTyp.AUFTRAG, BelegTyp.RECHNUNG)).order_by('pk'))
+        for folge in folgen:
+            if folge.status != BelegStatus.STORNIERT:
+                return folge
+        offen = [f.pk for f in folgen]
+    return None
+
+
+def projektbindung(beleg: Beleg) -> str:
+    """Warum der Beleg nicht in ein anderes Projekt kann, sonst leer.
+
+    Abschläge werden über das Projekt gefunden. Zieht der Auftrag um, setzt
+    seine Schlussrechnung die Abschläge des alten Projekts nicht ab; zieht
+    eine Rechnung um, fehlt ihre Leistung im alten.
+    """
+    from .abschlaege import hat_abschlaege
+
+    if not beleg.pk or not beleg.projekt_id:
+        return ''
+    if beleg.typ == BelegTyp.AUFTRAG:
+        if hat_abschlaege(beleg) or Beleg.objects.filter(
+                typ=BelegTyp.RECHNUNG,
+                positionen__auftragsposition__beleg=beleg).exclude(
+                status=BelegStatus.STORNIERT).exists():
+            return 'Zu dem Auftrag gibt es Rechnungen.'
+        if beleg.abnahmen.exists():
+            return 'Zu dem Auftrag gibt es eine Abnahme.'
+    if beleg.typ == BelegTyp.RECHNUNG and (
+            beleg.positionen.filter(auftragsposition__isnull=False).exists()
+            or beleg.positionen.filter(regiepositionen__isnull=False).exists()
+            or any(_hat_erfassung(p) or erweiterungen.hat_besonderen_bezug(p)
+                   for p in beleg.positionen.all())):
+        return ('Positionen gehören zu Auftrag oder Leistungen des '
+                'bisherigen Projekts.')
+    return ''
+
+
+def _hat_erfassung(position: Belegposition) -> bool:
+    """Über die Reverse Relation, weil faktura nicht von erfassung abhängt."""
+    return Belegposition.objects.filter(
+        pk=position.pk, erfassung__isnull=False).exists()
+
+
 @dataclass(frozen=True)
 class Duplikat:
     """Ergebnis von ``beleg_duplizieren`` mit den nicht übernommenen
     Positionen."""
 
     beleg: Beleg
-    #: Nicht übernommene Positionen aus Fremdleistungen und Regieberichten.
+    #: Nicht übernommene Positionen aus erfassten Leistungen.
     ausgelassen: int = 0
 
 
@@ -618,10 +673,13 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
 
     **Bei Rechnungen:**
 
-    * Positionen aus der **Leistungserfassung** werden als gewöhnliche
-      Positionen ohne Bezug zu den Zeiten übernommen, weil der Bezug an der
-      Zeile liegt (``Erfassungszeile.abgerechnet_in``) und eine Zeile nur
-      auf einer Rechnung abgerechnet ist.
+    * Positionen aus der **Leistungserfassung** werden aus einer
+      festgeschriebenen Rechnung als gewöhnliche Positionen ohne Bezug zu den
+      Zeiten übernommen, weil der Bezug an der Zeile liegt
+      (``Erfassungszeile.abgerechnet_in``) und eine Zeile nur auf einer
+      Rechnung abgerechnet ist. Aus einem Entwurf nicht: Wird er gelöscht,
+      sind die Zeiten wieder offen und würden neben dem Duplikat ein zweites
+      Mal berechnet.
     * Positionen aus **Fremdleistungen** und **Regieberichten** werden nicht
       übernommen, weil beide nur einmal berechnet werden.
     * Der Bezug zur **Auftragsposition** wird übernommen; beim
@@ -642,7 +700,9 @@ def beleg_duplizieren(*, beleg_id: int) -> Duplikat:
     positionen = list(original.positionen.all())
     uebernommen = [p for p in positionen
                    if not p.regiepositionen.exists()
-                   and not erweiterungen.hat_besonderen_bezug(p)]
+                   and not erweiterungen.hat_besonderen_bezug(p)
+                   and not (original.ist_entwurf
+                            and _hat_erfassung(p))]
 
     vorgaenger = original.vorgaenger
     while (vorgaenger is not None

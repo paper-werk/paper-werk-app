@@ -37,6 +37,7 @@ from .festschreiben import (
     steuersaetze,
 )
 from .zahlungen import einbehalte, nachlass, offener_betrag
+from .zuschlaege import zuschlaege_nachrechnen
 
 #: Feld der Firma mit der Gebühr je Mahnstufe.
 #
@@ -132,6 +133,9 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     original.status = BelegStatus.STORNIERT
     original.save()
+    # Erst jetzt, weil der Einbehalt die übrigen Abschläge mitzählt und das
+    # Original bis hierhin dazugehörte.
+    zuschlaege_nachrechnen(neuer_entwurf)
 
     return storno, neuer_entwurf
 
