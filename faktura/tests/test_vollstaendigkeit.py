@@ -326,6 +326,49 @@ class TestAuftraege:
         assert fest(entwurf).einbehalt == D('500.00')
 
 
+class TestGewoehnlicheRechnung:
+    """Teil E."""
+
+    def test_entwurf_aus_dem_auftrag_vor_dem_abschlag(self, projekt):
+        """10.000 neben 5.000 Abschlag ist gesperrt; über die Schlussrechnung
+        5.000."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        entwurf = services.beleg_umwandeln(beleg_id=a.pk,
+                                           neuer_typ=BelegTyp.RECHNUNG)
+        entwurf.leistungsdatum = entwurf.steuerliches_leistungsdatum = TAG
+        entwurf.save()
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        assert 'Schlussrechnung' in sperre(entwurf)
+
+        entwurf.delete()
+        schluss = rechnung(abnahme(a))
+        assert netto(schluss) == D('5000')
+        fest(schluss)
+
+    def test_aus_dem_angebot(self, projekt):
+        angebot = services.beleg_anlegen(projekt=projekt,
+                                         typ=BelegTyp.ANGEBOT)
+        services.position_hinzufuegen(beleg=angebot, **leistung(
+            '10', 'Dach', '1', '10000'))
+        fest(angebot)
+        a = fest(services.beleg_umwandeln(beleg_id=angebot.pk,
+                                          neuer_typ=BelegTyp.AUFTRAG))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+
+        with pytest.raises(services.FalscherStatus):
+            services.beleg_umwandeln(beleg_id=angebot.pk,
+                                     neuer_typ=BelegTyp.RECHNUNG)
+
+    def test_von_hand_bleibt_frei(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
+        beleg = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                                       leistungsdatum=TAG)
+        eintragen(beleg, leistung('10', 'Reparatur', '1', '200'))
+
+        assert fest(beleg).nummer
+
+
 def test_negativer_abschlag(projekt):
     """50 Std bezahlt, danach -1.000 als Abschlag gestellt: Die Gegenprobe
     sperrt nicht. 5.000 - 5.000, die -1.000 sind weder bezahlt noch

@@ -174,8 +174,9 @@ Teilschluss- oder Schlussrechnung im Entwurf, lässt sich keine weitere
 anlegen, auch nicht mit „Stornieren und neu schreiben“ oder „Rechnung
 duplizieren“. Die Meldung verweist auf den Entwurf; versenden oder löschen
 Sie ihn zuerst. Beim Löschen werden übernommene Stunden und
-Fremdleistungen wieder offen. Von Hand angelegte gewöhnliche Rechnungen
-setzen keine Abschläge ab.
+Fremdleistungen wieder offen. Gewöhnliche Rechnungen setzen keine Abschläge
+ab. Aus Auftrag oder Angebot erzeugt, lassen sie sich deshalb neben offenen
+Abschlägen nicht festschreiben; von Hand angelegte werden nicht geprüft.
 
 Im PDF steht „1. Abschlagsrechnung“, „2. Abschlagsrechnung“ und so
 weiter, gezählt je Projekt nach Belegdatum; die Liste zeigt die Zählung in

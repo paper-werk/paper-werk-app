@@ -143,6 +143,26 @@ def pruefe_alle_abgesetzt(rechnung: Beleg) -> None:
         f'ausführen.')
 
 
+def pruefe_ohne_abschlaege(rechnung: Beleg) -> None:
+    """Eine gewöhnliche Rechnung aus Auftrag oder Angebot setzt keine
+    Abschläge ab. Von Hand angelegte werden nicht geprüft."""
+    vorgaenger = rechnung.vorgaenger
+    if vorgaenger is None or vorgaenger.typ not in (BelegTyp.AUFTRAG,
+                                                    BelegTyp.ANGEBOT):
+        return
+    auftraege = {vorgaenger.pk, *vorgaenger.nachfolger.filter(
+        typ=BelegTyp.AUFTRAG).values_list('pk', flat=True)}
+    offen = [p for p in nicht_abgesetzt(rechnung.projekt_id)
+             if p.auftragsposition is None
+             or p.auftragsposition.beleg_id in auftraege] \
+        if rechnung.projekt_id else []
+    if offen:
+        raise RechnungWiderspruechlich(
+            f'Zu {vorgaenger} gibt es Abschläge, die diese Rechnung nicht '
+            f'absetzt: {_nummern(offen)}. Diesen Entwurf löschen und mit der '
+            f'Schlussrechnung aus der Abnahme abrechnen.')
+
+
 def abschlagshinweise(rechnung: Beleg) -> list[str]:
     """Abschläge, die diese Rechnung nicht absetzt, ohne dass das ein
     Widerspruch ist."""

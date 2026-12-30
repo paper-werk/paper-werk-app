@@ -555,11 +555,13 @@ def beleg_umwandeln(*, beleg_id: int, neuer_typ: str) -> Beleg:
         )
     # Lokaler Import, weil abschlaege.py dieses Modul importiert.
     from .abschlaege import hat_abschlaege
-    if (original.typ == BelegTyp.AUFTRAG and neuer_typ == BelegTyp.RECHNUNG
-            and hat_abschlaege(original)):
-        raise FalscherStatus(
-            f'Zu {original} gibt es Abschläge. Abrechnen mit einer '
-            f'Schlussrechnung aus der Abnahme.')
+    if neuer_typ == BelegTyp.RECHNUNG:
+        for auftrag in ([original] if original.typ == BelegTyp.AUFTRAG
+                        else original.nachfolger.filter(typ=BelegTyp.AUFTRAG)):
+            if hat_abschlaege(auftrag):
+                raise FalscherStatus(
+                    f'Zu {auftrag} gibt es Abschläge. Abrechnen mit einer '
+                    f'Schlussrechnung aus der Abnahme.')
 
     kopie = _beleg_kopieren(
         original, typ=neuer_typ, vorgaenger=original,
