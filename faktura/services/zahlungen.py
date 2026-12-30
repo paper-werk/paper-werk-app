@@ -680,6 +680,11 @@ def einbehalt_auszahlen(*, zuordnung_id: int, datum: date, betrag: Decimal,
             stand is not None and stand != offen[zuordnung_id].betrag):
         raise StandVeraltet(
             'Der Einbehalt hat sich inzwischen geändert. Zahlungen prüfen.')
+    if stand is not None and beleg.zahlungszuordnungen.filter(
+            betrag=betrag, zahlung__datum=datum).exists():
+        raise StandVeraltet(
+            'Eine Zahlung mit diesem Datum und Betrag ist schon vermerkt. '
+            'Eine zweite gleiche unter „Zahlungseingänge“ erfassen.')
     hoechstens = offen[zuordnung_id].betrag
     if betrag > hoechstens:
         raise UngueltigerBetrag(

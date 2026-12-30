@@ -373,6 +373,22 @@ class VersandMixin:
                 'Mit freundlichen Grüßen\n'
                 f'{werte["firma"]}').strip()
 
+        if beleg.typ == BelegTyp.RECHNUNG and (
+                beleg.status == BelegStatus.FESTGESCHRIEBEN):
+            # Erneut versendet: Der Baustein fordert den vollen Betrag.
+            offen = services.offener_betrag(beleg)
+            if offen < services.zahlbetrag(beleg):
+                bitte = (
+                    f' Davon sind noch {formate.geld_mit_waehrung(offen)} '
+                    f'offen. Bitte überweisen Sie den Betrag unter Angabe der '
+                    f'Rechnungsnummer.' if offen else '')
+                return (
+                    'Sehr geehrte Damen und Herren,\n\n'
+                    f'im Anhang erhalten Sie noch einmal unsere '
+                    f'{werte["beleg"]} über {werte["betrag"]}.{bitte}\n\n'
+                    'Mit freundlichen Grüßen\n'
+                    f'{werte["firma"]}').strip()
+
         baustein = Textbaustein.fuer(
             TextbausteinVerwendung.MAIL, beleg.typ).first()
         if baustein:

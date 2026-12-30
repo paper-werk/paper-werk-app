@@ -441,7 +441,7 @@ def mahnung_erstellen(*, beleg_id: int, stufe: int) -> Beleg:
     Kein Steuerbeleg: Forderung und Mahngebühr (Schadenersatz) mit 0 %.
     Frist sieben Tage, unabhängig vom Zahlungsziel des Kunden.
     """
-    rechnung = Beleg.objects.get(pk=beleg_id)
+    rechnung = Beleg.objects.select_for_update().get(pk=beleg_id)
 
     if rechnung.typ != BelegTyp.RECHNUNG:
         raise FalscherStatus('Gemahnt werden nur Rechnungen.')
@@ -453,6 +453,15 @@ def mahnung_erstellen(*, beleg_id: int, stufe: int) -> Beleg:
 
     if stufe not in MAHNGEBUEHR_FELD:
         raise UngueltigerBetrag(f'Mahnstufe {stufe} gibt es nicht (1 bis 3).')
+
+    # Einer nach dem anderen, weil die nächste Stufe eine Mahnung voraussetzt,
+    # die hinausging, und eine Gebühr fordert.
+    entwurf = rechnung.nachfolger.filter(
+        typ=BelegTyp.MAHNUNG, status=BelegStatus.ENTWURF).first()
+    if entwurf is not None:
+        raise FalscherStatus(
+            f'Zu {rechnung} gibt es schon eine Mahnung im Entwurf: '
+            f'{entwurf}. Zuerst versenden oder löschen.')
 
     # Verzug tritt erst nach Fälligkeit ein (§ 286 BGB); eine Mahnung davor
     # ist wirkungslos.

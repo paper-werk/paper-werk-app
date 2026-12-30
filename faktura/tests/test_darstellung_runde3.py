@@ -126,3 +126,33 @@ def test_offener_posten_nach_teilschluss_ueber_eine_minderung(projekt):
     assert offen[ab.pk] == services.offener_betrag(
         Beleg.objects.get(pk=ab.pk)) == D('1900')
     assert Beleg.objects.filter(typ=BelegTyp.RECHNUNG).count() == 2
+
+
+class TestErneutVersenden:
+    """Regression: Die Nachricht forderte immer den vollen Betrag."""
+
+    @pytest.mark.parametrize('gezahlt, genannt', [
+        ('9900', '2.000,00'), ('11900', None)])
+    def test_nur_der_offene_betrag(self, admin_client, projekt, gezahlt,
+                                   genannt):
+        r = fest(von_hand(projekt))
+        services.zahlung_verbuchen(beleg_id=r.pk, datum=TAG,
+                                   betrag=D(gezahlt))
+        text = admin_client.get(reverse(
+            'admin:faktura_rechnung_detail_versenden',
+            args=[r.pk])).context['form'].initial['nachricht']
+        if genannt:
+            assert genannt in text
+        assert ('überweisen' in text) is bool(genannt)
+
+
+def test_naechste_mahnung_erst_nach_der_vorigen(projekt):
+    """Regression: Stufe 2 mit Gebühr, während Stufe 1 noch Entwurf war."""
+    r = fest(von_hand(projekt))
+    Beleg.objects.filter(pk=r.pk).update(faellig_am=TAG)
+    erste = services.mahnung_erstellen(beleg_id=r.pk, stufe=1)
+    with pytest.raises(services.FalscherStatus):
+        services.mahnung_erstellen(beleg_id=r.pk, stufe=2)
+    services.beleg_festschreiben(beleg_id=erste.pk)
+    assert services.mahnung_erstellen(beleg_id=r.pk, stufe=2).mahnstufe == 2
+
