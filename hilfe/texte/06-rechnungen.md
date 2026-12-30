@@ -57,6 +57,7 @@ Festschreiben sind Leistungsdatum und Empfängeranschrift.
 | PDF anzeigen | vorn | immer | PDF mit E-Rechnung im neuen Reiter |
 | Zahlung vermerken | Weitere … | festgeschrieben, etwas offen | Zahlungseingang erfassen |
 | Erbrachte Leistungen hinzufügen | Weitere … | Entwurf mit Projekt | Erfasste Stunden und Zukauf übernehmen |
+| Leistung aus dem Auftrag | Weitere … | Entwurf einer Schluss- oder Teilschlussrechnung | [Offene Positionen des Auftrags übernehmen](#leistung-aus-auftrag) |
 | Regieleistungen hinzufügen | Weitere … | Entwurf mit Projekt, offene Regieleistungen vorhanden | Positionen aus Regieberichten übernehmen |
 | Erneut versenden | Weitere … | nach dem Versand | Noch einmal schicken oder herunterladen |
 | Mahnung erzeugen | Weitere … | festgeschrieben, etwas offen | Mahnung der nächsten Stufe als Entwurf |
@@ -410,8 +411,8 @@ festschreiben.
 ### Leistung aus dem Auftrag {#leistung-aus-auftrag}
 
 Der Punkt steht unter „Weitere …“ am Entwurf der Schluss- und
-Teilschlussrechnung, solange im Auftrag Leistung offen ist. Enthält der Entwurf
-noch keine Leistung, führt auch der Hinweis oben dorthin. Die Seite zeigt die Positionen des Auftrags und
+Teilschlussrechnung. Enthält der Entwurf noch keine Leistung, führt auch der
+Hinweis oben dorthin. Die Seite zeigt die Positionen des Auftrags und
 seiner Nachträge, die noch nicht ganz berechnet sind, bei der
 Teilschlussrechnung nur die der Teilabnahme.
 
@@ -428,7 +429,12 @@ Unter der Bezeichnung steht, wenn eine Leistung
 
 - **erfasst und nicht berechnet** ist: Übernehmen Sie sie mit „Erbrachte
   Leistungen hinzufügen“, sonst bleiben die Stunden offen,
-- schon von Hand in dieser Rechnung oder in einem anderen Entwurf steht.
+- schon in dieser oder einer anderen Rechnung steht: unter derselben
+  Bezeichnung ohne Bezug zum Auftrag, in einer anderen Einheit oder in einem
+  Entwurf. „Berechnet“ zählt sie nicht.
+
+Eine Position aus einem Abschlag, dessen Teilabnahme noch keine Rechnung hat,
+fehlt in der Auswahl. Sie gehört in die Teilschlussrechnung.
 
 Positionen, die Sie von Hand in die Rechnung eintragen, haben keinen Bezug
 zum Auftrag. Die Prüfung vor dem Festschreiben zählt deren Leistung als

@@ -259,6 +259,43 @@ def pruefe_ohne_abschlaege(rechnung: Beleg) -> None:
             f'mit der Schlussrechnung aus der Abnahme abrechnen.')
 
 
+def gleiche_ohne_bezug(rechnung: Beleg) -> dict[str, list[Beleg]]:
+    """Endgültige Rechnungen des Projekts mit von Hand eingetragenen
+    Leistungen ohne Auftragsposition, nach Bezeichnung (``casefold``). Sie
+    mindern die offene Menge des Auftrags nicht. Ohne Regie und Leistung aus
+    der Erfassung, weil diese neben dem Auftrag stehen."""
+    ergebnis: dict[str, list[Beleg]] = defaultdict(list)
+    for p in (Belegposition.objects
+              .filter(beleg__projekt=rechnung.projekt_id,
+                      beleg__typ=BelegTyp.RECHNUNG,
+                      beleg__status=BelegStatus.FESTGESCHRIEBEN,
+                      beleg__rechnungsart__in=Rechnungsart.endgueltige(),
+                      zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+                      auftragsposition=None, regiepositionen=None,
+                      erfassung=None, fremdleistungen=None)
+              .exclude(beleg=rechnung.pk).select_related('beleg')
+              .order_by('beleg__pk')):
+        belege = ergebnis[p.bezeichnung.strip().casefold()]
+        if p.beleg not in belege:
+            belege.append(p.beleg)
+    return dict(ergebnis)
+
+
+def schon_berechnet(rechnung: Beleg) -> list[str]:
+    """Hinweise zu Leistungen des Auftrags in dieser Rechnung, die eine
+    frühere unter derselben Bezeichnung ohne Bezug berechnet."""
+    if not rechnung.projekt_id:
+        return []
+    frueher = gleiche_ohne_bezug(rechnung)
+    return [
+        f'Position {p.position} {p.bezeichnung}: steht auch in '
+        f'{", ".join(str(b) for b in belege)}, dort ohne Bezug zum Auftrag'
+        for p in rechnung.positionen.filter(
+            zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+            auftragsposition__isnull=False).order_by('sortierung')
+        if (belege := frueher.get(p.bezeichnung.strip().casefold()))]
+
+
 # ── Leistungen und Zuschläge ─────────────────────────────────────────────
 
 
@@ -290,7 +327,7 @@ def auftragspositionen_zu(rechnung: Beleg):
     positionen = Belegposition.objects.filter(
         beleg__typ=BelegTyp.AUFTRAG,
         beleg__status=BelegStatus.FESTGESCHRIEBEN,
-    ).select_related('beleg').order_by('beleg', 'sortierung')
+    ).select_related('beleg').order_by('beleg__pk', 'sortierung')
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
         return positionen.filter(pk__in=rechnung.abnahme.positionen.all())
     if rechnung.abnahme_id:
@@ -335,6 +372,7 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     ist = defaultdict(Decimal)
     zeilen = defaultdict(int)
     abschlaege = defaultdict(list)
+    rechnungen = defaultdict(set)
     for p in Belegposition.objects.filter(
             Q(beleg=rechnung) | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
             auftragsposition__in=auftrag, beleg__typ=BelegTyp.RECHNUNG,
@@ -344,6 +382,7 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
             abschlaege[p.auftragsposition_id].append(p)
         else:
             ist[p.auftragsposition_id] += _netto(p)
+            rechnungen[p.auftragsposition_id].add(p.beleg_id)
         zeilen[p.auftragsposition_id] += 1
     ergebnis = Auftragsvergleich()
     for pk, p in auftrag.items():
@@ -354,8 +393,14 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
         if differenz < 0:
             ergebnis.fehlend.append(_fehlende_leistung(p, -differenz,
                                                        rechnung))
-        elif differenz > 0 and not p.optional:
+        elif not p.optional:
             ergebnis.zuviel.append(Posten(_name(p), differenz))
+        elif len(rechnungen[pk]) > 1 and p.menge and ist[pk] > _netto(p):
+            # Mehr als die Menge der Option abzurufen ist üblich, in mehreren
+            # Rechnungen kann es dieselbe Leistung sein.
+            ergebnis.zuviel.append(Posten(
+                f'{_name(p)} (optional), in {len(rechnungen[pk])} Rechnungen',
+                ist[pk] - max(_netto(p), _soll(p, abschlaege[pk]))))
     ergebnis.zuviel.extend(
         Posten(f'{p.bezeichnung}, ohne Auftragsposition'
                if p.auftragsposition is None else

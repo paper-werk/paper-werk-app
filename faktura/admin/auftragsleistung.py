@@ -42,8 +42,8 @@ class AuftragsleistungForm(forms.Form):
                 widget=UnfoldBooleanWidget)
             self.fields[f'menge_{p.pk}'] = forms.DecimalField(
                 label=f'Menge {p.bezeichnung}', required=False,
-                max_digits=16, decimal_places=6, localize=True,
-                initial=o.offen, widget=MengeWidget(attrs={'step': 'any'}))
+                max_digits=13, decimal_places=6, localize=True,
+                initial=o.offen or None, widget=MengeWidget(attrs={'step': 'any'}))
 
     @property
     def zeilen(self) -> list[dict]:
@@ -94,9 +94,13 @@ class AuftragsleistungMixin:
             self.message_user(request, str(fehler), messages.WARNING)
             return self._zurueck_zum_beleg(request, beleg.pk)
 
-        form = AuftragsleistungForm(
-            request.POST or None,
-            offene=services.offene_auftragspositionen(beleg))
+        offene = services.offene_auftragspositionen(beleg)
+        if not offene:
+            # Auch nach doppelt gesendetem Formular.
+            self.message_user(request, 'Im Auftrag ist keine Leistung offen.',
+                              messages.INFO)
+            return self._zurueck_zum_beleg(request, beleg.pk)
+        form = AuftragsleistungForm(request.POST or None, offene=offene)
         if request.method == 'POST' and form.is_valid():
             try:
                 angelegt = services.auftragsleistung_uebernehmen(
@@ -132,8 +136,7 @@ class AuftragsleistungMixin:
         if (beleg is None or not beleg.ist_entwurf
                 or beleg.positionen.filter(zeilenart=Zeilenart.LEISTUNG,
                                            ist_abzug=False).exists()
-                or not self.has_auftragsleistung_permission(
-                    request, beleg.pk)):
+                or not self._auftragsleistung_moeglich(request, beleg)):
             return
         self.message_user(request, format_html(
             'Noch keine Leistung in der Rechnung. <a class="underline" '
@@ -141,9 +144,14 @@ class AuftragsleistungMixin:
             self._auftragsleistung_url(beleg)), messages.WARNING)
 
     def has_auftragsleistung_permission(self, request, object_id=None):
-        """Nur, solange im Auftrag Leistung offen ist."""
-        if not self.has_change_permission(request):
-            return False
+        """Unabhängig davon, ob noch Leistung offen ist, damit ein doppelt
+        gesendetes Formular nicht mit 403 endet."""
         beleg = self._beleg_oder_none(object_id)
-        return (beleg is not None
+        return (beleg is not None and self.has_change_permission(request)
+                and services.nimmt_auftragsleistung_auf(beleg))
+
+    def _auftragsleistung_moeglich(self, request, beleg) -> bool:
+        """Ob die Seite etwas anbietet, für Hinweis und Links."""
+        return (self.has_auftragsleistung_permission(request, beleg.pk)
+                and not services.anrechenbare_abschlagspositionen(beleg)
                 and bool(services.offene_auftragspositionen(beleg)))

@@ -57,6 +57,7 @@ from .vollstaendigkeit import (
     pruefe_alle_abgesetzt,
     pruefe_grundlage,
     pruefe_nicht_schlussgerechnet,
+    schon_berechnet,
 )
 from .zahlungen import nicht_zugeordnete_zahlungen
 
@@ -213,6 +214,7 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
                      f'als erwartet: weitere {len(rest)} Positionen')
     texte += [f'{euro(p.betrag)} netto abgezogen: {p.text}'
               for p in vergleich.abgezogen]
+    texte += schon_berechnet(rechnung)
     if rechnung.projekt_id:
         regie = offene_regiepositionen(rechnung.projekt).count()
         if regie:

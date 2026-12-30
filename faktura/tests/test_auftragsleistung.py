@@ -25,6 +25,7 @@ from .test_vollstaendigkeit import (
     netto,
     pos,
     rechnung,
+    sperre,
     zahlen,
     zuschlag,
 )
@@ -187,6 +188,127 @@ class TestBetraege:
                 services.offene_auftragspositionen(ohne)} == {dachauftrag}
 
 
+class TestNichtsDoppelt:
+
+    @pytest.mark.parametrize('optional', [True, False])
+    def test_abschlag_einer_offenen_teilabnahme(self, projekt, optional):
+        """Regression: Die Gaube stand aus dem Auftrag in der Rechnung, und
+        „Abschläge absetzen“ trug sie nach dem Löschen der Teilabnahme noch
+        einmal ein: 12.000 statt 10.000."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Gaube', '1', '2000', optional=optional))
+        zahlen(abschlag(projekt, leistung(
+            '20', 'Gaube', '1', '2000', pos(a, '20'))))
+        teil = abnahme(a, pos(a, '20'))
+        s = rechnung(abnahme(a))
+        assert offen(s) == [('10', D('1'))]
+        uebernehmen(s)
+        assert 'Teilabnahme' in sperre(s)
+
+        teil.delete()
+        services.abschlaege_absetzen(beleg_id=s.pk)
+        assert netto(fest(s)) == D('10000')
+
+    def test_option_inzwischen_in_gewoehnlicher_rechnung(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Gaube', '1', '2000', optional=True))
+        s = rechnung(abnahme(a))
+        uebernehmen(s)
+        assert services.schluss_pruefen(s).vergleich.zuviel == []
+
+        r = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                                   leistungsdatum=TAG)
+        services.position_hinzufuegen(beleg=r, **leistung(
+            '20', 'Gaube', '1', '2000', pos(a, '20')))
+        fest(r)
+
+        posten, = services.schluss_pruefen(s).vergleich.zuviel
+        assert posten.betrag == D('2000')
+
+    def test_option_ueber_der_menge_in_einer_rechnung(self, projekt):
+        """Üblich, weil die Menge offen ist."""
+        a = auftrag(projekt, leistung('10', 'Wartezeit', '1', '60',
+                                      einheit='HUR', optional=True))
+        s = rechnung(abnahme(a))
+        uebernehmen(s, {pos(a, '10').pk: D('12')})
+        assert services.schluss_pruefen(s).vergleich.zuviel == []
+
+    def test_frueher_ohne_bezug_berechnet(self, projekt, dachauftrag):
+        r = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                                   leistungsdatum=TAG)
+        services.position_hinzufuegen(beleg=r, **leistung(
+            '10', 'dachstuhl ', '1', '6000'))
+        r = fest(r)
+        s = rechnung(abnahme(dachauftrag))
+        dachstuhl, eindeckung = services.offene_auftragspositionen(s)
+        assert r.nummer in dachstuhl.hinweise[0]
+        assert not eindeckung.hinweise
+
+        vorher = services.schluss_pruefen(s).hinweise
+        uebernehmen(s)
+        neu = set(services.schluss_pruefen(s).hinweise) - set(vorher)
+        assert any(r.nummer in h for h in neu)
+
+    def test_in_anderer_einheit_berechnet(self, projekt, dachauftrag):
+        eindeckung = pos(dachauftrag, '20')
+        r = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.RECHNUNG,
+                                   leistungsdatum=TAG)
+        services.position_hinzufuegen(beleg=r, **leistung(
+            '10', 'Eindeckung', '1', '1500', eindeckung))
+        r = fest(r)
+        s = rechnung(abnahme(dachauftrag))
+        services.position_hinzufuegen(beleg=s, **leistung(
+            '20', 'Eindeckung', '3', '20', eindeckung, 'H87'))
+
+        hinweise = {o.position.pk: o.hinweise for o in
+                    services.offene_auftragspositionen(s)}[eindeckung.pk]
+
+        assert len(hinweise) == 2
+        assert '1.500,00' in hinweise[0] and r.nummer in hinweise[0]
+
+    def test_anderer_steuersatz_eigene_zeile(self, projekt, dachauftrag):
+        s = rechnung(abnahme(dachauftrag))
+        eindeckung = pos(dachauftrag, '20')
+        uebernehmen(s, {eindeckung.pk: D('10')})
+        s.positionen.update(steuersatz='7.00')
+        uebernehmen(s, {eindeckung.pk: D('30')})
+        assert list(s.positionen.order_by('pk').values_list(
+            'menge', 'steuersatz')) == [(D('10'), '7.00'), (D('30'), '19.00')]
+
+
+class TestAuswahl:
+
+    def test_hauptauftrag_vor_nachtrag(self, projekt):
+        """Der Hauptauftrag behält Nummern und Titel; der Nachtrag weicht
+        aus."""
+        titel = {**leistung('01', 'Zimmerer', '0', '0'),
+                 'zeilenart': Zeilenart.TITEL}
+        a = auftrag(projekt, titel, leistung('01.10', 'Dach', '1', '10000'),
+                    leistung('01.20', 'Rinne', '1', '300'))
+        n = services.nachtrag_anlegen(beleg_id=a.pk)
+        services.position_hinzufuegen(beleg=n, **leistung(
+            '01.10', 'Gaube', '1', '2000'))
+        fest(n)
+        s = rechnung(abnahme(a))
+
+        uebernehmen(s)
+
+        nummern = dict(s.positionen.values_list('bezeichnung', 'position'))
+        assert nummern['Dach'] == '01.10'
+        assert nummern['Rinne'] == '01.20'
+        assert nummern['Gaube'] not in ('01.10', '01.20')
+
+    def test_option_ohne_menge(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Zulage', '0', '50',
+                                      einheit='MTK', optional=True))
+        s = rechnung(abnahme(a))
+        assert offen(s) == [('10', 0)]
+
+        uebernehmen(s, {pos(a, '10').pk: D('8')})
+        assert netto(s) == D('400')
+        assert offen(s) == []
+
+
 class TestAbgelehnt:
 
     def test_zweimal_gesendet(self, projekt, dachauftrag):
@@ -301,7 +423,8 @@ class TestMaske:
         assert admin_client.get(aendern).content.decode().count(ziel) == 1
 
         uebernehmen(schluss)
-        assert ziel not in admin_client.get(aendern).content.decode()
+        # Unter „Weitere …“ bleibt der Punkt.
+        assert admin_client.get(aendern).content.decode().count(ziel) == 1
         assert ziel not in admin_client.get(versand).content.decode()
 
     def test_ohne_abgesetzte_abschlaege_zurueck(self, admin_client, projekt,
@@ -311,6 +434,27 @@ class TestMaske:
             projekt=projekt, typ=BelegTyp.RECHNUNG,
             rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
         assert admin_client.get(self.url(s)).status_code == 302
+
+    def test_doppelt_gesendet(self, admin_client, schluss, dachauftrag):
+        """Regression: 403, weil nach dem ersten nichts mehr offen war."""
+        daten = {'stand': services.auftragsleistung_stand(
+            services.offene_auftragspositionen(schluss))}
+        for p in dachauftrag.positionen.all():
+            daten |= {f'nehmen_{p.pk}': 'on', f'menge_{p.pk}': str(p.menge)}
+        for _ in range(2):
+            assert admin_client.post(self.url(schluss),
+                                     daten).status_code == 302
+        assert netto(schluss) == D('7000')
+
+    def test_menge_zu_gross(self, admin_client, schluss, dachauftrag):
+        """Regression: DataError, weil das Feld mehr Stellen zuließ als das
+        Modell."""
+        p = pos(dachauftrag, '20')
+        antwort = admin_client.post(self.url(schluss), {
+            'stand': services.auftragsleistung_stand(
+                services.offene_auftragspositionen(schluss)),
+            f'nehmen_{p.pk}': 'on', f'menge_{p.pk}': '123456789'})
+        assert antwort.context['form'].errors
 
     def test_ohne_schreibrecht(self, client, schluss, django_user_model):
         from django.contrib.auth.models import Permission

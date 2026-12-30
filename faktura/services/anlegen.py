@@ -353,11 +353,11 @@ def anfuegen_oder_kumulieren(beleg: Beleg, *, kumulierbar: bool, **felder
     Auftragsposition.
 
     Kumuliert wird zum Preis der Auftragsposition (``kumulierbar``), wenn
-    der Beleg schon eine Leistungsposition zu ihr mit gleicher Einheit und
-    gleichem Preis hat: Menge addiert, Zeitraum erweitert. Sonst entstünde
+    der Beleg schon eine Leistungsposition zu ihr mit gleicher Einheit,
+    gleichem Preis und Steuersatz hat: Menge addiert, Zeitraum erweitert. Sonst entstünde
     bei zweimaligem Übernehmen eine zweite Position mit fortlaufender
     Nummer, die nicht im Auftrag steht. Eine von Hand geänderte Position
-    (Preis, Einheit) bleibt unberührt; dann wird angefügt.
+    (Preis, Einheit, Satz) bleibt unberührt; dann wird angefügt.
 
     Gerundet wird je Übernahme: Zeit zweimal übernommen ergibt die Summe
     zweier gerundeter Mengen.
@@ -369,7 +369,8 @@ def anfuegen_oder_kumulieren(beleg: Beleg, *, kumulierbar: bool, **felder
                              zeilenart=Zeilenart.LEISTUNG,
                              ist_abzug=False, ist_abschlagsrest=False,
                              einheit=felder['einheit'],
-                             einzelpreis=felder['einzelpreis'])
+                             einzelpreis=felder['einzelpreis'],
+                             steuersatz=felder['steuersatz'])
                      .order_by('sortierung', 'pk').first())
         if vorhanden is not None:
             vorhanden.menge += felder['menge']

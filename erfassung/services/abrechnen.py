@@ -831,7 +831,8 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
     Die Teilschlussrechnung nimmt die beauftragte Menge (R-172). An der
     Schlussrechnung fehlt, was im Abschlag gesenkt wurde: Die erfassten Zeilen
     gelten dort als berechnet. Mehr als erfasst ist dort üblich, weil nicht
-    alles erfasst sein muss.
+    alles erfasst sein muss; genannt wird es nur an einer Option über der
+    beauftragten Menge.
     """
     if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
         return [text for p in rechnung.abnahme.positionen.filter(
@@ -879,7 +880,11 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
         # Je Rechnungsposition, weil jede für sich aufgerundet wird.
         erfasst = sum((_erfasste_menge(p, p.erfassung, p.fremdleistungen)
                        for p in gruppe), Decimal('0'))
-        if erfasst > berechnet:
+        if erfasst > berechnet or (
+                # Aus dem Auftrag und noch einmal aus der Erfassung; an den
+                # übrigen Positionen nennt es ``auftragsvergleich``.
+                vertrag and vertrag.optional
+                and berechnet > max(erfasst, vertrag.menge)):
             texte += _mengenabweichung(vertrag or gruppe[0], erfasst,
                                        berechnet)
     return texte

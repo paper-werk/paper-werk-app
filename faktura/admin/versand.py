@@ -279,8 +279,8 @@ class VersandMixin:
                                   for f in pruefung.sperren) else ''),
              'auftragsleistung_url': (
                  self._auftragsleistung_url(beleg)
-                 if pruefung and self.has_auftragsleistung_permission(
-                     request, beleg.pk) else ''),
+                 if pruefung and self._auftragsleistung_moeglich(
+                     request, beleg) else ''),
              'entsperrbar': beleg.typ in BelegTyp.entsperrbar(),
              'kopie_an': services.kopieadresse(beleg),
              'mit_kopie': getattr(settings, 'FAKTURA_VERSAND_KOPIE', True),

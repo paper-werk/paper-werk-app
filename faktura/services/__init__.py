@@ -105,6 +105,7 @@ from .auftragsleistung import (
     OffeneAuftragsposition,
     auftragsleistung_stand,
     auftragsleistung_uebernehmen,
+    nimmt_auftragsleistung_auf,
     offene_auftragspositionen,
     pruefe_abschlaege_uebernommen,
 )
@@ -363,7 +364,8 @@ __all__ = [
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
     'rechnungsentwuerfe_fuer_regie', 'regie_in_neue_rechnung',
     'OffeneAuftragsposition', 'auftragsleistung_stand',
-    'auftragsleistung_uebernehmen', 'offene_auftragspositionen',
+    'auftragsleistung_uebernehmen', 'nimmt_auftragsleistung_auf',
+    'offene_auftragspositionen',
     'pruefe_abschlaege_uebernommen', 'anfuegen_oder_kumulieren',
     'regie_uebernehmen', 'regieberichte_im_entwurf', 'regiepositionen', 'stundensaetze',
     'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',

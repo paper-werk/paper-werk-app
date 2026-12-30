@@ -252,3 +252,29 @@ def test_erfasstes_in_der_auswahl_aus_dem_auftrag(projekt):
     in_rechnung_uebernehmen(zeilen=Erfassungszeile.objects.all(),
                             fremdleistungen=Fremdleistung.objects.all())
     assert erweiterungen.offene_erfassung([stunden, leer]) == {}
+
+
+def test_option_aus_auftrag_und_erfassung(projekt):
+    """8 Stunden aus dem Auftrag und dieselben 8 aus der Erfassung."""
+    auftrag = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+    services.position_hinzufuegen(
+        beleg=auftrag, bezeichnung='Montage', menge=D('8'), einheit='HUR',
+        einzelpreis=D('60'), steuersatz='19.00', optional=True)
+    services.beleg_festschreiben(beleg_id=auftrag.pk)
+    position = auftrag.positionen.get()
+    zeile_erfassen(
+        projekt=projekt, datum=TAG, auftragsposition=position,
+        benutzer=get_user_model().objects.create_user(username='monteur'),
+        von=time(8), bis=time(16), beschreibung='Montage')
+    schluss = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=TAG)
+    in_rechnung_uebernehmen(zeilen=Erfassungszeile.objects.all(),
+                            beleg=schluss)
+    vorher = len(services.schluss_pruefen(schluss).hinweise)
+
+    services.position_hinzufuegen(
+        beleg=schluss, bezeichnung='Montage', menge=D('8'), einheit='HUR',
+        einzelpreis=D('60'), steuersatz='19.00', auftragsposition=position)
+
+    assert len(services.schluss_pruefen(schluss).hinweise) == vorher + 1

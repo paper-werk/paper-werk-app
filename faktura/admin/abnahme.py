@@ -187,8 +187,8 @@ class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
             self.message_user(request, fehlertext(fehler), level=messages.ERROR)
             return redirect('admin:faktura_abnahme_change', object_id)
         hinweis = ('' if rechnung.positionen.exists() else
-                   ' Die Leistungen kommen über "Erbrachte Leistungen '
-                   'hinzufügen".')
+                   ' Leistungen übernehmen mit „Leistung aus dem Auftrag“ oder '
+                   '„Erbrachte Leistungen hinzufügen“.')
         self.message_user(request, f'{rechnung} angelegt.{hinweis}',
                           level=messages.SUCCESS)
         return redirect(adresse_im_admin(rechnung))

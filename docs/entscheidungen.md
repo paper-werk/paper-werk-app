@@ -306,9 +306,9 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   übernommen, weil sie meist Vorbemerkungen des Auftrags sind und eine Regel,
   welcher Text zu welcher Rechnung gehört, Sonderfälle bräuchte.
 - Die Übernahme erbrachter Leistung kumuliert je Auftragsposition: Hat der
-  Entwurf schon eine Leistungsposition zu ihr mit gleicher Einheit und
-  gleichem Preis, wird deren Menge erhöht und der Zeitraum erweitert
-  (`erfassung/services/abrechnen._anfuegen_oder_kumulieren`), wie die
+  Entwurf schon eine Leistungsposition zu ihr mit gleicher Einheit, gleichem
+  Preis und Satz, wird deren Menge erhöht und der Zeitraum erweitert
+  (`faktura/services/anlegen.anfuegen_oder_kumulieren`), wie die
   Schlussrechnung je Auftragsposition zusammenfasst (R-179). Sonst stünde
   eine zweite Position mit fortlaufender Nummer auf der Rechnung, die nicht im
   Auftrag steht. Gerundet wird je Übernahme. Verworfen: das zweite Übernehmen

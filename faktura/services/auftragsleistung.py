@@ -13,13 +13,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 
+from .. import formate
 from ..models import (
     Beleg,
     Belegposition,
     BelegStatus,
     BelegTyp,
+    Rechnungsart,
     Zeilenart,
 )
 from .abschlaege import (
@@ -39,7 +41,12 @@ from .fehler import (
     UngueltigerBetrag,
 )
 from .festschreiben import abgerechnete_mengen
-from .vollstaendigkeit import auftragspositionen_zu
+from .summen import positionssumme
+from .vollstaendigkeit import (
+    auftragspositionen_zu,
+    gleiche_ohne_bezug,
+    nicht_abgesetzt,
+)
 
 NULL = Decimal('0')
 
@@ -49,8 +56,8 @@ class OffeneAuftragsposition:
     position: Belegposition
     #: In früheren Rechnungen und in diesem Entwurf, ohne Abschläge.
     berechnet: Decimal
-    #: Andere Entwürfe mit dieser Position und Zeilen dieses Entwurfs mit
-    #: derselben Bezeichnung, aber ohne Bezug zum Auftrag.
+    #: Wo die Leistung schon steht, ohne dass ``berechnet`` sie zählt: andere
+    #: Entwürfe, Zeilen ohne Bezug zum Auftrag oder in anderer Einheit.
     hinweise: tuple[str, ...] = ()
 
     @property
@@ -67,7 +74,12 @@ def nimmt_auftragsleistung_auf(rechnung: Beleg) -> bool:
 def offene_auftragspositionen(rechnung: Beleg) -> list[OffeneAuftragsposition]:
     """Leistungen des Auftrags mit Nachträgen, die weder abgerechnet sind noch
     in dieser Rechnung stehen, auch optionale. Bei der Teilschlussrechnung nur
-    die der Teilabnahme."""
+    die der Teilabnahme.
+
+    Ohne Positionen aus einem Abschlag, den diese Rechnung nicht absetzt, weil
+    ihn eine Teilschlussrechnung absetzen muss. Würde die Teilabnahme
+    gelöscht, trüge „Abschläge absetzen“ die Leistung ein zweites Mal ein.
+    """
     if not nimmt_auftragsleistung_auf(rechnung):
         return []
     positionen = list(auftragspositionen_zu(rechnung).filter(
@@ -75,7 +87,10 @@ def offene_auftragspositionen(rechnung: Beleg) -> list[OffeneAuftragsposition]:
     schlussgerechnet = {
         b for b in {p.beleg for p in positionen}
         if schlussrechnung_zu(b) is not None}
-    positionen = [p for p in positionen if p.beleg not in schlussgerechnet]
+    im_abschlag = {p.auftragsposition_id for p in nicht_abgesetzt(
+        rechnung.projekt_id, rechnung)}
+    positionen = [p for p in positionen if p.beleg not in schlussgerechnet
+                  and p.pk not in im_abschlag]
     frueher = abgerechnete_mengen(positionen)
     hier = {
         (z['auftragsposition'], z['einheit']): z['menge']
@@ -89,6 +104,18 @@ def offene_auftragspositionen(rechnung: Beleg) -> list[OffeneAuftragsposition]:
             zeilenart=Zeilenart.LEISTUNG):
         von_hand.setdefault(zeile.bezeichnung.strip().casefold(),
                             zeile.position)
+    frueher_ohne_bezug = gleiche_ohne_bezug(rechnung)
+    andere_einheit: dict[int, list[Belegposition]] = {}
+    for zeile in (Belegposition.objects
+                  .filter(Q(beleg=rechnung)
+                          | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN,
+                              beleg__rechnungsart__in=Rechnungsart
+                              .endgueltige()),
+                          beleg__typ=BelegTyp.RECHNUNG,
+                          auftragsposition__in=positionen, ist_abzug=False)
+                  .exclude(einheit=F('auftragsposition__einheit'))
+                  .select_related('beleg').order_by('beleg__pk')):
+        andere_einheit.setdefault(zeile.auftragsposition_id, []).append(zeile)
     entwuerfe: dict[int, list[Beleg]] = {}
     for zeile in (Belegposition.objects
                   .filter(auftragsposition__in=positionen, ist_abzug=False,
@@ -102,12 +129,23 @@ def offene_auftragspositionen(rechnung: Beleg) -> list[OffeneAuftragsposition]:
     for p in positionen:
         berechnet = (frueher.get(p.pk, NULL)
                      + hier.get((p.pk, p.einheit), NULL))
-        if berechnet >= p.menge:
+        nur_preis = p.optional and not p.menge
+        if berechnet >= p.menge and not (nur_preis and not berechnet):
             continue
         hinweise = [f'Steht in {e}'
                     for e in dict.fromkeys(entwuerfe.get(p.pk, []))]
         if nummer := von_hand.get(p.bezeichnung.strip().casefold()):
             hinweise.append(f'Steht hier schon als Position {nummer}')
+        hinweise += [
+            f'In {b} berechnet, ohne Bezug zum Auftrag'
+            for b in frueher_ohne_bezug.get(
+                p.bezeichnung.strip().casefold(), [])]
+        hinweise += [
+            f'{formate.menge(z.menge)} {z.einheit_anzeige} für '
+            f'{formate.euro(positionssumme(menge=z.menge, einzelpreis=z.einzelpreis))} '
+            f'netto schon in '
+            f'{"dieser Rechnung" if z.beleg_id == rechnung.pk else z.beleg}'
+            for z in andere_einheit.get(p.pk, [])]
         ergebnis.append(OffeneAuftragsposition(p, berechnet, tuple(hinweise)))
     return ergebnis
 
