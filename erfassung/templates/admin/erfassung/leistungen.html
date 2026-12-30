@@ -85,6 +85,9 @@
                   &nbsp;&middot;&nbsp; {{ stelle.summe|geld }} EUR
                 </span>
               </label>
+              {% if gruppe.auftrag and stelle.grundlage.abgerechnete_menge %}
+                <p class="ml-10 text-orange-700 text-xs dark:text-orange-400">Schon berechnet: {{ stelle.grundlage.abgerechnete_menge|menge }} {{ stelle.einheit_anzeige }}. Prüfen, ob es dieselbe Leistung ist</p>
+              {% endif %}
 
               {% for person in stelle.personen %}
                 <label class="flex gap-2 items-center mt-2 text-sm">

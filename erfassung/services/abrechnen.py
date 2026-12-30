@@ -982,7 +982,27 @@ def abweichende_mengen(rechnung: Beleg) -> list[str]:
         if erfasst > berechnet or vertrag:
             texte += _mengenabweichung(vertrag or gruppe[0], erfasst,
                                        berechnet)
+        if vertrag and erfasst <= berechnet:
+            texte += _im_abschlag_gesenkt(vertrag, gruppe, berechnet)
     return texte
+
+
+def _im_abschlag_gesenkt(vertrag, zeilen, berechnet: Decimal) -> list[str]:
+    """Abschläge mit weniger als der erfassten Menge, wenn die Schlussrechnung
+    nur die Mengen der Abschläge enthält. Nicht erfasste Mengen anderer
+    Abschläge verdecken das in der Summe."""
+    from faktura.formate import menge as zeigen
+
+    abschlaege = [z for z in zeilen
+                  if z.beleg.rechnungsart == Rechnungsart.ABSCHLAG]
+    if berechnet > sum((z.menge for z in abschlaege), Decimal('0')):
+        return []
+    return [f'Position {vertrag.position} {vertrag.bezeichnung}: in '
+            f'{z.beleg} {zeigen(z.menge)} {z.einheit_anzeige} berechnet, '
+            f'dafür erfasst {zeigen(erfasst)}'
+            for z in abschlaege
+            if (erfasst := _erfasste_menge(z, z.erfassung,
+                                           z.fremdleistungen)) > z.menge]
 
 
 def _erfasste_menge(position, zeilen, fremdleistungen) -> Decimal:

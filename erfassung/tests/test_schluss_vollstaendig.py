@@ -257,3 +257,42 @@ def test_rechnung_aus_dem_auftrag_mit_umlage(buero, projekt):  # noqa: F811
     r = services.beleg_umwandeln(beleg_id=dach.beleg_id,
                                  neuer_typ=BelegTyp.RECHNUNG)
     assert netto(r) == D('9800')
+
+
+def test_gesenkte_menge_durch_andere_stunden_verdeckt(buero):
+    """10 erfasst und auf 8 gesenkt, dazu 12 nicht erfasste: 20 berechnet,
+    22 geleistet."""
+    montage, = buero.auftrag(('Montage', '20', 'HUR', '100'))
+    b, _ = in_rechnung_uebernehmen(
+        zeilen=buero.erfassen(montage, stunden=10),
+        rechnungsart=Rechnungsart.ABSCHLAG)
+    b.positionen.update(menge=8)
+    erster = buero.fest(b)
+    zweiter = services.beleg_duplizieren(beleg_id=erster.pk).beleg
+    zweiter.positionen.update(menge=12)
+    buero.fest(zweiter)
+    s = buero.abnahme(montage)
+    assert any(erster.nummer in h and 'erfasst 10' in h
+               for h in services.schluss_pruefen(s).hinweise)
+
+
+def test_auswahl_nennt_schon_berechnetes(buero, admin_client):
+    from django.urls import reverse
+
+    montage, dach = buero.auftrag(('Montage', '100', 'HUR', '100'),
+                                  ('Dach', '1', 'LS', '10000'))
+    buero.erfassen(montage, stunden=10)
+    s = buero.abnahme(dach)
+    url = reverse('admin:faktura_schlussrechnung_detail_leistungen',
+                  args=[s.pk])
+    assert 'Schon berechnet' not in admin_client.get(url).content.decode()
+
+    s.delete()
+    r = buero.abnahme(dach, montage)
+    r.positionen.update(menge=10)
+    buero.fest(r)
+    s = services.rechnung_aus_abnahme(
+        abnahme_id=Abnahme.objects.get(art=Abnahmeart.GESAMT).pk)
+    url = reverse('admin:faktura_schlussrechnung_detail_leistungen',
+                  args=[s.pk])
+    assert 'Schon berechnet: 10 Std' in admin_client.get(url).content.decode()
