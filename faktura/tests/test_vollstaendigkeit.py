@@ -19,6 +19,7 @@ from faktura.models import (
     Abnahme,
     Abnahmeart,
     Beleg,
+    Belegposition,
     BelegStatus,
     BelegTyp,
     Katalogposition,
@@ -132,6 +133,112 @@ def sperre(beleg):
 def unauffaellig(beleg):
     p = pruefung(beleg)
     return p.sperren == [] and p.hinweise == [] and p.fehlbetrag == 0
+
+
+class TestUeblicheFaelle:
+    """Weder Sperre noch Hinweis noch Fehlbetrag."""
+
+    def test_reine_abschlagszahlungen(self, projekt):
+        """10.000 - 3.000 - 2.000."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        abschlag(projekt, leistung('1', 'Abschlagszahlung', '1', '3000'))
+        abschlag(projekt, leistung('1', 'Abschlagszahlung', '1', '2000'))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('10', 'Dach', '1', '10000', pos(a, '10')))
+
+        assert netto(schluss) == D('5000')
+        assert unauffaellig(schluss)
+
+    def test_teilbetraege_einer_pauschale(self, projekt):
+        """18.000 - 5.000 - 4.000."""
+        a = auftrag(projekt, leistung('10', 'Planung', '1', '18000'))
+        for betrag in ('5000', '4000'):
+            abschlag(projekt, leistung('10', 'Planung', '1', betrag,
+                                       pos(a, '10')))
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == D('9000')
+        assert unauffaellig(schluss)
+
+    def test_teilpreis_auf_die_ganze_flaeche(self, projekt):
+        """Zweimal 40 m² zu 20 statt 50: 2.000 - 1.600."""
+        a = auftrag(projekt, leistung('10', 'Putz', '40', '50',
+                                      einheit='MTK'))
+        for _ in range(2):
+            abschlag(projekt, leistung('10', 'Putz', '40', '20',
+                                       pos(a, '10'), 'MTK'))
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == D('400')
+        assert unauffaellig(schluss)
+
+    @pytest.mark.parametrize('prozent', ['3', '-2.5'])
+    def test_mengenabschlaege_mit_nebenkosten(self, projekt, prozent):
+        """6 + 4 von 10 Std, alles bezahlt."""
+        a = auftrag(projekt, leistung('10', 'Montage', '10', '33.33',
+                                      einheit='HUR'),
+                    zuschlag('90', 'Nebenkosten', prozent))
+        for menge in ('6', '4'):
+            abschlag(projekt, leistung('10', 'Montage', menge, '33.33',
+                                       pos(a, '10'), 'HUR'))
+        schluss = rechnung(abnahme(a))
+
+        assert abs(netto(schluss)) <= D('0.01')
+        assert unauffaellig(schluss)
+
+    def test_nachtrag_ohne_zuschlaege(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    nachtrag_zu=a)
+        abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+                 leistung('20', 'Gaube', '1', '4000', pos(n, '10')))
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == 0
+        assert unauffaellig(schluss)
+
+    def test_nachtrag_mit_denselben_nebenkosten(self, projekt):
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '4000'),
+                    zuschlag('90', 'Nebenkosten', '3'), nachtrag_zu=a)
+        for p in (pos(a, '10'), pos(n, '10')):
+            abschlag(projekt, leistung('10', p.bezeichnung, '1',
+                                       p.einzelpreis, p))
+        schluss = rechnung(abnahme(a))
+
+        assert netto(schluss) == 0
+        assert unauffaellig(schluss)
+
+    @pytest.mark.parametrize('umlage', ['1.1', None])
+    def test_teilschluss_mit_umlage_und_zuschlag(self, projekt, umlage):
+        """Dach und Fassade auf einem Abschlag, Teilschluss über das Dach,
+        danach die Schlussrechnung: alles bezahlt."""
+        projekt.umlage_prozent = D(umlage) if umlage else None
+        projekt.save()
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    leistung('20', 'Fassade', '1', '8000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        abschlag(projekt, *(leistung(p.position, p.bezeichnung, '1',
+                                     p.einzelpreis, p)
+                            for p in (pos(a, '10'), pos(a, '20'))))
+        teil = rechnung(abnahme(a, pos(a, '10')))
+        assert (netto(teil), unauffaellig(teil)) == (0, True)
+        fest(teil)
+        schluss = rechnung(abnahme(a))
+        assert (netto(schluss), unauffaellig(schluss)) == (0, True)
+
+    def test_optionaler_zuschlag(self, projekt):
+        """Von Hand übernommen: 50 % Samstag auf die Montage."""
+        samstag = zuschlag('91', 'Samstag', '50', '10') | {'optional': True}
+        a = auftrag(projekt, leistung('10', 'Montage', '1', '1000'), samstag)
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('10', 'Montage', '1', '1000',
+                                    pos(a, '10')),
+                  zuschlag('91', 'Samstag', '50', '10'))
+
+        assert netto(schluss) == D('1500')
+        assert unauffaellig(schluss)
 
 
 class TestAbschlaege:
@@ -463,6 +570,95 @@ class TestZuschlaege:
                                        p.einzelpreis, p))
         return rechnung(abnahme(a))
 
+    @pytest.mark.parametrize('haupt, nachtrag, zeilen', [
+        # -500 nur auf das Dach
+        (('Nachlass', '-5'), None, [('Nachlass', '10', '-500')]),
+        (('Nebenkosten', '3'), None, [('Nebenkosten', '10', '300')]),
+        (None, ('Nebenkosten', '3'), [('Nebenkosten', '20', '120')]),
+        # 300 und 200, zwei Zeilen
+        (('Nebenkosten', '3'), ('Nebenkosten', '5'),
+         [('Nebenkosten', '10', '300'), ('Nebenkosten', '20', '200')]),
+        # Derselbe Zuschlag bleibt eine Zeile auf alles.
+        (('Nebenkosten', '3'), ('Nebenkosten', '3'),
+         [('Nebenkosten', '', '420')]),
+    ])
+    def test_zuschlag_je_auftrag(self, projekt, haupt, nachtrag, zeilen):
+        """Abschläge bezahlt: Die Schlussrechnung ergibt 0."""
+        schluss = self._nachtrag(
+            projekt, *([zuschlag('90', *z)] if z else []
+                       for z in (haupt, nachtrag)))
+
+        assert sorted((z.bezeichnung, z.zuschlag_auf, z.einzelpreis)
+                      for z in schluss.positionen.filter(
+                          zeilenart=Zeilenart.ZUSCHLAG)) == [
+            (name, auf, D(betrag)) for name, auf, betrag in zeilen]
+        assert netto(schluss) == 0
+        assert unauffaellig(schluss)
+
+    @pytest.mark.parametrize('name, satz, feld, betrag', [
+        # -5 % auf 14.000 statt auf 10.000, 3 % ebenso
+        ('Nachlass', '-5', 'fehlend', '200'),
+        ('Nebenkosten', '3', 'zuviel', '120'),
+    ])
+    def test_von_hand_auf_alles_gestellt(self, projekt, name, satz, feld,
+                                         betrag):
+        schluss = self._nachtrag(projekt, [zuschlag('90', name, satz)])
+        z = schluss.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        z.zuschlag_auf = ''
+        z.save()
+        services.zuschlaege_nachrechnen(schluss)
+
+        posten = getattr(pruefung(schluss).vergleich, feld)
+        assert [p.betrag for p in posten] == [D(betrag)]
+
+    def test_umbenannter_zuschlag(self, projekt):
+        """Zuschlag des Auftrags nach dem Abschlag umbenannt: 300 doppelt."""
+        a = auftrag(projekt, leistung('10', 'Planung', '1', '10000'),
+                    zuschlag('90', 'Nebenkosten', '3'))
+        abschlag(projekt, leistung('10', 'Planung', '1', '10000',
+                                   pos(a, '10')))
+        services.beleg_wiedereroeffnen(beleg_id=a.pk)
+        z = Belegposition.objects.get(beleg=a, position='90')
+        z.bezeichnung = 'Nebenkosten 3 %'
+        z.save()
+        fest(a)
+        schluss = rechnung(abnahme(a))
+
+        assert [v.betrag for v in pruefung(schluss).vergleich.zuviel] == [
+            D('300')]
+        schluss.positionen.filter(bezeichnung='Nebenkosten').delete()
+        assert netto(schluss) == 0
+        assert pruefung(schluss).vergleich.zuviel == []
+
+    def test_umbenannte_umlage(self, projekt):
+        """2 % zweimal abgezogen: 200 zu wenig."""
+        projekt.umlage_prozent, projekt.umlage_bezeichnung = D('2'), 'Umlage'
+        projekt.save()
+        a = auftrag(projekt, leistung('10', 'Bau', '1', '10000'))
+        abschlag(projekt, leistung('10', 'Bau', '1', '10000', pos(a, '10')))
+        projekt.umlage_bezeichnung = 'Bauwesenversicherung'
+        projekt.save()
+        schluss = rechnung(abnahme(a))
+        assert pruefung(schluss).fehlbetrag == D('200')
+
+        schluss.positionen.filter(bezeichnung='Umlage').delete()
+        assert netto(schluss) == 0
+        assert unauffaellig(schluss)
+
+    def test_zuschlag_auf_titel_trifft_keine_fremde_leistung(self, projekt):
+        """10 % auf Titel 2: 2.10 ja, die von Hand ergänzte 2.20 nein."""
+        a = auftrag(projekt, leistung('2.10', 'Bohrung', '1', '10000'),
+                    zuschlag('2.90', 'Erschwernis', '10', '2'))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, leistung('2.10', 'Bohrung', '1', '10000',
+                                    pos(a, '2.10')),
+                  leistung('2.20', 'Zusatz', '1', '1000'))
+
+        z = schluss.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (z.zuschlag_auf, z.einzelpreis) == ('2.10', D('1000'))
+        assert [p.betrag for p in pruefung(schluss).vergleich.zuviel] == [
+            D('1000')]
+
     def test_bezug_waechst_mit(self, projekt):
         """Später übernommene Leistungen des Auftrags kommen zum Bezug
         dazu."""
@@ -521,6 +717,29 @@ class TestZuschlaege:
         z.refresh_from_db()
         assert (z.zuschlag_auf, z.einzelpreis) == ('10', D('300'))
         assert services.zuschlaege_mit_luecken(entwurf) == [(z, ['20', '30'])]
+
+    @pytest.mark.parametrize('satz, betrag', [('-5', '-500'), ('3', '300')])
+    @pytest.mark.parametrize('zusammen', [True, False])
+    def test_leistung_ohne_auftrag(self, projekt, satz, betrag, zusammen):
+        """Zukauf 2.600 neben Dach 10.000, im selben Schritt oder danach:
+        Der Zuschlag des Auftrags rechnet nur auf das Dach."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                    zuschlag('90', 'Zuschlag', satz))
+        zeilen = [leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+                  leistung('20', 'Zukauf', '1', '2600')]
+        entwurf = abschlagsentwurf(projekt, *zeilen[:1 + zusammen])
+        if not zusammen:
+            eintragen(entwurf, zeilen[1])
+
+        z = entwurf.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert (z.zuschlag_auf, z.einzelpreis) == ('10', D(betrag))
+        assert netto(entwurf) == D('12600') + D(betrag)
+        zahlen(fest(entwurf))
+        schluss = rechnung(abnahme(a))
+        eintragen(schluss, zeilen[1])
+        assert netto(schluss) == 0
+        assert [p.text for p in pruefung(schluss).vergleich.zuviel] == [
+            'Zukauf, ohne Auftragsposition']
 
     def test_obergrenze_kappt_die_grundlage(self, projekt):
         """Minderung ohne Auftragsposition: 3 % auf 9.000, nicht auf
@@ -645,6 +864,21 @@ class TestZuschlaege:
         assert (z.zuschlag_auf, z.einzelpreis) == ('20', D('400'))
         assert netto(schluss) == 0
 
+    @pytest.mark.parametrize('angehakt', [True, False])
+    def test_zuschlag_in_der_teilabnahme(self, projekt, angehakt):
+        """Gaube 1.000 mit 10 % Erschwernis neben Dach 10.000: 11.100, ob
+        der Zuschlag angehakt ist oder nicht."""
+        a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+        n = auftrag(projekt, leistung('10', 'Gaube', '1', '1000'),
+                    zuschlag('90', 'Erschwernis', '10', '10'), nachtrag_zu=a)
+        positionen = [pos(a, '10'), pos(n, '10')] + (
+            [pos(n, '90')] if angehakt else [])
+
+        teil = rechnung(abnahme(a, *positionen))
+
+        assert netto(teil) == D('11100')
+        assert unauffaellig(teil)
+
 
 class TestGewoehnlicheRechnung:
     """Teil E."""
@@ -767,6 +1001,21 @@ class TestUmlageZweiSteuersaetze:
         assert not beleg.positionen.filter(
             zeilenart=Zeilenart.ZUSCHLAG).exists()
         assert services.fehlende_umlage(beleg)
+
+    def test_je_satz_eine_zeile(self, projekt, beleg):
+        """9.800 zu 19 % und 9.800 zu 7 %: 1.862 + 686. Die Schlussrechnung
+        übernimmt beide Zeilen, Rest 0."""
+        for nummer, auf, satz in (('91', '10', '19.00'), ('92', '20', '7.00')):
+            services.position_hinzufuegen(beleg=beleg, **(
+                zuschlag(nummer, 'Umlage', '-2', auf) | {'steuersatz': satz}))
+        services.zuschlaege_nachrechnen(beleg)
+        summen = services.belegsummen(Beleg.objects.get(pk=beleg.pk))
+        assert (summen.netto, summen.steuer) == (D('19600'), D('2548'))
+
+        zahlen(fest(beleg))
+        schluss = rechnung(abnahme(Beleg.objects.get(typ=BelegTyp.AUFTRAG)))
+        assert services.belegsummen(schluss).brutto == 0
+        assert unauffaellig(schluss)
 
 
 @pytest.mark.parametrize('ziele, uebrige, auf', [

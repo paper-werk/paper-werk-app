@@ -20,6 +20,7 @@ from core import rechnen
 from ..models import (
     Abnahme,
     Abnahmeart,
+    Abzugsgrundlage,
     Beleg,
     Belegposition,
     BelegStatus,
@@ -30,6 +31,7 @@ from ..models import (
 )
 from .fehler import FalscherStatus, ProjektFehlt, RechnungWiderspruechlich
 from .summen import positionssumme
+from .zuschlaege import gehoert_zu
 
 NULL = Decimal('0.00')
 
@@ -308,6 +310,60 @@ def _pauschalen_ohne_bezug(rechnung: Beleg, eigene) -> Auftragsvergleich:
     return ergebnis
 
 
+def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
+    """Zuschläge je Auftrag auf dessen Leistungen in der Rechnung, dazu die
+    Umlage vom Netto, gegen die Zuschlagszeilen der Rechnung. Für Leistungen
+    ohne Auftragsposition ist keiner vereinbart."""
+    ab = {p.auftragsposition.beleg_id for p in eigene if p.auftragsposition_id}
+    ein_auftrag = len(ab) <= 1
+    zuschlaege = list(
+        Belegposition.objects.filter(
+            Q(beleg__in=ab) | Q(beleg__in=_auftragspositionen(rechnung)
+                                .values('beleg')),
+            zeilenart=Zeilenart.ZUSCHLAG).select_related('beleg'))
+    haupt = min((z.beleg_id for z in zuschlaege if not z.beleg.nachtrag_zu_id),
+                default=None)
+    optional = {z.bezeichnung.strip().casefold()
+                for z in zuschlaege if z.optional}
+    zeilen = [z for z in rechnung.positionen.filter(
+        zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False)
+        if z.bezeichnung.strip().casefold() not in optional]
+
+    soll, anzahl = NULL, len(zeilen)
+    for z in zuschlaege:
+        if z.optional:
+            continue
+        basis = _summe(
+            p for p in eigene
+            if (p.auftragsposition.beleg_id == z.beleg_id
+                and gehoert_zu(p.auftragsposition.position, z.zuschlag_auf)
+                if p.auftragsposition_id
+                # Nur Minderungen, wie in ``auftragszuschlaege_ergaenzen``; ganz
+                # ohne Bezug gilt der Zuschlag des Hauptauftrags.
+                else not z.zuschlag_auf and (
+                    z.beleg_id in ab and ein_auftrag and p.einzelpreis < 0
+                    if ab else z.beleg_id == haupt)))
+        soll += rechnen.auf_cent(basis * z.zuschlag_prozent / 100)
+        anzahl += 1
+    projekt = rechnung.projekt
+    if (projekt is not None and projekt.umlage_prozent
+            and projekt.umlage_grundlage == Abzugsgrundlage.NETTO
+            # Ein negativer Zuschlag auf alles gilt als die Umlage.
+            and not any(z.zuschlag_prozent < 0 and not z.zuschlag_auf
+                        for z in zuschlaege)):
+        soll -= rechnen.auf_cent(_summe(eigene)
+                                 * projekt.umlage_prozent / 100)
+        anzahl += 1
+
+    differenz = _summe(zeilen) - soll
+    ergebnis = Auftragsvergleich()
+    # Ein Cent je Zeile, weil einzeln gerundet wird.
+    if abs(differenz) > rechnen.CENT * anzahl:
+        (ergebnis.fehlend if differenz < 0 else ergebnis.zuviel).append(
+            Posten('Zuschläge und Umlage', abs(differenz)))
+    return ergebnis
+
+
 def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
     """Was der (Teil-)Schlussrechnung gegenüber Auftrag und Abschlägen fehlt
     und was sie darüber hinaus fordert, netto."""
@@ -315,7 +371,8 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
                   .filter(zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
                   .select_related('auftragsposition'))
     teile = [_leistungen(rechnung, eigene),
-             _pauschalen_ohne_bezug(rechnung, eigene)]
+             _pauschalen_ohne_bezug(rechnung, eigene),
+             _zuschlaege(rechnung, eigene)]
     return Auftragsvergleich(
         fehlend=[p for t in teile for p in t.fehlend],
         zuviel=[p for t in teile for p in t.zuviel],
