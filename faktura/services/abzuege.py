@@ -81,6 +81,14 @@ def _erste_leistung(positionen) -> Belegposition | None:
                  and not p.ist_abzug and not p.optional), None)
 
 
+def mehrere_steuersaetze(positionen) -> bool:
+    """Ob Leistungen verschiedene Steuersätze haben. Eine Zeile mit einem Satz
+    minderte dann die Steuer falsch."""
+    return len({p.steuersatz for p in positionen
+                if p.zeilenart == Zeilenart.LEISTUNG
+                and not p.ist_abzug and not p.optional}) > 1
+
+
 def _negativer_zuschlag_auf_alles(positionen) -> bool:
     return any(p.zeilenart == Zeilenart.ZUSCHLAG and not p.ist_abzug
                and not p.zuschlag_auf and p.zuschlag_prozent is not None
@@ -105,8 +113,9 @@ def fehlende_umlage(beleg: Beleg) -> str:
 def umlage_ergaenzen(beleg: Beleg) -> Belegposition | None:
     """Legt die Zeile der Umlage vom Netto an, wenn das Projekt sie vorsieht
     und der Entwurf weder diese Zeile noch einen anderen negativen Zuschlag
-    auf alle Leistungen hat. Steuersatz der ersten Leistung; ohne Leistung
-    keine Zeile, weil ihr Betrag 0 wäre."""
+    auf alle Leistungen hat. Steuersatz der Leistungen; ohne Leistung keine
+    Zeile, weil ihr Betrag 0 wäre, bei mehreren Sätzen keine, weil je Satz
+    eine eigene mit „Zuschlag auf“ nötig ist (``fehlende_umlage``)."""
     from .anlegen import position_hinzufuegen
 
     if beleg.status != BelegStatus.ENTWURF or not _umlage_vom_netto(beleg):
@@ -116,7 +125,7 @@ def umlage_ergaenzen(beleg: Beleg) -> Belegposition | None:
             or _negativer_zuschlag_auf_alles(positionen)):
         return None
     leistung = _erste_leistung(positionen)
-    if leistung is None:
+    if leistung is None or mehrere_steuersaetze(positionen):
         return None
     return position_hinzufuegen(
         beleg=beleg, bezeichnung=_umlagebezeichnung(beleg.projekt),

@@ -264,6 +264,19 @@ Basis.
   Leistungen, steht oben in der Maske „Keine Zeile …“. Dann legen Sie
   einen Zuschlag mit dieser Bezeichnung, dem negativen Satz und leerem
   „Zuschlag auf“ an oder benennen die vorhandene Zeile um.
+
+  **Leistungen mit verschiedenen Steuersätzen:** Dann entsteht keine Zeile
+  von selbst, weil sie nur einen Satz haben kann. Legen Sie je Steuersatz
+  eine an, alle mit der Bezeichnung aus dem Projekt. Beispiel, Umlage 2 %:
+
+  | Zeile | Zuschlag auf | Steuersatz | Betrag |
+  |---|---|---|---|
+  | 10 Bau, 10.000,00 | | 19 % | |
+  | 20 Pflanzen, 10.000,00 | | 7 % | |
+  | 91 Umlage -2 % | 10 | 19 % | -200,00 |
+  | 92 Umlage -2 % | 20 | 7 % | -200,00 |
+
+  Mehrere Positionen stehen mit Komma: „10, 30“.
 - **Brutto**: Der Satz wird vom Bruttobetrag gerechnet und nach der
   Umsatzsteuer abgezogen.
 

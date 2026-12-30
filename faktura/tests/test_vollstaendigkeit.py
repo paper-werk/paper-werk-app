@@ -538,3 +538,22 @@ def test_negativer_abschlag(projekt):
 
     assert netto(schluss) == 0
     fest(schluss)
+
+
+class TestUmlageZweiSteuersaetze:
+
+    @pytest.fixture
+    def beleg(self, projekt):
+        projekt.umlage_prozent, projekt.umlage_bezeichnung = D('2'), 'Umlage'
+        projekt.save()
+        a = auftrag(projekt, leistung('10', 'Bau', '1', '10000'),
+                    leistung('20', 'Pflanzen', '1', '10000', satz='7.00'))
+        return abschlagsentwurf(
+            projekt, leistung('10', 'Bau', '1', '10000', pos(a, '10')),
+            leistung('20', 'Pflanzen', '1', '10000', pos(a, '20'),
+                     satz='7.00'))
+
+    def test_keine_zeile_aber_ein_hinweis(self, beleg):
+        assert not beleg.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG).exists()
+        assert services.fehlende_umlage(beleg)

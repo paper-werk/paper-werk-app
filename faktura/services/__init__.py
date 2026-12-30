@@ -47,6 +47,7 @@ from .abzuege import (
     auftragssumme,
     einbehaltsgrundlage,
     fehlende_umlage,
+    mehrere_steuersaetze,
     umlage_ergaenzen,
     zahlbetrag,
 )
@@ -269,7 +270,8 @@ from .zuschlaege import (
 __all__ = [
     'absetzende_rechnung',
     'abzuege_nach_steuer', 'abzuege_nachrechnen', 'auftragssumme',
-    'einbehaltsgrundlage', 'fehlende_umlage', 'umlage_ergaenzen', 'zahlbetrag',
+    'einbehaltsgrundlage', 'fehlende_umlage', 'mehrere_steuersaetze',
+    'umlage_ergaenzen', 'zahlbetrag',
     'Titelsumme', 'bezugsfehler', 'gehoert_zu', 'ohne_bezug',
     'optionale_zuschlaege', 'titelsummen',
     'zuschlaege_auf_fremdem_auftrag', 'zuschlaege_nachrechnen',

@@ -122,12 +122,17 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             umlage = services.fehlende_umlage(beleg)
             if umlage:
                 satz = formate.prozent(beleg.projekt.umlage_prozent)
+                bezug = ('je Steuersatz, „Zuschlag auf“ mit der Nummer der '
+                         'Position oder des Titels'
+                         if services.mehrere_steuersaetze(
+                             beleg.positionen.all())
+                         else '„Zuschlag auf“ leer')
                 self.message_user(request, format_html(
                     'Keine Zeile „{}“ vom Netto. Anlegen als Zuschlag mit '
-                    '-{}, „Zuschlag auf“ leer, Bezeichnung wie im Projekt. '
+                    '-{}, {}, Bezeichnung wie im Projekt. '
                     'Steht die Umlage unter anderem Namen im Beleg, die '
                     'Zeile umbenennen.{}',
-                    umlage, satz, hilfelink('einbehalt')),
+                    umlage, satz, bezug, hilfelink('einbehalt')),
                     messages.WARNING)
             if im_entwurf := self._regie_im_entwurf(request, beleg):
                 self.message_user(request, format_html(
