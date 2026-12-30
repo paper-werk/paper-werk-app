@@ -65,6 +65,7 @@ from .vollstaendigkeit import (
     pruefe_alle_abgesetzt,
     pruefe_grundlage,
     pruefe_nicht_schlussgerechnet,
+    zuschlaege_auf_einen_teil,
 )
 from .zahlungen import nicht_zugeordnete_zahlungen
 
@@ -235,6 +236,7 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
               for p in vergleich.abgezogen]
     texte += [f'{euro(p.betrag)} netto weniger als in Abschlägen berechnet: '
               f'{p.text}' for p in vergleich.unter_abschlag]
+    texte += zuschlaege_auf_einen_teil(rechnung)
     texte += ohne_bezug_berechnet(rechnung)
     texte += _anderer_steuerfall(rechnung)
     texte += abweichender_steuerfall(rechnung)

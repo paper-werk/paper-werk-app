@@ -95,8 +95,10 @@ def gegenprobe_rechnen(rechnung: Beleg) -> Gegenprobe | None:
                  .exclude(beleg__status=BelegStatus.STORNIERT)
                  .values_list('bezeichnung', flat=True))
     # Negative Leistungspositionen, weil die Maske keine Abzugszeilen kennt.
+    # Im Abschlag mindern sie nur diesen.
     minderungen = list(Belegposition.objects.filter(
         beleg__projekt=rechnung.projekt_id, beleg__typ=BelegTyp.RECHNUNG,
+        beleg__rechnungsart__in=Rechnungsart.endgueltige(),
         zeilenart=Zeilenart.LEISTUNG, ist_abzug=False, einzelpreis__lt=0,
         auftragsposition=None)
         .exclude(beleg__status=BelegStatus.STORNIERT))

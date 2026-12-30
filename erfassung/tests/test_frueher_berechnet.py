@@ -5,15 +5,16 @@ from decimal import Decimal as D
 
 import pytest
 
+from erfassung.models import Eingangsrechnung, Fremdleistung
 from erfassung.services import in_rechnung_uebernehmen
 from erfassung.services.abrechnen import (
     abweichende_mengen,
     schon_ohne_erfassung_berechnet,
 )
 from faktura import services
-from faktura.models import BelegTyp, Projekt, Rechnungsart
+from faktura.models import BelegTyp, Kontakt, Projekt, Rechnungsart
 
-from .test_schluss_vollstaendig import Buero
+from .test_schluss_vollstaendig import TAG, Buero
 from .test_uebernahme_betraege import projekt  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -87,3 +88,31 @@ def test_bezahlter_abschlag_ohne_rest_von_einem_cent(buero, dach, rinne,
     s = buero.aus_auftrag(buero.abnahme(a))
 
     assert bool(services.offene_abgesetzte_abschlaege(s)) is not bezahlt
+
+
+@pytest.mark.parametrize('einheit', ['H87', 'TNE'])
+def test_fremdleistung_auf_option_ohne_rechnung(buero, einheit):
+    """Container je Stück als Option, der Entsorger berechnet nach Tonnen.
+    Regression: In anderer Einheit kein Hinweis."""
+    dach, = buero.auftrag(('Dach', '1', 'LS', '20000'))
+    nachtrag = services.nachtrag_anlegen(beleg_id=dach.beleg_id)
+    services.position_hinzufuegen(
+        beleg=nachtrag, bezeichnung='Container', menge=D('1'), einheit='H87',
+        einzelpreis=D('300'), steuersatz='19.00', optional=True)
+    services.beleg_festschreiben(beleg_id=nachtrag.pk)
+    lieferant = Kontakt.objects.create(name='Entsorger', ist_kunde=False,
+                                       ist_lieferant=True)
+    eingang = Eingangsrechnung.objects.create(
+        lieferant=lieferant, nummer='L-1', datum=TAG, betrag_netto=D('400'))
+    Fremdleistung.objects.create(
+        rechnung=eingang, projekt=buero.projekt,
+        auftragsposition=nachtrag.positionen.get(), bezeichnung='Container',
+        einheit=einheit, menge=D('2'), einkaufspreis=D('200'))
+    s = buero.abnahme(dach)
+    services.auftragsleistung_uebernehmen(
+        beleg_id=s.pk, mengen={dach.pk: D('1')},
+        stand=services.auftragsleistung_stand(
+            services.offene_auftragspositionen(s)))
+
+    assert any('Fremdleistungen ohne Rechnung' in h
+               for h in services.schluss_pruefen(s).hinweise)

@@ -764,8 +764,8 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
         p.pk for p in Belegposition.objects.filter(
             Q(kontierungen__in=zeilen) | Q(fremdkontierungen__in=fremd))
         .distinct()
-        if _erfasste_menge(p, p.kontierungen, p.fremdkontierungen)
-        <= _berechnete_menge(p, rechnung)}
+        if (menge := _berechnete_menge(p, rechnung)) and _erfasste_menge(
+            p, p.kontierungen, p.fremdkontierungen) <= menge}
     fremd = fremd.exclude(auftragsposition__in=berechnet)
     texte = []
     offen = sum(1 for z in zeilen if _abzurechnende_menge(z)

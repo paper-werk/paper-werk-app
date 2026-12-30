@@ -30,6 +30,8 @@ from ..models import (
     Zeilenart,
 )
 from .abschlaege import (
+    abgesetzte_leistungen,
+    gestellt_am,
     hat_abschlaege,
     hat_leistungsbezug,
     schlussrechnung_zu,
@@ -425,33 +427,18 @@ def _soll(position: Belegposition, abschlagszeilen, frueher=(),
     return hoechstens
 
 
-def _gestellt_am(rechnung: Beleg):
-    """Zeitpunkt der ersten Fassung. „Stornieren und neu schreiben“ macht aus
-    einer früheren Rechnung keine spätere."""
-    while (rechnung.vorgaenger_id
-           and rechnung.vorgaenger.typ == BelegTyp.RECHNUNG):
-        rechnung = rechnung.vorgaenger
-    return rechnung.festgeschrieben_am
-
-
-def _weitere(abschlagszeilen, gueltig, stornierte, zeiten
-             ) -> list[Belegposition]:
-    """Abschlagszeilen, deren Leistung zu der früherer Rechnungen dazukommt:
-    gestellt nach einer gültigen (``gueltig``, deren Zeilen) oder während
-    eine stornierte Fassung dieser Rechnung galt (``zeiten``), und dort nicht
+def _weitere(abschlagszeilen, frueher, trifft) -> list[Belegposition]:
+    """Abschlagszeilen, deren Leistung zu der in ``frueher`` (Zeilen früherer
+    Rechnungen) dazukommt: nach dem Zeitpunkt (``trifft``), und dort nicht
     abgesetzt."""
-    if not abschlagszeilen or not (gueltig or stornierte):
+    if not abschlagszeilen or not frueher:
         return []
     schon_abgesetzt = set(Belegposition.objects.filter(
-        beleg__in={z.beleg_id for z in (*gueltig, *stornierte)},
+        beleg__in={z.beleg_id for z in frueher},
         abgesetzte_position__in=[z.pk for z in abschlagszeilen])
         .values_list('abgesetzte_position', flat=True))
-    erste = min((_gestellt_am(z.beleg) for z in gueltig), default=None)
-    return [
-        z for z in abschlagszeilen if z.pk not in schon_abgesetzt and (
-            erste and z.beleg.festgeschrieben_am > erste
-            or any(von < z.beleg.festgeschrieben_am < bis
-                   for von, bis in zeiten))]
+    return [z for z in abschlagszeilen if z.pk not in schon_abgesetzt
+            and trifft(gestellt_am(z.beleg))]
 
 
 def _stornierte_fassungen(rechnung: Beleg) -> list[tuple]:
@@ -510,24 +497,44 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     abgesetzt_je = _abgesetzte_leistung(rechnung)
     ergebnis = Auftragsvergleich()
     for pk, p in auftrag.items():
-        weitere = _weitere(abschlaege[pk], gueltig[pk], stornierte[pk],
-                           zeiten)
-        # Nur Maßstab, wenn neben ihr weitere Leistung berechnet wurde; sonst
-        # kann die stornierte Fassung gerade wegen der Menge storniert sein.
-        daneben = weitere or stornierte[pk] and any(
-            von < _gestellt_am(z.beleg) < bis
-            for z in gueltig[pk] for von, bis in zeiten)
-        frueher = [*gueltig[pk], *(stornierte[pk] if daneben else ())]
+        def daneben(zeitpunkt) -> bool:
+            return any(von < zeitpunkt < bis for von, bis in zeiten)
+
+        erste = min((gestellt_am(z.beleg) for z in gueltig[pk]), default=None)
+        nach_gueltigen = _weitere(abschlaege[pk], gueltig[pk],
+                                  lambda am, erste=erste: am > erste)
+        neben_fassung = _weitere(abschlaege[pk], stornierte[pk], daneben)
+        frueher, weitere = gueltig[pk], nach_gueltigen
+        # Die stornierte Fassung ist nur Maßstab, wenn neben ihr weitere
+        # Leistung berechnet wurde; sonst kann sie gerade wegen der Menge
+        # storniert sein.
+        if neben_fassung or stornierte[pk] and any(
+                daneben(gestellt_am(z.beleg)) for z in gueltig[pk]):
+            frueher = [*gueltig[pk], *stornierte[pk]]
+            in_fassung = _weitere(abschlaege[pk], stornierte[pk],
+                                  lambda am: True)
+            weitere = list(dict.fromkeys(
+                [*(z for z in nach_gueltigen if z in in_fassung),
+                 *neben_fassung]))
         soll = _soll(p, abschlaege[pk], frueher, weitere,
                      abgenommen=rechnung.rechnungsart
                      == Rechnungsart.TEILSCHLUSS)
         differenz = ist[pk] - soll
         # Ein Cent je Zeile, weil einzeln gerundet wird.
         spielraum = rechnen.CENT * zeilen[pk]
-        if (differenz >= -spielraum
+        if (differenz >= -spielraum and p.einzelpreis > 0
                 and abgesetzt_je.get(pk, NULL) - eigen[pk] > spielraum):
             ergebnis.unter_abschlag.append(Posten(
                 _name(p), abgesetzt_je[pk] - eigen[pk]))
+        in_abschlaegen_je = {z.beleg_id for z in abschlaege[pk]}
+        if (p.optional and p.menge and len(in_abschlaegen_je) > 1
+                and len(rechnungen[pk]) < 2
+                and ist[pk] - _netto(p) > spielraum):
+            ergebnis.zuviel.append(Posten(
+                f'{_name(p)} (optional), in {len(in_abschlaegen_je)} '
+                f'Abschlägen', ist[pk] - _netto(p)))
+            if differenz >= -spielraum:
+                continue
         if abs(differenz) <= spielraum:
             continue
         if differenz < 0:
@@ -697,10 +704,8 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
             zeilenart=Zeilenart.ZUSCHLAG).select_related('beleg'))
     haupt = min((z.beleg_id for z in zuschlaege if not z.beleg.nachtrag_zu_id),
                 default=None)
-    optional = {z.bezeichnung.strip().casefold()
-                for z in zuschlaege if z.optional}
-    vereinbart = {z.bezeichnung.strip().casefold()
-                  for z in zuschlaege if not z.optional}
+    optional = {_klein(z) for z in zuschlaege if z.optional}
+    vereinbart = {_klein(z) for z in zuschlaege if not z.optional}
     alle = list(rechnung.positionen.filter(
         zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False))
     ergebnis = Auftragsvergleich()
@@ -708,28 +713,36 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
     # Ein Satz, dessen Zuschlag im Auftrag oder Projekt jetzt anders heißt als
     # im Abschlag.
     umbenannt = {z.zuschlag_prozent for z in zuschlaege if not z.optional
-                 and z.bezeichnung.strip().casefold() not in aus_abschlaegen}
+                 and _klein(z) not in aus_abschlaegen}
     if (rechnung.projekt_id and rechnung.projekt.umlage_prozent
             and _umlage(rechnung) not in aus_abschlaegen):
         umbenannt.add(-rechnung.projekt.umlage_prozent)
-    einzeln = set(optional)
-    for name, (text, betrag, saetze) in aus_abschlaegen.items():
-        if (name in vereinbart or name == _umlage(rechnung)
-                or name not in optional and saetze & umbenannt):
+    einzeln = set()
+    for name, z in aus_abschlaegen.items():
+        if name == _umlage(rechnung) or name not in optional | vereinbart and (
+                z.saetze & umbenannt):
             continue
         einzeln.add(name)
-        # Auch als Leistung eingetragen; mehr davon ist ein weiterer Abruf.
-        fehlt = betrag - _summe(p for p in (*alle, *eigene)
-                                if p.bezeichnung.strip().casefold() == name)
-        if fehlt > rechnen.CENT:
-            ergebnis.fehlend.append(Posten(text, fehlt))
-        elif betrag < 0 and -fehlt > rechnen.CENT:
-            ergebnis.zuviel.append(Posten(f'{text} nicht abgezogen', -fehlt))
-    # Ein fester Betrag (Satz 0) ist damit geprüft.
-    zeilen = [z for z in alle
-              if z.bezeichnung.strip().casefold() not in optional
-              and (z.zuschlag_prozent
-                   or z.bezeichnung.strip().casefold() not in einzeln)]
+        # Auch als Leistung eingetragen. Neben dem gleichnamigen des Auftrags
+        # nur der feste Betrag.
+        ist = _summe([*(p for p in alle if _klein(p) == name
+                        and (name not in vereinbart
+                             or not p.zuschlag_prozent)),
+                      *(p for p in eigene if _klein(p) == name)])
+        spielraum = rechnen.CENT * (z.anzahl + 1)
+        if z.betrag - ist > spielraum and z.betrag > 0:
+            ergebnis.fehlend.append(Posten(z.text, z.betrag - ist))
+        elif ist - z.betrag > spielraum and z.betrag < 0:
+            ergebnis.zuviel.append(
+                Posten(f'{z.text} nicht abgezogen', ist - z.betrag))
+        elif ist - z.betrag > spielraum and name not in optional | vereinbart:
+            ergebnis.zuviel.append(Posten(z.text, ist - z.betrag))
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        ergebnis.fehlend.extend(_abgenommene_zuschlaege(rechnung, eigene, alle))
+    # Optionale und die einzeln geprüften zählen hier nicht.
+    zeilen = [z for z in alle if _klein(z) in vereinbart and (
+                  z.zuschlag_prozent or _klein(z) not in einzeln)
+              or _klein(z) not in vereinbart | optional | einzeln]
     soll, anzahl = NULL, len(zeilen)
     for z in zuschlaege:
         if z.optional:
@@ -771,32 +784,90 @@ def _umlage(rechnung: Beleg) -> str:
             if rechnung.projekt_id else '')
 
 
+def _klein(position: Belegposition) -> str:
+    return position.bezeichnung.strip().casefold()
+
+
+@dataclass
+class _AusAbschlaegen:
+    text: str
+    betrag: Decimal
+    saetze: set
+    anzahl: int
+
+
 def _zuschlaege_der_abschlaege(rechnung: Beleg
-                               ) -> dict[str, tuple[str, Decimal, set]]:
-    """Je Name Text, Betrag und Sätze der Zuschläge, die mit den abgesetzten
-    Leistungen berechnet sind."""
-    quellen = list(dict.fromkeys(
-        z.abgesetzte_position for z in rechnung.positionen.filter(
-            abgesetzte_position__zeilenart=Zeilenart.LEISTUNG,
-            ist_abschlagsrest=False)
-        .select_related('abgesetzte_position__beleg').order_by('sortierung')))
-    quellen = [q for q in quellen if hat_leistungsbezug(q)]
-    belege = {q.pk: q.beleg.nummer for q in quellen}
-    namen, saetze = {}, defaultdict(set)
-    for z in Belegposition.objects.filter(
-            beleg__in={q.beleg_id for q in quellen},
-            zeilenart=Zeilenart.ZUSCHLAG):
-        name = z.bezeichnung.strip().casefold()
-        namen[name] = z.bezeichnung.strip()
-        saetze[name].add(z.zuschlag_prozent)
-    ergebnis: dict[str, tuple[str, Decimal, set]] = {}
-    for (name, _), je in zuschlagsanteile(quellen).items():
-        text = (f'Zuschlag „{namen[name]}“ '
-                f'({", ".join(dict.fromkeys(belege[pk] for pk in je))})')
-        alt = ergebnis.get(name, (text, NULL))
-        ergebnis[name] = (alt[0], alt[1] + sum(je.values(), NULL),
-                          saetze[name])
+                               ) -> dict[str, _AusAbschlaegen]:
+    """Je Name die Zuschläge, die mit den abgesetzten Leistungen berechnet
+    sind, ohne die im Auftrag fest vereinbarten."""
+    quellen = [q for q in abgesetzte_leistungen(rechnung)
+               if hat_leistungsbezug(q)]
+    ergebnis: dict[str, _AusAbschlaegen] = {}
+    for (name, _), anteil in zuschlagsanteile(rechnung, quellen).items():
+        alt = ergebnis.get(name)
+        nummern = dict.fromkeys(z.beleg.nummer for z in anteil.zuschlaege)
+        ergebnis[name] = _AusAbschlaegen(
+            alt.text if alt else
+            f'Zuschlag „{anteil.zuschlaege[0].bezeichnung.strip()}“ '
+            f'({", ".join(nummern)})',
+            anteil.betrag + (alt.betrag if alt else NULL),
+            {z.zuschlag_prozent for z in anteil.zuschlaege}
+            | (alt.saetze if alt else set()),
+            len(anteil.betraege) + (alt.anzahl if alt else 0))
     return ergebnis
+
+
+def _abgenommene_zuschlaege(rechnung: Beleg, eigene, zeilen) -> list[Posten]:
+    """Optionale Zuschläge der Teilabnahme, die in der Rechnung fehlen."""
+    hier = {_klein(z) for z in (*zeilen, *eigene)}
+    posten = []
+    for z in rechnung.abnahme.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG, optional=True
+            ).select_related('beleg').order_by('beleg', 'sortierung'):
+        betrag = rechnen.auf_cent(_summe(
+            p for p in eigene if p.auftragsposition_id
+            and p.auftragsposition.beleg_id == z.beleg_id
+            and gehoert_zu(p.auftragsposition.position, z.zuschlag_auf)
+            ) * z.zuschlag_prozent / 100)
+        if betrag > 0 and _klein(z) not in hier:
+            posten.append(Posten(_name(z), betrag))
+    return posten
+
+
+def zuschlaege_auf_einen_teil(rechnung: Beleg) -> list[str]:
+    """Zuschläge mit festem Betrag aus Abschlägen, die hier nur für einen Teil
+    der Leistung gelten: Ob die übrige ohne Zuschlag ist, weiß nur der
+    Benutzer."""
+    from ..formate import euro
+
+    fest = {(_klein(z), z.steuersatz) for z in rechnung.positionen.filter(
+        zeilenart=Zeilenart.ZUSCHLAG, zuschlag_prozent=0, ist_abzug=False)}
+    if not fest:
+        return []
+    quellen = [q for q in abgesetzte_leistungen(rechnung)
+               if hat_leistungsbezug(q)]
+    je_pk = {q.pk: q for q in quellen}
+    eigene = list(rechnung.positionen.filter(
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False))
+    texte = []
+    for schluessel, anteil in zuschlagsanteile(rechnung, quellen).items():
+        if schluessel not in fest:
+            continue
+        ziele = {je_pk[pk].auftragsposition_id or _schluessel(je_pk[pk])
+                 for pk in anteil.basis}
+        auf_alles = not all(z.zuschlag_auf for z in anteil.zuschlaege)
+        leistung = _summe(
+            p for p in eigene if auf_alles
+            or (p.auftragsposition_id or _schluessel(p)) in ziele)
+        basis = rechnen.auf_cent(sum(anteil.basis.values(), NULL))
+        if leistung - basis > rechnen.CENT * (len(anteil.basis) + 1):
+            nummern = ', '.join(dict.fromkeys(
+                z.beleg.nummer for z in anteil.zuschlaege))
+            texte.append(
+                f'Zuschlag „{anteil.zuschlaege[0].bezeichnung.strip()}“ wie '
+                f'in {nummern} nur auf {euro(basis)} von {euro(leistung)}. '
+                f'Gilt er für alles, den Satz eintragen')
+    return texte
 
 
 def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:

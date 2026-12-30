@@ -424,7 +424,8 @@ def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
     """Auftragspositionen, auf die mit diesem Abschlag mehr berechnet ist als
     beauftragt, sonst die Summe des Projekts über der Auftragssumme. Keine
     Sperre (R-157): Eine Mehrmenge ist zulässig, zeigt sich sonst aber erst an
-    der Schlussrechnung."""
+    der Schlussrechnung. Eine Option mit Menge nur, wenn ein anderer Abschlag
+    sie auch berechnet, meist nach „Rechnung duplizieren“."""
     from ..formate import euro
 
     zeilen = Belegposition.objects.filter(
@@ -434,7 +435,7 @@ def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
     abgesetzt = {p.abgesetzte_position_id for p in zeilen}
     texte = []
     vertraege = (Belegposition.objects
-                 .filter(abrechnungen__beleg=abschlag, optional=False)
+                 .filter(abrechnungen__beleg=abschlag)
                  .distinct().select_related('beleg')
                  .order_by('beleg', 'sortierung'))
     for vertrag in vertraege:
@@ -445,7 +446,8 @@ def _abschlaege_ueber_auftrag(abschlag: Beleg) -> list[str]:
         berechnet = sum(einzeln)
         # Ein Cent je Zeile, weil einzeln gerundet wird.
         if beauftragt > 0 and (
-                berechnet > beauftragt + rechnen.CENT * len(einzeln)):
+                berechnet > beauftragt + rechnen.CENT * len(einzeln)
+                and (len(einzeln) > 1 or not vertrag.optional)):
             texte.append(
                 f'{vertrag.beleg.nummer}, Position {vertrag.position} '
                 f'{vertrag.bezeichnung}: mit diesem Abschlag '
