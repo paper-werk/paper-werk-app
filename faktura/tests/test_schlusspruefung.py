@@ -258,6 +258,19 @@ class TestMaske:
         for knopf in ('nur_festschreiben', 'herunterladen', 'senden'):
             assert f'name="{knopf}"' not in inhalt
 
+    def test_abschlaege_absetzen_nennt_den_neuen_betrag(self, buero,
+                                                        projekt):  # noqa: F811
+        """Zahlung nach dem Absetzen: 11.900, danach 8.330."""
+        dach, = _auftrag(projekt, 'Dach')
+        abschlag = _abschlag(projekt, (dach, '3000'))
+        rechnung = _schluss(projekt)
+        _zahlen(abschlag, '3000')
+
+        antwort = buero.get(self._url(rechnung, 'abschlaege'), follow=True)
+
+        text, = [str(m) for m in antwort.context['messages']]
+        assert '8.330,00' in text and '11.900,00' in text
+
     def test_listenaktion_schreibt_nicht_fest(self, buero, schluss):
         buero.post(reverse('admin:faktura_schlussrechnung_changelist'),
                    {'action': 'action_festschreiben',
