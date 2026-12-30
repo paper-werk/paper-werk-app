@@ -182,3 +182,54 @@ def test_storno_der_teilschlussrechnung(projekt):
     services.beleg_festschreiben(beleg_id=neu.pk)
     # 4.000 x 4/9 = 1.777,78 bezahlt
     assert _netto(_schluss(projekt)) == D('8222.22')
+
+
+@pytest.mark.parametrize('abzug, teilschluss', [
+    # 10 % vom Brutto. Die Umlage steht auch auf der Teilschlussrechnung,
+    # den Einbehalt fordert sie.
+    ('umlage', '10710'), ('einbehalt', '11900')])
+def test_anteil_an_umlage_und_einbehalt(projekt, abzug, teilschluss):
+    """Abschlag 10.710 brutto, Zahlbetrag 9.639. Nach der Teilschlussrechnung
+    über das Dach bleiben 4.760 minus 10 % offen."""
+    setattr(projekt, f'{abzug}_prozent', D('10'))
+    setattr(projekt, f'{abzug}_grundlage', 'brutto')
+    projekt.save()
+    dach, fassade = _auftrag(projekt, 'Dach', 'Fassade')
+    abschlag = _abschlag(projekt, (dach, '5000'), (fassade, '4000'))
+    assert services.offener_betrag(abschlag) == D('9639.00')
+
+    teil = _teilschluss(dach)
+
+    assert services.offener_betrag(teil) == D(teilschluss)
+    assert services.offener_betrag(abschlag) == D('4284.00')
+    assert services.offene_posten().offen == D(teilschluss) + D('4284.00')
+    services.zahlung_verbuchen(beleg_id=abschlag.pk, datum=TAG,
+                               betrag=D('4284.00'))
+    assert services.offener_betrag(abschlag) == 0
+
+
+@pytest.mark.parametrize('danach', [False, True])
+def test_anteil_an_der_kuerzung(projekt, danach):
+    """Abschlag 10.710, 5.000 bezahlt, 1.000 gekürzt: offen 4.710, nach der
+    Teilschlussrechnung über das Dach 4/9 davon. Eine Kürzung danach betrifft
+    nur die Fassade."""
+    dach, fassade = _auftrag(projekt, 'Dach', 'Fassade')
+    abschlag = _abschlag(projekt, (dach, '5000'), (fassade, '4000'))
+    services.zahlung_verbuchen(
+        beleg_id=abschlag.pk, datum=TAG, betrag=D('5000'),
+        kuerzung=D('0') if danach else D('1000'))
+    _teilschluss(dach)
+    if danach:
+        # 4/9 von 5.710
+        assert services.offener_betrag(abschlag) == D('2537.78')
+        services.zahlung_verbuchen(
+            beleg_id=abschlag.pk, datum=TAG, betrag=D('1537.78'),
+            kuerzung=D('1000'))
+        assert services.offener_betrag(abschlag) == 0
+    else:
+        assert services.offener_betrag(abschlag) == D('2093.34')
+
+    # Die Schlussrechnung fordert die Fassade ohne das Bezahlte.
+    schluss = _schluss(projekt)
+    hinweis, = services.offene_abgesetzte_abschlaege(schluss)
+    assert hinweis.offen == (D('1000') if danach else D('2537.78'))

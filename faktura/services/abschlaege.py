@@ -824,6 +824,37 @@ def uebernommener_rest(abschlag: Beleg) -> Decimal:
     return _abgesetzt(abschlag, rest=True)
 
 
+def uebergegangene_forderung(abschlag: Beleg, zuordnungen=()) -> Decimal:
+    """Teil des Zahlbetrags, den Teilschlussrechnungen abgesetzt oder neu
+    gefordert haben und der am Abschlag nicht mehr offen ist (R-147).
+
+    Umlage nach Steuer und Einbehalt gelten für den ganzen Abschlag und gehen
+    im Verhältnis der abgesetzten Leistungen mit über, ebenso die Kürzungen
+    der ``zuordnungen``, die vor der Teilschlussrechnung erfasst sind. Der
+    dort bezahlte Teil bleibt, weil ``zahlungszuordnungen`` ihn schon
+    ausgleicht.
+    """
+    from .abzuege import zahlbetrag
+
+    zeilen = Belegposition.objects.filter(
+        abgesetzte_position__beleg=abschlag, ist_abschlagsrest=False,
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN).select_related('beleg')
+    gestellt = belegsummen(abschlag).brutto
+    abgesetzt = -_summen(zeilen).brutto
+    if not abgesetzt or not gestellt:
+        return Decimal('0.00')
+    forderung = zahlbetrag(abschlag) * abgesetzt / gestellt - (
+        abgesetzt - uebernommener_rest(abschlag))
+    for z in zuordnungen:
+        if z.kuerzung:
+            vorher = -_summen([p for p in zeilen if p.beleg.festgeschrieben_am
+                               < z.zahlung.erfasst_am]).brutto
+            forderung -= z.kuerzung * (abgesetzt - vorher) / (
+                gestellt - vorher)
+    return rechnen.auf_cent(forderung)
+
+
 @dataclass(frozen=True)
 class OffenerAbschlag:
     abschlag: Beleg
@@ -851,9 +882,10 @@ def offene_abgesetzte_abschlaege(rechnung: Beleg) -> list[OffenerAbschlag]:
     befund = []
     for abschlag in sorted(abschlaege, key=lambda b: (b.belegdatum, b.pk)):
         # Gegen den Zahlbetrag, weil der Einbehalt vereinbart ist und über
-        # die Restzeile ohnehin zurückkommt (R-190).
+        # die Restzeile ohnehin zurückkommt (R-190). Ohne Kürzungen, weil die
+        # Rechnung sie fordert.
         offen = (zahlbetrag(abschlag) - vereinnahmt(abschlag)
-                 - uebernommener_rest(abschlag))
+                 - uebergegangene_forderung(abschlag))
         if offen > 0:
             befund.append(OffenerAbschlag(abschlag=abschlag, offen=offen))
     return befund

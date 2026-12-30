@@ -26,7 +26,7 @@ from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
 from .abschlaege import (
     absetzende_rechnung,
-    uebernommener_rest,
+    uebergegangene_forderung,
     von_hand_abgesetzt,
 )
 from .anlegen import _beleg_kopieren, pruefe_nacheinander
@@ -407,7 +407,7 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
             Decimal('0.00'))),
         ('in der Teilschlussrechnung gefordert',
-         uebernommener_rest(rechnung))]
+         uebergegangene_forderung(rechnung, zuordnungen))]
     bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'
