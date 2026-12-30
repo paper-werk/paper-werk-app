@@ -208,7 +208,7 @@ class TestDasAngebotImMenue:
 
         vorn, menue = aufbau(Auftrag)
         assert vorn == ['detail_akte', 'detail_festschreiben', 'detail_pdf']
-        assert menue == ['detail_nachtrag', 'detail_in_lieferschein',
+        assert menue == ['detail_abschlag', 'detail_nachtrag', 'detail_in_lieferschein',
                          'detail_in_rechnung', 'detail_wiedereroeffnen',
                          'detail_anschrift', 'detail_verlauf']
 
