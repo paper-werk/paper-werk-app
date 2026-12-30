@@ -736,6 +736,30 @@ def hat_abschlaege(auftrag: Beleg) -> bool:
     return bool(ohne_bezug - ganz_abgerechnete(ohne_bezug))
 
 
+def ueber_schlussrechnung(auftrag: Beleg) -> bool:
+    """Ob der Auftrag über Abschläge oder Abnahmen abgerechnet wird oder ist,
+    sodass eine gewöhnliche Rechnung daraus Berechnetes noch einmal
+    forderte.
+
+    Eine Schlussrechnung ohne Abnahme gilt für die Aufträge, die bei ihrem
+    Festschreiben schon angelegt waren; ein Folgeauftrag bleibt frei. Regression:
+    Nach der Schlussrechnung mit von Hand eingetragener Leistung ließ sich
+    der ganze Auftrag ein zweites Mal berechnen.
+    """
+    if hat_abschlaege(auftrag):
+        return True
+    rechnungen = Beleg.objects.filter(
+        typ=BelegTyp.RECHNUNG, rechnungsart__in=ABSETZENDE).exclude(
+        status=BelegStatus.STORNIERT)
+    if rechnungen.filter(
+            abnahme__auftrag=auftrag.nachtrag_zu_id or auftrag.pk).exists():
+        return True
+    return bool(auftrag.projekt_id) and rechnungen.filter(
+        Q(festgeschrieben_am__isnull=True)
+        | Q(festgeschrieben_am__gt=auftrag.erstellt_am),
+        projekt=auftrag.projekt_id, abnahme__isnull=True).exists()
+
+
 def pruefe_abschlaege_abgesetzt(rechnung: Beleg) -> None:
     """Hält eine (Teil-)Schlussrechnung auf, die einen Abschlag nicht
     absetzt oder neben der ein Abschlag des Projekts noch Entwurf ist: Er

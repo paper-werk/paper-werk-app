@@ -218,14 +218,16 @@ class BelegketteMixin:
         # Der Hinweis zusätzlich als Meldung, weil Dialogtexte oft
         # übersprungen werden.
         nachsatz = (
-            ' Solange er offen ist, kann niemand Stunden darauf kontieren.'
-            if beleg.typ == BelegTyp.AUFTRAG else ''
+            'Mit „Festschreiben“ gilt er wieder. Solange er offen ist, kann '
+            'niemand Stunden darauf kontieren.'
+            if beleg.typ == BelegTyp.AUFTRAG else
+            'Mit „Versenden“ wird er erneut festgeschrieben; das PDF '
+            'entsteht dabei neu.'
         )
         self.message_user(
             request,
             f'{beleg} ist wieder ein Entwurf und behält die Nummer. '
-            f'Mit „Versenden“ wird er erneut '
-            f'festgeschrieben; das PDF entsteht dabei neu.{nachsatz}',
+            f'{nachsatz}',
             messages.SUCCESS)
         return self._zurueck_zum_beleg(request, object_id)
 
@@ -245,13 +247,14 @@ class BelegketteMixin:
         return beleg.status == BelegStatus.FESTGESCHRIEBEN
 
     def has_berechenbar_permission(self, request, object_id=None):
-        """Wie ``nachgelagert``, aber nicht an einem Auftrag mit Abschlägen:
-        Eine gewöhnliche Rechnung setzte sie nicht ab."""
+        """Wie ``nachgelagert``, aber nicht an einem Auftrag, der über
+        Abschläge oder Abnahmen abgerechnet wird
+        (``services.ueber_schlussrechnung``)."""
         if not self.has_nachgelagert_permission(request, object_id):
             return False
         beleg = self._beleg_oder_none(object_id)
         return (beleg is None or beleg.typ != BelegTyp.AUFTRAG
-                or not services.hat_abschlaege(beleg))
+                or not services.ueber_schlussrechnung(beleg))
 
     def _duplizieren_als_detailaktion(self, request, object_id):
         """Legt das Duplikat an und öffnet es zur Bearbeitung. Für Angebot

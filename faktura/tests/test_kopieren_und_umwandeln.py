@@ -10,6 +10,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.forms import modelform_factory
+from django.utils import timezone
 
 from erfassung.models import Erfassungszeile
 from erfassung.services import in_rechnung_uebernehmen, zeile_erfassen
@@ -123,6 +124,54 @@ class TestAusDemAngebot:
 
         assert services.folgebeleg(angebot) == (
             neu if neufassung_bleibt else None)
+
+
+class TestAusDemAuftrag:
+
+    @pytest.fixture
+    def auftrag(self, projekt):
+        return _beleg(projekt, BelegTyp.AUFTRAG, ('1', 'LS', '10000', None))
+
+    def _schluss(self, projekt):
+        """Schlussrechnung ohne Abnahme, Leistung von Hand ohne Bezug."""
+        entwurf = _beleg(projekt, BelegTyp.RECHNUNG,
+                         ('1', 'LS', '10000', None),
+                         art=Rechnungsart.SCHLUSS, fest=False)
+        Beleg.objects.filter(pk=entwurf.pk).update(
+            status=BelegStatus.FESTGESCHRIEBEN, nummer='RE-2026-9001',
+            festgeschrieben_am=timezone.now())
+        return entwurf
+
+    def test_nach_der_schlussrechnung_gesperrt(self, projekt, auftrag):
+        """Regression: 10.000 ein zweites Mal, ohne Warnung."""
+        self._schluss(projekt)
+
+        with pytest.raises(services.FalscherStatus):
+            services.beleg_umwandeln(beleg_id=auftrag.pk,
+                                     neuer_typ=BelegTyp.RECHNUNG)
+
+    def test_auch_nach_wieder_geoeffnetem_auftrag(self, projekt, auftrag):
+        self._schluss(projekt)
+        services.beleg_wiedereroeffnen(beleg_id=auftrag.pk)
+        auftrag = services.beleg_festschreiben(beleg_id=auftrag.pk)
+
+        assert services.ueber_schlussrechnung(auftrag)
+
+    def test_folgeauftrag_bleibt_frei(self, projekt, auftrag):
+        self._schluss(projekt)
+        folge = _beleg(projekt, BelegTyp.AUFTRAG,
+                       ('1', 'LS', '2000', None))
+
+        assert services.beleg_umwandeln(
+            beleg_id=folge.pk, neuer_typ=BelegTyp.RECHNUNG).ist_entwurf
+
+    def test_nach_storno_der_schlussrechnung_wieder_frei(self, projekt,
+                                                         auftrag):
+        schluss = self._schluss(projekt)
+        Beleg.objects.filter(pk=schluss.pk).update(
+            status=BelegStatus.STORNIERT)
+
+        assert not services.ueber_schlussrechnung(auftrag)
 
 
 class TestDuplizieren:

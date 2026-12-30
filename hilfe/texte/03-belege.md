@@ -400,7 +400,7 @@ Aus einem festgeschriebenen Beleg entsteht der nächste:
 | Angebot | Auftrag erzeugen | Auftrag |
 | Angebot | Rechnung erzeugen | Rechnung, ohne Auftrag dazwischen |
 | Auftrag | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
-| Auftrag ohne Abschläge | Rechnung erzeugen | Rechnung |
+| Auftrag ohne Abschläge und Schlussrechnung | Rechnung erzeugen | Rechnung |
 | Rechnung, Schlussrechnung, Teilschlussrechnung | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
 | Abnahme | Rechnung erzeugen (vorn) | Schluss- oder Teilschlussrechnung |
 
