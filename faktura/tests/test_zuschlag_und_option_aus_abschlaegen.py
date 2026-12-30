@@ -54,6 +54,8 @@ class TestZuschlagAufTeilbetrag:
 
         assert ergebnis(t) == (D('6600'), D('0'), [])
         assert nur_auf_einen_teil(t) == []
+        hinweis, = [h for h in pruefung(t).hinweise if 'hochgerechnet' in h]
+        assert '1.000,00' in hinweis and '400,00' in hinweis
 
         t.positionen.filter(zeilenart=Zeilenart.ZUSCHLAG).delete()
         assert pruefung(t).fehlbetrag == 1000
@@ -366,3 +368,50 @@ class TestNebenkostenAufZusatzposition:
 
         assert services.gehoert_zu('60', zeile.get().zuschlag_auf)
         assert services.gehoert_zu('10', zeile.get().zuschlag_auf)
+
+
+@pytest.mark.parametrize('satz', ['4', '5'])
+def test_zuschlag_mit_dem_satz_der_nebenkosten(projekt, satz):  # noqa: F811
+    """Nebenkosten 5 % im Auftrag, im Abschlag dazu „Winterbau“ mit demselben
+    oder einem anderen Satz. Regression: Beim selben galt er als umbenannt und
+    als zu viel; gelöscht fehlte er ohne Hinweis."""
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
+                leistung('20', 'Fassade', '1', '4000'),
+                zuschlag('90', 'Nebenkosten', '5'))
+    abschlag(projekt, leistung('10', 'Dach', '1', '10000', pos(a, '10')),
+             zuschlag('91', 'Winterbau', satz, '10'))
+    s = rechnung(abnahme(a))
+    uebernehmen(s)
+    assert ergebnis(s) == (D('4200'), D('0'), [])
+
+    s.positionen.filter(bezeichnung='Winterbau').delete()
+    assert pruefung(s).fehlbetrag == D(satz) * 100
+
+
+@pytest.mark.parametrize('preis, meldet', [('75', True), ('50', False)])
+def test_hoeherer_preis_im_abschlag_neben_weiterer_leistung(
+        projekt, preis, meldet):  # noqa: F811
+    """10 von 40 Std zu 75 statt 50 berechnet: 250 weniger. Regression: Die
+    übrigen 30 Std verdeckten den Hinweis."""
+    a = auftrag(projekt, leistung('10', 'Montage', '40', '50', **STD))
+    abschlag(projekt, leistung('10', 'Montage', '10', preis, pos(a, '10'),
+                               **STD))
+    s = rechnung(abnahme(a))
+    uebernehmen(s)
+
+    assert [x.betrag for x in pruefung(s).vergleich.unter_abschlag] == (
+        [D('250')] if meldet else [])
+
+
+@pytest.mark.parametrize('stunden, meldet', [('4', True), ('40', False)])
+def test_gleicher_name_in_anderer_einheit(
+        projekt, stunden, meldet):  # noqa: F811
+    """Regie pauschal 2.000 im Abschlag, hier nach Stunden zu 50."""
+    a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
+    abschlag(projekt, leistung('10', 'Regiearbeiten', '1', '2000'))
+    s = rechnung(abnahme(a))
+    uebernehmen(s)
+    eintragen(s, leistung('60', 'Regiearbeiten', stunden, '50', None, 'HUR'))
+
+    assert any('wird abgezogen' in h
+               for h in pruefung(s).hinweise) is meldet

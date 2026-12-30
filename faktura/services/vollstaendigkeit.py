@@ -495,6 +495,7 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
             ist_abzug=False) if fassungen else ():
         stornierte[p.auftragsposition_id].append(p)
     abgesetzt_je = _abgesetzte_leistung(rechnung)
+    mehrpreis = _mehrpreis_der_abschlaege(rechnung)
     ergebnis = Auftragsvergleich()
     for pk, p in auftrag.items():
         def daneben(zeitpunkt) -> bool:
@@ -522,10 +523,13 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
         differenz = ist[pk] - soll
         # Ein Cent je Zeile, weil einzeln gerundet wird.
         spielraum = rechnen.CENT * zeilen[pk]
+        # Auch je Einheit, weil weitere Leistung derselben Position den höheren
+        # Preis in der Summe verdeckt; mehr als erwartet gleicht ihn aus.
+        unter = max(abgesetzt_je.get(pk, NULL) - eigen[pk],
+                    mehrpreis[pk] - max(differenz, NULL))
         if (differenz >= -spielraum and p.einzelpreis > 0
-                and abgesetzt_je.get(pk, NULL) - eigen[pk] > spielraum):
-            ergebnis.unter_abschlag.append(Posten(
-                _name(p), abgesetzt_je[pk] - eigen[pk]))
+                and unter > spielraum):
+            ergebnis.unter_abschlag.append(Posten(_name(p), unter))
         in_abschlaegen_je = {z.beleg_id for z in abschlaege[pk]}
         if (p.optional and p.menge and len(in_abschlaegen_je) > 1
                 and len(rechnungen[pk]) < 2
@@ -586,6 +590,24 @@ def _abgesetzte_leistung(rechnung: Beleg) -> dict[int, Decimal]:
     for pk, quelle in quellen.items():
         netto[quelle.auftragsposition_id] += _netto(quelle) - reste[pk]
     return netto
+
+
+def _mehrpreis_der_abschlaege(rechnung: Beleg) -> dict[int, Decimal]:
+    """Netto je Auftragsposition, das die abgesetzten Abschläge in deren
+    Einheit über den Auftragspreis hinaus berechnen, ohne den nicht bezahlten
+    Teil."""
+    reste = defaultdict(Decimal)
+    for z in rechnung.positionen.filter(
+            ist_abschlagsrest=True, abgesetzte_position__isnull=False):
+        reste[z.abgesetzte_position_id] += _netto(z)
+    mehr = defaultdict(Decimal)
+    for q in abgesetzte_leistungen(rechnung):
+        vertrag = q.auftragsposition
+        if vertrag and q.einheit == vertrag.einheit and (
+                q.einzelpreis > vertrag.einzelpreis):
+            mehr[vertrag.pk] += max(NULL, _netto(q) - rechnen.auf_cent(
+                q.menge * vertrag.einzelpreis) - reste[q.pk])
+    return mehr
 
 
 def _fehlende_leistung(position: Belegposition, betrag: Decimal,
@@ -711,11 +733,15 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
     ergebnis = Auftragsvergleich()
     aus_abschlaegen = _zuschlaege_der_abschlaege(rechnung)
     # Ein Satz, dessen Zuschlag im Auftrag oder Projekt jetzt anders heißt als
-    # im Abschlag.
+    # im Abschlag. Nicht, wenn er dort unter seinem Namen steht; dann ist der
+    # andere mit demselben Satz ein eigener.
+    in_abschlaegen = {_klein(z) for z in Belegposition.objects.filter(
+        zeilenart=Zeilenart.ZUSCHLAG,
+        beleg__in={q.beleg_id for q in abgesetzte_leistungen(rechnung)})}
     umbenannt = {z.zuschlag_prozent for z in zuschlaege if not z.optional
-                 and _klein(z) not in aus_abschlaegen}
+                 and _klein(z) not in in_abschlaegen}
     if (rechnung.projekt_id and rechnung.projekt.umlage_prozent
-            and _umlage(rechnung) not in aus_abschlaegen):
+            and _umlage(rechnung) not in in_abschlaegen):
         umbenannt.add(-rechnung.projekt.umlage_prozent)
     einzeln = set()
     soll, anzahl = NULL, 0
@@ -868,8 +894,8 @@ def zuschlaege_nicht_auf_zusatz(rechnung: Beleg) -> list[str]:
 
 def zuschlaege_auf_einen_teil(rechnung: Beleg) -> list[str]:
     """Zuschläge mit festem Betrag aus Abschlägen, die hier nur für einen Teil
-    der Leistung gelten: Ob die übrige ohne Zuschlag ist, weiß nur der
-    Benutzer."""
+    der Leistung gelten oder von einem Teilbetrag auf die ganze hochgerechnet
+    sind: Für wie viel sie gelten, weiß nur der Benutzer."""
     from ..formate import euro
 
     fest = {(_klein(z), z.steuersatz) for z in rechnung.positionen.filter(
@@ -892,13 +918,20 @@ def zuschlaege_auf_einen_teil(rechnung: Beleg) -> list[str]:
             p for p in eigene if auf_alles
             or (p.auftragsposition_id or _schluessel(p)) in ziele)
         basis = rechnen.auf_cent(sum(anteil.basis.values(), NULL))
-        if leistung - basis > rechnen.CENT * (len(anteil.basis) + 1):
-            nummern = ', '.join(dict.fromkeys(
-                z.beleg.nummer for z in anteil.zuschlaege))
+        nummern = ', '.join(dict.fromkeys(
+            z.beleg.nummer for z in anteil.zuschlaege))
+        name = f'Zuschlag „{anteil.zuschlaege[0].bezeichnung.strip()}“'
+        if abs(anteil.betrag - anteil.gestellt) > rechnen.CENT * (
+                len(anteil.basis) + 1):
             texte.append(
-                f'Zuschlag „{anteil.zuschlaege[0].bezeichnung.strip()}“ wie '
-                f'in {nummern} nur auf {euro(basis)} von {euro(leistung)}. '
-                f'Gilt er für alles, den Satz eintragen')
+                f'{name} auf die ganze Leistung hochgerechnet: '
+                f'{euro(anteil.betrag)}, in {nummern} '
+                f'{euro(anteil.gestellt)}. Gilt er nicht für alles, die Zeile '
+                f'löschen und den Betrag als Position eintragen')
+        elif leistung - basis > rechnen.CENT * (len(anteil.basis) + 1):
+            texte.append(
+                f'{name} wie in {nummern} nur auf {euro(basis)} von '
+                f'{euro(leistung)}. Gilt er für alles, den Satz eintragen')
     return texte
 
 
@@ -965,12 +998,19 @@ def _pauschalen_ohne_leistung(rechnung: Beleg) -> list[str]:
     offen = _ohne_bezug_abgesetzt(rechnung)
     im_fehlbetrag = {_schluessel(p) for p in offen
                      if p.beleg_id in mit_bezug or hat_leistungsbezug(p)}
-    hier = namen(rechnung.positionen.filter(ist_abzug=False))
+    # Gleichnamige Leistung in anderer Einheit deckt nur ihren Betrag: „Regie“
+    # pauschal 2.000 im Abschlag, hier 4 Std Regie zu 50.
+    hier, je_name = set(), defaultdict(Decimal)
+    for p in rechnung.positionen.filter(
+            ist_abzug=False, zeilenart=Zeilenart.LEISTUNG):
+        hier.add(_schluessel(p))
+        je_name[_klein(p)] += _netto(p)
     auftrag = namen(auftragspositionen_zu(rechnung))
     texte = []
     for p in offen:
-        name = p.bezeichnung.strip().casefold()
-        if name in hier or _schluessel(p) in im_fehlbetrag:
+        name = _klein(p)
+        if (_schluessel(p) in hier | im_fehlbetrag
+                or name in je_name and je_name[name] >= _netto(p)):
             continue
         text = (f'„{p.bezeichnung}“ aus {p.beleg.nummer}, '
                 f'{euro(_netto(p))} netto, wird abgezogen und steht nicht in '

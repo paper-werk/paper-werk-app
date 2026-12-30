@@ -590,6 +590,8 @@ class Zuschlagsanteil:
     #: hochgerechnet (``_hochrechnung``).
     basis: dict[int, Decimal]
     betraege: dict[int, Decimal]
+    #: In den Abschlägen berechnet, ohne Hochrechnung.
+    gestellt: Decimal = Decimal('0.00')
 
     @property
     def betrag(self) -> Decimal:
@@ -624,6 +626,7 @@ def zuschlagsanteile(rechnung: Beleg, quellen
                 Zuschlagsanteil([], {}, {}))
             if zuschlag not in anteil.zuschlaege:
                 anteil.zuschlaege.append(zuschlag)
+            anteil.gestellt += betrag
             anteil.basis[quelle.pk] = positionssumme(
                 menge=quelle.menge, einzelpreis=quelle.einzelpreis)
             anteil.betraege[quelle.pk] = anteil.betraege.get(
