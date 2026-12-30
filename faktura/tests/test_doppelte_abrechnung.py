@@ -308,6 +308,23 @@ class TestNachDerSchlussrechnung:
             teil.delete()
         assert netto(fest(schluss_von_hand(gesamt))) == D('10000')
 
+    def test_umstellen_neben_vorhandener_gesamtabnahme(self, projekt):
+        """Regression: Umstellen scheiterte an der zweiten Gesamtabnahme, die
+        Meldung nannte sie nicht."""
+        a = dach(projekt)
+        gesamt, teil = abnahme(a), abnahme(a, pos(a, '10'))
+        anzahlung(projekt)
+        entwurf = rechnung(teil)
+        assert 'vorhandene Gesamtabnahme' in sperre(entwurf)
+
+        entwurf.delete()
+        gesamt.delete()
+        teil.art = 'gesamt'
+        teil.full_clean()
+        teil.save()
+        teil.positionen.clear()
+        assert netto(schluss_von_hand(teil)) == D('7000')
+
     def test_neufassung_der_teilschlussrechnung(self, projekt):
         a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'),
                     leistung('20', 'Rinne', '1', '1000'))

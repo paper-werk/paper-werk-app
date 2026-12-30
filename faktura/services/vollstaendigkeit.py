@@ -168,6 +168,11 @@ def pruefe_alle_abgesetzt(rechnung: Beleg) -> None:
             if schlussrechnung_zu(rechnung.abnahme.auftrag):
                 # Je Auftrag nur eine Gesamtabnahme.
                 weg = f'Diesen Entwurf und die Teilabnahme löschen. {FOLGEAUFTRAG}'
+            elif rechnung.abnahme.auftrag.abnahmen.filter(
+                    art=Abnahmeart.GESAMT).exists():
+                weg = ('Diesen Entwurf und die vorhandene Gesamtabnahme '
+                       'löschen, dann die Teilabnahme auf „Gesamtabnahme“ '
+                       'umstellen.')
             raise RechnungWiderspruechlich(
                 f'Letzte offene Leistung des Projekts, nicht abgesetzt: '
                 f'{_nummern(offen)}. {weg}')
