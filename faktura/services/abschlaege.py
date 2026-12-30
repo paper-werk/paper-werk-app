@@ -879,6 +879,15 @@ def uebernommener_rest(abschlag: Beleg) -> Decimal:
     return _abgesetzt(abschlag, rest=True)
 
 
+def abgesetztes_brutto(abschlag: Beleg) -> Decimal:
+    """Brutto der Leistungen des Abschlags, die festgeschriebene
+    Teilschlussrechnungen absetzen, ohne Rücksicht auf Gezahltes."""
+    return -_summen(Belegposition.objects.filter(
+        abgesetzte_position__beleg=abschlag, ist_abschlagsrest=False,
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN)).brutto
+
+
 def uebergegangene_forderung(abschlag: Beleg, zuordnungen=()) -> Decimal:
     """Teil des Zahlbetrags, den Teilschlussrechnungen abgesetzt oder neu
     gefordert haben und der am Abschlag nicht mehr offen ist (R-147).

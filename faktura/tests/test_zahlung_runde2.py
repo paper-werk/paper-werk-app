@@ -12,6 +12,8 @@ from django.utils import timezone
 
 from faktura import services
 from faktura.models import (
+    Abnahme,
+    Abnahmeart,
     Beleg,
     BelegStatus,
     BelegTyp,
@@ -127,6 +129,41 @@ class TestSicherheitseinbehaltAusgezahlt:
     def test_nicht_ueber_brutto(self, abschlag):
         with pytest.raises(services.UngueltigerBetrag):
             _zahlen(abschlag, '11900.01')
+
+
+@pytest.mark.django_db
+def test_einbehalt_nach_der_teilschlussrechnung():
+    """Abschlag 5.000 + 4.000, Einbehalt 10 %: 900. Die Teilschlussrechnung
+    fordert den Anteil der ersten Leistung, 400 bleiben am Abschlag."""
+    projekt = _projekt(einbehalt_prozent=D('10'))
+    auftrag = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+    for nummer in ('10', '20'):
+        services.position_hinzufuegen(
+            beleg=auftrag, position=nummer, bezeichnung=f'Leistung {nummer}',
+            menge=D('1'), einheit='LS', einzelpreis=D('10000'),
+            steuersatz='19.00')
+    auftrag = services.beleg_festschreiben(beleg_id=auftrag.pk)
+    dach, fassade = auftrag.positionen.order_by('sortierung')
+    tag = timezone.localdate()
+    abschlag = services.beleg_anlegen(
+        projekt=projekt, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=tag,
+        leistungsdatum_bis=tag)
+    for bezug, preis in ((dach, '5000'), (fassade, '4000')):
+        services.position_hinzufuegen(
+            beleg=abschlag, bezeichnung=bezug.bezeichnung, menge=D('1'),
+            einheit='LS', einzelpreis=D(preis), steuersatz='19.00',
+            auftragsposition=bezug)
+    abschlag = services.beleg_festschreiben(beleg_id=abschlag.pk)
+    assert services.einbehalten_am_abschlag(abschlag) == D('900.00')
+
+    abnahme = Abnahme.objects.create(auftrag=auftrag, art=Abnahmeart.TEIL,
+                                     abgenommen_am=tag)
+    abnahme.positionen.add(dach)
+    services.beleg_festschreiben(
+        beleg_id=services.rechnung_aus_abnahme(abnahme_id=abnahme.pk).pk)
+
+    assert services.einbehalten_am_abschlag(abschlag) == D('400.00')
 
 
 @pytest.mark.django_db

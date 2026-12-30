@@ -14,6 +14,8 @@ from django.db import transaction
 from django.db.models import F, Prefetch, Q, Sum
 from django.utils import timezone
 
+from core import rechnen
+
 from ..models import (
     Beleg,
     BelegStatus,
@@ -24,7 +26,11 @@ from ..models import (
     Zahlungsart,
     Zahlungszuordnung,
 )
-from .abschlaege import ganz_abgerechnete, uebergegangene_forderung
+from .abschlaege import (
+    abgesetztes_brutto,
+    ganz_abgerechnete,
+    uebergegangene_forderung,
+)
 from .abzuege import zahlbetrag
 from .anlegen import anschriftgeber
 from .fehler import FalscherStatus, StandVeraltet, UngueltigerBetrag
@@ -573,8 +579,14 @@ def einbehalten_am_abschlag(abschlag: Beleg, ausser: int | None = None
     if not abschlag.einbehalt or abschlag.pk in ganz_abgerechnete(
             [abschlag.pk]):
         return Decimal('0.00')
+    # Der Anteil der Leistungen, die eine Teilschlussrechnung absetzt, ist
+    # mit ihr gefordert.
+    gestellt = belegsummen(abschlag).brutto
+    noch = rechnen.auf_cent(
+        abschlag.einbehalt * (gestellt - abgesetztes_brutto(abschlag))
+        / gestellt) if gestellt else Decimal('0.00')
     ueber = min(_rest(abschlag, ausser), Decimal('0.00'))
-    return max(abschlag.einbehalt + ueber, Decimal('0.00'))
+    return max(noch + ueber, Decimal('0.00'))
 
 
 def _einbehalt_setzen(zuordnung: Zahlungszuordnung, betrag: Decimal) -> None:
