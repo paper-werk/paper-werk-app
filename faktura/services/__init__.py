@@ -140,6 +140,7 @@ from .festschreiben import (
     erechnung_neu_ausstellen,
     mengenueberschreitungen,
     naechste_belegnummer,
+    steuersaetze,
 )
 from .gegenprobe import gegenprobe_rechnen
 from .kalkulation import (
@@ -238,6 +239,7 @@ from .zahlungen import (
     nachlaesse,
     nachlaesse_vorladen,
     nachlass,
+    nicht_zugeordnete_zahlungen,
     offene_posten,
     offener_betrag,
     sicherheitseinbehalte,
@@ -316,7 +318,8 @@ __all__ = [
     'mengenueberschreitungen', 'nachlaesse', 'nachlaesse_vorladen', 'nachlass',
     'naechste_belegnummer', 'nachtrag_anlegen',
     'Einbehalt', 'Einbehalten', 'einbehalt_auszahlen', 'einbehalte',
-    'einbehalten', 'gekuerzte_abschlaege', 'offene_posten', 'offener_betrag',
+    'einbehalten', 'gekuerzte_abschlaege',
+    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'offene_posten', 'offener_betrag',
     'position_hinzufuegen',
     'titel_ergaenzen',
     'zuschlaege_ergaenzen',

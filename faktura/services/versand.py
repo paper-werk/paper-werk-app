@@ -16,7 +16,11 @@ from .. import ereignisse
 from ..models import Beleg, BelegTyp, Firma
 from .anlagen import anlage_dateiname, anlage_pdf, anlagenquellen
 from .fehler import EmpfaengeradresseFehlt, VersandFehlgeschlagen
-from .festschreiben import _dokument_einfrieren, beleg_festschreiben
+from .festschreiben import (
+    _dokument_einfrieren,
+    beleg_festschreiben,
+    pruefe_mahnung_versand,
+)
 
 STANDARD_POSTAUSGANG = 'default'
 
@@ -160,6 +164,7 @@ def beleg_versenden(
                                     betrag_bestaetigt=betrag_bestaetigt,
                                     fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
 
+    pruefe_mahnung_versand(beleg)
     _post_hinaus(beleg, empfaenger, betreff, nachricht, anlagen, cc)
 
     zeitpunkt = timezone.now()

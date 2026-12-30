@@ -367,6 +367,21 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
     return zahlung
 
 
+def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
+    """Zahlungen mit Rest, die zu dieser Rechnung gehören können: vom Kunden
+    der Rechnung oder mit ihrer Nummer im Verwendungszweck. Für den Hinweis
+    vor einer Mahnung und einer Schlussrechnung, die sonst Bezahltes
+    forderten."""
+    kunden = {rechnung.kunde_id, rechnung.projekt_id
+              and rechnung.projekt.kunde_id} - {None}
+    bezug = Q(kunde__in=kunden)
+    if rechnung.nummer:
+        bezug |= Q(verwendungszweck__contains=rechnung.nummer)
+    return [z for z in Zahlung.objects.filter(bezug)
+            .prefetch_related('zuordnungen').order_by('datum', 'pk')
+            if z.rest > 0]
+
+
 def gekuerzte_abschlaege(zahlung: Zahlung) -> list[Zahlungszuordnung]:
     """Zuordnungen mit Kürzung auf Abschläge des Zahlers, für den Hinweis an
     einer Zahlung mit Rest: Der Rest kann der nachgezahlte gekürzte Teil

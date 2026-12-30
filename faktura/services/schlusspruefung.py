@@ -46,6 +46,7 @@ from .fehler import (
 from .gegenprobe import gegenprobe_rechnen
 from .regie import offene_regiepositionen
 from .summen import belegsummen, leistungssummen, positionssumme
+from .zahlungen import nicht_zugeordnete_zahlungen
 
 NULL = Decimal('0.00')
 
@@ -267,6 +268,9 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
               for auftrag in _geaenderte_auftraege(rechnung)]
     texte += [f'Abschlag eines anderen Auftrags: {a}'
               for a in abschlaege_anderer_auftraege(rechnung)]
+    texte += [f'Zahlung vom {z.datum:%d.%m.%Y}: {euro(z.rest)} nicht '
+              f'zugeordnet. Gehört sie zu einem Abschlag, vorher zuordnen'
+              for z in nicht_zugeordnete_zahlungen(rechnung)]
     if gegenprobe_rechnen(rechnung) is None:
         texte.append('Gegenprobe nicht möglich: Eine frühere '
                      'Teilschlussrechnung hat Zuschläge nicht abgesetzt')

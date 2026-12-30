@@ -48,6 +48,9 @@ class ZahlungszuordnungFormSet(forms.BaseInlineFormSet):
             gewaehlt = {wert for i in range(self.total_form_count())
                         if (wert := self.data.get(
                             f'{self.add_prefix(i)}-beleg', '')).isdecimal()}
+            # Auch die bisherigen Rechnungen, weil das Festschreiben einer
+            # Schlussrechnung ihre Abschläge sperrt.
+            gewaehlt |= set(self.get_queryset().values_list('beleg', flat=True))
             list(Beleg.objects.select_for_update().filter(pk__in=gewaehlt)
                  .order_by('pk').values_list('pk', flat=True))
         for formular in self.forms:
@@ -181,6 +184,16 @@ class ZahlungAdmin(Kopfleiste, VersionAdminMixin,
         return (super().has_delete_permission(request, obj)
                 and (obj is None or not any(
                     z.absetzung() for z in obj.zuordnungen.all())))
+
+    def delete_model(self, request, obj):
+        """Row Lock und erneute Prüfung, weil eine Schlussrechnung den
+        Abschlag inzwischen abgesetzt haben kann."""
+        list(Beleg.objects.select_for_update()
+             .filter(zahlungszuordnungen__zahlung=obj).order_by('pk')
+             .values_list('pk', flat=True))
+        if any(z.absetzung() for z in obj.zuordnungen.all()):
+            raise PermissionDenied
+        super().delete_model(request, obj)
 
     def get_fieldsets(self, request, obj=None):  # type: ignore[override]
         """Beim Anlegen ohne "Erfasst am", das dann noch leer ist."""

@@ -255,16 +255,49 @@ def _pruefe_mahnung(mahnung: Beleg) -> None:
         raise FalscherStatus(
             f'{rechnung} ist inzwischen bezahlt. {mahnung} bitte löschen.')
     zeile = forderungszeile(mahnung)
-    if zeile is not None and zeile.einzelpreis != offen:
+    if zeile is None:
+        raise UngueltigerBetrag(
+            f'Keine Zeile der Mahnung nennt {rechnung.nummer}. Nummer in der '
+            f'Bezeichnung ergänzen oder {mahnung} löschen und neu erzeugen.')
+    if zeile.einzelpreis != offen:
         raise UngueltigerBetrag(
             f'Auf {rechnung} sind inzwischen noch {formate.geld(offen)} EUR '
             f'offen, die Mahnung fordert {formate.geld(zeile.einzelpreis)} '
             f'EUR. Bitte {mahnung} löschen und neu erzeugen.')
 
 
+def pruefe_mahnung_versand(mahnung: Beleg) -> None:
+    """Eine festgeschriebene Mahnung geht nur hinaus, solange ihr Betrag
+    offen ist. Zwischen Festschreiben und Versand kann eine Zahlung
+    eingehen."""
+    from .korrektur import forderungszeile
+    from .zahlungen import offener_betrag
+
+    rechnung = mahnung.vorgaenger
+    if mahnung.typ != BelegTyp.MAHNUNG or rechnung is None:
+        return
+    offen = (offener_betrag(rechnung)
+             if rechnung.status == BelegStatus.FESTGESCHRIEBEN
+             else Decimal('0.00'))
+    zeile = forderungszeile(mahnung)
+    if zeile is not None and zeile.einzelpreis > offen:
+        raise FalscherStatus(
+            f'Auf {rechnung} sind noch {formate.geld(offen)} EUR offen, '
+            f'{mahnung} fordert {formate.geld(zeile.einzelpreis)} EUR. Nicht '
+            f'versenden, bei Bedarf neu mahnen.')
+
+
+def steuersaetze(rechnung: Beleg) -> list[str]:
+    """Steuersätze der Rechnung in der Reihenfolge ihrer Positionen."""
+    return list(dict.fromkeys(
+        rechnung.positionen.exclude(zeilenart__in=Zeilenart.ohne_betrag())
+        .order_by('sortierung').values_list('steuersatz', flat=True)))
+
+
 def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
     """Ein Nachlass mindert eine festgeschriebene Rechnung, höchstens um
-    ihren Bruttobetrag abzüglich früherer Nachlässe (R-182).
+    ihren Bruttobetrag abzüglich früherer Nachlässe (R-182), zu Steuersätzen
+    der Rechnung.
 
     Beim Anlegen und erneut beim Festschreiben, weil der Entwurf geändert,
     die Rechnung storniert oder ein anderer Nachlass festgeschrieben worden
@@ -278,6 +311,15 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
             f'{rechnung} ist nicht mehr gültig '
             f'({rechnung.get_status_display()}); ein Nachlass darauf ist '
             f'nicht möglich. {korrektur} bitte löschen.')
+
+    erlaubt = steuersaetze(rechnung)
+    fremd = [satz for satz in steuersaetze(korrektur) if satz not in erlaubt]
+    if fremd:
+        raise UnzulaessigerSteuersatz(
+            f'{rechnung} enthält keinen Steuersatz von '
+            f'{", ".join(formate.prozent(Decimal(s)) for s in fremd)}. Der '
+            f'Nachlass braucht einen Satz der Rechnung: '
+            f'{", ".join(formate.prozent(Decimal(s)) for s in erlaubt)}.')
 
     dieser = -belegsummen(korrektur).brutto
     if dieser <= 0:

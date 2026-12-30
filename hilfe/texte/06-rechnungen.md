@@ -553,7 +553,13 @@ Aufstellung selbst mit „Offene Forderung“ und „Betrag“.
 
 Versendet wird wie jeder Beleg. Beim Festschreiben prüft Paper-Werk, ob
 die Rechnung inzwischen bezahlt ist oder sich der offene Betrag geändert
-hat; dann ist die Mahnung zu löschen und neu zu erzeugen.
+hat; dann ist die Mahnung zu löschen und neu zu erzeugen. Geht die Zahlung
+nach dem Festschreiben ein, lässt sich die Mahnung nicht mehr versenden.
+Die Zeile mit dem Rechnungsbetrag muss die Rechnungsnummer nennen, der
+übrige Text ist frei.
+
+Hat der Kunde Zahlungen, die nicht ganz zugeordnet sind, nennt die Meldung
+sie beim Erzeugen der Mahnung.
 
 Der Filter „Mahnstufe“ in der Liste zeigt etwa alle letzten Mahnungen.
 
@@ -653,7 +659,11 @@ hat der Kunde noch nicht.
   Entwurf geändert wurde.
 - **Mehr als offen ist.** Hat der Kunde schon (fast) alles bezahlt, ist
   der überschießende Teil ein Guthaben des Kunden. Paper-Werk weist
-  darauf hin; die Erstattung erledigen Sie außerhalb von Paper-Werk.
+  darauf hin. Überweisen Sie ihn zurück, senken Sie an der Zahlung die
+  Zuordnung zu dieser Rechnung um den Betrag und tragen Sie ihn unter
+  „Erstattet“ ein, siehe [Erstattung](#erstattung).
+- **Nur Steuersätze der Rechnung.** Zur Wahl stehen die Sätze, die in der
+  Rechnung vorkommen.
 - **Kein Nachlass auf einen Abschlag.** Den Abschlag rechnet die
   Schlussrechnung ab. Erkennt der Kunde einen Teil des Abschlags nicht
   an, tragen Sie beim Zahlungseingang den Betrag unter **Gekürzt** ein

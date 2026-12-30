@@ -31,7 +31,11 @@ from .abschlaege import (
 )
 from .anlegen import _beleg_kopieren, pruefe_nacheinander
 from .fehler import FalscherStatus, UngueltigerBetrag
-from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
+from .festschreiben import (
+    beleg_festschreiben,
+    pruefe_rechnungskorrektur,
+    steuersaetze,
+)
 from .zahlungen import einbehalte, nachlass, offener_betrag
 
 #: Feld der Firma mit der Gebühr je Mahnstufe.
@@ -261,7 +265,7 @@ def rechnungskorrektur_erstellen(
 
     Anders als beim Storno bleibt die Rechnung bestehen; steuerlich eine
     Entgeltminderung nach § 17 UStG. Der Betrag wird positiv übergeben und
-    negiert. Ohne ``steuersatz`` gilt die Vorgabe der Tabelle.
+    negiert. Ohne ``steuersatz`` gilt der der ersten Leistung der Rechnung.
 
     Festgeschrieben mindert sie den offenen Betrag der Rechnung (R-182).
     Nicht am Abschlag, nicht über den Rechnungsbetrag hinaus
@@ -297,6 +301,7 @@ def rechnungskorrektur_erstellen(
             'Der Nachlass ist als positiver Betrag anzugeben.'
         )
 
+    steuersatz = steuersatz or next(iter(steuersaetze(original)), None)
     korrektur = Beleg.objects.create(
         kunde=original.kunde,
         projekt=original.projekt,
@@ -360,13 +365,14 @@ def _grussformel() -> str:
 
 
 def forderungszeile(mahnung: Beleg) -> Belegposition | None:
-    """Zeile der Mahnung mit dem offenen Rechnungsbetrag, erkannt am Präfix
-    der Bezeichnung aus ``_forderungstext``."""
+    """Zeile der Mahnung mit dem offenen Rechnungsbetrag, erkannt an der
+    Rechnungsnummer, damit ein geänderter Text („Unsere Rechnung …“) sie
+    nicht verbirgt."""
     rechnung = mahnung.vorgaenger
     if rechnung is None or not rechnung.nummer:
         return None
     return mahnung.positionen.filter(
-        bezeichnung__startswith=f'Rechnung {rechnung.nummer} vom').first()
+        bezeichnung__contains=rechnung.nummer).first()
 
 
 def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:

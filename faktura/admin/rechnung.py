@@ -420,7 +420,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             return None
 
         if 'anwenden' in request.POST:
-            formular = NachlassForm(request.POST)
+            formular = NachlassForm(request.POST, rechnung=rechnung)
             if formular.is_valid():
                 try:
                     korrektur = services.rechnungskorrektur_erstellen(
@@ -444,7 +444,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     self._guthaben_melden(request, rechnung, korrektur)
                 return None
         else:
-            formular = NachlassForm()
+            formular = NachlassForm(rechnung=rechnung)
 
         return render(
             request,
@@ -472,8 +472,8 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 f'{formate.geld_mit_waehrung(offen)} offen oder einbehalten. '
                 f'Ist der Nachlass festgeschrieben, hat der Kunde '
                 f'{formate.geld_mit_waehrung(betrag - offen)} zu viel '
-                f'bezahlt; die Erstattung erledigen Sie außerhalb von '
-                f'Paper-Werk.',
+                f'bezahlt. Betrag überweisen, an der Zahlung die Zuordnung '
+                f'um ihn senken und ihn unter „Erstattet“ eintragen.',
                 messages.WARNING,
             )
 
@@ -752,6 +752,18 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                                 mahnung.mahntext, verweis_auf(mahnung)),
                     messages.SUCCESS,
                 )
+                for zahlung in services.nicht_zugeordnete_zahlungen(rechnung):
+                    self.message_user(
+                        request,
+                        format_html(
+                            'Nicht zugeordnet: {} aus der <a href="{}">Zahlung '
+                            'vom {}</a>. Vor dem Mahnen prüfen, ob sie zu {} '
+                            'gehört.',
+                            formate.geld_mit_waehrung(zahlung.rest),
+                            reverse('admin:faktura_zahlung_change',
+                                    args=[zahlung.pk]),
+                            f'{zahlung.datum:%d.%m.%Y}', rechnung),
+                        messages.WARNING)
 
 
 @admin.register(Abschlagsrechnung)

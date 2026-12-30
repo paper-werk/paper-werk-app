@@ -320,11 +320,16 @@ class NachlassForm(forms.Form):
     )
     steuersatz = forms.ChoiceField(
         label='Steuersatz',
-        choices=steuersatz_tabelle.angeboten,
-        initial=steuersatz_tabelle.vorgabe,
         widget=UnfoldAdminSelectWidget,
-        help_text='Muss dem Satz der ursprünglichen Leistung entsprechen.',
+        help_text='Satz der Leistung, für die der Nachlass gilt.',
     )
+
+    def __init__(self, *args, rechnung, **kwargs):
+        """Zur Wahl stehen die Sätze der Rechnung."""
+        super().__init__(*args, **kwargs)
+        saetze = services.steuersaetze(rechnung)
+        self.fields['steuersatz'].choices = [
+            (satz, steuersatz_tabelle.anzeige(satz)) for satz in saetze]
 
 
 class NeuausstellungForm(forms.Form):
