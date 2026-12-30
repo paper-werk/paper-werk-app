@@ -238,6 +238,8 @@ class TestAdminAktionen:
         original = ueberfaellig(rechnungsentwurf)
 
         self._aktion(buero, 'action_mahnen', [original])
+        services.beleg_festschreiben(beleg_id=original.nachfolger.get(
+            typ=BelegTyp.MAHNUNG).pk)
         self._aktion(buero, 'action_mahnen', [original])
 
         stufen = sorted(
