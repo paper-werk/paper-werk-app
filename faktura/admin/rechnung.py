@@ -869,6 +869,8 @@ class SchlussrechnungAdmin(AuftragsleistungMixin, RechnungAdmin):
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
         beleg = self._beleg_oder_none(object_id)
+        if request.method == 'GET':
+            self._leistung_fehlt_melden(request, beleg)
         if beleg is not None:
             abzuege = services.abzugsblock(
                 beleg.positionen.select_related('abgesetzte_position__beleg'))
@@ -883,8 +885,8 @@ class SchlussrechnungAdmin(AuftragsleistungMixin, RechnungAdmin):
 
     @property
     def actions_detail(self):
-        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" und "Leistung aus
-        dem Auftrag" nach der Akte und "Auszahlung vermerken" nach "Zahlung
+        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte,
+        "Auszahlung vermerken" und "Leistung aus dem Auftrag" nach "Zahlung
         vermerken".
 
         Eingefügt nach Name, weil die Liste der Elternklasse registrierte
@@ -892,10 +894,10 @@ class SchlussrechnungAdmin(AuftragsleistungMixin, RechnungAdmin):
         Index sich verschieben könnte.
         """
         basis = list(super().actions_detail)
-        stelle = basis.index('detail_akte') + 1
-        basis[stelle:stelle] = ['detail_abschlaege', 'detail_auftragsleistung']
+        basis.insert(basis.index('detail_akte') + 1, 'detail_abschlaege')
         punkte = basis[-1]['items']
-        punkte.insert(punkte.index('detail_zahlung') + 1, 'detail_auszahlung')
+        stelle = punkte.index('detail_zahlung') + 1
+        punkte[stelle:stelle] = ['detail_auszahlung', 'detail_auftragsleistung']
         return basis
 
     @unfold_action(

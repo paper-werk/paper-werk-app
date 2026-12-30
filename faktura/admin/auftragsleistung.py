@@ -9,6 +9,8 @@ from decimal import Decimal
 from django import forms
 from django.contrib import messages
 from django.shortcuts import render
+from django.urls import reverse
+from django.utils.html import format_html
 from unfold.decorators import action as unfold_action
 from unfold.widgets import UnfoldBooleanWidget
 
@@ -16,6 +18,7 @@ from core import erweiterungen
 
 from .. import services
 from ..forms import MengeWidget
+from ..models import Zeilenart
 from .gemeinsam import adresse_im_admin
 
 
@@ -117,6 +120,25 @@ class AuftragsleistungMixin:
             'form': form,
             'zurueck': adresse_im_admin(beleg),
         })
+
+    def _auftragsleistung_url(self, beleg) -> str:
+        opts = self.model._meta
+        return reverse(
+            f'admin:{opts.app_label}_{opts.model_name}_detail_auftragsleistung',
+            args=[beleg.pk])
+
+    def _leistung_fehlt_melden(self, request, beleg) -> None:
+        """Am Entwurf ohne Leistung, etwa nach pauschalen Abschlägen."""
+        if (beleg is None or not beleg.ist_entwurf
+                or beleg.positionen.filter(zeilenart=Zeilenart.LEISTUNG,
+                                           ist_abzug=False).exists()
+                or not self.has_auftragsleistung_permission(
+                    request, beleg.pk)):
+            return
+        self.message_user(request, format_html(
+            'Noch keine Leistung in der Rechnung. <a class="underline" '
+            'href="{}">Leistung aus dem Auftrag übernehmen</a>',
+            self._auftragsleistung_url(beleg)), messages.WARNING)
 
     def has_auftragsleistung_permission(self, request, object_id=None):
         """Nur, solange im Auftrag Leistung offen ist."""

@@ -260,12 +260,6 @@ class VersandMixin:
             f'{self.model._meta.model_name}_detail_abschlaege',
             args=[beleg.pk])
 
-    def _auftragsleistung_url(self, beleg) -> str:
-        return reverse(
-            f'admin:{self.model._meta.app_label}_'
-            f'{self.model._meta.model_name}_detail_auftragsleistung',
-            args=[beleg.pk])
-
     def _versandseite(self, request, beleg, formular):
         ist_entwurf = beleg.status == BelegStatus.ENTWURF
         pruefung = (services.schluss_pruefen(beleg)

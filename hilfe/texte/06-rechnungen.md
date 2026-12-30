@@ -409,8 +409,9 @@ festschreiben.
 
 ### Leistung aus dem Auftrag {#leistung-aus-auftrag}
 
-Der Knopf steht am Entwurf der Schluss- und Teilschlussrechnung, solange im
-Auftrag Leistung offen ist. Die Seite zeigt die Positionen des Auftrags und
+Der Punkt steht unter „Weitere …“ am Entwurf der Schluss- und
+Teilschlussrechnung, solange im Auftrag Leistung offen ist. Enthält der Entwurf
+noch keine Leistung, führt auch der Hinweis oben dorthin. Die Seite zeigt die Positionen des Auftrags und
 seiner Nachträge, die noch nicht ganz berechnet sind, bei der
 Teilschlussrechnung nur die der Teilabnahme.
 

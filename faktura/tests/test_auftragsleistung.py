@@ -292,8 +292,13 @@ class TestMaske:
         versand = reverse('admin:faktura_schlussrechnung_detail_versenden',
                           args=[schluss.pk])
         ziel = self.url(schluss)
-        assert ziel in admin_client.get(aendern).content.decode()
+        # Unter „Weitere …“ und im Hinweis auf die fehlende Leistung.
+        assert admin_client.get(aendern).content.decode().count(ziel) == 2
         assert ziel in admin_client.get(versand).content.decode()
+
+        services.position_hinzufuegen(beleg=schluss, **leistung(
+            '50', 'Gerüst', '1', '700'))
+        assert admin_client.get(aendern).content.decode().count(ziel) == 1
 
         uebernehmen(schluss)
         assert ziel not in admin_client.get(aendern).content.decode()
