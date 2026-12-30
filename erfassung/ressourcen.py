@@ -230,9 +230,15 @@ class ErfassungszeileResource(resources.ModelResource):
 
     def skip_row(self, instance, original, row, import_validation_errors=None):
         """Überspringt Zeilen, die es genau so bereits gibt, damit ein
-        zweiter Lauf derselben Datei keine Duplikate erzeugt."""
+        zweiter Lauf derselben Datei keine Duplikate erzeugt. Mit Von und Bis
+        genügen Person und Zeit, weil die vorhandene inzwischen umkontiert
+        oder anders beschrieben sein kann."""
         if import_validation_errors:
             return False
+        if instance.von and instance.bis and Erfassungszeile.objects.filter(
+                datum=instance.datum, benutzer_id=instance.benutzer_id,
+                von=instance.von, bis=instance.bis).exists():
+            return True
         return Erfassungszeile.objects.filter(
             datum=instance.datum, benutzer_id=instance.benutzer_id,
             projekt_id=instance.projekt_id,

@@ -66,6 +66,8 @@ Sie wählen:
    Stk oder pauschal ist das die Menge; Von und Bis sind dort Aufwand für
    Controlling und Nachkalkulation und kommen nicht auf die Rechnung. Eine
    der beiden Angaben genügt, beide zusammen gehen auch.
+   Zurückgenommenes Material erfassen Sie mit negativer Menge; beim
+   Übernehmen wird es mit dem Gelieferten verrechnet.
 7. **Beschreibung**: was getan wurde; erscheint im Leistungsnachweis.
 8. **Abrechenbar** (nur mit dem Recht für andere): ausschalten für
    Gewährleistung oder Kulanz. Die Zeile zählt dann in der
@@ -79,7 +81,10 @@ Stundenzettel aus Excel lassen sich über **Importieren** oben in der
 Liste einlesen. Die Spalten heißen datum, person, projekt, auftrag,
 position, leistung, von, bis, menge, beschreibung und abrechenbar; Projekt
 und Auftrag stehen als Nummer, die Person als Anmeldename. Der Import legt
-nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt.
+nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt. Hat die
+Person zur selben Zeit (Tag, Von, Bis) schon eine Zeile, wird sie ebenfalls
+übersprungen, auch wenn Sie diese inzwischen auf eine andere Position oder ein
+anderes Projekt umgebucht haben.
 **Exportieren** gibt die Zeilen als Tabelle aus.
 
 ### Zustände

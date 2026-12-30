@@ -25,6 +25,7 @@ class ZeitenConfig(AppConfig):
         from .services import (
             abgesetzte_abschlaege_im_zukauf,
             abweichende_mengen,
+            eingangsrechnung_zweimal,
             hat_nachweis,
             nicht_abgerechnet,
             offene_erfassung_je_position,
@@ -95,8 +96,13 @@ class ZeitenConfig(AppConfig):
         for register in (erweiterungen.schlusshinweis,
                          erweiterungen.rechnungshinweis):
             register(abgesetzte_abschlaege_im_zukauf)
+            register(eingangsrechnung_zweimal)
 
         erweiterungen.erfassungsstand(offene_erfassung_je_position)
+        # Ohne Fremdleistungen: An deren Einheit wird die der Position
+        # angepasst, damit sie zum Auftragspreis abgerechnet werden.
+        erweiterungen.erfassungspruefung(
+            lambda position: position.kontierungen.exists())
 
         # Positionsprüfung ohne Import in faktura: ``beleg_duplizieren``
         # kopiert keine Positionen aus Fremdleistungen.

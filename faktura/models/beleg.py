@@ -1307,10 +1307,19 @@ class Belegposition(ErhoehtElternversion):
     def _pruefe_einheit(self) -> None:
         """Die Einheit einer Auftragsposition steht fest, sobald eine
         Rechnung sie berechnet: Abgerechnete Mengen zählen nur in derselben
-        Einheit, die Position gälte sonst wieder als offen."""
-        if (self.pk and self._geladene_einheit is not None
-                and self.einheit != self._geladene_einheit
-                and self.abrechnungen.filter(beleg__typ=BelegTyp.RECHNUNG)
+        Einheit, die Position gälte sonst wieder als offen. Ebenso, sobald
+        Leistung darauf erfasst ist, weil deren Menge sonst wegfiele."""
+        from core import erweiterungen
+
+        if (not self.pk or self._geladene_einheit is None
+                or self.einheit == self._geladene_einheit):
+            return
+        if erweiterungen.hat_erfassung(self):
+            raise ValidationError({
+                'einheit': 'Darauf ist Leistung erfasst. Für eine andere '
+                           'Einheit eine neue Position anlegen und die '
+                           'Leistung umbuchen.'})
+        if (self.abrechnungen.filter(beleg__typ=BelegTyp.RECHNUNG)
                 .exclude(beleg__status=BelegStatus.STORNIERT).exists()):
             raise ValidationError({
                 'einheit': 'Schon berechnet. Für eine andere Einheit eine '

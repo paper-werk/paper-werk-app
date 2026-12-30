@@ -62,6 +62,9 @@ _KALKULATIONSVERWEISE: list[Callable] = []
 #: ``erfassungsstand()``.
 _ERFASSUNGSSTAENDE: list[Callable] = []
 
+#: Siehe ``erfassungspruefung()``.
+_ERFASSUNGSPRUEFUNGEN: list[Callable] = []
+
 #: Hinweise vor dem Festschreiben einer Schlussrechnung; siehe
 #: ``schlusshinweis()``.
 _SCHLUSSHINWEISE: list[Callable] = []
@@ -242,6 +245,16 @@ def verweise_zur_kalkulation(request, position) -> list[tuple[str, str]]:
     """Verweise aller Quellen, in der Reihenfolge der Registrierung."""
     return [verweis for quelle in _KALKULATIONSVERWEISE
             for verweis in quelle(request, position)]
+
+
+def erfassungspruefung(quelle: Callable) -> None:
+    """Registriert die Frage, ob auf eine Auftragsposition Leistung erfasst
+    ist. ``quelle(position) -> bool``."""
+    _ERFASSUNGSPRUEFUNGEN.append(quelle)
+
+
+def hat_erfassung(position) -> bool:
+    return any(quelle(position) for quelle in _ERFASSUNGSPRUEFUNGEN)
 
 
 def erfassungsstand(quelle: Callable) -> None:

@@ -15,6 +15,7 @@ Zeile.
 """
 
 import os
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -294,7 +295,7 @@ def offene_leistungen(projekt) -> list:
     # Katalogposition 7 verschiedene Datensätze sind.
     nach_auftrag: dict = {}
     for zeile in zeilen:
-        if _abzurechnende_menge(zeile) <= 0:
+        if not _abzurechnende_menge(zeile):
             # Gruppen mit Menge null entfallen, weil die Auswahl nichts
             # bewirkte.
             continue
@@ -373,6 +374,8 @@ GRUND_AUFWAND = 'Aufwand, abgerechnet wird die Menge'
 GRUND_SCHON_ABGERECHNET = 'bereits abgerechnet'
 GRUND_OHNE_UMFANG = 'ohne Zeit und ohne Menge'
 GRUND_OHNE_WERT = 'ohne Menge oder ohne Betrag'
+GRUND_NUR_RUECKGABE = ('Rückgabe ohne Lieferung in der Auswahl, als Position '
+                       'mit negativem Preis eintragen')
 GRUND_MINDERUNG = ('Gutschrift oder Rabatt des Lieferanten, als Position mit '
                    'negativem Preis eintragen')
 #: Nur an Rechnungsarten ``Rechnungsart.gegen_auftrag``: Die Fremdleistung
@@ -549,7 +552,7 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
             uebergangen.append((zeile, GRUND_SCHON_ABGERECHNET))
         elif zeile.ist_aufwand:
             uebergangen.append((zeile, GRUND_AUFWAND))
-        elif _abzurechnende_menge(zeile) <= 0:
+        elif not _abzurechnende_menge(zeile):
             uebergangen.append((zeile, GRUND_OHNE_UMFANG))
         else:
             brauchbar.append(zeile)
@@ -598,7 +601,12 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
             minuten = sum(z.dauer_minuten for z in gruppe)
             menge = aufgerundete_stunden(minuten)
         else:
+            # Mit Rückgaben (negative Menge); mindestens das Gelieferte muss
+            # übrig bleiben, weil keine Position eine negative Menge hat.
             menge = sum((z.menge or Decimal('0') for z in gruppe), Decimal('0'))
+        if menge <= 0:
+            uebergangen += [(z, GRUND_NUR_RUECKGABE) for z in gruppe]
+            continue
         positionen.append(Abrechnungsposition(
             grundlage=erste.grundlage, zeilen=gruppe, menge=menge,
             minuten=minuten))
@@ -721,10 +729,10 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
     Teilschlussrechnung nur die ihrer Teilleistung.
 
     Bei der gewöhnlichen Rechnung aus Auftrag oder Angebot alle, weil deren
-    Positionen nicht aus der Erfassung kommen. Sonst nur Zeilen zu derselben
-    Auftragsposition oder Leistung wie eine Position ohne erfasste Zeilen:
-    Dieselben Stunden ließen sich später noch einmal berechnen. Am Abschlag
-    kein Hinweis, weil danach noch eine Rechnung folgt.
+    Positionen nicht aus der Erfassung kommen. Sonst, auch am Abschlag, nur
+    Zeilen zu derselben Auftragsposition oder Leistung wie eine Position ohne
+    erfasste Zeilen oder mit einer höheren als der erfassten Menge: Dieselben
+    Stunden ließen sich später noch einmal berechnen.
     """
     if not rechnung.projekt_id:
         return []
@@ -735,20 +743,21 @@ def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
         teil = rechnung.abnahme.positionen.all()
         zeilen = zeilen.filter(auftragsposition__in=teil)
         fremd = fremd.filter(auftragsposition__in=teil)
-    elif rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
-        return []
-    elif (rechnung.rechnungsart == Rechnungsart.NORMAL
+    elif rechnung.rechnungsart == Rechnungsart.ABSCHLAG or (
+            rechnung.rechnungsart == Rechnungsart.NORMAL
             and (rechnung.vorgaenger is None or rechnung.vorgaenger.typ
                  not in (BelegTyp.AUFTRAG, BelegTyp.ANGEBOT))):
-        eigene = rechnung.positionen.filter(
-            zeilenart=Zeilenart.LEISTUNG, erfassung=None, fremdleistungen=None)
+        eigene = rechnung.positionen.filter(pk__in=[
+            p.pk for p in rechnung.positionen.filter(
+                zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+            if p.menge > _erfasste_menge(p, p.erfassung, p.fremdleistungen)])
         namen = eigene.values('bezeichnung')
         vertrag = Q(auftragsposition__in=eigene.exclude(
             auftragsposition=None).values('auftragsposition'))
         zeilen = zeilen.filter(vertrag | Q(leistung__bezeichnung__in=namen))
         fremd = fremd.filter(vertrag | Q(bezeichnung__in=namen))
     texte = []
-    offen = sum(1 for z in zeilen if _abzurechnende_menge(z) > 0)
+    offen = sum(1 for z in zeilen if _abzurechnende_menge(z))
     if offen:
         texte.append(f'Erfasste Leistungen ohne Rechnung: {offen}')
     if fremde := fremd.count():
@@ -800,6 +809,33 @@ def abgesetzte_abschlaege_im_zukauf(rechnung: Beleg) -> list[str]:
                 positionen__abgerechnet_in__beleg=rechnung,
                 notiz__contains='Abgesetzte Abschläge:')
             .distinct().order_by('pk')]
+
+
+def eingangsrechnung_zweimal(rechnung: Beleg) -> list[str]:
+    """Fremdleistungen aus zwei Eingangsrechnungen mit gleichem Datum, Betrag
+    und gleicher Nummer ohne Sonderzeichen: meist dieselbe, einmal von Hand
+    und einmal aus Paperless, unter zwei Schreibweisen des Lieferanten."""
+    from ..models import Eingangsrechnung
+
+    def kern(nummer: str) -> str:
+        return re.sub(r'[\W_]', '', nummer).casefold()
+
+    eigene = (Eingangsrechnung.objects
+              .filter(positionen__abgerechnet_in__beleg=rechnung)
+              .distinct().order_by('pk'))
+    texte, genannt = [], set()
+    for e in eigene:
+        for andere in (Eingangsrechnung.objects
+                       .filter(datum=e.datum, betrag_netto=e.betrag_netto,
+                               positionen__abgerechnet_in__isnull=False)
+                       .exclude(pk=e.pk).distinct().order_by('pk')):
+            paar = frozenset((e.pk, andere.pk))
+            if kern(andere.nummer) == kern(e.nummer) and paar not in genannt:
+                genannt.add(paar)
+                texte.append(f'{e} und {andere}: gleiche Nummer, gleiches '
+                             f'Datum, gleicher Betrag. Prüfen, ob dieselbe '
+                             f'Rechnung zweimal erfasst ist')
+    return texte
 
 
 def unter_einkaufspreis(rechnung: Beleg) -> list[str]:
