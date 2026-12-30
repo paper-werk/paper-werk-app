@@ -418,9 +418,10 @@ widersprechen:
   Rechnung. Paper-Werk rechnet dafür ein zweites Mal, ausgehend von den
   Zahlungen.
 
-**Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung über
-dem Auftrag, erfasste Stunden, Fremdleistungen und Regie ohne Rechnung, nicht
-voll bezahlte Abschläge, Abschläge eines anderen Auftrags und Aufträge, die
+**Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung und
+Zuschläge über dem Auftrag, an der Teilschlussrechnung Stunden und Mengen,
+die von den erfassten abweichen, erfasste Stunden, Fremdleistungen und Regie
+ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen Auftrags und Aufträge, die
 nach dem ersten Abschlag wieder geöffnet wurden. Ist inzwischen Geld
 eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
 dann versenden.

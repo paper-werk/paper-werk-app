@@ -22,7 +22,11 @@ class ZeitenConfig(AppConfig):
             leistungen_hinzufuegen,
             nachweis_zur_rechnung,
         )
-        from .services import hat_nachweis, nicht_abgerechnet
+        from .services import (
+            abweichende_mengen,
+            hat_nachweis,
+            nicht_abgerechnet,
+        )
 
         # Für die API-Selbstauskunft (core.schnittstelle.views.IchAnsicht).
         erweiterungen.fachliche_app('erfassung')
@@ -80,6 +84,7 @@ class ZeitenConfig(AppConfig):
         )
 
         erweiterungen.schlusshinweis(nicht_abgerechnet)
+        erweiterungen.schlusshinweis(abweichende_mengen)
 
         # Positionsprüfung ohne Import in faktura: ``beleg_duplizieren``
         # kopiert keine Positionen aus Fremdleistungen.

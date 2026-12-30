@@ -7,10 +7,11 @@ erscheint.
 """
 
 import threading
-from datetime import date
+from datetime import date, time
 from decimal import Decimal as D
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.urls import reverse
 
@@ -1018,6 +1019,37 @@ class TestUmlageZweiSteuersaetze:
         assert unauffaellig(schluss)
 
 
+class TestErfassteMenge:
+    """Die Teilschlussrechnung nimmt die beauftragte Menge (R-172)."""
+
+    def _teil(self, projekt, stunden):
+        from erfassung.services import zeile_erfassen
+
+        a = auftrag(projekt, leistung('10', 'Montage', '10', '100',
+                                      einheit='HUR'),
+                    leistung('20', 'Planung', '1', '5000'))
+        if stunden:
+            zeile_erfassen(
+                projekt=projekt, auftragsposition=pos(a, '10'),
+                benutzer=get_user_model().objects.create_user(
+                    username='monteur'),
+                datum=date(2026, 10, 5), von=time(8), bis=time(8 + stunden),
+                beschreibung='Montage')
+        return rechnung(abnahme(a, *a.positionen.all()))
+
+    @pytest.mark.parametrize('stunden, erwartet', [
+        (6, True), (10, False),
+        # Ohne erfasste Leistung wird nicht erfasst.
+        (0, False)])
+    def test_hinweis(self, projekt, stunden, erwartet):
+        hinweise = pruefung(self._teil(projekt, stunden)).hinweise
+
+        abweichung = [h for h in hinweise if 'Montage' in h]
+        assert bool(abweichung) == erwartet
+        if erwartet:
+            assert '10 Std' in abweichung[0] and '6 Std' in abweichung[0]
+
+
 @pytest.mark.parametrize('ziele, uebrige, auf', [
     (['10', '20'], ['30'], '10, 20'),
     (['01.10', '01.20'], ['02.10'], '01'),
@@ -1030,3 +1062,32 @@ def test_bezug_so_kurz_wie_moeglich(ziele, uebrige, auf):
     assert bezug_auf(ziele, uebrige) == auf
     assert all(gehoert_zu(n, auf) for n in ziele)
     assert not any(gehoert_zu(n, auf) for n in uebrige)
+
+
+def test_uebernommene_zeiten_ohne_hinweis(projekt):
+    """Über die Erfassung: Abschlag 6 Std, Schlussrechnung mit den übrigen
+    4."""
+    from erfassung.models import Erfassungszeile
+    from erfassung.services import in_rechnung_uebernehmen, zeile_erfassen
+
+    a = auftrag(projekt, leistung('10', 'Montage', '10', '100',
+                                  einheit='HUR'))
+    person = get_user_model().objects.create_user(username='monteur')
+
+    def uebernehmen(tag, bis, art):
+        zeile = zeile_erfassen(
+            projekt=projekt, auftragsposition=pos(a, '10'), benutzer=person,
+            datum=date(2026, 10, tag), von=time(8), bis=time(bis),
+            beschreibung='Montage')
+        beleg, _ = in_rechnung_uebernehmen(
+            zeilen=Erfassungszeile.objects.filter(pk=zeile.pk),
+            rechnungsart=art)
+        beleg.leistungsdatum = beleg.leistungsdatum_bis = TAG
+        beleg.save()
+        return beleg
+
+    zahlen(fest(uebernehmen(5, 14, Rechnungsart.ABSCHLAG)))
+    schluss = uebernehmen(6, 12, Rechnungsart.SCHLUSS)
+
+    assert netto(schluss) == D('400')
+    assert unauffaellig(schluss)
