@@ -207,6 +207,13 @@ Teilschluss- und Schlussrechnung.
 4. Die Rechnung hat für diese Position noch keinen Zuschlag mit derselben
    Bezeichnung. Groß- und Kleinschreibung zählen dabei nicht.
 
+**Aus Abschlägen in die Schluss- und Teilschlussrechnung.** Hat ein Abschlag
+einen optionalen Zuschlag berechnet, etwa „Samstag 50 %“ auf 10 von 50
+Stunden, steht er in der Schlussrechnung mit diesem Betrag und dem Satz 0,
+darunter Satz und Nummer des Abschlags. Ebenso ein Zuschlag auf einzelne
+Positionen, den der Auftrag nicht hat. „Nebenkosten 3 %“ auf alle Leistungen
+gelten dagegen für die ganze Rechnung, auch wenn sie nur im Abschlag stehen.
+
 **Leistungen, für die der Zuschlag nicht vereinbart ist.** Ein Zuschlag
 rechnet nur auf die Leistungen seines Auftrags. Kommen beim Übernehmen
 Leistungen eines anderen Auftrags, etwa eines Nachtrags, Regie, Zukauf oder

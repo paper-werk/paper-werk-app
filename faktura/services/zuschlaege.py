@@ -12,6 +12,11 @@ anderer Zuschlag. Der Betrag ist Basis mal Satz durch 100, auf den Cent
 gerundet, als Einzelpreis bei Menge 1, damit Summen, SQL und E-Rechnung
 ihn ohne Sonderfall verarbeiten.
 
+**Mit dem Satz 0** hat ein Zuschlag einen festen Betrag, der nicht
+nachgerechnet wird: der Betrag eines Zuschlags aus Abschlägen in der
+(Teil-)Schlussrechnung (``abschlaege._zuschlaege_aus_abschlaegen``). Wie jeder
+Zuschlag zählt er nicht zur Basis eines anderen.
+
 **Ein optionaler Zuschlag** ("Samstag 50 %") hat den Betrag 0 und im PDF
 nur Satz und Bezug, weil der Anteil der Basis erst bei der Abrechnung
 feststeht. Wie jede Option wird er nicht automatisch in die Rechnung
@@ -91,7 +96,7 @@ def zuschlaege_auf_fremdem_auftrag(rechnung: Beleg) -> list[Belegposition]:
     namen = {v.bezeichnung.strip().casefold() for v in vereinbart}
     return [z for z in positionen
             if z.zeilenart == Zeilenart.ZUSCHLAG and not z.optional
-            and z.bezeichnung.strip().casefold() in namen
+            and z.zuschlag_prozent and z.bezeichnung.strip().casefold() in namen
             and any(gehoert_zu(p.position, z.zuschlag_auf)
                     and not vorgesehen(z, p) for p in bezogen)]
 
@@ -212,7 +217,8 @@ def _zuschlaege_nachrechnen(beleg: Beleg) -> list[Belegposition]:
     positionen = list(Belegposition.objects.filter(beleg=beleg))
     geaendert = []
     for zuschlag in positionen:
-        if zuschlag.zeilenart != Zeilenart.ZUSCHLAG:
+        if zuschlag.zeilenart != Zeilenart.ZUSCHLAG or (
+                zuschlag.zuschlag_prozent == 0 and not zuschlag.optional):
             continue
         betrag = Decimal('0.00') if zuschlag.optional else zuschlagsbetrag(
             zuschlagsbasis(positionen, zuschlag.zuschlag_auf),
@@ -353,8 +359,11 @@ RECHENWEG_TOLERANZ = Decimal('0.05')
 def zuschlagsbeschreibung(zuschlag: Belegposition, positionen) -> str:
     """Rechenweg unter der Bezeichnung im PDF ("3 % auf 9.500,00"), damit
     der Betrag nachvollziehbar ist. Optional ohne Basis: "50 % auf
-    Pos. 3.1"."""
+    Pos. 3.1". Leer bei festem Betrag (Satz 0)."""
     from ..formate import geld, prozent
+
+    if not zuschlag.zuschlag_prozent:
+        return ''
 
     satz = prozent(zuschlag.zuschlag_prozent or Decimal('0'))
     worauf = ''

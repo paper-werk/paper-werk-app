@@ -98,6 +98,18 @@
         return Boolean(element && element.checked);
     }
 
+    /* Zuschlag, der mit dem Satz 0 und festem Betrag gespeichert ist. Wird
+     * der Satz erst in der Maske 0, ist der Betrag 0 (forms.py). */
+    function festerBetrag(gruppe) {
+        const element = feld(gruppe, 'zuschlag_prozent');
+        const istNull = (text) => {
+            const zahl = zerlegen(text.trim());
+            return zahl !== null && zahl.ziffern === 0n;
+        };
+        return Boolean(element && istNull(element.value)
+            && istNull(element.defaultValue));
+    }
+
     /* Die Angaben einer Position aus der Maske; null für die Vorlage
      * angefügter Zeilen, Gruppen ohne Betragsspalte und Readonly-Zeilen. In
      * der Leseansicht gibt es keine Felder, der Betrag des Servers bleibt. */
@@ -117,6 +129,7 @@
             geloescht: angehakt(gruppe, 'DELETE'),
             auf: wert(gruppe, 'zuschlag_auf'),
             prozent: zerlegen(wert(gruppe, 'zuschlag_prozent')),
+            fest: festerBetrag(gruppe),
             netto: menge && preis ? summeInCent(menge, preis) : null,
         };
     }
@@ -135,6 +148,10 @@
             } else if (z.art === 'zuschlag') {
                 if (z.optional) {
                     z.ausgabe.textContent = '';
+                    return;
+                }
+                if (z.fest) {
+                    z.ausgabe.textContent = alsGeld(z.netto || 0n);
                     return;
                 }
                 const basis = leistungen

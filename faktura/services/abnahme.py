@@ -35,6 +35,7 @@ from .abschlaege import (
     abschlaege_absetzen,
     anrechenbare_abschlagspositionen,
     gesamtmenge,
+    neben_frueherer_fassung,
 )
 from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus
@@ -110,15 +111,20 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
         rechnung.steuerfall = auftrag.steuerfall
         rechnung.save(update_fields=['steuerfall'])
     abschlaege = defaultdict(list)
-    for p in anrechenbare_abschlagspositionen(rechnung) if teil else ():
-        abschlaege[p.auftragsposition_id].append(p)
+    quellen = anrechenbare_abschlagspositionen(rechnung) if teil else []
+    # ``abschlaege_absetzen`` trägt diese zusätzlich ein.
+    zusaetzlich = neben_frueherer_fassung(rechnung, quellen)
+    for p in quellen:
+        if p not in zusaetzlich:
+            abschlaege[p.auftragsposition_id].append(p)
     for position in positionen:
         # ``abschlaege_absetzen`` ergänzt die Zuschläge des Auftrags, bezogen
         # auf die Nummern der Rechnung.
         if position.zeilenart == Zeilenart.ZUSCHLAG:
             continue
         # Eine Option nur, soweit Abschläge sie berechnet haben, weil der
-        # Abruf sonst manuell erfasst wird; ebenso eine Mehrmenge.
+        # Abruf sonst manuell erfasst wird; ``auftragsvergleich`` nennt sie
+        # als fehlend. Ebenso eine Mehrmenge.
         menge = max(Decimal('0') if position.optional
                     else position.offene_menge,
                     gesamtmenge(position, abschlaege[position.pk]))

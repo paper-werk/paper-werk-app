@@ -506,8 +506,13 @@ nennt es deshalb:
   „Anzahlung laut Vertrag“ als gewöhnliche Rechnung, mit dem Betrag. Er geht
   nicht von selbst ab,
 - Pauschalen aus Abschlägen, deren Bezeichnung nach einer Leistung klingt
-  („Kamindurchbruch“) und die in dieser Rechnung fehlt. Bezeichnungen wie
-  „Abschlagszahlung“, „2. Rate“ oder „30 %“ gelten als Zahlung.
+  („Kamindurchbruch“) und die in dieser Rechnung fehlt. „Abschlagszahlung“
+  gilt als Zahlung, „2. Rate“ oder „30 %“ nur in einem Abschlag ohne
+  Positionen des Auftrags.
+
+**Weniger als in Abschlägen berechnet**: Ein Abschlag hat eine Position zu
+einem höheren Preis berechnet, als im Auftrag steht. Die Rechnung rechnet mit
+dem Preis des Auftrags.
 
 Rot steht dort zuerst:
 
@@ -522,6 +527,8 @@ Rot steht dort zuerst:
 - **rechnet auf Leistungen mit anderem Steuersatz**: Ein Zuschlag oder Nachlass
   mit 19 % gilt auch für Leistungen mit 7 %, die Steuer stimmt dann nicht.
   Legen Sie je Steuersatz eine Zeile an. Der Hinweis steht an jeder Rechnung.
+- **Umsatzsteuer, im Auftrag**: Eine Position hat einen anderen Steuersatz als
+  im Auftrag, etwa weil er dort nach dem Anlegen der Rechnung geändert wurde.
 - **hat den Steuerfall**: Ein abgesetzter Abschlag ging ohne Umsatzsteuer
   hinaus, etwa nach § 13b UStG, diese Rechnung weist sie aus.
 
@@ -542,7 +549,8 @@ der Fehlbetrag besteht:
 - je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
   Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den
   Zuschlägen darauf; steht die Position in einem anderen Entwurf, nennt die
-  Seite ihn,
+  Seite ihn; in einer Teilschlussrechnung auch abgenommene optionale
+  Positionen,
 - Leistungen ohne Auftragsposition aus Abschlägen, etwa Stunden zum
   Katalogpreis, die hier fehlen oder kleiner sind; verglichen wird je
   Bezeichnung und Einheit,
@@ -550,8 +558,8 @@ der Fehlbetrag besteht:
   Positionen des Auftrags enthält oder die Bezeichnung hier schon steht;
   tragen Sie sie mit derselben Bezeichnung ein. Bezeichnungen wie
   „Abschlagszahlung“ gelten als Zahlung,
-- Zuschläge und Umlage, wenn sie niedriger sind als nach den Aufträgen. Jeder
-  Zuschlag rechnet auf die Leistungen seines Auftrags; prüfen Sie „Zuschlag
+- Zuschläge und Umlage, wenn sie niedriger sind als nach den Aufträgen oder
+  den abgesetzten Abschlägen. Jeder Zuschlag rechnet auf die Leistungen seines Auftrags; prüfen Sie „Zuschlag
   auf“.
 
 Verglichen wird netto, bei der Teilschlussrechnung mit der Teilleistung, bei

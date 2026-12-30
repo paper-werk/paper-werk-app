@@ -91,6 +91,7 @@ def mehrere_steuersaetze(positionen) -> bool:
 
 def _negativer_zuschlag_auf_alles(positionen) -> bool:
     return any(p.zeilenart == Zeilenart.ZUSCHLAG and not p.ist_abzug
+               and not p.optional
                and not p.zuschlag_auf and p.zuschlag_prozent is not None
                and p.zuschlag_prozent < 0 for p in positionen)
 

@@ -320,8 +320,12 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
             f'nicht {rechnung}.')
 
     quellen = anrechenbare_abschlagspositionen(rechnung)
+    zusaetzlich = neben_frueherer_fassung(rechnung, quellen)
+    _zusaetzliche_leistung(rechnung, zusaetzlich)
     if rechnung.rechnungsart == Rechnungsart.SCHLUSS:
-        _leistung_aus_abschlaegen(rechnung, quellen)
+        _leistung_aus_abschlaegen(
+            rechnung, [q for q in quellen if q not in zusaetzlich])
+    _zuschlaege_aus_abschlaegen(rechnung, quellen)
 
     # Nummern hinter denen der Aufträge, damit diese für die Leistung frei
     # bleiben.
@@ -355,6 +359,48 @@ def abschlaege_absetzen(*, beleg_id: int) -> list[Belegposition]:
     zuschlaege_ergaenzen(rechnung)
     zuschlaege_nachrechnen(rechnung)
     return angelegt
+
+
+def neben_frueherer_fassung(rechnung: Beleg, quellen) -> list[Belegposition]:
+    """Abschlagspositionen, die gestellt wurden, während eine inzwischen
+    stornierte Fassung dieser (Teil-)Schlussrechnung galt. Deren Leistung war
+    berechnet, der Abschlag fordert also weitere. Ein Abschlag nach dem Storno
+    gehört dagegen zur Leistung der Neufassung."""
+    if not rechnung.abnahme_id:
+        return []
+    zeiten = list(Beleg.objects.filter(
+        abnahme=rechnung.abnahme_id, typ=BelegTyp.RECHNUNG,
+        rechnungsart=rechnung.rechnungsart, status=BelegStatus.STORNIERT,
+        nachfolger__typ=BelegTyp.STORNO)
+        .exclude(pk=rechnung.pk)
+        .values_list('festgeschrieben_am', 'nachfolger__festgeschrieben_am'))
+    return [q for q in quellen if q.auftragsposition_id and any(
+        von and bis and von < q.beleg.festgeschrieben_am < bis
+        for von, bis in zeiten)]
+
+
+def _zusaetzliche_leistung(rechnung: Beleg, quellen) -> list[Belegposition]:
+    """Je Auftragsposition, Einheit und Preis eine Position mit der Menge aus
+    den Abschlägen, neben der schon berechneten Leistung. In der Einheit des
+    Auftrags höchstens zu dessen Preis, wie im ``auftragsvergleich``."""
+    gruppen: dict[tuple, list[Belegposition]] = {}
+    for q in quellen:
+        vertrag = q.auftragsposition
+        preis = (min(q.einzelpreis, vertrag.einzelpreis)
+                 if q.einheit == vertrag.einheit else q.einzelpreis)
+        gruppen.setdefault((vertrag, q.einheit, preis, q.steuersatz),
+                           []).append(q)
+    return [position_hinzufuegen(
+        beleg=rechnung, bezeichnung=gruppe[0].bezeichnung,
+        langtext=gruppe[0].langtext,
+        menge=sum((q.menge for q in gruppe), Decimal('0')),
+        einheit=einheit, einzelpreis=preis, steuersatz=satz,
+        auftragsposition=vertrag,
+        leistung_von=min((q.leistung_von for q in gruppe if q.leistung_von),
+                         default=None),
+        leistung_bis=max((q.leistung_bis for q in gruppe if q.leistung_bis),
+                         default=None),
+    ) for (vertrag, einheit, preis, satz), gruppe in gruppen.items()]
 
 
 def hat_leistungsbezug(quelle: Belegposition) -> bool:
@@ -429,9 +475,11 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
     * **Pauschal ohne Auftragsposition** ("Leistungsstand 1, psch"): keine
       Position, weil nur Geld angefordert wurde; die Leistung wird manuell
       eingetragen.
-    * **Zuschlag** ("Nebenkosten 3 %"): einmal als Zuschlag, berechnet auf
-      die volle Leistung der Schlussrechnung, aus dem Auftrag; aus dem
-      Abschlag nur, wenn der Auftrag ihn nicht hat.
+    * **Auf eine schon ganz berechnete Auftragsposition, zu anderem Preis**:
+      mit der Menge aus dem Abschlag, weil keine mehr offen ist
+      (``_zusaetzliche_leistung``).
+
+    Zuschläge: ``_zuschlaege_aus_abschlaegen``.
 
     Die Positionsnummer kommt von der Auftragsposition, damit die Ordnung
     eines Leistungsverzeichnisses erhalten bleibt. Abgesetzt wird darunter
@@ -460,7 +508,7 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
         quelle = abzug.abgesetzte_position
         schon_abgesetzt.setdefault(
             quelle.auftragsposition_id, []).append(quelle)
-    zeilen = []
+    zeilen, zusaetzlich = [], []
     for gruppe in je_auftrag.values():
         vertrag = gruppe[0].auftragsposition
         alt = schon_abgesetzt.get(vertrag.pk, [])
@@ -468,6 +516,8 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
                  - gesamtmenge(vertrag, alt))
         if menge > 0:
             zeilen.append((vertrag, gruppe, menge))
+        elif vertrag.menge and not vertrag.offene_menge:
+            zusaetzlich += gruppe
     for gruppe in frei.values():
         zeilen.append((gruppe[0], gruppe,
                        sum((p.menge for p in gruppe), Decimal('0'))))
@@ -489,41 +539,141 @@ def _leistung_aus_abschlaegen(rechnung: Beleg, quellen) -> list[Belegposition]:
             leistung_von=min(von, default=None),
             leistung_bis=max(bis, default=None),
         ))
-    # Zuschläge des Auftrags kommen von dort, weil „Zuschlag auf“ im Abschlag
-    # eine andere Position bezeichnen kann als hier.
+    return [*angelegt, *_zusaetzliche_leistung(rechnung, zusaetzlich)]
+
+
+def _name(position: Belegposition) -> str:
+    return position.bezeichnung.strip().casefold()
+
+
+def zuschlagsanteile(quellen) -> dict[tuple[str, str], dict[int, Decimal]]:
+    """Betrag der Zuschläge aus den Abschlägen je Name und Steuersatz, darin
+    je Leistung (pk) aus ``quellen``, auf die sie rechnen."""
+    anteile: dict[tuple[str, str], dict[int, Decimal]] = {}
+    for quelle in quellen:
+        positionen = list(quelle.beleg.positionen.all())
+        for zuschlag in _zuschlaege(positionen):
+            betrag = _anteile(zuschlag, positionen).get(quelle.pk)
+            if betrag:
+                je = anteile.setdefault(
+                    (_name(zuschlag), zuschlag.steuersatz), {})
+                je[quelle.pk] = je.get(quelle.pk, Decimal('0.00')) + betrag
+    return anteile
+
+
+def _zuschlaege_aus_abschlaegen(rechnung: Beleg, quellen) -> None:
+    """Zuschläge der (Teil-)Schlussrechnung zu den abgesetzten Leistungen.
+
+    * **Fest im Auftrag** („Nebenkosten 3 %“): aus dem Auftrag, neu berechnet
+      auf die Leistung dieser Rechnung (``zuschlaege_ergaenzen``).
+    * **Nur im Abschlag, auf alle Leistungen** („Nebenkosten 3 %“): mit
+      seinem Satz auf dieselben Leistungen, weil er auch auf die übrige gilt.
+    * **Sonst**, also optional im Auftrag („Samstag 50 %“), auf einzelne
+      Positionen, nur in einem Teil der Abschläge einer Leistung oder mit
+      verschiedenen Sätzen: mit dem Betrag aus den Abschlägen
+      (``_fester_zuschlag``). Der Satz gälte sonst für Stunden ohne Zuschlag.
+
+    Hat die Rechnung schon einen gleichnamigen mit Satz, etwa die Umlage des
+    Projekts, bleibt es bei diesem.
+    """
+    # Ein nachzuholender Zuschlag wird nur abgesetzt; seine Leistung steht in
+    # einer früheren Teilschlussrechnung.
+    quellen = [q for q in quellen if q.zeilenart != Zeilenart.ZUSCHLAG]
+    # Zuerst, weil „Zuschlag auf“ im Abschlag eine andere Position bezeichnen
+    # kann als hier.
     zuschlaege_ergaenzen(rechnung)
-    aus_auftrag = {
-        z.bezeichnung.strip().casefold()
-        for z in Belegposition.objects.filter(
-            zeilenart=Zeilenart.ZUSCHLAG, optional=False,
-            beleg__in={p.auftragsposition.beleg_id for p in (
-                *quellen, *rechnung.positionen.filter(ist_abzug=False)
-                .select_related('auftragsposition'))
-                if p.auftragsposition_id})}
-    # Einmal als Zuschlag, neu berechnet auf die volle Leistung; verworfen:
-    # die Summe der Zuschläge aus den Abschlägen.
-    for quelle in (Belegposition.objects
-                   .filter(beleg__in={q.beleg_id for q in quellen},
-                           zeilenart=Zeilenart.ZUSCHLAG)
-                   .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')):
-        name = quelle.bezeichnung.strip().casefold()
-        if name in aus_auftrag:
+    im_auftrag = Belegposition.objects.filter(
+        zeilenart=Zeilenart.ZUSCHLAG,
+        beleg__in={p.auftragsposition.beleg_id for p in (
+            *quellen, *rechnung.positionen.filter(ist_abzug=False)
+            .select_related('auftragsposition'))
+            if p.auftragsposition_id})
+    vereinbart = {_name(z) for z in im_auftrag if not z.optional}
+    optional = {_name(z) for z in im_auftrag if z.optional}
+    leistungen = [q for q in quellen if hat_leistungsbezug(q)]
+    anteile = zuschlagsanteile(leistungen)
+    je_name: dict[str, list[Belegposition]] = {}
+    for z in (Belegposition.objects
+              .filter(beleg__in={q.beleg_id for q in quellen},
+                      zeilenart=Zeilenart.ZUSCHLAG)
+              .select_related('beleg')
+              .order_by('beleg__belegdatum', 'beleg__pk', 'sortierung')):
+        if _name(z) not in vereinbart:
+            je_name.setdefault(_name(z), []).append(z)
+    mit_satz = {_name(z) for z in rechnung.positionen.filter(
+        zeilenart=Zeilenart.ZUSCHLAG).exclude(zuschlag_prozent=0)}
+    for name, zuschlaege in je_name.items():
+        betraege = {satz: je for (n, satz), je in anteile.items() if n == name}
+        if betraege and name not in mit_satz and (
+                name in optional or any(z.zuschlag_auf for z in zuschlaege)
+                or _nur_teilweise(zuschlaege, leistungen, betraege)):
+            for satz, je in betraege.items():
+                _fester_zuschlag(
+                    rechnung, [z for z in zuschlaege if z.steuersatz == satz],
+                    sum(je.values(), Decimal('0.00')))
             continue
-        auf = _bezug_hier(quelle, rechnung)
-        if auf is None:
-            continue
-        # Mit der Nummer aus dem Abschlag, die meist die des Auftrags ist;
-        # eine fortlaufende träfe eine Nummer des Leistungsverzeichnisses.
-        belegt = set(rechnung.positionen.values_list('position', flat=True))
-        angelegt.append(position_hinzufuegen(
-            beleg=rechnung, bezeichnung=quelle.bezeichnung,
-            position=None if quelle.position in belegt else quelle.position,
-            langtext=quelle.langtext, menge=Decimal('1'),
-            einheit=quelle.einheit, einzelpreis=Decimal('0.00'),
-            steuersatz=quelle.steuersatz, zeilenart=Zeilenart.ZUSCHLAG,
-            zuschlag_prozent=quelle.zuschlag_prozent,
-            zuschlag_auf=auf))
-    return angelegt
+        for z in zuschlaege:
+            auf = _bezug_hier(z, rechnung)
+            if auf is not None:
+                _zuschlag_uebernehmen(rechnung, z, auf=auf)
+
+
+def _nur_teilweise(zuschlaege, leistungen, betraege) -> bool:
+    """Ob die Abschläge einen Zuschlag mit verschiedenen Sätzen haben oder
+    dieselbe Leistung einmal mit und einmal ohne ihn berechnen."""
+    if len({z.zuschlag_prozent for z in zuschlaege}) > 1:
+        return True
+    mit = {pk for je in betraege.values() for pk in je}
+    je_leistung: dict = {}
+    for q in leistungen:
+        je_leistung.setdefault(
+            q.auftragsposition_id or _name(q), set()).add(q.pk in mit)
+    return any(len(faelle) > 1 for faelle in je_leistung.values())
+
+
+def _zuschlag_uebernehmen(rechnung: Beleg, vorlage: Belegposition,
+                          **felder) -> Belegposition:
+    """Mit der Nummer aus dem Abschlag, die meist die des Auftrags ist; eine
+    fortlaufende träfe eine Nummer des Leistungsverzeichnisses."""
+    auf = felder.pop('auf')
+    belegt = set(rechnung.positionen.values_list('position', flat=True))
+    return position_hinzufuegen(
+        beleg=rechnung, bezeichnung=vorlage.bezeichnung,
+        position=None if vorlage.position in belegt else vorlage.position,
+        menge=Decimal('1'), einheit=vorlage.einheit,
+        steuersatz=vorlage.steuersatz, zeilenart=Zeilenart.ZUSCHLAG,
+        zuschlag_auf=auf, **({
+            'langtext': vorlage.langtext, 'einzelpreis': Decimal('0.00'),
+            'zuschlag_prozent': vorlage.zuschlag_prozent} | felder))
+
+
+def _fester_zuschlag(rechnung: Beleg, zuschlaege, betrag: Decimal) -> None:
+    """Zuschlag mit dem Satz 0 und festem Betrag
+    (``zuschlaege_nachrechnen``). Beim erneuten Absetzen kommt der Betrag der
+    neuen Abschläge zur vorhandenen Zeile dazu, ebenso zu einer von Hand
+    angelegten, wenn sie festen Betrag hat."""
+    from ..formate import prozent
+
+    vorlage = zuschlaege[0]
+    texte = [f'{prozent(z.zuschlag_prozent)} in {z.beleg.nummer}'
+             for z in zuschlaege]
+    vorhanden = next(
+        (z for z in rechnung.positionen.filter(
+            zeilenart=Zeilenart.ZUSCHLAG, zuschlag_prozent=0,
+            steuersatz=vorlage.steuersatz) if _name(z) == _name(vorlage)),
+        None)
+    if vorhanden is None:
+        bezuege = [_bezug_hier(z, rechnung) or '' for z in zuschlaege]
+        _zuschlag_uebernehmen(
+            rechnung, vorlage,
+            auf=(', '.join(dict.fromkeys(bezuege)) if all(bezuege) else ''),
+            zuschlag_prozent=Decimal('0'),
+            einzelpreis=betrag, langtext=', '.join(dict.fromkeys(texte)))
+        return
+    vorhanden.einzelpreis += betrag
+    vorhanden.langtext = ', '.join(dict.fromkeys(
+        [*filter(None, [vorhanden.langtext]), *texte]))
+    vorhanden.save(update_fields=['einzelpreis', 'langtext'])
 
 
 def _bezug_hier(zuschlag: Belegposition, rechnung: Beleg) -> str | None:

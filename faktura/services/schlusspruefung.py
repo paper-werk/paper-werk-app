@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Min, Q
+from django.db.models import F, Min, Q
 
 from core import erweiterungen, rechnen
 
@@ -217,6 +217,25 @@ def _anderer_steuerfall(rechnung: Beleg) -> list[str]:
         .exclude(steuerfall='').distinct().order_by('pk')]
 
 
+def _anderer_steuersatz(rechnung: Beleg) -> list[str]:
+    """Positionen mit einem anderen Steuersatz als im Auftrag, ohne die eines
+    Steuerfalls ohne Umsatzsteuer; der Auftragsvergleich rechnet netto."""
+    from ..formate import prozent
+
+    if rechnung.steuerfall:
+        return []
+    return [
+        erweiterungen.Warnung(
+            f'Position {p.position} {p.bezeichnung}: '
+            f'{prozent(p.steuersatz_dezimal)} Umsatzsteuer, im Auftrag '
+            f'{prozent(p.auftragsposition.steuersatz_dezimal)}')
+        for p in rechnung.positionen.filter(
+            ist_abzug=False, auftragsposition__isnull=False,
+            auftragsposition__beleg__steuerfall='')
+        .exclude(steuersatz=F('auftragsposition__steuersatz'))
+        .select_related('auftragsposition').order_by('sortierung')]
+
+
 def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
     from ..formate import euro
 
@@ -232,6 +251,9 @@ def _hinweise(rechnung: Beleg, vergleich: Auftragsvergleich) -> list[str]:
                      f'als erwartet: weitere {len(rest)} Positionen')
     texte += [f'{euro(p.betrag)} netto abgezogen: {p.text}'
               for p in vergleich.abgezogen]
+    texte += [f'{euro(p.betrag)} netto weniger als in Abschlägen berechnet: '
+              f'{p.text}' for p in vergleich.unter_abschlag]
+    texte += _anderer_steuersatz(rechnung)
     texte += ohne_bezug_berechnet(rechnung)
     texte += _anderer_steuerfall(rechnung)
     texte += abweichender_steuerfall(rechnung)

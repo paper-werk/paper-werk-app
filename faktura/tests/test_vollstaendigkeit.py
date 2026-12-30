@@ -830,8 +830,8 @@ class TestZuschlaege:
             ('10', D('-250')), ('20', D('200'))]
 
     def test_zuschlag_schon_berechneter_leistung(self, projekt):
-        """Die Gaube (Nachtrag, 10 % auf Position 10) ist bezahlt berechnet
-        und hatte vorher einen Abschlag. Ihr Zuschlag trifft in der
+        """Die Gaube (Nachtrag, 10 % auf Position 10) ist gewöhnlich berechnet,
+        danach kommt ein Abschlag über 500 dazu. Ihr Zuschlag trifft in der
         Schlussrechnung nicht Position 10 des Hauptauftrags."""
         a = auftrag(projekt, leistung('10', 'Dach', '1', '10000'))
         n = auftrag(projekt, leistung('10', 'Gaube', '10', '100',
@@ -846,10 +846,10 @@ class TestZuschlaege:
         abschlag(projekt, leistung('10', 'Dach', '1', '5000', pos(a, '10')))
         schluss = rechnung(abnahme(a))
 
-        assert not schluss.positionen.filter(
-            zeilenart=Zeilenart.ZUSCHLAG).exists()
-        # 10.000 - 5.000 - 550, die doppelt berechnet waren
-        assert netto(schluss) == D('4450')
+        z = schluss.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        assert z.einzelpreis == D('50')
+        # 10.000 + 550 - 5.000 - 550
+        assert netto(schluss) == D('5000')
 
     def test_zuschlag_von_hand_folgt_seiner_leistung(self, projekt):
         """Im Abschlag über den Nachtrag von Hand 10 % auf Position 10. Hier

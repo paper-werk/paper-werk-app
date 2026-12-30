@@ -34,6 +34,7 @@ from .abschlaege import (
     schlussrechnung_zu,
     von_hand_abgesetzt,
     weitere_auftraege,
+    zuschlagsanteile,
 )
 from .fehler import FalscherStatus, ProjektFehlt, RechnungWiderspruechlich
 from .summen import positionssumme
@@ -360,6 +361,9 @@ class Auftragsvergleich:
     zuviel: list[Posten] = field(default_factory=list)
     #: Negative Positionen ohne Auftragsposition, etwa eine Obergrenze.
     abgezogen: list[Posten] = field(default_factory=list)
+    #: Weniger berechnet als für dieselbe Position abgesetzt, ohne dass etwas
+    #: fehlt: ein Abschlag zu höherem Preis als im Auftrag.
+    unter_abschlag: list[Posten] = field(default_factory=list)
 
     @property
     def fehlbetrag(self) -> Decimal:
@@ -390,15 +394,16 @@ def _name(position: Belegposition) -> str:
             f'{position.bezeichnung}')
 
 
-def _soll(position: Belegposition, abschlagszeilen, teilschluss=()
-          ) -> Decimal:
+def _soll(position: Belegposition, abschlagszeilen, frueher=(),
+          weitere=(), abgenommen=False) -> Decimal:
     """Betrag des Auftrags, oder was Abschläge darüber hinaus berechnet
     haben (Mehrmenge, abgerufene Option).
 
     Deren Mengen zählen zum Preis des Auftrags, höchstens mit dem Betrag, den
     die Abschläge gefordert haben: Zweimal 40 m² zum halben Preis sind keine
-    80 m². Was nach einer Teilschlussrechnung (``teilschluss``, deren Zeilen)
-    mit Abschlag berechnet ist, kommt zu deren Leistung dazu.
+    80 m². Was neben einer früheren Rechnung (``frueher``, deren Zeilen) mit
+    Abschlag berechnet ist (``weitere``), kommt zu deren Leistung dazu.
+    Eine Option zählt mit ihrer Menge, wenn sie ``abgenommen`` ist.
     """
     def berechnet(zeilen) -> Decimal:
         zum_auftragspreis = sum(
@@ -407,18 +412,61 @@ def _soll(position: Belegposition, abschlagszeilen, teilschluss=()
              for z in zeilen), NULL)
         return max(min(_summe(zeilen), zum_auftragspreis), NULL)
 
-    auftrag = NULL if position.optional else _netto(position)
+    auftrag = (NULL if position.optional and not abgenommen
+               else _netto(position))
     aus_abschlaegen = berechnet(abschlagszeilen)
     hoechstens = (max(auftrag, aus_abschlaegen) if aus_abschlaegen > 0
                   else auftrag)
-    if teilschluss:
-        letzte = max(z.beleg.festgeschrieben_am for z in teilschluss)
-        spaeter = [z for z in abschlagszeilen
-                   if z.beleg.festgeschrieben_am > letzte]
-        if spaeter:
-            hoechstens = max(hoechstens,
-                             _summe(teilschluss) + berechnet(spaeter))
+    # Bei einer Option ohne weitere Abschläge bliebe sonst ein doppelter Abruf
+    # unerkannt.
+    if frueher and (weitere or not position.optional):
+        hoechstens = max(hoechstens, _summe(frueher) + berechnet(weitere))
     return hoechstens
+
+
+def _gestellt_am(rechnung: Beleg):
+    """Zeitpunkt der ersten Fassung. „Stornieren und neu schreiben“ macht aus
+    einer früheren Rechnung keine spätere."""
+    while (rechnung.vorgaenger_id
+           and rechnung.vorgaenger.typ == BelegTyp.RECHNUNG):
+        rechnung = rechnung.vorgaenger
+    return rechnung.festgeschrieben_am
+
+
+def _weitere(abschlagszeilen, gueltig, stornierte, zeiten
+             ) -> list[Belegposition]:
+    """Abschlagszeilen, deren Leistung zu der früherer Rechnungen dazukommt:
+    gestellt nach einer gültigen (``gueltig``, deren Zeilen) oder während
+    eine stornierte Fassung dieser Rechnung galt (``zeiten``), und dort nicht
+    abgesetzt."""
+    if not abschlagszeilen or not (gueltig or stornierte):
+        return []
+    schon_abgesetzt = set(Belegposition.objects.filter(
+        beleg__in={z.beleg_id for z in (*gueltig, *stornierte)},
+        abgesetzte_position__in=[z.pk for z in abschlagszeilen])
+        .values_list('abgesetzte_position', flat=True))
+    erste = min((_gestellt_am(z.beleg) for z in gueltig), default=None)
+    return [
+        z for z in abschlagszeilen if z.pk not in schon_abgesetzt and (
+            erste and z.beleg.festgeschrieben_am > erste
+            or any(von < z.beleg.festgeschrieben_am < bis
+                   for von, bis in zeiten))]
+
+
+def _stornierte_fassungen(rechnung: Beleg) -> list[tuple]:
+    """Stornierte Fassungen dieser (Teil-)Schlussrechnung, je mit dem
+    Zeitpunkt des Stornos, die älteste zuerst."""
+    if not rechnung.abnahme_id:
+        return []
+    fassungen = (Beleg.objects.filter(
+        abnahme=rechnung.abnahme_id, typ=BelegTyp.RECHNUNG,
+        rechnungsart=rechnung.rechnungsart, status=BelegStatus.STORNIERT,
+        festgeschrieben_am__isnull=False)
+        .exclude(pk=rechnung.pk).order_by('festgeschrieben_am'))
+    return [
+        (f, storno.festgeschrieben_am) for f in fassungen
+        for storno in f.nachfolger.filter(typ=BelegTyp.STORNO,
+                                          festgeschrieben_am__isnull=False)]
 
 
 def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
@@ -432,7 +480,8 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     zeilen = defaultdict(int)
     abschlaege = defaultdict(list)
     rechnungen = defaultdict(set)
-    teilschluss = defaultdict(list)
+    gueltig = defaultdict(list)
+    eigen = defaultdict(Decimal)
     for p in Belegposition.objects.filter(
             Q(beleg=rechnung) | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
             auftragsposition__in=auftrag, beleg__typ=BelegTyp.RECHNUNG,
@@ -443,16 +492,42 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
         else:
             ist[p.auftragsposition_id] += _netto(p)
             rechnungen[p.auftragsposition_id].add(p.beleg_id)
-            if (p.beleg.rechnungsart == Rechnungsart.TEILSCHLUSS
-                    and p.beleg_id != rechnung.pk):
-                teilschluss[p.auftragsposition_id].append(p)
+            if p.beleg_id == rechnung.pk:
+                eigen[p.auftragsposition_id] += _netto(p)
+            else:
+                gueltig[p.auftragsposition_id].append(p)
         zeilen[p.auftragsposition_id] += 1
+    fassungen = _stornierte_fassungen(rechnung)
+    zeiten = [(f.festgeschrieben_am, bis) for f, bis in fassungen]
+    # Nur die erste, weil jede weitere die Leistung späterer Abschläge schon
+    # enthält.
+    stornierte = defaultdict(list)
+    for p in fassungen[0][0].positionen.filter(
+            auftragsposition__in=auftrag, zeilenart=Zeilenart.LEISTUNG,
+            ist_abzug=False) if fassungen else ():
+        stornierte[p.auftragsposition_id].append(p)
+    abgesetzt_je = _abgesetzte_leistung(rechnung)
     ergebnis = Auftragsvergleich()
     for pk, p in auftrag.items():
-        soll = _soll(p, abschlaege[pk], teilschluss[pk])
+        weitere = _weitere(abschlaege[pk], gueltig[pk], stornierte[pk],
+                           zeiten)
+        # Nur Maßstab, wenn neben ihr weitere Leistung berechnet wurde; sonst
+        # kann die stornierte Fassung gerade wegen der Menge storniert sein.
+        daneben = weitere or stornierte[pk] and any(
+            von < _gestellt_am(z.beleg) < bis
+            for z in gueltig[pk] for von, bis in zeiten)
+        frueher = [*gueltig[pk], *(stornierte[pk] if daneben else ())]
+        soll = _soll(p, abschlaege[pk], frueher, weitere,
+                     abgenommen=rechnung.rechnungsart
+                     == Rechnungsart.TEILSCHLUSS)
         differenz = ist[pk] - soll
         # Ein Cent je Zeile, weil einzeln gerundet wird.
-        if abs(differenz) <= rechnen.CENT * zeilen[pk]:
+        spielraum = rechnen.CENT * zeilen[pk]
+        if (differenz >= -spielraum
+                and abgesetzt_je.get(pk, NULL) - eigen[pk] > spielraum):
+            ergebnis.unter_abschlag.append(Posten(
+                _name(p), abgesetzt_je[pk] - eigen[pk]))
+        if abs(differenz) <= spielraum:
             continue
         if differenz < 0:
             ergebnis.fehlend.append(_fehlende_leistung(p, -differenz,
@@ -488,6 +563,23 @@ def _leistungen(rechnung: Beleg, eigene) -> Auftragsvergleich:
     return ergebnis
 
 
+def _abgesetzte_leistung(rechnung: Beleg) -> dict[int, Decimal]:
+    """Netto je Auftragsposition, das diese Rechnung absetzt, ohne den nicht
+    bezahlten Teil und ohne Zuschläge."""
+    netto = defaultdict(Decimal)
+    reste = defaultdict(Decimal)
+    quellen = {}
+    for z in rechnung.positionen.filter(
+            abgesetzte_position__auftragsposition__isnull=False
+            ).select_related('abgesetzte_position'):
+        quellen[z.abgesetzte_position_id] = z.abgesetzte_position
+        if z.ist_abschlagsrest:
+            reste[z.abgesetzte_position_id] += _netto(z)
+    for pk, quelle in quellen.items():
+        netto[quelle.auftragsposition_id] += _netto(quelle) - reste[pk]
+    return netto
+
+
 def _fehlende_leistung(position: Belegposition, betrag: Decimal,
                        rechnung: Beleg) -> Posten:
     """Mit den Zuschlägen des Auftrags darauf, die mit der Leistung fehlen.
@@ -520,14 +612,14 @@ def _aus_erfassung(positionen) -> set[int]:
 
 def _ohne_bezug_abgesetzt(rechnung: Beleg) -> list[Belegposition]:
     """Abgesetzte Abschlagspositionen ohne Auftragsposition, die keine Zahlung
-    sind (``ZAHLUNG``)."""
+    sind (``ist_zahlung``)."""
     return list(dict.fromkeys(
         z.abgesetzte_position for z in rechnung.positionen.filter(
             abgesetzte_position__isnull=False, ist_abschlagsrest=False,
             abgesetzte_position__auftragsposition=None)
         .select_related('abgesetzte_position__beleg').order_by('sortierung')
         if hat_leistungsbezug(z.abgesetzte_position)
-        or not ZAHLUNG.search(z.abgesetzte_position.bezeichnung)))
+        or not ist_zahlung(z.abgesetzte_position)))
 
 
 def _ohne_auftragsposition(rechnung: Beleg, eigene) -> Auftragsvergleich:
@@ -538,13 +630,21 @@ def _ohne_auftragsposition(rechnung: Beleg, eigene) -> Auftragsvergleich:
     daran, dass ihr Abschlag auch Leistungen des Auftrags enthält, dass eine
     gleichnamige erfasst ist oder dass sie hier steht. Die übrigen nennt nur
     ein Hinweis (``_pauschalen_ohne_leistung``). Je Bezeichnung, damit andere
-    Leistung, etwa Regie, eine fehlende nicht verdeckt."""
+    Leistung, etwa Regie, eine fehlende nicht verdeckt.
+
+    Eine gleichnamige Position mit Auftragsbezug deckt sie, soweit Abschläge
+    mit Auftragsbezug sie nicht schon ausschöpfen: „Putz“ von Hand im Abschlag
+    und als Position des Auftrags hier ist dieselbe Leistung."""
     gruppen = defaultdict(list)
     for p in _ohne_bezug_abgesetzt(rechnung):
         gruppen[_schluessel(p)].append(p)
     hier = defaultdict(list)
+    frei = defaultdict(list)
     for p in eigene:
         hier[_schluessel(p)].append(p)
+        if not p.auftragsposition_id:
+            frei[_schluessel(p)].append(p)
+    abgesetzt = _abgesetzte_leistung(rechnung)
     mit_bezug = set(rechnung.positionen.filter(
         abgesetzte_position__auftragsposition__isnull=False)
         .values_list('abgesetzte_position__beleg', flat=True))
@@ -565,12 +665,19 @@ def _ohne_auftragsposition(rechnung: Beleg, eigene) -> Auftragsvergleich:
             f'{p.bezeichnung} ({p.beleg.nummer})' for p in gruppe))
         # Ein Cent je Zeile, weil einzeln gerundet wird.
         spielraum = rechnen.CENT * len(gruppe)
-        plus = anteil(gruppe, 1) - anteil(vorhanden, 1)
+        mit_auftrag = [p for p in vorhanden if p.auftragsposition_id]
+        gedeckt = max(anteil(mit_auftrag, 1) - sum(
+            (abgesetzt.get(pk, NULL)
+             for pk in {p.auftragsposition_id for p in mit_auftrag}), NULL),
+            NULL)
+        von_hand = anteil(frei[schluessel], 1)
+        fehlt = anteil(gruppe, 1) - von_hand - gedeckt
+        zuviel = von_hand - anteil(gruppe, 1)
         minus = anteil(gruppe, -1) - anteil(vorhanden, -1)
-        if plus > spielraum:
-            ergebnis.fehlend.append(Posten(namen, plus))
-        elif -plus > spielraum and not any(p.pk in belegt for p in vorhanden):
-            ergebnis.zuviel.append(Posten(namen, -plus))
+        if fehlt > spielraum:
+            ergebnis.fehlend.append(Posten(namen, fehlt))
+        elif zuviel > spielraum and not any(p.pk in belegt for p in vorhanden):
+            ergebnis.zuviel.append(Posten(namen, zuviel))
         if minus > spielraum:
             ergebnis.zuviel.append(Posten(f'{namen} nicht abgezogen', minus))
     return ergebnis
@@ -591,10 +698,37 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
                 default=None)
     optional = {z.bezeichnung.strip().casefold()
                 for z in zuschlaege if z.optional}
-    zeilen = [z for z in rechnung.positionen.filter(
-        zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False)
-        if z.bezeichnung.strip().casefold() not in optional]
-
+    vereinbart = {z.bezeichnung.strip().casefold()
+                  for z in zuschlaege if not z.optional}
+    alle = list(rechnung.positionen.filter(
+        zeilenart=Zeilenart.ZUSCHLAG, ist_abzug=False))
+    ergebnis = Auftragsvergleich()
+    aus_abschlaegen = _zuschlaege_der_abschlaege(rechnung)
+    # Ein Satz, dessen Zuschlag im Auftrag oder Projekt jetzt anders heißt als
+    # im Abschlag.
+    umbenannt = {z.zuschlag_prozent for z in zuschlaege if not z.optional
+                 and z.bezeichnung.strip().casefold() not in aus_abschlaegen}
+    if (rechnung.projekt_id and rechnung.projekt.umlage_prozent
+            and _umlage(rechnung) not in aus_abschlaegen):
+        umbenannt.add(-rechnung.projekt.umlage_prozent)
+    einzeln = set(optional)
+    for name, (text, betrag, saetze) in aus_abschlaegen.items():
+        if (name in vereinbart or name == _umlage(rechnung)
+                or name not in optional and saetze & umbenannt):
+            continue
+        einzeln.add(name)
+        # Auch als Leistung eingetragen; mehr davon ist ein weiterer Abruf.
+        fehlt = betrag - _summe(p for p in (*alle, *eigene)
+                                if p.bezeichnung.strip().casefold() == name)
+        if fehlt > rechnen.CENT:
+            ergebnis.fehlend.append(Posten(text, fehlt))
+        elif betrag < 0 and -fehlt > rechnen.CENT:
+            ergebnis.zuviel.append(Posten(f'{text} nicht abgezogen', -fehlt))
+    # Ein fester Betrag (Satz 0) ist damit geprüft.
+    zeilen = [z for z in alle
+              if z.bezeichnung.strip().casefold() not in optional
+              and (z.zuschlag_prozent
+                   or z.bezeichnung.strip().casefold() not in einzeln)]
     soll, anzahl = NULL, len(zeilen)
     for z in zuschlaege:
         if z.optional:
@@ -616,17 +750,51 @@ def _zuschlaege(rechnung: Beleg, eigene) -> Auftragsvergleich:
             and projekt.umlage_grundlage == Abzugsgrundlage.NETTO
             # Ein negativer Zuschlag auf alles gilt als die Umlage.
             and not any(z.zuschlag_prozent < 0 and not z.zuschlag_auf
-                        for z in zuschlaege)):
+                        and not z.optional for z in zuschlaege)):
         soll -= rechnen.auf_cent(_summe(eigene)
                                  * projekt.umlage_prozent / 100)
         anzahl += 1
 
     differenz = _summe(zeilen) - soll
-    ergebnis = Auftragsvergleich()
     # Ein Cent je Zeile, weil einzeln gerundet wird.
     if abs(differenz) > rechnen.CENT * anzahl:
         (ergebnis.fehlend if differenz < 0 else ergebnis.zuviel).append(
             Posten('Zuschläge und Umlage', abs(differenz)))
+    return ergebnis
+
+
+def _umlage(rechnung: Beleg) -> str:
+    from .abzuege import _umlagebezeichnung
+
+    return (_umlagebezeichnung(rechnung.projekt).casefold()
+            if rechnung.projekt_id else '')
+
+
+def _zuschlaege_der_abschlaege(rechnung: Beleg
+                               ) -> dict[str, tuple[str, Decimal, set]]:
+    """Je Name Text, Betrag und Sätze der Zuschläge, die mit den abgesetzten
+    Leistungen berechnet sind."""
+    quellen = list(dict.fromkeys(
+        z.abgesetzte_position for z in rechnung.positionen.filter(
+            abgesetzte_position__zeilenart=Zeilenart.LEISTUNG,
+            ist_abschlagsrest=False)
+        .select_related('abgesetzte_position__beleg').order_by('sortierung')))
+    quellen = [q for q in quellen if hat_leistungsbezug(q)]
+    belege = {q.pk: q.beleg.nummer for q in quellen}
+    namen, saetze = {}, defaultdict(set)
+    for z in Belegposition.objects.filter(
+            beleg__in={q.beleg_id for q in quellen},
+            zeilenart=Zeilenart.ZUSCHLAG):
+        name = z.bezeichnung.strip().casefold()
+        namen[name] = z.bezeichnung.strip()
+        saetze[name].add(z.zuschlag_prozent)
+    ergebnis: dict[str, tuple[str, Decimal, set]] = {}
+    for (name, _), je in zuschlagsanteile(quellen).items():
+        text = (f'Zuschlag „{namen[name]}“ '
+                f'({", ".join(dict.fromkeys(belege[pk] for pk in je))})')
+        alt = ergebnis.get(name, (text, NULL))
+        ergebnis[name] = (alt[0], alt[1] + sum(je.values(), NULL),
+                          saetze[name])
     return ergebnis
 
 
@@ -642,15 +810,37 @@ def auftragsvergleich(rechnung: Beleg) -> Auftragsvergleich:
     return Auftragsvergleich(
         fehlend=[p for t in teile for p in t.fehlend],
         zuviel=[p for t in teile for p in t.zuviel],
-        abgezogen=[p for t in teile for p in t.abgezogen])
+        abgezogen=[p for t in teile for p in t.abgezogen],
+        unter_abschlag=[p for t in teile for p in t.unter_abschlag])
 
 
 #: Pauschalen, die nur eine Zahlung anfordern.
 #: ``abschlag`` mit Wortgrenze, damit „Altputz abschlagen“ keine ist.
 ZAHLUNG = re.compile(
-    r'\b(teil)?abschl(ag(s\w*)?|äge)\b|zahlung|akonto|[aà][ -]?conto|'
-    r'\brate\b|leistungsstand|fortschritt|teilbetrag|\d\s*(%|prozent)',
-    re.IGNORECASE)
+    r'\b(teil)?abschl(ag(s\w*)?|äge)\b|zahlung(en)?\b|akonto|[aà][ -]?conto|'
+    r'leistungsstand', re.IGNORECASE)
+
+#: Bezeichnungen, die auch eine Leistung nennen können („Samstagszuschlag
+#: 50 %“, „Teilbetrag Gerüst“).
+VIELLEICHT_ZAHLUNG = re.compile(
+    r'\brate\b|fortschritt|teilbetrag|\d\s*(%|prozent)', re.IGNORECASE)
+ZUSCHLAG_IM_NAMEN = re.compile(r'zuschl|aufschl|zulage|nebenkosten',
+                               re.IGNORECASE)
+
+
+def ist_zahlung(pauschale: Belegposition) -> bool:
+    """Ob eine Pauschale ohne Auftragsposition nur Geld anfordert. Eine
+    mehrdeutige Bezeichnung gilt als Leistung, wenn sie einen Zuschlag nennt
+    oder der Abschlag daneben Leistungen des Auftrags berechnet."""
+    name = pauschale.bezeichnung
+    if ZAHLUNG.search(name):
+        return True
+    return bool(
+        VIELLEICHT_ZAHLUNG.search(name)
+        and not ZUSCHLAG_IM_NAMEN.search(name)
+        and not Belegposition.objects.filter(
+            beleg=pauschale.beleg_id, ist_abzug=False,
+            auftragsposition__isnull=False).exists())
 
 
 def _pauschalen_ohne_leistung(rechnung: Beleg) -> list[str]:

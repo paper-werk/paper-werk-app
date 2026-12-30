@@ -397,7 +397,8 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
 
 def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
     """Zahlungen mit Rest, die zu dieser Rechnung gehören können: vom Kunden
-    der Rechnung oder mit ihrer Nummer im Verwendungszweck. Für den Hinweis
+    der Rechnung, mit ihrer Nummer im Verwendungszweck oder zum Teil einer
+    Rechnung desselben Projekts zugeordnet. Für den Hinweis
     vor einer Mahnung und einer Schlussrechnung, die sonst Bezahltes
     forderten.
 
@@ -411,9 +412,13 @@ def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
     offen = offener_betrag(rechnung)
     if offen:
         bezug |= Q(kunde=None, betrag__gte=offen)
-    return [z for z in Zahlung.objects.filter(bezug)
+    im_projekt = set(Zahlungszuordnung.objects.filter(
+        beleg__projekt=rechnung.projekt_id, zahlung__kunde=None)
+        .values_list('zahlung', flat=True)) if rechnung.projekt_id else set()
+    return [z for z in Zahlung.objects.filter(bezug | Q(pk__in=im_projekt))
             .prefetch_related('zuordnungen').order_by('datum', 'pk')
             if z.rest > 0 and (z.kunde_id or z.rest == offen
+                               or z.pk in im_projekt
                                or rechnung.nummer
                                and rechnung.nummer in z.verwendungszweck)]
 

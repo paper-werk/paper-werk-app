@@ -688,6 +688,8 @@ class BelegpositionForm(forms.ModelForm):
             if daten.get('einzelpreis') in (None, ''):
                 daten['einzelpreis'] = Decimal('0.00')
                 self.instance.einzelpreis = Decimal('0.00')
+            if zeilenart == Zeilenart.ZUSCHLAG:
+                self._fester_betrag(daten)
             if zeilenart in Zeilenart.ohne_betrag():
                 daten['menge'] = Decimal('0')
                 self.instance.menge = Decimal('0')
@@ -708,6 +710,18 @@ class BelegpositionForm(forms.ModelForm):
                     'Angeben oder eine Katalogposition auswählen.',
                 )
         return daten
+
+    def _fester_betrag(self, daten) -> None:
+        """Ein Zuschlag mit dem Satz 0 behält seinen gespeicherten Betrag;
+        das Feld ist in der Maske gesperrt. Wird der Satz erst jetzt auf 0
+        gesetzt, ist der Betrag 0."""
+        if daten.get('zuschlag_prozent') != 0:
+            return
+        daten['einzelpreis'] = (
+            Decimal('0.00') if 'zuschlag_prozent' in self.changed_data
+            or 'zeilenart' in self.changed_data or self.instance.pk is None
+            else self.initial.get('einzelpreis') or Decimal('0.00'))
+        self.instance.einzelpreis = daten['einzelpreis']
 
     def _artikel_uebernehmen(self, katalog, daten) -> None:
         """Lieferant und Artikelnummer direkt an der Instanz, weil die Maske
