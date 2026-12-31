@@ -22,7 +22,7 @@ from django.templatetags.static import static
 from core import erweiterungen, marke
 
 UNFOLD = {
-    # Name, Untertitel, Symbol, Logo und Favicon kommen aus ``core/marke.py``
+    # Name, Logo, Icon, Symbol und Favicon kommen aus ``core/marke.py``
     # und damit aus der ``.env``. Was umbenannt wird und was nicht, steht im
     # Docstring von core/marke.py.
     #
@@ -32,25 +32,25 @@ UNFOLD = {
     # auf.
     'SITE_URL': marke.webseite,
     'SITE_TITLE': marke.name,
-    'SITE_HEADER': marke.name,
-    'SITE_SUBHEADER': marke.untertitel,
+    'SITE_HEADER': marke.eigener_name,
 
     # Hintergrundbild des Logins aus ``core/static/core/images/``.
     'LOGIN': {
         'image': lambda request: static('core/images/login-bg.png'),
     },
 
-    # Material-Symbol, angezeigt ohne Logo.
+    # Paper-Werk-Logo aus Zeichen und Schriftzug. Es ersetzt den ganzen Kopf
+    # und erscheint nur ohne eigene Marke
+    # (templates/unfold/helpers/site_logo.html).
+    'SITE_LOGO': marke.logo,
+
+    # Eigene Marke: Bilddatei oder Material-Symbol, daneben SITE_HEADER.
+    # Was fehlt, entfällt (templates/unfold/helpers/site_icon.html).
+    'SITE_ICON': marke.icon,
     'SITE_SYMBOL': marke.symbol,
 
-    # Logo des Betriebs neben dem Namen. SITE_ICON, weil SITE_LOGO den ganzen
-    # Kopf mit Name und Untertitel ersetzt. Ohne Logo liefert die Funktion
-    # ``None``, und Unfold zeigt SITE_SYMBOL.
-    'SITE_ICON': marke.logo,
-
-    # Favicon. Ohne eigene Datei dasselbe Material-Symbol als SVG. Safari
-    # unterstützt keine SVG-Favicons; dafür bräuchte es einen zweiten Eintrag
-    # mit PNG.
+    # Favicon. Safari unterstützt keine SVG-Favicons; dafür bräuchte es einen
+    # zweiten Eintrag mit PNG.
     #
     # Die ganze Liste ist ein Callable, weil Unfold zwar ``href`` zur Laufzeit
     # auflöst, ``type`` aber nicht, und der Medientyp von der Endung der

@@ -110,10 +110,10 @@ Ein Betrieb kann die Anwendung ohne Eingriff in den Quelltext umbenennen:
 
 ```bash
 PAPER_WERK_MARKE_NAME=Belegwerk
-PAPER_WERK_MARKE_UNTERTITEL=Verwaltung und Abrechnung
 PAPER_WERK_MARKE_LOGO=marke/logo.svg      # Pfad innerhalb von /app/media
 ```
 
+Name und Icon ersetzen das Paper-Werk-Logo; ein nicht gesetzter Teil entfällt.
 Das betrifft Browsertab, Seitenleiste, Anmeldeseite und die Seiten der
 Anmeldung über einen Identitätsanbieter. Variablen-, Container- und
 Gruppennamen bleiben; die Gruppen `paper-werk-buero`,

@@ -77,14 +77,18 @@ Rollen und Gruppen: `core/gruppen.py`.
 Name und Logo der Oberfläche (`core/marke.py`). PDFs, E-Rechnungen und Mails
 tragen die Firma aus den Stammdaten und sind nicht betroffen.
 
+Ohne Angaben zeigt der Kopf der Seitenleiste das Paper-Werk-Logo. Sobald
+Name, Icon oder Symbol gesetzt sind, ersetzen sie das Logo; ein nicht
+gesetzter Teil entfällt. Ein eigenes Logo mit Schriftzug wird als Icon ohne
+Namen eingetragen.
+
 | Variable | Vorgabe | Wirkung |
 | --- | --- | --- |
-| `PAPER_WERK_MARKE_NAME` | `Paper-Werk` | Name in Browsertab, Seitenleiste und Anmeldeseite. |
-| `PAPER_WERK_MARKE_UNTERTITEL` | `Planen, ausführen, abrechnen` | Zeile unter dem Namen; leer blendet sie aus. |
-| `PAPER_WERK_MARKE_SYMBOL` | `finance_mode` | Material Symbol, solange kein Logo gesetzt ist. |
-| `PAPER_WERK_MARKE_LOGO` | leer | Logo, Pfad relativ zu `DJANGO_MEDIA_ROOT`, etwa `marke/logo.svg`. Fehlt die Datei, warnt `manage.py check` (`paperwerk.W002`). |
-| `PAPER_WERK_MARKE_LOGO_DUNKEL` | leer | Logo für den Dunkelmodus; leer gilt `PAPER_WERK_MARKE_LOGO`. |
-| `PAPER_WERK_MARKE_FAVICON` | leer | Favicon, Pfad wie beim Logo. |
+| `PAPER_WERK_MARKE_NAME` | leer | Name in Seitenleiste, Browsertab und Anmeldeseite. Leer steht in Browsertab und Anmeldeseite „Paper-Werk“. |
+| `PAPER_WERK_MARKE_SYMBOL` | leer | Material Symbol als Icon, solange `PAPER_WERK_MARKE_LOGO` leer ist. |
+| `PAPER_WERK_MARKE_LOGO` | leer | Icon, 38 Pixel hoch. Pfad relativ zu `DJANGO_MEDIA_ROOT`, etwa `marke/logo.svg`. Fehlt die Datei, warnt `manage.py check` (`paperwerk.W002`). |
+| `PAPER_WERK_MARKE_LOGO_DUNKEL` | leer | Icon für den Dunkelmodus; leer gilt `PAPER_WERK_MARKE_LOGO`. |
+| `PAPER_WERK_MARKE_FAVICON` | leer | Favicon, Pfad wie beim Icon. Leer gilt das Paper-Werk-Zeichen. |
 | `PAPER_WERK_MARKE_WEBSEITE` | `https://www.paper-werk.de` | Ziel von „Webseite anzeigen“ im Benutzermenü; leer blendet den Eintrag aus. |
 
 ## Archiv

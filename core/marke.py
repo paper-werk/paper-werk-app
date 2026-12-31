@@ -1,7 +1,10 @@
 """Name, Logo und Favicon der Installation.
 
-Vorgabe ist „Paper-Werk“. Ein Betrieb kann Name und Logo im Browsertab und
-im Kopf der Seitenleiste durch die eigenen ersetzen.
+Im Kopf der Seitenleiste steht das Paper-Werk-Logo, ein Bild aus Zeichen und
+Schriftzug. Konfiguriert ein Betrieb einen eigenen Namen, ein Icon oder
+beides, ersetzt das die ganze Grafik; der nicht konfigurierte Teil entfällt.
+Im Browsertab und auf den Anmeldeseiten steht ohne eigenen Namen
+„Paper-Werk“.
 
 Geändert wird nur, was der Anwender sieht. Gruppen (``paper-werk-buero``
 usw.), Umgebungsvariablen, Container und Schnittstelle behalten ihre Namen,
@@ -33,18 +36,22 @@ _FAVICON_TYPEN = {
 }
 
 
+#: Name ohne eigene Marke.
+VORGABE_NAME = 'Paper-Werk'
+
+
 def name(request=None) -> str:
-    """Name im Browsertab und im Kopf der Seitenleiste."""
+    """Name im Browsertab und auf den Anmeldeseiten."""
+    return settings.MARKE_NAME or VORGABE_NAME
+
+
+def eigener_name(request=None) -> str:
+    """Name im Kopf der Seitenleiste, leer ohne Konfiguration."""
     return settings.MARKE_NAME
 
 
-def untertitel(request=None) -> str:
-    """Zeile unter dem Namen; leer blendet sie aus."""
-    return settings.MARKE_UNTERTITEL
-
-
 def symbol(request=None) -> str:
-    """Material-Symbol im farbigen Quadrat, angezeigt ohne Logo."""
+    """Material-Symbol als Icon, angezeigt ohne Bilddatei; leer für keines."""
     return settings.MARKE_SYMBOL
 
 
@@ -56,14 +63,25 @@ def webseite(request=None) -> str:
     return settings.MARKE_WEBSEITE
 
 
-def logo(request=None):
-    """Logo im Kopf der Seitenleiste.
+def logo(request=None) -> dict | None:
+    """Paper-Werk-Logo für hellen und dunklen Modus (``SITE_LOGO``).
 
-    Rückgabe nach Unfolds Format: ``None`` (Unfold zeigt dann
-    :func:`symbol`), eine URL oder ein Dict mit ``light`` und ``dark``.
+    ``None``, sobald Name, Symbol oder Icon konfiguriert sind. Ein
+    konfiguriertes Icon ohne Datei zählt nicht, damit der Kopf nicht leer
+    bleibt.
+    """
+    if settings.MARKE_NAME or settings.MARKE_SYMBOL or icon():
+        return None
 
-    Eingetragen als ``SITE_ICON``, weil ``SITE_LOGO`` den ganzen Kopf
-    einschließlich Name ersetzt.
+    return {'light': static('core/images/logo.svg'),
+            'dark': static('core/images/logo-dunkel.svg')}
+
+
+def icon(request=None):
+    """Bilddatei der eigenen Marke (``SITE_ICON``).
+
+    Rückgabe nach Unfolds Format: ``None``, eine URL oder ein Dict mit
+    ``light`` und ``dark``.
     """
     hell = medien_adresse(settings.MARKE_LOGO)
     if not hell:
@@ -80,9 +98,10 @@ def logo(request=None):
 def favicons(request=None) -> list[dict]:
     """Favicon im Format von Unfolds ``SITE_FAVICONS``.
 
-    Ohne eigene Datei das mitgelieferte SVG (Material-Symbol
-    „receipt_long“). Die Liste wird berechnet, weil ``type`` von der Endung
-    der konfigurierten Datei abhängt.
+    Ohne eigene Datei das Paper-Werk-Zeichen in der Fassung für kleine
+    Größen; das SVG wechselt im dunklen Design des Browsers auf Weiß. Die
+    Liste wird berechnet, weil ``type`` von der Endung der konfigurierten
+    Datei abhängt.
     """
     eigenes = medien_adresse(settings.MARKE_FAVICON)
     adresse = eigenes or static('core/images/favicon.svg')
@@ -118,13 +137,12 @@ def medien_adresse(pfad: str) -> str:
 
 
 def marke(request):
-    """Kontextprozessor: Name und Untertitel für jedes Template.
+    """Kontextprozessor: Name und Einstiegsseite für jedes Template.
 
     Unfold setzt ``site_title`` nur im Admin; die Anmeldeseiten liegen zum
     Teil außerhalb.
     """
-    return {'marke': settings.MARKE_NAME,
-            'marke_untertitel': settings.MARKE_UNTERTITEL,
+    return {'marke': name(),
             'einstiegsseite': einstiegsseite(request)}
 
 

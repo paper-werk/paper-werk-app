@@ -1,0 +1,31 @@
+{% comment %}
+Icon und Name einer eigenen Marke im Kopf der Seitenleiste (core/marke.py).
+Ersetzt Unfolds Fassung: Angezeigt wird nur, was konfiguriert ist. Unfold
+zeigt ohne Icon ein Zahnrad und ohne Namen „Django administration“.
+
+Ein Bild, das breiter ist als die Seitenleiste, wird ohne Verzerrung
+verkleinert. Inline-Stil, weil Unfolds CSS kein ``object-contain`` enthält.
+
+Unfolds SITE_SUBHEADER und SITE_DROPDOWN sind nicht berücksichtigt, die
+Anwendung verwendet beide nicht.
+{% endcomment %}
+{% if site_icon.light and site_icon.dark %}
+    <a href="{% url "admin:index" %}" class="shrink-0 max-w-full">
+        <img src="{{ site_icon.light }}" alt="{{ marke }}" class="block h-[38px] dark:hidden" style="object-fit: contain; object-position: left">
+        <img src="{{ site_icon.dark }}" alt="{{ marke }}" class="h-[38px] hidden dark:block" style="object-fit: contain; object-position: left">
+    </a>
+{% elif site_icon %}
+    <a href="{% url "admin:index" %}" class="shrink-0 max-w-full">
+        <img src="{{ site_icon }}" alt="{{ marke }}" class="h-[38px]" style="object-fit: contain; object-position: left">
+    </a>
+{% elif site_symbol %}
+    <a href="{% url "admin:index" %}" aria-label="{{ marke }}" class="bg-primary-600 flex h-[38px] items-center justify-center rounded-default shrink-0 text-white text-xs w-[38px]">
+        <span class="material-symbols-outlined md-18">{{ site_symbol }}</span>
+    </a>
+{% endif %}
+
+{% if site_header %}
+    <div class="grow min-w-0 text-important tracking-tight *:truncate xl:text-base">
+        {{ branding }}
+    </div>
+{% endif %}

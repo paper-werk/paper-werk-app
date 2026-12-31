@@ -10,6 +10,7 @@ Kontextprozessoren laufen, um die es hier geht.
 """
 
 import os
+import re
 import subprocess
 import sys
 from datetime import timedelta
@@ -34,6 +35,16 @@ EIGENER = 'Belegwerk'
 #: Minimales gültiges SVG. Geprüft wird nur, ob die Anwendung die Datei
 #: findet und ihre URL ausgibt.
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>'
+
+
+@pytest.fixture(autouse=True)
+def ohne_eigene_marke(settings):
+    """Leere Marke als Ausgangslage, unabhängig von der lokalen ``.env``."""
+    settings.MARKE_NAME = ''
+    settings.MARKE_SYMBOL = ''
+    settings.MARKE_LOGO = ''
+    settings.MARKE_LOGO_DUNKEL = ''
+    settings.MARKE_FAVICON = ''
 
 
 @pytest.fixture
@@ -68,14 +79,83 @@ def seite(client):
     return antwort.content.decode()
 
 
+def kopf(client):
+    """Kopf der Seitenleiste ohne den Knopf zum Schließen."""
+    html = seite(client)
+    return html.split('id="nav-sidebar-inner"')[1].split('sidebarToggle()')[0]
+
+
+def bild_je_modus(html):
+    """Adressen der Bilder für den hellen und den dunklen Modus."""
+    bilder = re.findall(r'<img src="([^"]+)"[^>]*class="([^"]+)"', html)
+    hell = [src for src, klassen in bilder if 'dark:hidden' in klassen.split()]
+    dunkel = [src for src, klassen in bilder if 'dark:block' in klassen.split()]
+    return hell, dunkel
+
+
+#: Merkmale der drei Bausteine im Kopf.
+PROJEKTLOGO = 'core/images/logo'
+NAME = 'id="site-name"'
+SYMBOL = 'md-18'
+
+
+# --- Paper-Werk-Logo oder eigene Marke ---------------------------------------
+
+def test_ohne_eigene_marke_steht_nur_das_logo_im_kopf(verwaltung, client):
+    """Das Logo enthält den Schriftzug; Name und Icon stehen nicht daneben."""
+    html = kopf(client)
+
+    hell, dunkel = bild_je_modus(html)
+    assert [Path(src).name for src in hell] == ['logo.svg']
+    assert [Path(src).name for src in dunkel] == ['logo-dunkel.svg']
+    assert NAME not in html
+    assert SYMBOL not in html
+
+
+def test_name_und_icon_ersetzen_das_logo(verwaltung, client, settings, bild):
+    settings.MARKE_NAME = EIGENER
+    settings.MARKE_LOGO = bild('marke/logo.svg')
+
+    html = kopf(client)
+
+    assert '/media/marke/logo.svg' in html
+    assert NAME in html
+    assert EIGENER in html
+    assert PROJEKTLOGO not in html
+
+
+def test_name_ohne_icon(verwaltung, client, settings):
+    """Ein fehlendes Icon entfällt ohne Ersatz."""
+    settings.MARKE_NAME = EIGENER
+
+    html = kopf(client)
+
+    assert NAME in html
+    assert '<img' not in html
+    assert SYMBOL not in html
+
+
+@pytest.mark.parametrize('art', ['bild', 'symbol'])
+def test_icon_ohne_namen(verwaltung, client, settings, bild, art):
+    """Ein fehlender Name entfällt ohne Ersatz."""
+    if art == 'bild':
+        settings.MARKE_LOGO = bild('marke/logo.svg')
+    else:
+        settings.MARKE_SYMBOL = 'engineering'
+
+    html = kopf(client)
+
+    assert ('/media/marke/logo.svg' if art == 'bild' else 'engineering') in html
+    assert NAME not in html
+    assert PROJEKTLOGO not in html
+
+
 # --- Name --------------------------------------------------------------------
 
-def test_ohne_einstellung_heisst_es_paper_werk(verwaltung, client):
-    """Ohne Einstellung gilt der Name des Projekts."""
-    html = seite(client)
+def test_ohne_eigenen_namen_steht_paper_werk_im_browsertab(verwaltung, client):
+    titel = seite(client).split('<title>')[1].split('</title>')[0]
 
-    assert 'Paper-Werk' in html
-    assert '<title>' in html
+    assert 'Paper-Werk' in titel
 
 
 def test_eigener_name_steht_im_kopf_und_im_browsertab(verwaltung, client, settings):
@@ -103,58 +183,24 @@ def test_der_alte_name_verschwindet_vollstaendig(verwaltung, client, settings):
     assert 'Paper-Werk' not in html
 
 
-def test_untertitel_laesst_sich_leeren(verwaltung, client, settings):
-    vorgabe = settings.MARKE_UNTERTITEL
-    assert vorgabe
-    settings.MARKE_NAME = EIGENER
-    settings.MARKE_UNTERTITEL = ''
+# --- Icon --------------------------------------------------------------------
 
-    html = seite(client)
-
-    assert vorgabe not in html
-    assert EIGENER in html
-
-
-def test_eigener_untertitel_erscheint(verwaltung, client, settings):
-    settings.MARKE_UNTERTITEL = 'Verwaltung und Abrechnung'
-
-    assert 'Verwaltung und Abrechnung' in seite(client)
-
-
-# --- Symbol und Logo ---------------------------------------------------------
-
-def test_ohne_logo_steht_das_symbol_da(verwaltung, client, settings):
-    settings.MARKE_LOGO = ''
-    settings.MARKE_SYMBOL = 'receipt_long'
-
-    html = seite(client)
-
-    assert 'receipt_long' in html
-    assert '<img src="/media/' not in html
-
-
-def test_eigenes_symbol_wird_verwendet(verwaltung, client, settings):
+def test_bilddatei_hat_vorrang_vor_dem_symbol(verwaltung, client, settings, bild):
+    settings.MARKE_LOGO = bild('marke/logo.svg')
     settings.MARKE_SYMBOL = 'engineering'
 
-    assert 'engineering' in seite(client)
-
-
-def test_logo_erscheint_als_bild_aus_dem_medienordner(verwaltung, client, settings, bild):
-    settings.MARKE_LOGO = bild('marke/logo.svg')
-
-    html = seite(client)
+    html = kopf(client)
 
     assert '/media/marke/logo.svg' in html
+    assert SYMBOL not in html
 
 
 def test_logo_fuer_hell_und_dunkel_getrennt(verwaltung, client, settings, bild):
     settings.MARKE_LOGO = bild('marke/hell.svg')
     settings.MARKE_LOGO_DUNKEL = bild('marke/dunkel.svg')
 
-    html = seite(client)
-
-    assert '/media/marke/hell.svg' in html
-    assert '/media/marke/dunkel.svg' in html
+    assert bild_je_modus(kopf(client)) == (
+        ['/media/marke/hell.svg'], ['/media/marke/dunkel.svg'])
 
 
 def test_ohne_dunkle_fassung_gilt_dieselbe_datei(verwaltung, client, settings, bild):
@@ -180,6 +226,14 @@ def test_eingestelltes_logo_ohne_datei_faellt_auf_das_symbol_zurueck(
 
     assert 'gibtsnicht' not in html
     assert 'receipt_long' in html
+
+
+def test_eingestelltes_logo_ohne_datei_laesst_das_projektlogo_stehen(
+        verwaltung, client, settings, medienordner):
+    """Ohne Name und Symbol bliebe der Kopf sonst leer."""
+    settings.MARKE_LOGO = 'marke/gibtsnicht.svg'
+
+    assert PROJEKTLOGO in kopf(client)
 
 
 def test_logo_ausserhalb_des_medienordners_wird_abgewiesen(
@@ -344,7 +398,6 @@ def test_die_umgebungsvariablen_kommen_wirklich_an():
         **os.environ,
         'DJANGO_SETTINGS_MODULE': 'paperwerk.settings.dev',
         'PAPER_WERK_MARKE_NAME': EIGENER,
-        'PAPER_WERK_MARKE_UNTERTITEL': 'Verwaltung und Abrechnung',
         'PAPER_WERK_MARKE_SYMBOL': 'engineering',
         'PAPER_WERK_MARKE_WEBSEITE': 'https://www.beispielbuero.de',
     }
@@ -353,13 +406,12 @@ def test_die_umgebungsvariablen_kommen_wirklich_an():
         [sys.executable, '-c',
          'import django; django.setup();'
          'from django.conf import settings;'
-         'print(settings.MARKE_NAME, settings.MARKE_UNTERTITEL,'
-         ' settings.MARKE_SYMBOL, settings.MARKE_WEBSEITE, sep="|")'],
+         'print(settings.MARKE_NAME, settings.MARKE_SYMBOL,'
+         ' settings.MARKE_WEBSEITE, sep="|")'],
         cwd=Path(__file__).resolve().parents[2],
         env=umgebung, capture_output=True, text=True, encoding='utf-8',
     )
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     assert ergebnis.stdout.strip() == (
-        f'{EIGENER}|Verwaltung und Abrechnung|engineering'
-        f'|https://www.beispielbuero.de')
+        f'{EIGENER}|engineering|https://www.beispielbuero.de')
