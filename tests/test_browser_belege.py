@@ -1,6 +1,7 @@
 """Browsertests der Belegabläufe: Festschreiben, Dokument, Belegkette, Blättern, Zahlung."""
 
 import re
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -12,6 +13,8 @@ from faktura.models import (
     Beleg,
     BelegStatus,
     BelegTyp,
+    Projekt,
+    Rechnungsart,
 )
 from tests.browserhilfen import _anmelden, _bestaetigen, _entwurf, _knopf, _menue
 
@@ -353,3 +356,60 @@ class TestZahlungVermerken:
         page.wait_for_load_state('networkidle')
 
         assert services.offener_betrag(rechnung) == Decimal('0.00')
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures('mit_bestaetigung')
+def test_schlussrechnung_erst_absetzen_dann_bestaetigen(
+        live_server, page, chefin, kunde):
+    """Auftrag über Dach und Fassade zu je 10.000, Abschlag Dach 3.000 bezahlt,
+    Schlussrechnung von Hand: gesperrt, bis der Abschlag abgesetzt ist, danach
+    Betrag und Fehlbetrag (Fassade) bestätigen."""
+    projekt = Projekt.objects.create(nummer='2026-900', bezeichnung='Haus',
+                                     kunde=kunde)
+
+    def beleg(typ, *zeilen, **felder):
+        b = services.beleg_anlegen(
+            projekt=projekt, typ=typ, leistungsdatum=date(2026, 8, 1),
+            leistungsdatum_bis=date(2026, 8, 31), **felder)
+        for text, preis, position in zeilen:
+            services.position_hinzufuegen(
+                beleg=b, bezeichnung=text, menge=Decimal('1'), einheit='LS',
+                einzelpreis=Decimal(preis), steuersatz='19.00',
+                auftragsposition=position)
+        return b
+
+    auftrag = services.beleg_festschreiben(beleg_id=beleg(
+        BelegTyp.AUFTRAG, ('Dach', '10000', None),
+        ('Fassade', '10000', None)).pk)
+    dach = auftrag.positionen.get(bezeichnung='Dach')
+    abschlag = services.beleg_festschreiben(beleg_id=beleg(
+        BelegTyp.RECHNUNG, ('Dach', '3000', dach),
+        rechnungsart=Rechnungsart.ABSCHLAG).pk)
+    services.zahlung_verbuchen(beleg_id=abschlag.pk, datum=date(2026, 9, 1),
+                               betrag=Decimal('3570'))
+    schluss = beleg(BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.SCHLUSS)
+    services.position_hinzufuegen(
+        beleg=schluss, bezeichnung='Mehraufwand', menge=Decimal('1'),
+        einheit='LS', einzelpreis=Decimal('100'), steuersatz='19.00')
+    versenden = (f'{live_server.url}/admin/faktura/schlussrechnung/'
+                 f'{schluss.pk}/versenden/')
+
+    _anmelden(page, live_server.url)
+    page.goto(versenden)
+    expect(page.locator('[name=nur_festschreiben]')).to_have_count(0)
+    page.locator(f'a[href$="/schlussrechnung/{schluss.pk}/abschlaege/"]').click()
+    page.goto(versenden)
+    page.click('[name=nur_festschreiben]')
+    schluss.refresh_from_db()
+    assert schluss.ist_entwurf
+
+    page.check('[name=fehlbetrag_bestaetigt]')
+    page.check('[name=betrag_bestaetigt]')
+    page.click('[name=nur_festschreiben]')
+    page.wait_for_load_state('networkidle')
+
+    schluss.refresh_from_db()
+    assert schluss.status == BelegStatus.FESTGESCHRIEBEN
+    # 10.000 + 100 - 3.000
+    assert services.belegsummen(schluss).netto == Decimal('7100')

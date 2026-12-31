@@ -176,8 +176,8 @@ class SpaltenMixin:
         abzugszeilen = format_html_join(
             '',
             '<tr><td style="padding-right:2em">abzgl. {}</td>'
-            '<td align="right">-{} EUR</td></tr>',
-            ((text, formate.geld(betrag)) for text, betrag in abzuege),
+            '<td align="right">{} EUR</td></tr>',
+            ((text, formate.geld(-betrag)) for text, betrag in abzuege),
         )
         return format_html(
             '<table>{}<tr><td style="padding-right:2em">Gesamt brutto</td>'

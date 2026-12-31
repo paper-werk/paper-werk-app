@@ -171,6 +171,8 @@ def test_nachlass_auf_den_einbehalt_ist_kein_guthaben(buero, schluss):
         antwort = buero.post(url, {
             'betrag_netto': netto, 'grund': 'Mangel', 'steuersatz': '19.00',
             'anwenden': '1'}, follow=True)
+        # Je Rechnung nur ein Nachlass im Entwurf.
+        schluss.nachfolger.filter(typ=BelegTyp.GUTSCHRIFT).get().delete()
         return [m for m in antwort.context['messages']
                 if m.level == messages.WARNING]
 

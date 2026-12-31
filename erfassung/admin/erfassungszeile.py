@@ -89,6 +89,14 @@ class ErfassungszeileAdmin(
                            'benutzer']
     change_list_template = 'admin/erfassung/erfassungszeile/change_list.html'
 
+    def has_delete_permission(self, request, obj=None):
+        """Nicht, solange die Zeile auf einer Rechnung steht, auch im
+        Entwurf: Deren Menge bliebe stehen, und die Zeit ließe sich erneut
+        erfassen und berechnen. Frei wird sie, wenn die Position aus dem
+        Entwurf gelöscht ist."""
+        return (super().has_delete_permission(request, obj)
+                and (obj is None or obj.abgerechnet_in_id is None))
+
     def get_search_results(self, request, queryset, search_term):
         """Suche mit derselben Semantik wie ``search_fields``, aber schneller.
 

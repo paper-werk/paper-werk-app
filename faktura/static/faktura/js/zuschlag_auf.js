@@ -6,6 +6,9 @@
  * Verworfen: ``select``. Aufgebaut bei Fokus, damit sie den aktuellen
  * Zeilen entspricht. Den Bezug prüft der Server (BelegpositionFormSet,
  * services.ohne_bezug).
+ *
+ * Mehrere Nummern stehen mit Komma; vorgeschlagen wird die letzte, deshalb
+ * tragen die Vorschläge die Nummern davor mit.
  */
 'use strict';
 
@@ -54,20 +57,24 @@
         return element;
     }
 
-    document.addEventListener('focusin', function (ereignis) {
+    function vorschlagen(ereignis) {
         const feld = ereignis.target;
-        if (!feld.matches(FELD)) {
+        if (!feld.matches || !feld.matches(FELD)) {
             return;
         }
+        const komma = feld.value.lastIndexOf(',');
+        const davor = komma < 0 ? '' : feld.value.slice(0, komma + 1) + ' ';
         const element = liste();
         element.replaceChildren(...ziele(feld.closest('.form-group'))
             .map(function (ziel) {
                 const option = document.createElement('option');
-                option.value = ziel.nummer;
+                option.value = davor + ziel.nummer;
                 option.label = ziel.text;
                 return option;
             }));
         feld.setAttribute('list', LISTE);
         feld.setAttribute('autocomplete', 'off');
-    });
+    }
+    document.addEventListener('focusin', vorschlagen);
+    document.addEventListener('input', vorschlagen);
 })();

@@ -18,6 +18,7 @@ from django.utils import timezone
 from faktura import facturx, services
 from faktura.models import Beleg, BelegStatus, BelegTyp, Kontakt, Rechnungsart
 from faktura.services.korrektur import forderungszeile
+from faktura.tests.hilfen import kunde_oder_projekt
 from faktura.tests.test_pdf import vorgaengerbezug, xml_wert
 
 # Mit Marker legt ``faktura/conftest.py`` die eigene Firma an, ohne die
@@ -37,7 +38,7 @@ def kunde(db):
 
 def _entwurf(kunde, rechnungsart=Rechnungsart.NORMAL):
     beleg = services.beleg_anlegen(
-        kunde=kunde, typ=BelegTyp.RECHNUNG, betreff='Leistungen')
+        **kunde_oder_projekt(kunde, rechnungsart), typ=BelegTyp.RECHNUNG, betreff='Leistungen')
     beleg.rechnungsart = rechnungsart
     beleg.leistungsdatum = HEUTE - timedelta(days=40)
     beleg.leistungsdatum_bis = HEUTE - timedelta(days=31)
@@ -145,7 +146,7 @@ class TestZahlung:
     def test_mehr_als_der_rest_wird_abgelehnt(self, rechnung):
         _nachlass(rechnung, '100.00')
 
-        with pytest.raises(services.UngueltigerBetrag, match='1071'):
+        with pytest.raises(services.UngueltigerBetrag, match='1.071,00'):
             _zahlung(rechnung, '1190.00')
 
     def test_der_rest_gleicht_aus(self, rechnung):

@@ -24,6 +24,7 @@ from faktura.models import (
     Rechnungsart,
     proxy_fuer,
 )
+from faktura.tests.hilfen import kunde_oder_projekt
 
 
 @pytest.fixture
@@ -33,7 +34,7 @@ def kunde(db):
 
 
 def _beleg(kunde, typ, festschreiben, **felder):
-    beleg = services.beleg_anlegen(kunde=kunde, typ=typ,
+    beleg = services.beleg_anlegen(**kunde_oder_projekt(kunde, felder.get('rechnungsart')), typ=typ,
                                    leistungsdatum=date(2026, 9, 1), **felder)
     services.position_hinzufuegen(
         beleg=beleg, bezeichnung='Leistung', menge=Decimal('1'),

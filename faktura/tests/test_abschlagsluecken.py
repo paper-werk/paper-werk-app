@@ -104,6 +104,7 @@ def _abgesetzt(rechnung) -> list:
 
 class TestGenauEinmal:
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_ein_zweiter_entwurf_setzt_nicht_noch_einmal_ab(self, projekt, auftrag):
         """R-167: Ein Entwurf zählt mit, weil derselbe Abschlag sonst auf zwei
         Rechnungen stünde und nach dem Festschreiben beider zweimal
@@ -145,6 +146,7 @@ class TestGenauEinmal:
         assert _abgesetzt(schluss) == [neu]
         assert services.belegsummen(schluss).netto == Decimal('37000.00')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_ein_abschlag_im_entwurf_wird_nicht_abgesetzt(self, projekt, auftrag):
         """Nur gestellte Abschläge, weil ein Entwurf keine Forderung ist."""
         _abschlag(projekt, ('3000.00', '19.00'), festschreiben=False)

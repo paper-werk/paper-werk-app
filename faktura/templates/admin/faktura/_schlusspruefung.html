@@ -1,0 +1,88 @@
+{% load unfold faktura_extras %}
+
+{% comment %} Schlussprüfung über der Nachricht: Rechenweg, Sperren und
+   Hinweise (services.schluss_pruefen). Mit Sperre fehlen Nachricht und
+   Buttons; die Bestätigung steht in _schlussbestaetigung.html direkt über den
+   Buttons. {% endcomment %}
+<div class="mb-6">
+  {% component "unfold/components/card.html" with title=pruefung.rechnung.rechnungsbezeichnung|add:" prüfen" %}
+    <p class="mb-4 text-font-default-light text-sm dark:text-font-default-dark">
+      {% if pruefung.rechnung.rechnungsart == "schluss" %}Mit der Schlussrechnung rechnen Sie den Auftrag abschließend ab.{% else %}Mit der Teilschlussrechnung rechnen Sie die Teilleistung abschließend ab.{% endif %}
+      Prüfen Sie Leistungen, Abschläge, Zahlungen und den Rechnungsbetrag. Paper-Werk rechnet mit den erfassten Daten und erkennt nicht jeden Fehler.
+    </p>
+
+    <table class="w-full text-sm text-font-default-light dark:text-font-default-dark">
+      <thead>
+        <tr class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
+          <th class="py-1 text-left">Netto</th>
+          <th class="py-1 text-right">Gestellt</th>
+          <th class="py-1 text-right">Bezahlt</th>
+          <th class="py-1 text-right">Diese Rechnung</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="py-1">Leistung</td><td></td><td></td>
+          <td class="py-1 text-right">{{ pruefung.leistung|euro }}</td>
+        </tr>
+        {% for a in pruefung.abschlaege %}
+          <tr>
+            <td class="py-1">{{ a.abschlag.rechnungsbezeichnung }} {{ a.abschlag.nummer }}</td>
+            <td class="py-1 text-right">{{ a.gestellt|euro }}</td>
+            <td class="py-1 text-right">{{ a.bezahlt|euro }}</td>
+            <td class="py-1 text-right">-{{ a.abgesetzt|euro }}</td>
+          </tr>
+        {% endfor %}
+        <tr class="border-t border-base-200 font-semibold text-font-important-light dark:border-base-800 dark:text-font-important-dark">
+          <td class="py-1">Rechnungsbetrag netto</td><td></td><td></td>
+          <td class="py-1 text-right">{{ pruefung.netto|euro }}</td>
+        </tr>
+        <tr>
+          <td class="py-1">Umsatzsteuer</td><td></td><td></td>
+          <td class="py-1 text-right">{{ pruefung.steuer|euro }}</td>
+        </tr>
+        <tr class="font-semibold text-font-important-light dark:text-font-important-dark">
+          <td class="py-1">Brutto</td><td></td><td></td>
+          <td class="py-1 text-right">{{ pruefung.brutto|euro }}</td>
+        </tr>
+        {% for text, betrag in pruefung.abzuege %}
+          <tr>
+            <td class="py-1">{{ text }}</td><td></td><td></td>
+            <td class="py-1 text-right">-{{ betrag|euro }}</td>
+          </tr>
+        {% endfor %}
+        {% if pruefung.abzuege %}
+          <tr class="font-semibold text-font-important-light dark:text-font-important-dark">
+            <td class="py-1">Zahlbetrag</td><td></td><td></td>
+            <td class="py-1 text-right">{{ pruefung.zahlbetrag|euro }}</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  {% endcomponent %}
+</div>
+
+{% if pruefung.sperren %}
+  <div class="mb-6">
+    {% component "unfold/components/card.html" with title="Lässt sich so nicht festschreiben" %}
+      <ul class="list-disc mb-4 ml-5 text-red-600 text-sm dark:text-red-500">
+        {% for sperre in pruefung.sperren %}<li>{{ sperre }}</li>{% endfor %}
+      </ul>
+      {% if absetzen_url %}
+        {% component "unfold/components/button.html" with href=absetzen_url %}Abschläge absetzen{% endcomponent %}
+      {% elif leistung_fehlt and auftragsleistung_url %}
+        {% component "unfold/components/button.html" with href=auftragsleistung_url %}Leistung aus dem Auftrag{% endcomponent %}
+      {% endif %}
+    {% endcomponent %}
+  </div>
+{% endif %}
+
+{% if pruefung.hinweise %}
+  <div class="mb-6">
+    {% component "unfold/components/card.html" with title="Vor dem Festschreiben prüfen" %}
+      <ul class="list-disc ml-5 text-sm text-font-important-light dark:text-font-important-dark">
+        {% for hinweis in pruefung.hinweise %}<li{% if hinweis.ist_warnung %} class="font-semibold text-red-600 dark:text-red-500"{% endif %}>{{ hinweis }}</li>{% endfor %}
+      </ul>
+    {% endcomponent %}
+  </div>
+{% endif %}

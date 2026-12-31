@@ -15,17 +15,19 @@ Zeile.
 """
 
 import os
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q
 
-from core import rechnen
+from core import erweiterungen, rechnen
 from faktura.models import (
     Beleg,
     Belegposition,
     BelegStatus,
+    BelegTyp,
     Leistungsart,
     Rechnungsart,
     Zeilenart,
@@ -293,7 +295,7 @@ def offene_leistungen(projekt) -> list:
     # Katalogposition 7 verschiedene Datensätze sind.
     nach_auftrag: dict = {}
     for zeile in zeilen:
-        if _abzurechnende_menge(zeile) <= 0:
+        if not _abzurechnende_menge(zeile):
             # Gruppen mit Menge null entfallen, weil die Auswahl nichts
             # bewirkte.
             continue
@@ -372,6 +374,10 @@ GRUND_AUFWAND = 'Aufwand, abgerechnet wird die Menge'
 GRUND_SCHON_ABGERECHNET = 'bereits abgerechnet'
 GRUND_OHNE_UMFANG = 'ohne Zeit und ohne Menge'
 GRUND_OHNE_WERT = 'ohne Menge oder ohne Betrag'
+GRUND_NUR_RUECKGABE = ('Rückgabe ohne Lieferung in der Auswahl, als Position '
+                       'mit negativem Preis eintragen')
+GRUND_MINDERUNG = ('Gutschrift oder Rabatt des Lieferanten, als Position mit '
+                   'negativem Preis eintragen')
 #: Nur an Rechnungsarten ``Rechnungsart.gegen_auftrag``: Die Fremdleistung
 #: käme zum Einkaufspreis auf die Rechnung.
 GRUND_OHNE_AUFTRAGSPOSITION = 'ohne Auftragsposition'
@@ -546,7 +552,7 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
             uebergangen.append((zeile, GRUND_SCHON_ABGERECHNET))
         elif zeile.ist_aufwand:
             uebergangen.append((zeile, GRUND_AUFWAND))
-        elif _abzurechnende_menge(zeile) <= 0:
+        elif not _abzurechnende_menge(zeile):
             uebergangen.append((zeile, GRUND_OHNE_UMFANG))
         else:
             brauchbar.append(zeile)
@@ -558,6 +564,8 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
         elif position.abgerechnet_in_id and not (
                 entwuerfe_zaehlen and _liegt_auf_einem_entwurf(position)):
             uebergangen.append((position, GRUND_SCHON_ABGERECHNET))
+        elif position.einkauf_netto < 0:
+            uebergangen.append((position, GRUND_MINDERUNG))
         elif position.menge <= 0 or position.einkauf_netto <= 0:
             # Stünde mit null auf der Rechnung, während die Kosten am
             # Projekt bleiben; deshalb als übergangen gemeldet.
@@ -593,7 +601,12 @@ def abrechnungsvorschau(zeilen, fremdleistungen=None, *,
             minuten = sum(z.dauer_minuten for z in gruppe)
             menge = aufgerundete_stunden(minuten)
         else:
+            # Mit Rückgaben (negative Menge); mindestens das Gelieferte muss
+            # übrig bleiben, weil keine Position eine negative Menge hat.
             menge = sum((z.menge or Decimal('0') for z in gruppe), Decimal('0'))
+        if menge <= 0:
+            uebergangen += [(z, GRUND_NUR_RUECKGABE) for z in gruppe]
+            continue
         positionen.append(Abrechnungsposition(
             grundlage=erste.grundlage, zeilen=gruppe, menge=menge,
             minuten=minuten))
@@ -625,8 +638,11 @@ def _als_liste(werte) -> list:
 
 
 def _einheit_passt(auftragsposition, fremdleistung) -> bool:
-    """Gleicher UN/ECE-Code."""
-    return auftragsposition.einheit == fremdleistung.einheit
+    """Gleicher UN/ECE-Code; C62 und H87 sind beide Stück, E-Rechnungen
+    verwenden den einen oder den anderen."""
+    return (auftragsposition.einheit == fremdleistung.einheit
+            or {auftragsposition.einheit, fremdleistung.einheit}
+            <= einheit_tabelle.STUECKCODES)
 
 
 def _fremdpositionen(positionen) -> list:
@@ -708,6 +724,349 @@ def _fremdpositionen(positionen) -> list:
     return ergebnis
 
 
+def nicht_abgerechnet(rechnung: Beleg) -> list[str]:
+    """Erfasste Leistung des Projekts auf keiner Rechnung. Bei der
+    Teilschlussrechnung nur die ihrer Teilleistung.
+
+    Bei der gewöhnlichen Rechnung aus Auftrag oder Angebot alle, weil deren
+    Positionen nicht aus der Erfassung kommen. Sonst, auch am Abschlag, nur
+    Zeilen zu derselben Auftragsposition oder Leistung wie eine Position ohne
+    erfasste Zeilen oder mit einer höheren als der erfassten Menge: Dieselben
+    Stunden ließen sich später noch einmal berechnen.
+    """
+    if not rechnung.projekt_id:
+        return []
+    zeilen = Erfassungszeile.objects.filter(
+        projekt=rechnung.projekt_id).im_zustand(Zustand.OFFEN)
+    fremd = _offene_fremdleistungen(rechnung.projekt)
+    von_hand = False
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        teil = rechnung.abnahme.positionen.all()
+        zeilen = zeilen.filter(auftragsposition__in=teil)
+        fremd = fremd.filter(auftragsposition__in=teil)
+    elif rechnung.rechnungsart == Rechnungsart.ABSCHLAG or (
+            rechnung.rechnungsart == Rechnungsart.NORMAL
+            and (rechnung.vorgaenger is None or rechnung.vorgaenger.typ
+                 not in (BelegTyp.AUFTRAG, BelegTyp.ANGEBOT))):
+        von_hand = True
+        eigene = rechnung.positionen.filter(pk__in=[
+            p.pk for p in rechnung.positionen.filter(
+                zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+            if p.menge > _erfasste_menge(p, p.erfassung, p.fremdleistungen)])
+        namen = eigene.values('bezeichnung')
+        vertrag = Q(auftragsposition__in=eigene.exclude(
+            auftragsposition=None).values('auftragsposition'))
+        zeilen = zeilen.filter(vertrag | Q(leistung__bezeichnung__in=namen))
+        fremd = fremd.filter(vertrag | Q(bezeichnung__in=namen))
+    # Schon aus dem Auftrag berechnet, ohne dass die Zeilen daran hängen.
+    # Noch einmal übernommen, nennt es ``schon_ohne_erfassung_berechnet``.
+    berechnet = set() if von_hand else {
+        p.pk for p in Belegposition.objects.filter(
+            Q(kontierungen__in=zeilen) | Q(fremdkontierungen__in=fremd))
+        .distinct()
+        if (menge := _berechnete_menge(p, rechnung)) and _erfasste_menge(
+            p, p.kontierungen, p.fremdkontierungen) <= menge}
+    fremd = fremd.exclude(auftragsposition__in=berechnet)
+    texte = []
+    offen = sum(1 for z in zeilen if _abzurechnende_menge(z)
+                and z.auftragsposition_id not in berechnet)
+    if offen:
+        texte.append(f'Erfasste Leistungen ohne Rechnung: {offen}')
+    if fremde := fremd.count():
+        texte.append(f'Fremdleistungen ohne Rechnung: {fremde}')
+    return texte
+
+
+def offene_erfassung_je_position(positionen) -> dict[int, list[str]]:
+    """Hinweis je Auftragsposition mit erfasster Leistung, die auf keiner
+    Rechnung steht: Aus dem Auftrag übernommen, bliebe sie offen und ließe
+    sich ein zweites Mal berechnen."""
+    from faktura.formate import menge as zeigen
+
+    zeilen: dict[int, list] = {}
+    for z in Erfassungszeile.objects.filter(
+            auftragsposition__in=positionen).im_zustand(Zustand.OFFEN):
+        zeilen.setdefault(z.auftragsposition_id, []).append(z)
+    fremd: dict[int, list] = {}
+    for f in Fremdleistung.objects.filter(
+            auftragsposition__in=positionen, weiterberechenbar=True,
+            abgerechnet_in__isnull=True):
+        fremd.setdefault(f.auftragsposition_id, []).append(f)
+    texte = {}
+    for p in positionen:
+        eigene = zeilen.get(p.pk, [])
+        menge = (
+            aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in eigene
+                                     if z.leistungsart == Leistungsart.ZEIT))
+            + sum((z.menge or Decimal('0') for z in eigene
+                   if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
+            + sum((f.menge for f in fremd.get(p.pk, [])
+                   if _einheit_passt(p, f)), Decimal('0')))
+        if menge > 0:
+            texte[p.pk] = [
+                f'Erfasst und nicht berechnet: {zeigen(menge)} '
+                f'{p.einheit_anzeige}. Mit „Erbrachte Leistungen '
+                f'hinzufügen“ übernehmen']
+    return texte
+
+
+def abgesetzte_abschlaege_im_zukauf(rechnung: Beleg) -> list[str]:
+    """Eingangsrechnungen, die eigene Abschläge des Lieferanten absetzen. Sie
+    stehen mit der vollen Leistung in der Erfassung; sind auch die Abschläge
+    erfasst, wird die Leistung doppelt weiterberechnet."""
+    from ..models import Eingangsrechnung
+
+    return [f'{e} setzt Abschläge ab. Prüfen, ob diese schon berechnet sind'
+            for e in Eingangsrechnung.objects.filter(
+                positionen__abgerechnet_in__beleg=rechnung,
+                notiz__contains='Abgesetzte Abschläge:')
+            .distinct().order_by('pk')]
+
+
+def schon_ohne_erfassung_berechnet(rechnung: Beleg) -> list[str]:
+    """Erfasste Leistung, die eine frühere Rechnung schon ohne Bezug zur
+    Erfassung berechnet, etwa nach „Rechnung erzeugen“ am Auftrag.
+
+    Zu einer Auftragsposition nur, wenn damit mehr berechnet ist als erfasst;
+    ohne Auftragsposition nach Bezeichnung und Einheit. An Schluss- und
+    Teilschlussrechnung ohne Abschläge, deren Leistung dort noch einmal
+    steht; duplizierte vergleicht ``abweichende_mengen``.
+    """
+    from faktura.formate import menge as zeigen
+
+    texte = []
+    for p in rechnung.positionen.filter(
+            Q(erfassung__isnull=False) | Q(fremdleistungen__isnull=False),
+            ist_abzug=False).distinct().order_by('sortierung'):
+        vertrag = p.auftragsposition
+        zeilen = _frueher_berechnet(p, rechnung)
+        ohne = [z for z in zeilen if z.menge > _belegte_menge(z)]
+        if not ohne:
+            continue
+        if vertrag and sum((z.menge for z in zeilen), p.menge) <= (
+                _erfasste_menge(vertrag, vertrag.kontierungen,
+                                vertrag.fremdkontierungen)):
+            continue
+        texte += [f'Position {p.position} {p.bezeichnung}: '
+                  f'{zeigen(z.menge)} {z.einheit_anzeige} schon in {z.beleg}, '
+                  f'dort nicht aus der Erfassung. Prüfen, ob es dieselbe '
+                  f'Leistung ist' for z in ohne]
+    return texte
+
+
+def _frueher_berechnet(position, rechnung: Beleg) -> list[Belegposition]:
+    """Positionen anderer Rechnungen über dieselbe Leistung in derselben
+    Einheit, siehe ``schon_ohne_erfassung_berechnet``."""
+    arten = (Rechnungsart.values if rechnung.rechnungsart in (
+        Rechnungsart.NORMAL, Rechnungsart.ABSCHLAG)
+        else Rechnungsart.endgueltige())
+    frueher = Belegposition.objects.filter(
+        beleg__typ=BelegTyp.RECHNUNG,
+        beleg__status=BelegStatus.FESTGESCHRIEBEN,
+        beleg__rechnungsart__in=arten,
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False,
+        einheit=position.einheit).exclude(beleg=rechnung.pk)
+    frueher = (
+        frueher.filter(auftragsposition=position.auftragsposition_id)
+        if position.auftragsposition_id else
+        frueher.filter(auftragsposition=None, regiepositionen=None,
+                       beleg__projekt=rechnung.projekt_id,
+                       bezeichnung=position.bezeichnung))
+    return list(frueher.select_related('beleg').order_by('pk'))
+
+
+def _belegte_menge(position) -> Decimal:
+    """Erfasste Menge einer Rechnungsposition. An der (Teil-)Schlussrechnung
+    auch die der abgesetzten Abschläge, deren Leistung dort noch einmal
+    steht."""
+    quellen = Belegposition.objects.filter(
+        absetzungen__beleg=position.beleg_id, einheit=position.einheit,
+        auftragsposition=position.auftragsposition_id)
+    if not position.auftragsposition_id:
+        quellen = quellen.filter(bezeichnung=position.bezeichnung)
+    return sum((_erfasste_menge(z, z.erfassung, z.fremdleistungen)
+                for z in (position, *quellen.distinct())), Decimal('0'))
+
+
+def eingangsrechnung_zweimal(rechnung: Beleg) -> list[str]:
+    """Fremdleistungen aus zwei Eingangsrechnungen mit gleichem Datum, Betrag
+    und gleicher Nummer ohne Sonderzeichen: meist dieselbe, einmal von Hand
+    und einmal aus Paperless, unter zwei Schreibweisen des Lieferanten."""
+    from ..models import Eingangsrechnung
+
+    def kern(nummer: str) -> str:
+        return re.sub(r'[\W_]', '', nummer).casefold()
+
+    eigene = (Eingangsrechnung.objects
+              .filter(positionen__abgerechnet_in__beleg=rechnung)
+              .distinct().order_by('pk'))
+    texte, genannt = [], set()
+    for e in eigene:
+        for andere in (Eingangsrechnung.objects
+                       .filter(datum=e.datum, betrag_netto=e.betrag_netto,
+                               positionen__abgerechnet_in__isnull=False)
+                       .exclude(pk=e.pk).distinct().order_by('pk')):
+            paar = frozenset((e.pk, andere.pk))
+            if kern(andere.nummer) == kern(e.nummer) and paar not in genannt:
+                genannt.add(paar)
+                texte.append(f'{e} und {andere}: gleiche Nummer, gleiches '
+                             f'Datum, gleicher Betrag. Prüfen, ob dieselbe '
+                             f'Rechnung zweimal erfasst ist')
+    return texte
+
+
+def unter_einkaufspreis(rechnung: Beleg) -> list[str]:
+    """Positionen mit Fremdleistungen, die weniger bringen als deren Einkauf,
+    etwa eine Rechnung über fünf Proben, die als ein Stück zum Auftragspreis
+    berechnet wird. Ohne den Einkaufspreis, den nicht jeder sehen darf."""
+    from faktura.services import positionssumme
+
+    texte = []
+    for p in (rechnung.positionen.filter(fremdleistungen__isnull=False)
+              .distinct().order_by('sortierung')):
+        einkauf = sum((f.einkauf_netto for f in p.fremdleistungen.all()),
+                      Decimal('0.00'))
+        if positionssumme(menge=p.menge, einzelpreis=p.einzelpreis) < einkauf:
+            texte.append(f'Position {p.position} {p.bezeichnung}: unter dem '
+                         f'Einkaufspreis. Menge und Einheit der '
+                         f'Fremdleistung prüfen')
+    return texte
+
+
+def abweichende_mengen(rechnung: Beleg) -> list[str]:
+    """Hinweise zu Leistungen nach Zeit oder Menge, deren berechnete Menge von
+    der erfassten abweicht. Ohne erfasste Leistung kein Hinweis, weil dann
+    nicht erfasst wird.
+
+    Gewöhnliche Rechnung und Abschlag: Positionen, deren Menge nach der
+    Übernahme gesenkt wurde, ohne das, was eine frühere Rechnung schon ohne
+    Erfassung berechnet (``schon_ohne_erfassung_berechnet``).
+
+    Die Teilschlussrechnung nimmt die beauftragte Menge (R-172), an der
+    Schlussrechnung schlägt „Leistung aus dem Auftrag“ sie vor; genannt wird
+    jede Abweichung an einer Auftragsposition. Mehr als erfasst kann stimmen,
+    weil nicht alles erfasst sein muss. Weniger steht rot: Die im Abschlag
+    gesenkte Menge gilt in der Erfassung als berechnet.
+    """
+    if rechnung.rechnungsart == Rechnungsart.TEILSCHLUSS:
+        return [text for p in rechnung.abnahme.positionen.filter(
+                    zeilenart=Zeilenart.LEISTUNG)
+                .order_by('beleg', 'sortierung')
+                if p.erfassungsart != Leistungsart.PAUSCHALE
+                for text in _mengenabweichung(
+                    p, _erfasste_menge(p, p.kontierungen,
+                                       p.fremdkontierungen),
+                    _berechnete_menge(p, rechnung))]
+    if rechnung.rechnungsart != Rechnungsart.SCHLUSS:
+        return [text for p in rechnung.positionen.filter(
+                    zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+                .order_by('sortierung')
+                if p.erfassungsart != Leistungsart.PAUSCHALE
+                and (erfasst := _erfasste_menge(
+                    p, p.erfassung, p.fremdleistungen)) > p.menge
+                and erfasst > p.menge + sum(
+                    (max(z.menge - _belegte_menge(z), Decimal('0'))
+                     for z in _frueher_berechnet(p, rechnung)), Decimal('0'))
+                for text in _mengenabweichung(p, erfasst, p.menge)]
+
+    eigene = list(rechnung.positionen.filter(
+        zeilenart=Zeilenart.LEISTUNG, ist_abzug=False)
+        .select_related('auftragsposition'))
+    abgesetzt = [z.abgesetzte_position for z in rechnung.positionen.filter(
+        abgesetzte_position__isnull=False, ist_abschlagsrest=False)
+        .select_related('abgesetzte_position__auftragsposition')]
+    gruppen: dict = {}
+    for p in dict.fromkeys([*eigene, *abgesetzt]):
+        vertrag = p.auftragsposition
+        if (vertrag or p).erfassungsart != Leistungsart.PAUSCHALE:
+            gruppen.setdefault(vertrag or (p.bezeichnung, p.einheit),
+                               []).append(p)
+    texte = []
+    for gruppe in gruppen.values():
+        vertrag = gruppe[0].auftragsposition
+        if vertrag:
+            # Dazu, was Teilschluss- und gewöhnliche Rechnungen berechnen.
+            gruppe = vertrag.abrechnungen.filter(
+                Q(beleg=rechnung)
+                | Q(beleg__status=BelegStatus.FESTGESCHRIEBEN),
+                beleg__typ=BelegTyp.RECHNUNG)
+            berechnet = _berechnete_menge(vertrag, rechnung)
+        else:
+            berechnet = sum((p.menge for p in gruppe
+                             if p.beleg_id == rechnung.pk), Decimal('0'))
+        # Je Rechnungsposition, weil jede für sich aufgerundet wird.
+        erfasst = sum((_erfasste_menge(p, p.erfassung, p.fremdleistungen)
+                       for p in gruppe), Decimal('0'))
+        if vertrag and erfasst <= berechnet:
+            # Auch, was auf keiner Rechnung steht; mindestens die je
+            # Übernahme gerundete Menge.
+            erfasst = max(erfasst, min(berechnet, _erfasste_menge(
+                vertrag, vertrag.kontierungen, vertrag.fremdkontierungen)))
+        if erfasst > berechnet or vertrag:
+            texte += _mengenabweichung(vertrag or gruppe[0], erfasst,
+                                       berechnet)
+        if vertrag and erfasst <= berechnet:
+            texte += _im_abschlag_gesenkt(vertrag, gruppe, berechnet)
+    return texte
+
+
+def _im_abschlag_gesenkt(vertrag, zeilen, berechnet: Decimal) -> list[str]:
+    """Abschläge mit weniger als der erfassten Menge, wenn die Schlussrechnung
+    nur die Mengen der Abschläge enthält. Nicht erfasste Mengen anderer
+    Abschläge verdecken das in der Summe."""
+    from faktura.formate import menge as zeigen
+
+    abschlaege = [z for z in zeilen
+                  if z.beleg.rechnungsart == Rechnungsart.ABSCHLAG]
+    if berechnet > sum((z.menge for z in abschlaege), Decimal('0')):
+        return []
+    return [f'Position {vertrag.position} {vertrag.bezeichnung}: in '
+            f'{z.beleg} {zeigen(z.menge)} {z.einheit_anzeige} berechnet, '
+            f'dafür erfasst {zeigen(erfasst)}'
+            for z in abschlaege
+            if (erfasst := _erfasste_menge(z, z.erfassung,
+                                           z.fremdleistungen)) > z.menge]
+
+
+def _erfasste_menge(position, zeilen, fremdleistungen) -> Decimal:
+    """Menge der Zeilen und der Fremdleistungen in der Einheit der
+    Position."""
+    zeilen = list(zeilen.all().abzurechnen())
+    return (
+        aufgerundete_stunden(sum(z.dauer_minuten or 0 for z in zeilen
+                                 if z.leistungsart == Leistungsart.ZEIT))
+        + sum((z.menge or Decimal('0') for z in zeilen
+               if z.leistungsart != Leistungsart.ZEIT), Decimal('0'))
+        + sum((f.menge for f in fremdleistungen.filter(weiterberechenbar=True)
+               if _einheit_passt(position, f)), Decimal('0')))
+
+
+def _berechnete_menge(auftragsposition, rechnung: Beleg) -> Decimal:
+    return auftragsposition.abgerechnete_menge + sum(
+        (q.menge for q in rechnung.positionen.filter(
+            auftragsposition=auftragsposition, ist_abzug=False)),
+        Decimal('0'))
+
+
+def _mengenabweichung(position, erfasst: Decimal,
+                      berechnet: Decimal) -> list[str]:
+    from faktura.formate import euro
+    from faktura.formate import menge as zeigen
+    from faktura.services import positionssumme
+
+    if not erfasst or erfasst == berechnet:
+        return []
+    text = (f'Position {position.position} {position.bezeichnung}: berechnet '
+            f'{zeigen(berechnet)} {position.einheit_anzeige}, erfasst '
+            f'{zeigen(erfasst)} {position.einheit_anzeige}')
+    if erfasst < berechnet:
+        return [text]
+    fehlt = positionssumme(menge=erfasst - berechnet,
+                           einzelpreis=position.einzelpreis)
+    return [erweiterungen.Warnung(
+        f'{euro(fehlt)} netto zu wenig berechnet. {text}')]
+
+
 def _einheitlich(werte: list):
     """Der gemeinsame Wert der Gruppe, sonst ``None``."""
     return werte[0] if all(w == werte[0] for w in werte) else None
@@ -717,21 +1076,6 @@ def _abzurechnende_menge(zeile) -> Decimal:
     if zeile.leistungsart == Leistungsart.ZEIT:
         return Decimal(zeile.dauer_minuten)
     return zeile.menge or Decimal('0')
-
-
-def _nummer_aus_auftrag(beleg: Beleg, auftragsposition) -> str | None:
-    """Positionsnummer der Auftragsposition, damit die Rechnung die Ordnung
-    des LV behält.
-
-    ``None``, wenn es keine gibt oder sie auf ``beleg`` bereits vergeben
-    ist; dann vergibt ``position_hinzufuegen`` die nächste freie. Wie bei
-    der Abnahme.
-    """
-    if auftragsposition is None:
-        return None
-    if beleg.positionen.filter(position=auftragsposition.position).exists():
-        return None
-    return auftragsposition.position
 
 
 #: Rechnungsarten, die beim Übernehmen neu angelegt werden können. Ohne
@@ -781,7 +1125,9 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
     """
     from faktura.models import BelegTyp
     from faktura.services import (
+        EntwurfVorhanden,
         abschlaege_absetzen,
+        anfuegen_oder_kumulieren,
         beleg_anlegen,
         titel_ergaenzen,
         zuschlaege_ergaenzen,
@@ -818,12 +1164,16 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         )
 
     if beleg is None:
-        beleg = beleg_anlegen(
-            projekt=vorschau.projekt,
-            typ=BelegTyp.RECHNUNG,
-            rechnungsart=rechnungsart,
-            betreff=f'Leistungen {vorschau.projekt}' if vorschau.projekt else '',
-        )
+        try:
+            beleg = beleg_anlegen(
+                projekt=vorschau.projekt,
+                typ=BelegTyp.RECHNUNG,
+                rechnungsart=rechnungsart,
+                betreff=(f'Leistungen {vorschau.projekt}'
+                         if vorschau.projekt else ''),
+            )
+        except EntwurfVorhanden as fehler:
+            raise ZielUngeeignet(str(fehler)) from fehler
         neu_angelegt = True
     else:
         neu_angelegt = False
@@ -862,7 +1212,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         # ihrer Tätigkeiten. Die Tage selbst gehen nicht in die Rechnung.
         tage = [z.datum for z in position.zeilen]
         # Mit Auftragsposition immer zu deren Preis, also kumulierbar.
-        angelegt = _anfuegen_oder_kumulieren(
+        angelegt = anfuegen_oder_kumulieren(
             beleg, kumulierbar=True,
             bezeichnung=position.bezeichnung,
             menge=position.menge,
@@ -883,7 +1233,7 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         # Wie bei den Stunden erstes bis letztes Leistungsdatum der Gruppe;
         # Fremdleistungen ohne Datum zählen nicht.
         tage = [z.leistungsdatum for z in position.zeilen if z.leistungsdatum]
-        angelegt = _anfuegen_oder_kumulieren(
+        angelegt = anfuegen_oder_kumulieren(
             beleg, kumulierbar=position.zum_auftragspreis,
             bezeichnung=position.bezeichnung,
             menge=position.menge,
@@ -906,45 +1256,3 @@ def in_rechnung_uebernehmen(*, zeilen, fremdleistungen=None,
         abschlaege_absetzen(beleg_id=beleg.pk)
 
     return beleg, vorschau
-
-
-def _anfuegen_oder_kumulieren(beleg: Beleg, *, kumulierbar: bool,
-                              **felder) -> Belegposition:
-    """Fügt eine Position an oder erhöht die vorhandene derselben
-    Auftragsposition.
-
-    Kumuliert wird zum Preis der Auftragsposition (``kumulierbar``), wenn
-    der Beleg schon eine Leistungsposition zu ihr mit gleicher Einheit und
-    gleichem Preis hat: Menge addiert, Zeitraum erweitert. Sonst entstünde
-    bei zweimaligem Übernehmen eine zweite Position mit fortlaufender
-    Nummer, die nicht im Auftrag steht. Eine von Hand geänderte Position
-    (Preis, Einheit) bleibt unberührt; dann wird angefügt.
-
-    Gerundet wird je Übernahme: Zeit zweimal übernommen ergibt die Summe
-    zweier gerundeter Mengen.
-    """
-    from faktura.services import position_hinzufuegen, zuschlaege_nachrechnen
-
-    auftrag = felder['auftragsposition']
-    if kumulierbar and auftrag is not None:
-        vorhanden = (beleg.positionen
-                     .filter(auftragsposition=auftrag,
-                             zeilenart=Zeilenart.LEISTUNG,
-                             ist_abzug=False, ist_abschlagsrest=False,
-                             einheit=felder['einheit'],
-                             einzelpreis=felder['einzelpreis'])
-                     .order_by('sortierung', 'pk').first())
-        if vorhanden is not None:
-            vorhanden.menge += felder['menge']
-            tage_von = [t for t in (vorhanden.leistung_von,
-                                    felder['leistung_von']) if t]
-            tage_bis = [t for t in (vorhanden.leistung_bis,
-                                    felder['leistung_bis']) if t]
-            vorhanden.leistung_von = min(tage_von, default=None)
-            vorhanden.leistung_bis = max(tage_bis, default=None)
-            vorhanden.save(update_fields=['menge', 'leistung_von',
-                                          'leistung_bis'])
-            zuschlaege_nachrechnen(beleg)
-            return vorhanden
-    return position_hinzufuegen(
-        beleg=beleg, position=_nummer_aus_auftrag(beleg, auftrag), **felder)

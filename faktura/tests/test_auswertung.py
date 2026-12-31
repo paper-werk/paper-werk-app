@@ -261,7 +261,9 @@ class TestGemahnteRechnungen:
             einzelpreis=Decimal('100.00'), steuersatz='19.00',
         )
         festgeschrieben = ueberfaellig(rechnung)
-        services.mahnung_erstellen(beleg_id=festgeschrieben.pk, stufe=1)
+        erste = services.mahnung_erstellen(beleg_id=festgeschrieben.pk,
+                                           stufe=1)
+        services.beleg_festschreiben(beleg_id=erste.pk)
         services.mahnung_erstellen(beleg_id=festgeschrieben.pk, stufe=2)
 
         assert services.gemahnte_rechnungen().anzahl == 1

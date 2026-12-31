@@ -511,6 +511,13 @@ class Beleg(MitVersion):
         verbose_name='Festgeschrieben von',
     )
 
+    # Bestätigter Betrag und angezeigte Hinweise der Schlussprüfung
+    # (services.schlusspruefung); Benutzer und Zeitpunkt sind die der
+    # Festschreibung.
+    pruefvermerk = models.TextField(
+        'Prüfung vor dem Festschreiben', blank=True, default='',
+        editable=False)
+
     # Gesetzt, wenn ein festgeschriebener Beleg wieder Entwurf wurde, und
     # dauerhaft gespeichert, weil die GoBD verlangen, dass Änderungen
     # erkennbar bleiben.
@@ -1155,10 +1162,10 @@ class Belegposition(ErhoehtElternversion):
     #: Leistungen des Belegs, "01" den Titel 01, "01.0020" genau diese
     #: Position. Ein Zuschlag bezieht sich nie auf einen anderen.
     zuschlag_auf = models.CharField(
-        'Zuschlag auf', max_length=30, blank=True, default='',
+        'Zuschlag auf', max_length=1000, blank=True, default='',
         help_text='Leer: auf alle Leistungen. Eine Titelnummer (01): auf '
                   'diesen Titel. Eine Positionsnummer (01.0020): auf genau '
-                  'diese Position.',
+                  'diese Position. Mehrere mit Komma (10, 20).',
     )
 
     #: Kopie aus dem Katalog wie Preis und Einheit, danach frei änderbar.
@@ -1294,6 +1301,30 @@ class Belegposition(ErhoehtElternversion):
         return (self._geladene_menge == 0 and self.beleg_id is not None
                 and self.beleg.typ == BelegTyp.RECHNUNG)
 
+    #: ``einheit`` beim Laden, für ``clean``.
+    _geladene_einheit = None
+
+    def _pruefe_einheit(self) -> None:
+        """Die Einheit einer Auftragsposition steht fest, sobald eine
+        Rechnung sie berechnet: Abgerechnete Mengen zählen nur in derselben
+        Einheit, die Position gälte sonst wieder als offen. Ebenso, sobald
+        Leistung darauf erfasst ist, weil deren Menge sonst wegfiele."""
+        from core import erweiterungen
+
+        if (not self.pk or self._geladene_einheit is None
+                or self.einheit == self._geladene_einheit):
+            return
+        if erweiterungen.hat_erfassung(self):
+            raise ValidationError({
+                'einheit': 'Darauf ist Leistung erfasst. Für eine andere '
+                           'Einheit eine neue Position anlegen und die '
+                           'Leistung umbuchen.'})
+        if (self.abrechnungen.filter(beleg__typ=BelegTyp.RECHNUNG)
+                .exclude(beleg__status=BelegStatus.STORNIERT).exists()):
+            raise ValidationError({
+                'einheit': 'Schon berechnet. Für eine andere Einheit eine '
+                           'neue Position anlegen.'})
+
     #: ``auftragsposition_id`` beim Laden aus der Datenbank (``from_db``),
     #: für ``clean``; ``None`` bei einer neuen Position.
     _geladene_auftragsposition_id = None
@@ -1304,6 +1335,7 @@ class Belegposition(ErhoehtElternversion):
         position._geladene_auftragsposition_id = position.__dict__.get(
             'auftragsposition_id')
         position._geladene_menge = position.__dict__.get('menge')
+        position._geladene_einheit = position.__dict__.get('einheit')
         return position
 
     def __str__(self) -> str:
@@ -1356,7 +1388,9 @@ class Belegposition(ErhoehtElternversion):
             # Steht nicht im Formular, das die übrigen Felder ohne Bedeutung
             # sperrt.
             self.lieferant = None
-        self.zuschlag_auf = (self.zuschlag_auf or '').strip()
+        self.zuschlag_auf = ', '.join(
+            n for teil in (self.zuschlag_auf or '').split(',')
+            if (n := teil.strip()))
         self.position = str(self.position).strip()
         self.sortierung = sortierschluessel(self.position)
         if kwargs.get('update_fields') and 'position' in kwargs['update_fields']:
@@ -1385,6 +1419,7 @@ class Belegposition(ErhoehtElternversion):
                                         'in Prozent.'})
         if self.zeilenart in Zeilenart.ohne_betrag():
             return
+        self._pruefe_einheit()
         # Negative Mengen meldet der Validator des Felds.
         if (self.menge == 0 and not self.optional
                 and not self._menge_darf_fehlen()

@@ -66,6 +66,8 @@ Sie wählen:
    Stk oder pauschal ist das die Menge; Von und Bis sind dort Aufwand für
    Controlling und Nachkalkulation und kommen nicht auf die Rechnung. Eine
    der beiden Angaben genügt, beide zusammen gehen auch.
+   Zurückgenommenes Material erfassen Sie mit negativer Menge; beim
+   Übernehmen wird es mit dem Gelieferten verrechnet.
 7. **Beschreibung**: was getan wurde; erscheint im Leistungsnachweis.
 8. **Abrechenbar** (nur mit dem Recht für andere): ausschalten für
    Gewährleistung oder Kulanz. Die Zeile zählt dann in der
@@ -79,7 +81,10 @@ Stundenzettel aus Excel lassen sich über **Importieren** oben in der
 Liste einlesen. Die Spalten heißen datum, person, projekt, auftrag,
 position, leistung, von, bis, menge, beschreibung und abrechenbar; Projekt
 und Auftrag stehen als Nummer, die Person als Anmeldename. Der Import legt
-nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt.
+nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt. Hat die
+Person zur selben Zeit (Tag, Von, Bis) schon eine Zeile, wird sie ebenfalls
+übersprungen, auch wenn Sie diese inzwischen auf eine andere Position oder ein
+anderes Projekt umgebucht haben.
 **Exportieren** gibt die Zeilen als Tabelle aus.
 
 ### Zustände
@@ -92,7 +97,7 @@ nur neue Zeilen an und überspringt Zeilen, die es genauso schon gibt.
 | Nicht abrechenbar | „Abrechenbar“ ausgeschaltet |
 
 Eine Zeile, die auf einer Rechnung steht, auch auf einem Entwurf, lässt
-sich nicht mehr ändern. Soll sie geändert werden, nehmen Sie die Position
+sich nicht mehr ändern oder löschen. Soll sie geändert werden, nehmen Sie die Position
 aus dem Rechnungsentwurf; danach ist die Zeile wieder frei.
 
 Jede Änderung einer Zeile steht im **Verlauf** („Weitere …“): wer, wann,
@@ -202,9 +207,27 @@ Teilschluss- und Schlussrechnung.
 4. Die Rechnung hat für diese Position noch keinen Zuschlag mit derselben
    Bezeichnung. Groß- und Kleinschreibung zählen dabei nicht.
 
-Enthält eine Rechnung Positionen mehrerer Aufträge, etwa aus Hauptauftrag und
-Nachtrag, und gilt ein Zuschlag nur in einem davon, zeigt der Entwurf einen
-Hinweis. Tragen Sie dann bei „Zuschlag auf“ die gemeinte Nummer ein.
+**Aus Abschlägen in die Schluss- und Teilschlussrechnung.** Hat ein Abschlag
+einen optionalen Zuschlag berechnet, etwa „Samstag 50 %“ auf 10 von 50
+Stunden, steht er in der Schlussrechnung mit diesem Betrag und dem Satz 0,
+darunter Satz und Nummer des Abschlags. Ebenso ein Zuschlag auf einzelne
+Positionen, den der Auftrag nicht hat. „Nebenkosten 3 %“ auf alle Leistungen
+gelten dagegen für die ganze Rechnung, auch wenn sie nur im Abschlag stehen.
+
+**Leistungen, für die der Zuschlag nicht vereinbart ist.** Ein Zuschlag
+rechnet nur auf die Leistungen seines Auftrags. Kommen beim Übernehmen
+Leistungen eines anderen Auftrags, etwa eines Nachtrags, Regie, Zukauf oder
+Katalogleistungen dazu, trägt Paper-Werk bei „Zuschlag auf“ die Nummern der
+eigenen ein, etwa „10, 20“. Gelten in Hauptauftrag und Nachtrag 3 % und 5 %
+Nebenkosten, stehen zwei Zeilen auf der Rechnung; ist der Zuschlag überall
+gleich, bleibt es bei einer. Später übernommene Leistungen des Auftrags
+werden ergänzt. Soll der Zuschlag auch für eine andere Position gelten,
+tragen Sie deren Nummer dazu.
+
+Haben Sie „Zuschlag auf“ selbst eingegrenzt, bleibt das so; der Entwurf
+nennt dann oben die Positionen, auf die der Zuschlag laut Auftrag rechnen
+müsste. Rechnet er auf Positionen eines Auftrags, der ihn nicht vorsieht,
+steht das ebenfalls dort.
 
 **Betrag.** Der Betrag rechnet sich immer aus den Positionen der
 Rechnung, nicht aus der Auftragssumme. Im Auftrag stehen 2.10 Probenahme
@@ -224,7 +247,7 @@ Entwurf, rechnet Paper-Werk die Zuschläge neu.
 
 **Zweimal übernehmen.** Übernehmen Sie später weitere Leistung in
 dieselbe Rechnung, kommt kein zweiter Zuschlag dazu. Der vorhandene wird
-auf alle Positionen der Rechnung neu berechnet. Das gilt auch für einen
+neu berechnet. Das gilt auch für einen
 Zuschlag, den Sie selbst mit derselben Bezeichnung angelegt haben: Er
 bleibt mit Ihrem Satz und Ihrer Nummer. Heißt Ihr Zuschlag anders, etwa
 „Nebenkosten pauschal“ statt „Nebenkosten“, kommt der aus dem Auftrag

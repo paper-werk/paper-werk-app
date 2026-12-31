@@ -17,6 +17,7 @@ lückenlose Nummern, Unveränderlichkeit festgeschriebener Belege.
 ``angebote``       offene Angebote, Ergebnis und Trefferquote
 ``zuschlaege``     Titelsummen und Zuschläge aus der Positionsnummer
 ``kumuliert``      kumulierte Darstellung der Abschlagsrechnung
+``auftragsleistung`` Leistung aus dem Auftrag in die Schlussrechnung
 ``abzuege``        Umlage und Sicherheitseinbehalt des Auftraggebers
 ``regie``          Abrechnung von Regieberichten
 ``kalkulation``    Kalkulation einer Position und ihr Einheitspreis
@@ -37,7 +38,10 @@ from .abschlaege import (
     absetzende_rechnung,
     abzugsblock,
     anrechenbare_abschlagspositionen,
+    hat_abschlaege,
     offene_abgesetzte_abschlaege,
+    schlussrechnung_zu,
+    ueber_schlussrechnung,
     veraltete_abschlagsreste,
 )
 from .abzuege import (
@@ -46,6 +50,7 @@ from .abzuege import (
     auftragssumme,
     einbehaltsgrundlage,
     fehlende_umlage,
+    mehrere_steuersaetze,
     umlage_ergaenzen,
     zahlbetrag,
 )
@@ -71,14 +76,18 @@ from .anlegen import (
     AndereAnschrift,
     Duplikat,
     andere_anschrift,
+    anfuegen_oder_kumulieren,
     anschrift_uebernehmen,
     anschriftgeber,
     beleg_anlegen,
     beleg_duplizieren,
     beleg_umwandeln,
     empfaenger_abweichungen,
+    folgebeleg,
     nachtrag_anlegen,
     position_hinzufuegen,
+    projektbindung,
+    pruefe_nacheinander,
     stammdaten_uebernehmen,
     stammdatenwerte,
     titel_ergaenzen,
@@ -92,6 +101,14 @@ from .archivierung import (
     beleg_archivieren,
     belegarchiv_pruefen,
 )
+from .auftragsleistung import (
+    OffeneAuftragsposition,
+    auftragsleistung_stand,
+    auftragsleistung_uebernehmen,
+    nimmt_auftragsleistung_auf,
+    offene_auftragspositionen,
+    pruefe_abschlaege_uebernommen,
+)
 from .auswertung import (
     Kundenumsatz,
     Mahnstand,
@@ -103,18 +120,25 @@ from .auswertung import (
     umsatz_je_kunde,
 )
 from .fehler import (
+    AbschlagNichtAbgesetzt,
+    AbsetzungVeraltet,
     BelegOhnePositionen,
     BereitsArchiviert,
     DokumentFehlt,
     EmpfaengeradresseFehlt,
     EmpfaengerFehlt,
+    EntwurfVorhanden,
     FakturaError,
     FalscherStatus,
     KeineERechnung,
+    LeistungFehlt,
     LeistungsdatumFehlt,
     MengeFehlt,
     MengeUeberschritten,
     NichtZusammenfuegbar,
+    ProjektFehlt,
+    PruefungNichtBestaetigt,
+    RechnungWiderspruechlich,
     StandVeraltet,
     StundensatzFehlt,
     UngueltigerBetrag,
@@ -132,8 +156,12 @@ from .festschreiben import (
     berechneter_wert,
     erechnung_neu_ausstellen,
     mengenueberschreitungen,
+    mit_umsatzsteuer,
     naechste_belegnummer,
+    pruefe_mahnung_versand,
+    steuersaetze,
 )
+from .gegenprobe import gegenprobe_rechnen
 from .kalkulation import (
     ZUSCHLAGSFELDER,
     Kalkulationswerte,
@@ -175,6 +203,7 @@ from .projekte import (
     projektakte,
     projektstaende,
 )
+from .rechnungshinweise import rechnungshinweise
 from .regie import (
     Regiestand,
     berechnung_ausnehmen,
@@ -190,6 +219,7 @@ from .regie import (
     regiepositionen,
     stundensaetze,
 )
+from .schlusspruefung import Schlusspruefung, schluss_pruefen, zu_pruefen
 from .summen import (
     POSITIONSNETTO,
     Belegmengensumme,
@@ -225,10 +255,13 @@ from .zahlungen import (
     einbehalt_auszahlen,
     einbehalte,
     einbehalten,
+    einbehalten_am_abschlag,
     gekuerzte_abschlaege,
+    mahnungshinweise,
     nachlaesse,
     nachlaesse_vorladen,
     nachlass,
+    nicht_zugeordnete_zahlungen,
     offene_posten,
     offener_betrag,
     sicherheitseinbehalte,
@@ -251,6 +284,7 @@ from .zuschlaege import (
     titelsummen,
     zusammenstellung,
     zuschlaege_auf_fremdem_auftrag,
+    zuschlaege_mit_luecken,
     zuschlaege_nachrechnen,
     zuschlagsbasis,
     zuschlagsbeschreibung,
@@ -259,10 +293,12 @@ from .zuschlaege import (
 __all__ = [
     'absetzende_rechnung',
     'abzuege_nach_steuer', 'abzuege_nachrechnen', 'auftragssumme',
-    'einbehaltsgrundlage', 'fehlende_umlage', 'umlage_ergaenzen', 'zahlbetrag',
+    'einbehaltsgrundlage', 'fehlende_umlage', 'mehrere_steuersaetze',
+    'umlage_ergaenzen', 'zahlbetrag',
     'Titelsumme', 'bezugsfehler', 'gehoert_zu', 'ohne_bezug',
     'optionale_zuschlaege', 'titelsummen',
-    'zuschlaege_auf_fremdem_auftrag', 'zuschlaege_nachrechnen',
+    'zuschlaege_auf_fremdem_auftrag', 'zuschlaege_mit_luecken',
+    'zuschlaege_nachrechnen',
     'zuschlagsbasis', 'zuschlagsbeschreibung', 'Zusammenstellung',
     'zusammenstellung',
     'ZAHLUNGSSTAND_ABGERECHNET', 'ZAHLUNGSSTAND_BEZAHLT', 'ZAHLUNGSSTAND_OFFEN',
@@ -270,7 +306,12 @@ __all__ = [
     'leistungszeitraum_vorschlag', 'rechnung_aus_abnahme',
     'leistungssummen', 'umsatzsummen', 'OffenerAbschlag', 'abschlaege_absetzen',
     'abschlaege_anderer_auftraege', 'anrechenbare_abschlagspositionen',
-    'offene_abgesetzte_abschlaege',
+    'offene_abgesetzte_abschlaege', 'hat_abschlaege',
+    'schlussrechnung_zu', 'ueber_schlussrechnung',
+    'AbschlagNichtAbgesetzt', 'AbsetzungVeraltet', 'EntwurfVorhanden',
+    'ProjektFehlt', 'PruefungNichtBestaetigt', 'RechnungWiderspruechlich', 'LeistungFehlt',
+    'Schlusspruefung', 'gegenprobe_rechnen', 'pruefe_nacheinander',
+    'schluss_pruefen', 'zu_pruefen',
     'abgerechnet_in', 'abschlagsrest', 'abzugsblock', 'veraltete_abschlagsreste',
     'KumulierterAbschlag', 'ist_kumulierbar', 'kumulierter_abschlag',
     'vorgaenger_abschlaege',
@@ -303,7 +344,12 @@ __all__ = [
     'mengenueberschreitungen', 'nachlaesse', 'nachlaesse_vorladen', 'nachlass',
     'naechste_belegnummer', 'nachtrag_anlegen',
     'Einbehalt', 'Einbehalten', 'einbehalt_auszahlen', 'einbehalte',
-    'einbehalten', 'gekuerzte_abschlaege', 'offene_posten', 'offener_betrag',
+    'einbehalten', 'einbehalten_am_abschlag', 'gekuerzte_abschlaege',
+    'mahnungshinweise',
+    'nicht_zugeordnete_zahlungen', 'steuersaetze', 'mit_umsatzsteuer',
+    'pruefe_mahnung_versand',
+    'folgebeleg',
+    'projektbindung', 'rechnungshinweise', 'offene_posten', 'offener_betrag',
     'position_hinzufuegen',
     'titel_ergaenzen',
     'zuschlaege_ergaenzen',
@@ -318,6 +364,10 @@ __all__ = [
     'zusammenfuegen_pruefen',
     'katalogartikel', 'liegende_regie', 'nimmt_regie_auf', 'offene_regiepositionen',
     'rechnungsentwuerfe_fuer_regie', 'regie_in_neue_rechnung',
+    'OffeneAuftragsposition', 'auftragsleistung_stand',
+    'auftragsleistung_uebernehmen', 'nimmt_auftragsleistung_auf',
+    'offene_auftragspositionen',
+    'pruefe_abschlaege_uebernommen', 'anfuegen_oder_kumulieren',
     'regie_uebernehmen', 'regieberichte_im_entwurf', 'regiepositionen', 'stundensaetze',
     'ZUSCHLAGSFELDER', 'Kalkulationswerte', 'Zeilenwerte',
     'aufschlag_vorgabe', 'kalkulation_berechnen', 'kalkulationen_kopieren',

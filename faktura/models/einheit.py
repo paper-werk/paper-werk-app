@@ -41,6 +41,8 @@ class Leistungsart(models.TextChoices):
 OHNE_EINHEIT = 'C62'
 
 STUECK = 'C62'
+#: Codes mit der Bedeutung Stück.
+STUECKCODES = frozenset({'C62', 'H87'})
 STUNDE = 'HUR'
 PAUSCHAL = 'LS'
 

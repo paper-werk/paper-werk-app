@@ -13,6 +13,7 @@ from django.urls import reverse
 
 from faktura import facturx, services
 from faktura.models import BelegTyp, Kontakt, Rechnungsart
+from faktura.tests.hilfen import kunde_oder_projekt
 from faktura.tests.test_pdf import xml_datum, xml_wert
 
 ARBEIT_BEGINN = date(2026, 9, 5)
@@ -30,7 +31,8 @@ def kunde(db):
 
 def rechnung(kunde, art=Rechnungsart.NORMAL, **felder):
     beleg = services.beleg_anlegen(
-        kunde=kunde, typ=BelegTyp.RECHNUNG, rechnungsart=art,
+        **kunde_oder_projekt(kunde, art), typ=BelegTyp.RECHNUNG,
+        rechnungsart=art,
         betreff='Gutachten', **felder)
     services.position_hinzufuegen(
         beleg=beleg, bezeichnung='Gutachten', menge=Decimal('1'),

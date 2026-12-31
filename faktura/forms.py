@@ -35,7 +35,7 @@ from unfold.widgets import (
     UnfoldBooleanWidget,
 )
 
-from . import formate, preislisten
+from . import formate, preislisten, services
 from .models import (
     Beleg,
     Belegposition,
@@ -320,11 +320,16 @@ class NachlassForm(forms.Form):
     )
     steuersatz = forms.ChoiceField(
         label='Steuersatz',
-        choices=steuersatz_tabelle.angeboten,
-        initial=steuersatz_tabelle.vorgabe,
         widget=UnfoldAdminSelectWidget,
-        help_text='Muss dem Satz der ursprünglichen Leistung entsprechen.',
+        help_text='Satz der Leistung, für die der Nachlass gilt.',
     )
+
+    def __init__(self, *args, rechnung, **kwargs):
+        """Zur Wahl stehen die Sätze der Rechnung."""
+        super().__init__(*args, **kwargs)
+        saetze = services.steuersaetze(rechnung)
+        self.fields['steuersatz'].choices = [
+            (satz, steuersatz_tabelle.anzeige(satz)) for satz in saetze]
 
 
 class NeuausstellungForm(forms.Form):
@@ -455,6 +460,9 @@ class VersandForm(forms.Form):
 class BelegForm(forms.ModelForm):
     """Belegformular mit Anschriftfeld und Textfeldern mit Vorlagenmenü."""
 
+    #: Rechnungsart des Admins (``FormularMixin.get_form``), sonst None.
+    rechnungsart = None
+
     class Meta:
         model = Beleg
         # Nur im Admin verwendet; die Felder bestimmen dessen fieldsets
@@ -483,6 +491,31 @@ class BelegForm(forms.ModelForm):
                 if name in self.fields:
                     widget_am_eingabefeld(
                         self.fields[name]).attrs['data-neuanlage'] = '1'
+
+    def clean(self):
+        """Meldet einen Entwurf, der vor dieser Abschlags- oder
+        Schlussrechnung fertig werden muss, am Projekt. Beim Anlegen und
+        beim Wechsel des Projekts; vorhandene Entwürfe bleiben speicherbar."""
+        from .admin.gemeinsam import fehlertext
+
+        daten = super().clean()
+        projekt = daten.get('projekt')
+        if ('projekt' in self.fields and 'projekt' not in self.errors
+                and (self.instance.pk is None
+                     or 'projekt' in self.changed_data)):
+            try:
+                services.pruefe_nacheinander(
+                    projekt.pk if projekt else None, self.rechnungsart,
+                    ausser=self.instance.pk)
+            except services.FalscherStatus as fehler:
+                self.add_error('projekt', fehlertext(fehler))
+        if self.instance.pk and 'projekt' in self.changed_data:
+            # Der gespeicherte Beleg, weil ``instance`` im Formular schon das
+            # neue Projekt tragen kann.
+            if grund := services.projektbindung(
+                    Beleg.objects.get(pk=self.instance.pk)):
+                self.add_error('projekt', f'Projekt nicht änderbar: {grund}')
+        return daten
 
 
 class BelegpositionForm(forms.ModelForm):
@@ -520,7 +553,7 @@ class BelegpositionForm(forms.ModelForm):
             # Bedeutung des leeren Felds.
             'zuschlag_auf': UnfoldAdminTextInputWidget(attrs={
                 'placeholder': 'leer: alle Leistungen, sonst Titel oder '
-                               'Position',
+                               'Positionen, mit Komma',
             }),
             # Spinner mit Schrittweite 1.
             'menge': MengeWidget(attrs={'step': '1'}),
@@ -655,6 +688,8 @@ class BelegpositionForm(forms.ModelForm):
             if daten.get('einzelpreis') in (None, ''):
                 daten['einzelpreis'] = Decimal('0.00')
                 self.instance.einzelpreis = Decimal('0.00')
+            if zeilenart == Zeilenart.ZUSCHLAG:
+                self._fester_betrag(daten)
             if zeilenart in Zeilenart.ohne_betrag():
                 daten['menge'] = Decimal('0')
                 self.instance.menge = Decimal('0')
@@ -675,6 +710,18 @@ class BelegpositionForm(forms.ModelForm):
                     'Angeben oder eine Katalogposition auswählen.',
                 )
         return daten
+
+    def _fester_betrag(self, daten) -> None:
+        """Ein Zuschlag mit dem Satz 0 behält seinen gespeicherten Betrag;
+        das Feld ist in der Maske gesperrt. Wird der Satz erst jetzt auf 0
+        gesetzt, ist der Betrag 0."""
+        if daten.get('zuschlag_prozent') != 0:
+            return
+        daten['einzelpreis'] = (
+            Decimal('0.00') if 'zuschlag_prozent' in self.changed_data
+            or 'zeilenart' in self.changed_data or self.instance.pk is None
+            else self.initial.get('einzelpreis') or Decimal('0.00'))
+        self.instance.einzelpreis = daten['einzelpreis']
 
     def _artikel_uebernehmen(self, katalog, daten) -> None:
         """Lieferant und Artikelnummer direkt an der Instanz, weil die Maske

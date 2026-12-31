@@ -30,7 +30,6 @@ from ..models import (
     Rechnungsart,
     Zeilenart,
 )
-from .abschlaege import ABSETZENDE, veraltete_abschlagsreste
 from .archivierung import _archivierung_anstossen
 from .fehler import (
     BelegOhnePositionen,
@@ -45,7 +44,9 @@ from .fehler import (
     UnzulaessigerSteuersatz,
     WiedereroeffnenGesperrt,
 )
+from .schlusspruefung import pruefe_schlussrechnung, zu_pruefen
 from .summen import POSITIONSNETTO, belegsummen
+from .vollstaendigkeit import pruefe_grundlage, pruefe_ohne_abschlaege
 from .zahlungen import nachlass
 from .zuschlaege import bezugsfehler, ohne_bezug, zuschlaege_nachrechnen
 
@@ -219,6 +220,11 @@ def _pruefe_mengen(beleg: Beleg, *, bestaetigt: bool) -> None:
     vorher und verlangt eine Bestätigung; die API verlangt
     ``mengen_bestaetigt``.
     """
+    # Row Lock, weil zwei Rechnungen zum selben Auftrag sonst gleichzeitig
+    # dieselbe offene Menge lesen.
+    list(Beleg.objects.filter(pk__in=beleg.positionen.exclude(
+        auftragsposition=None).values('auftragsposition__beleg'))
+        .order_by('pk').select_for_update().values_list('pk', flat=True))
     if bestaetigt:
         return
     ueberschreitungen = mengenueberschreitungen(beleg)
@@ -255,16 +261,56 @@ def _pruefe_mahnung(mahnung: Beleg) -> None:
         raise FalscherStatus(
             f'{rechnung} ist inzwischen bezahlt. {mahnung} bitte löschen.')
     zeile = forderungszeile(mahnung)
-    if zeile is not None and zeile.einzelpreis != offen:
+    if zeile is None:
+        raise UngueltigerBetrag(
+            f'Keine Zeile der Mahnung nennt {rechnung.nummer}. Nummer in der '
+            f'Bezeichnung ergänzen oder {mahnung} löschen und neu erzeugen.')
+    if zeile.einzelpreis != offen:
         raise UngueltigerBetrag(
             f'Auf {rechnung} sind inzwischen noch {formate.geld(offen)} EUR '
             f'offen, die Mahnung fordert {formate.geld(zeile.einzelpreis)} '
             f'EUR. Bitte {mahnung} löschen und neu erzeugen.')
 
 
+def pruefe_mahnung_versand(mahnung: Beleg) -> None:
+    """Eine festgeschriebene Mahnung geht nur hinaus, solange ihr Betrag
+    offen ist. Zwischen Festschreiben und Versand kann eine Zahlung
+    eingehen."""
+    from .korrektur import forderungszeile
+    from .zahlungen import offener_betrag
+
+    rechnung = mahnung.vorgaenger
+    if mahnung.typ != BelegTyp.MAHNUNG or rechnung is None:
+        return
+    offen = (offener_betrag(rechnung)
+             if rechnung.status == BelegStatus.FESTGESCHRIEBEN
+             else Decimal('0.00'))
+    zeile = forderungszeile(mahnung)
+    if zeile is not None and zeile.einzelpreis > offen:
+        raise FalscherStatus(
+            f'Auf {rechnung} sind noch {formate.geld(offen)} EUR offen, '
+            f'{mahnung} fordert {formate.geld(zeile.einzelpreis)} EUR. Nicht '
+            f'versenden, bei Bedarf neu mahnen.')
+
+
+def mit_umsatzsteuer(beleg: Beleg) -> bool:
+    """Ob eine Position Umsatzsteuer ausweist. Ohne Titel und Text, deren
+    Steuersatz keine Bedeutung hat und in der Maske nicht erscheint."""
+    return (beleg.positionen.exclude(steuersatz=STEUERFREI)
+            .exclude(zeilenart__in=Zeilenart.ohne_betrag()).exists())
+
+
+def steuersaetze(rechnung: Beleg) -> list[str]:
+    """Steuersätze der Rechnung in der Reihenfolge ihrer Positionen."""
+    return list(dict.fromkeys(
+        rechnung.positionen.exclude(zeilenart__in=Zeilenart.ohne_betrag())
+        .order_by('sortierung').values_list('steuersatz', flat=True)))
+
+
 def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
     """Ein Nachlass mindert eine festgeschriebene Rechnung, höchstens um
-    ihren Bruttobetrag abzüglich früherer Nachlässe (R-182).
+    ihren Bruttobetrag abzüglich früherer Nachlässe (R-182), zu Steuersätzen
+    der Rechnung.
 
     Beim Anlegen und erneut beim Festschreiben, weil der Entwurf geändert,
     die Rechnung storniert oder ein anderer Nachlass festgeschrieben worden
@@ -279,6 +325,15 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
             f'({rechnung.get_status_display()}); ein Nachlass darauf ist '
             f'nicht möglich. {korrektur} bitte löschen.')
 
+    erlaubt = steuersaetze(rechnung)
+    fremd = [satz for satz in steuersaetze(korrektur) if satz not in erlaubt]
+    if fremd:
+        raise UnzulaessigerSteuersatz(
+            f'{rechnung} enthält keinen Steuersatz von '
+            f'{", ".join(formate.prozent(Decimal(s)) for s in fremd)}. Der '
+            f'Nachlass braucht einen Satz der Rechnung: '
+            f'{", ".join(formate.prozent(Decimal(s)) for s in erlaubt)}.')
+
     dieser = -belegsummen(korrektur).brutto
     if dieser <= 0:
         raise UngueltigerBetrag(
@@ -290,15 +345,21 @@ def pruefe_rechnungskorrektur(korrektur: Beleg) -> None:
     if bisher + dieser > brutto:
         frueher = (f', davon schon gewährt {formate.geld(bisher)} EUR'
                    if bisher else '')
+        # Der Betrag ist nur der Rest nach den Abschlägen.
+        weg = (f' {rechnung} stornieren und in der Neufassung die Minderung '
+               f'als Position mit negativem Preis eintragen.'
+               if zu_pruefen(rechnung) else '')
         raise UngueltigerBetrag(
             f'Der Nachlass von {formate.geld(dieser)} EUR brutto ist höher '
-            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.')
+            f'als {rechnung} über {formate.geld(brutto)} EUR{frueher}.{weg}')
 
 
 @transaction.atomic
 def beleg_festschreiben(
     *, beleg_id: int, belegdatum: date | None = None, benutzer=None,
     mengen_bestaetigt: bool = False,
+    betrag_bestaetigt: Decimal | None = None,
+    fehlbetrag_bestaetigt: Decimal | None = None,
 ) -> Beleg:
     """Schreibt einen Entwurf fest.
 
@@ -312,7 +373,9 @@ def beleg_festschreiben(
     ``festgeschrieben_von`` gespeichert (GoBD: Benutzer zum Zeitpunkt); ein
     User-Objekt, kein Request.
     ``mengen_bestaetigt`` lässt eine Rechnung über den Auftrag hinaus zu
-    (``mengenueberschreitungen``).
+    (``mengenueberschreitungen``). Die (Teil-)Schlussrechnung verlangt dazu
+    ihren Zahlbetrag (R-191) als ``betrag_bestaetigt`` und, wenn sie unter dem
+    Auftrag bleibt, den ``fehlbetrag_bestaetigt`` (``schlusspruefung``).
     """
     # Row Lock, damit zwei gleichzeitige Requests nicht zwei Nummern
     # vergeben.
@@ -375,7 +438,9 @@ def beleg_festschreiben(
     if (
         firma is not None and firma.kleinunternehmer
         and beleg.typ in BelegTyp.wertbelege()
-        and beleg.positionen.exclude(steuersatz=STEUERFREI).exists()
+        # Das Storno spiegelt eine Rechnung aus der Zeit davor.
+        and beleg.typ != BelegTyp.STORNO
+        and mit_umsatzsteuer(beleg)
     ):
         raise UnzulaessigerSteuersatz(
             f'{firma} ist Kleinunternehmer nach § 19 UStG und darf '
@@ -386,35 +451,53 @@ def beleg_festschreiben(
     if (
         beleg.steuerfall
         and beleg.typ in BelegTyp.wertbelege()
-        and beleg.positionen.exclude(steuersatz=STEUERFREI).exists()
+        and mit_umsatzsteuer(beleg)
     ):
+        abschlaege = Beleg.objects.filter(
+            positionen__absetzungen__in=beleg.positionen.exclude(
+                steuersatz=STEUERFREI)).distinct()
+        if abschlaege:
+            nummern = ', '.join(a.nummer for a in abschlaege)
+            raise UnzulaessigerSteuersatz(
+                f'{beleg} hat den Steuerfall '
+                f'„{beleg.get_steuerfall_display()}“, der abgesetzte Abschlag '
+                f'{nummern} weist Umsatzsteuer aus. Diesen Entwurf löschen, '
+                f'{nummern} stornieren und mit dem Steuerfall neu schreiben. '
+                f'Oder diese Rechnung auf den Regelfall stellen.')
         raise UnzulaessigerSteuersatz(
             f'{beleg} hat den Steuerfall „{beleg.get_steuerfall_display()}“ '
             f'und darf keine Umsatzsteuer ausweisen. Stellen Sie alle '
             f'Positionen auf 0 % oder den Steuerfall auf den Regelfall.'
         )
 
-    # Der nicht bezahlte Teil eines Abschlags hängt von den Zahlungen ab.
-    # Nach einer späteren Zahlung ist die Restzeile veraltet, und die
-    # Rechnung forderte Bezahltes (R-174).
-    if (beleg.typ == BelegTyp.RECHNUNG
-            and beleg.rechnungsart in ABSETZENDE):
-        veraltet = veraltete_abschlagsreste(beleg)
-        if veraltet:
-            nummern = ', '.join(b.nummer or str(b) for b in veraltet)
-            raise UngueltigerBetrag(
-                f'Die Zahlungen auf {nummern} haben sich seit dem Absetzen '
-                f'geändert. Bitte „Abschläge absetzen“ erneut ausführen.'
-            )
-
     if beleg.typ == BelegTyp.MAHNUNG:
         _pruefe_mahnung(beleg)
 
     if beleg.typ == BelegTyp.GUTSCHRIFT:
+        # Row Lock auf die Rechnung, damit zwei Nachlässe oder Nachlass und
+        # Storno nicht gleichzeitig durchgehen; danach neu gelesen.
+        beleg.vorgaenger = (
+            Beleg.objects.select_for_update().get(pk=beleg.vorgaenger_id)
+            if beleg.vorgaenger_id else None)
         pruefe_rechnungskorrektur(beleg)
 
-    # Zuletzt, weil sie als einzige Prüfung andere Belege liest, und vor der
-    # Vergabe der Nummer.
+    # Zuletzt, weil diese Prüfungen andere Belege lesen, und vor der Vergabe
+    # der Nummer.
+    if beleg.typ == BelegTyp.RECHNUNG:
+        if beleg.rechnungsart in Rechnungsart.gegen_auftrag():
+            pruefe_grundlage(beleg)
+        else:
+            pruefe_ohne_abschlaege(beleg)
+    if zu_pruefen(beleg):
+        # Row Lock wie in ``zahlung_verbuchen``, damit während der Prüfung
+        # keine Zahlung auf einen Abschlag eingeht.
+        list(Beleg.objects.select_for_update().filter(
+            projekt=beleg.projekt_id, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.ABSCHLAG,
+            status=BelegStatus.FESTGESCHRIEBEN).order_by('pk'))
+        beleg.pruefvermerk = pruefe_schlussrechnung(
+            beleg, betrag_bestaetigt=betrag_bestaetigt,
+            fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
     _pruefe_mengen(beleg, bestaetigt=mengen_bestaetigt)
 
     beleg.belegdatum = belegdatum or beleg.belegdatum or timezone.localdate()

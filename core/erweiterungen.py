@@ -58,6 +58,18 @@ _POSITIONSVERWEISE: list[Callable] = []
 #: Links im Kopf der Kalkulation; siehe ``kalkulationsverweise()``.
 _KALKULATIONSVERWEISE: list[Callable] = []
 
+#: Erfasste, nicht berechnete Leistung je Auftragsposition; siehe
+#: ``erfassungsstand()``.
+_ERFASSUNGSSTAENDE: list[Callable] = []
+
+#: Siehe ``erfassungspruefung()``.
+_ERFASSUNGSPRUEFUNGEN: list[Callable] = []
+
+#: Hinweise vor dem Festschreiben einer Schlussrechnung; siehe
+#: ``schlusshinweis()``.
+_SCHLUSSHINWEISE: list[Callable] = []
+_RECHNUNGSHINWEISE: list[Callable] = []
+
 #: Formate der Preislisten von Lieferanten, nach Schlüssel; siehe
 #: ``preislistenformat()``.
 _PREISLISTENFORMATE: dict[str, 'Preislistenformat'] = {}
@@ -233,6 +245,66 @@ def verweise_zur_kalkulation(request, position) -> list[tuple[str, str]]:
     """Verweise aller Quellen, in der Reihenfolge der Registrierung."""
     return [verweis for quelle in _KALKULATIONSVERWEISE
             for verweis in quelle(request, position)]
+
+
+def erfassungspruefung(quelle: Callable) -> None:
+    """Registriert die Frage, ob auf eine Auftragsposition Leistung erfasst
+    ist. ``quelle(position) -> bool``."""
+    _ERFASSUNGSPRUEFUNGEN.append(quelle)
+
+
+def hat_erfassung(position) -> bool:
+    return any(quelle(position) for quelle in _ERFASSUNGSPRUEFUNGEN)
+
+
+def erfassungsstand(quelle: Callable) -> None:
+    """Registriert Hinweise auf erfasste, noch nicht berechnete Leistung zu
+    Auftragspositionen, für die Auswahl „Leistung aus dem Auftrag“.
+
+    ``quelle(positionen) -> dict[int, list[str]]``, Schlüssel ist die ID der
+    Auftragsposition; ohne Hinweis fehlt sie.
+    """
+    _ERFASSUNGSSTAENDE.append(quelle)
+
+
+def offene_erfassung(positionen) -> dict[int, list[str]]:
+    """Hinweise aller Quellen je Auftragsposition."""
+    ergebnis: dict[int, list[str]] = {}
+    for quelle in _ERFASSUNGSSTAENDE:
+        for kennung, texte in quelle(positionen).items():
+            ergebnis.setdefault(kennung, []).extend(texte)
+    return ergebnis
+
+
+class Warnung(str):
+    """Hinweis auf einen vermutlich falschen Betrag; steht zuerst und rot."""
+
+    ist_warnung = True
+
+
+def schlusshinweis(quelle: Callable) -> None:
+    """Registriert Hinweise zur Schluss- und Teilschlussrechnung vor dem
+    Festschreiben, etwa noch nicht abgerechnete Stunden.
+
+    ``quelle(rechnung) -> list[str]``, auch mit ``Warnung``.
+    """
+    _SCHLUSSHINWEISE.append(quelle)
+
+
+def schlusshinweise(rechnung) -> list[str]:
+    """Hinweise aller Quellen, in der Reihenfolge der Registrierung."""
+    return [text for quelle in _SCHLUSSHINWEISE for text in quelle(rechnung)]
+
+
+def rechnungshinweis(quelle: Callable) -> None:
+    """Registriert Hinweise zur gewöhnlichen Rechnung und zum Abschlag vor
+    dem Festschreiben. ``quelle(rechnung) -> list[str]``."""
+    _RECHNUNGSHINWEISE.append(quelle)
+
+
+def rechnungshinweise(rechnung) -> list[str]:
+    """Hinweise aller Quellen, in der Reihenfolge der Registrierung."""
+    return [text for quelle in _RECHNUNGSHINWEISE for text in quelle(rechnung)]
 
 
 @dataclass(frozen=True)

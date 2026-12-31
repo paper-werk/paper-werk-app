@@ -76,9 +76,12 @@
     }
 
     /* Wie services.gehoert_zu: "01" trifft "01" und "01.0010", nicht
-     * "010"; leer trifft alle. */
-    function gehoertZu(nummer, anfang) {
-        return !anfang || nummer === anfang || nummer.startsWith(anfang + '.');
+     * "010"; "10, 20" trifft beide; leer trifft alle. */
+    function gehoertZu(nummer, auf) {
+        const nummern = auf.split(',').map((n) => n.trim()).filter(Boolean);
+        return !nummern.length || nummern.some(function (n) {
+            return nummer === n || nummer.startsWith(n + '.');
+        });
     }
 
     function feld(gruppe, name) {
@@ -93,6 +96,18 @@
     function angehakt(gruppe, name) {
         const element = feld(gruppe, name);
         return Boolean(element && element.checked);
+    }
+
+    /* Zuschlag, der mit dem Satz 0 und festem Betrag gespeichert ist. Wird
+     * der Satz erst in der Maske 0, ist der Betrag 0 (forms.py). */
+    function festerBetrag(gruppe) {
+        const element = feld(gruppe, 'zuschlag_prozent');
+        const istNull = (text) => {
+            const zahl = zerlegen(text.trim());
+            return zahl !== null && zahl.ziffern === 0n;
+        };
+        return Boolean(element && istNull(element.value)
+            && istNull(element.defaultValue));
     }
 
     /* Die Angaben einer Position aus der Maske; null für die Vorlage
@@ -114,6 +129,7 @@
             geloescht: angehakt(gruppe, 'DELETE'),
             auf: wert(gruppe, 'zuschlag_auf'),
             prozent: zerlegen(wert(gruppe, 'zuschlag_prozent')),
+            fest: festerBetrag(gruppe),
             netto: menge && preis ? summeInCent(menge, preis) : null,
         };
     }
@@ -132,6 +148,10 @@
             } else if (z.art === 'zuschlag') {
                 if (z.optional) {
                     z.ausgabe.textContent = '';
+                    return;
+                }
+                if (z.fest) {
+                    z.ausgabe.textContent = alsGeld(z.netto || 0n);
                     return;
                 }
                 const basis = leistungen

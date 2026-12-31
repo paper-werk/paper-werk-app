@@ -70,6 +70,7 @@ def eingangsrechnung_aus_archiv(
     with transaction.atomic():
         rechnung = vorhanden or Eingangsrechnung(
             **paperless_bezug(paperless_id))
+        bisher = rechnung.betrag_netto
         rechnung.lieferant = _lieferant_fuer_uebertrag(lieferant)
         rechnung.nummer = nummer
         rechnung.datum = datum
@@ -79,7 +80,7 @@ def eingangsrechnung_aus_archiv(
         rechnung.save()
 
         if ziel is not None:
-            _position_nachziehen(rechnung, ziel)
+            _position_nachziehen(rechnung, ziel, bisher)
 
     return rechnung, vorhanden is None
 
@@ -149,28 +150,39 @@ def _projekt_fuer_uebertrag(nummer: str):
     return gefunden
 
 
-def _position_nachziehen(rechnung: Eingangsrechnung, projekt) -> None:
-    """Legt die Position an oder passt ihren Betrag an, nur wenn die
-    Übernahme sie erzeugt hat. Hat ein Benutzer aufgeteilt, umbenannt oder
-    Preise geändert, bleibt alles unverändert."""
+#: ``history_change_reason`` der Änderungen durch die Übernahme.
+AUS_DEM_ARCHIV = 'Übernahme aus dem Archiv'
+
+
+def _position_nachziehen(rechnung: Eingangsrechnung, projekt,
+                         bisheriger_betrag: Decimal | None) -> None:
+    """Legt die Position an oder passt Betrag und Projekt an.
+
+    Angepasst wird, was seit der letzten Übernahme niemand von Hand geändert
+    hat: der Betrag, wenn er dem bisherigen Kopfbetrag entspricht, das
+    Projekt, wenn es das zuletzt übertragene ist. Aufgeteilte Rechnungen
+    bleiben unverändert.
+    """
     positionen = list(rechnung.positionen.all())
 
     if len(positionen) > 1:
         return
     if positionen:
         eine = positionen[0]
-        unberuehrt = (
-            eine.projekt_id == projekt.pk
-            and eine.menge == Decimal('1')
-            and eine.einkaufspreis == rechnung.betrag_netto
-        )
-        if not unberuehrt:
-            # Nur der Betrag ist geändert: Position anpassen.
-            nur_betrag = (eine.projekt_id == projekt.pk
-                          and eine.menge == Decimal('1'))
-            if not nur_betrag:
+        uebertragen = eine.history.filter(
+            Q(history_type='+') | Q(history_change_reason=AUS_DEM_ARCHIV)
+        ).order_by('-history_date', '-history_id').first()
+        if eine.menge != Decimal('1'):
+            return
+        if eine.projekt_id != projekt.pk:
+            if uebertragen is None or uebertragen.projekt_id != eine.projekt_id:
                 return
-        eine.einkaufspreis = rechnung.betrag_netto
+            eine.projekt = projekt
+            # Gehört zum Auftrag des bisherigen Projekts.
+            eine.auftragsposition = None
+        if eine.einkaufspreis == bisheriger_betrag:
+            eine.einkaufspreis = rechnung.betrag_netto
+        eine._change_reason = AUS_DEM_ARCHIV
         eine.save()
         return
 
@@ -179,7 +191,9 @@ def _position_nachziehen(rechnung: Eingangsrechnung, projekt) -> None:
         projekt=projekt,
         bezeichnung=f'Rechnung {rechnung.nummer}',
         menge=Decimal('1'),
-        einheit=einheit_tabelle.STUECK,
+        # Pauschal, weil die Zeile die ganze Rechnung enthält. Als Stück
+        # würde sie an einer Auftragsposition in Stk als ein Stück berechnet.
+        einheit=einheit_tabelle.PAUSCHAL,
         einkaufspreis=rechnung.betrag_netto,
     )
 
@@ -469,7 +483,7 @@ def _positionen_aus_xml(rechnung: Eingangsrechnung, gelesen, projekt) -> None:
             projekt=projekt,
             bezeichnung=f'Rechnung {rechnung.nummer}',
             menge=Decimal('1'),
-            einheit=einheit_tabelle.STUECK,
+            einheit=einheit_tabelle.PAUSCHAL,
             einkaufspreis=rechnung.betrag_netto,
         )
         return

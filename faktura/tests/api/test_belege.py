@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from faktura import services
 from faktura.models import Beleg, BelegStatus, BelegTyp, Rechnungsart
+from faktura.tests.hilfen import kunde_oder_projekt
 
 pytestmark = pytest.mark.django_db
 
@@ -547,7 +548,8 @@ class TestFestschreiben:
         nicht findet, und ``log_actions`` schreibt nichts."""
         abschlag = services.beleg_anlegen(
             typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.ABSCHLAG,
-            kunde=kunde, betreff='Abschlag',
+            **kunde_oder_projekt(kunde, Rechnungsart.ABSCHLAG),
+            betreff='Abschlag',
             leistungsdatum=date(2026, 1, 1), leistungsdatum_bis=date(2026, 1, 31))
         services.position_hinzufuegen(
             beleg=abschlag, bezeichnung='Leistungsstand', menge=Decimal('1'),
@@ -636,6 +638,24 @@ class TestFestschreiben:
         assert '2 zu viel' in antwort.json()['detail']
         zuviel.refresh_from_db()
         assert zuviel.status == BelegStatus.ENTWURF
+
+    @pytest.mark.usefixtures('mit_bestaetigung')
+    def test_schlussrechnung_nur_mit_bestaetigtem_betrag(
+            self, client, darf_aendern, kunde):
+        beleg = services.beleg_anlegen(
+            **kunde_oder_projekt(kunde, Rechnungsart.SCHLUSS),
+            typ=BelegTyp.RECHNUNG, rechnungsart=Rechnungsart.SCHLUSS,
+            leistungsdatum=date(2026, 8, 1))
+        services.position_hinzufuegen(
+            beleg=beleg, bezeichnung='Planung', menge=Decimal('1'),
+            einheit='LS', einzelpreis=Decimal('1000.00'), steuersatz='19.00')
+        adresse = f'/api/v1/belege/{beleg.pk}/festschreiben/'
+
+        for eingabe, status in (({}, 409),
+                                ({'betrag_bestaetigt': '1000.00'}, 409),
+                                ({'betrag_bestaetigt': '1190.00'}, 200)):
+            antwort = client.post(adresse, eingabe, format='json')
+            assert antwort.status_code == status, antwort.json()
 
     def test_mit_bestaetigung_geht_es(self, client, darf_aendern, zuviel):
         antwort = client.post(f'/api/v1/belege/{zuviel.pk}/festschreiben/',

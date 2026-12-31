@@ -122,3 +122,33 @@ def verwaltung(client, db):
         username='verwaltung', email='verwaltung@example.invalid',
         password=PASSWORT))
     return client
+
+
+@pytest.fixture(autouse=True)
+def schlussrechnung_bestaetigt(request, monkeypatch):
+    """Lässt Schlussrechnungen ohne Bestätigung des Betrags festschreiben,
+    weil sie in den meisten Tests nur Ausgangslage sind. Die Sperren der
+    Schlussprüfung bleiben aktiv. Tests der Bestätigung: Fixture
+    ``mit_bestaetigung``."""
+    if 'mit_bestaetigung' in request.fixturenames:
+        return
+    from faktura.services import schlusspruefung
+    monkeypatch.setattr(schlusspruefung, '_pruefe_bestaetigung',
+                        lambda *args: None)
+
+
+@pytest.fixture
+def mit_bestaetigung():
+    """Verlangt die Bestätigung einer Schlussrechnung im Test."""
+
+
+@pytest.fixture
+def entwuerfe_nebeneinander(monkeypatch):
+    """Mehrere Entwürfe von Abschlags- und Schlussrechnungen in einem
+    Projekt, wie sie vor ``pruefe_nacheinander`` entstehen konnten und im
+    Bestand vorkommen."""
+    from faktura.services import anlegen, korrektur
+
+    for modul in (anlegen, korrektur):
+        monkeypatch.setattr(modul, 'pruefe_nacheinander',
+                            lambda *args, **kwargs: None)

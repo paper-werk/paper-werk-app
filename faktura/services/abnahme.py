@@ -7,14 +7,17 @@ Festschreiben unverändert bleiben.
 
 Positionen: Die Teilschlussrechnung übernimmt die Positionen der
 Teilleistung mit offener Menge, Preis und Satz aus dem Vertrag (das
-gesondert vereinbarte Entgelt). Die Schlussrechnung erhält die Leistung aus
+gesondert vereinbarte Entgelt), Optionen und Mehrmengen mit der Menge aus den
+Abschlägen. Die Schlussrechnung erhält die Leistung aus
 den abgesetzten Abschlägen, je Leistung mit der Gesamtmenge
 (``abschlaege._leistung_aus_abschlaegen``). Leistungen ohne Abschlag kommen
 aus der Erfassung ("Leistungen übernehmen"). Die Auftragspositionen werden
 nicht übernommen, weil sie eine zweite Quelle für dieselbe Leistung wären.
 """
 
+from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Max, Min, Q
@@ -26,8 +29,14 @@ from ..models import (
     BelegStatus,
     BelegTyp,
     Rechnungsart,
+    Zeilenart,
 )
-from .abschlaege import abschlaege_absetzen
+from .abschlaege import (
+    abschlaege_absetzen,
+    anrechenbare_abschlagspositionen,
+    gesamtmenge,
+    neben_frueherer_fassung,
+)
 from .anlegen import beleg_anlegen, position_hinzufuegen
 from .fehler import FalscherStatus
 
@@ -97,12 +106,28 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
         leistungsdatum_bis=abnahme.leistungsende,
         steuerliches_leistungsdatum=abnahme.steuerliches_leistungsdatum,
     )
+    if auftrag.steuerfall and rechnung.steuerfall != auftrag.steuerfall:
+        # Am Auftrag von Hand gewählt, am Kunden nicht hinterlegt.
+        rechnung.steuerfall = auftrag.steuerfall
+        rechnung.save(update_fields=['steuerfall'])
+    abschlaege = defaultdict(list)
+    quellen = anrechenbare_abschlagspositionen(rechnung) if teil else []
+    # ``abschlaege_absetzen`` trägt diese zusätzlich ein.
+    zusaetzlich = neben_frueherer_fassung(rechnung, quellen)
+    for p in quellen:
+        if p not in zusaetzlich:
+            abschlaege[p.auftragsposition_id].append(p)
     for position in positionen:
-        # Optionale Positionen werden nicht übernommen, auch nicht mit
-        # geschätzter Menge, weil der Abruf manuell erfasst wird.
-        if position.optional:
+        # ``abschlaege_absetzen`` ergänzt die Zuschläge des Auftrags, bezogen
+        # auf die Nummern der Rechnung.
+        if position.zeilenart == Zeilenart.ZUSCHLAG:
             continue
-        menge = position.offene_menge
+        # Eine Option nur, soweit Abschläge sie berechnet haben, weil der
+        # Abruf sonst manuell erfasst wird; ``auftragsvergleich`` nennt sie
+        # als fehlend. Ebenso eine Mehrmenge.
+        menge = max(Decimal('0') if position.optional
+                    else position.offene_menge,
+                    gesamtmenge(position, abschlaege[position.pk]))
         if not menge:
             continue
         # Nummer aus dem Auftrag, damit die Ordnung eines
@@ -116,10 +141,7 @@ def rechnung_aus_abnahme(*, abnahme_id: int) -> Beleg:
             langtext=position.langtext, menge=menge,
             einheit=position.einheit, einzelpreis=position.einzelpreis,
             steuersatz=position.steuersatz,
-            # Ein Zuschlag bleibt Zuschlag, bezogen auf die Teilleistung.
             zeilenart=position.zeilenart,
-            zuschlag_prozent=position.zuschlag_prozent,
-            zuschlag_auf=position.zuschlag_auf,
             fremdschluessel=position.fremdschluessel,
             lieferant=position.lieferant,
             auftragsposition=position,

@@ -209,7 +209,7 @@ sondern festgeschrieben.
 | PDF anzeigen | vorn | immer | die Auftragsbestätigung, aus dem aktuellen Stand |
 | Nachtrag anlegen | Weitere … | festgeschriebener Hauptauftrag | Leerer Auftrag, der auf diesen verweist |
 | Lieferschein erzeugen | Weitere … | festgeschrieben | Lieferschein mit den Positionen ohne Preise |
-| Rechnung erzeugen | Weitere … | festgeschrieben | Rechnung mit den Positionen des Auftrags |
+| Rechnung erzeugen | Weitere … | festgeschrieben, keine Abschläge | Rechnung mit den Positionen des Auftrags; mit Abschlägen rechnet die [Schlussrechnung](#schlussrechnung) ab |
 | Wieder öffnen | Weitere … | festgeschrieben | Zurück in den Entwurf; eigenes Recht |
 | Verlauf | Weitere … | immer | Änderungen und Vorgänge |
 
@@ -245,6 +245,11 @@ Hauptauftrag gibt es eine Gesamtabnahme und damit eine Schlussrechnung.
 | Abschläge | kumuliert mit denen des Hauptauftrags | neue Reihe, ohne die schlussgerechneten |
 | Schlussrechnung | eine gemeinsame über Hauptauftrag und Nachträge | eine eigene; die erste bleibt unverändert |
 
+Ist ein Nachtrag schon angelegt, der nach der Schlussrechnung kam, öffnen Sie
+ihn wieder, leeren „Nachtrag zu“ und schreiben ihn fest; er ist dann ein
+Folgeauftrag mit eigener Abnahme. Ohne Abschläge geht auch „Rechnung
+erzeugen“ am Nachtrag.
+
 Beim Folgeauftrag verweist der Kopftext auf den ersten Auftrag, etwa
 „Folgeauftrag zu AB-2026-0003 vom 03.02.2026.“, und der Kopftext der
 Schlussrechnung auf die erste Schlussrechnung. Die Projektakte zählt beide
@@ -254,7 +259,7 @@ Soll ein Auftrag für sich schlussgerechnet werden, während ein anderer im
 Projekt noch läuft, legen Sie für ihn ein eigenes Projekt an. Die
 Schlussrechnung setzt alle Abschläge ihres Projekts ab. Sind darunter
 Abschläge zu einem anderen Auftrag, nennt die Versandseite sie unter
-„Abschläge eines anderen Auftrags“.
+„Vor dem Festschreiben prüfen“.
 
 Eine schon gestellte Schlussrechnung zu stornieren, um neue Leistung in
 eine gemeinsame Schlussrechnung aufzunehmen, ist möglich

@@ -26,13 +26,18 @@ from ..positionsnummer import naechste_nummern
 from ..standardtexte import MAHNEINLEITUNG
 from .abschlaege import (
     absetzende_rechnung,
-    uebernommener_rest,
+    uebergegangene_forderung,
     von_hand_abgesetzt,
 )
-from .anlegen import _beleg_kopieren
+from .anlegen import _beleg_kopieren, pruefe_nacheinander
 from .fehler import FalscherStatus, UngueltigerBetrag
-from .festschreiben import beleg_festschreiben, pruefe_rechnungskorrektur
+from .festschreiben import (
+    beleg_festschreiben,
+    pruefe_rechnungskorrektur,
+    steuersaetze,
+)
 from .zahlungen import einbehalte, nachlass, offener_betrag
+from .zuschlaege import zuschlaege_nachrechnen
 
 #: Feld der Firma mit der Gebühr je Mahnstufe.
 #
@@ -95,6 +100,10 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     _pruefe_nicht_abgesetzt(original)
     _pruefe_ohne_zahlung(original)
+    # Vor dem Storno, weil die Neufassung ein Entwurf ist. Bestand ohne Projekt
+    # bleibt stornierbar; die Neufassung verlangt es beim Festschreiben.
+    if original.projekt_id:
+        pruefe_nacheinander(original.projekt_id, original.rechnungsart)
 
     storno = _beleg_kopieren(
         original,
@@ -126,6 +135,9 @@ def rechnung_korrigieren(*, beleg_id: int, benutzer=None) -> tuple[Beleg, Beleg]
 
     original.status = BelegStatus.STORNIERT
     original.save()
+    # Erst jetzt, weil der Einbehalt die übrigen Abschläge mitzählt und das
+    # Original bis hierhin dazugehörte.
+    zuschlaege_nachrechnen(neuer_entwurf)
 
     return storno, neuer_entwurf
 
@@ -259,14 +271,14 @@ def rechnungskorrektur_erstellen(
 
     Anders als beim Storno bleibt die Rechnung bestehen; steuerlich eine
     Entgeltminderung nach § 17 UStG. Der Betrag wird positiv übergeben und
-    negiert. Ohne ``steuersatz`` gilt die Vorgabe der Tabelle.
+    negiert. Ohne ``steuersatz`` gilt der der ersten Leistung der Rechnung.
 
     Festgeschrieben mindert sie den offenen Betrag der Rechnung (R-182).
     Nicht am Abschlag, nicht über den Rechnungsbetrag hinaus
     (``pruefe_rechnungskorrektur``); Begründung in
     ``docs/entscheidungen.md``, „Rechnungskorrektur und Nachlass“.
     """
-    original = Beleg.objects.get(pk=beleg_id)
+    original = Beleg.objects.select_for_update().get(pk=beleg_id)
 
     if original.typ != BelegTyp.RECHNUNG:
         raise FalscherStatus(
@@ -295,6 +307,16 @@ def rechnungskorrektur_erstellen(
             'Der Nachlass ist als positiver Betrag anzugeben.'
         )
 
+    # Einer nach dem anderen, weil ein zweimal gesendetes Formular den
+    # Nachlass sonst doppelt gewährt.
+    entwurf = original.nachfolger.filter(
+        typ=BelegTyp.GUTSCHRIFT, status=BelegStatus.ENTWURF).first()
+    if entwurf is not None:
+        raise FalscherStatus(
+            f'Zu {original} gibt es schon einen Nachlass im Entwurf: '
+            f'{entwurf}. Zuerst festschreiben oder löschen.')
+
+    steuersatz = steuersatz or next(iter(steuersaetze(original)), None)
     korrektur = Beleg.objects.create(
         kunde=original.kunde,
         projekt=original.projekt,
@@ -358,13 +380,14 @@ def _grussformel() -> str:
 
 
 def forderungszeile(mahnung: Beleg) -> Belegposition | None:
-    """Zeile der Mahnung mit dem offenen Rechnungsbetrag, erkannt am Präfix
-    der Bezeichnung aus ``_forderungstext``."""
+    """Zeile der Mahnung mit dem offenen Rechnungsbetrag, erkannt an der
+    Rechnungsnummer, damit ein geänderter Text („Unsere Rechnung …“) sie
+    nicht verbirgt."""
     rechnung = mahnung.vorgaenger
     if rechnung is None or not rechnung.nummer:
         return None
     return mahnung.positionen.filter(
-        bezeichnung__startswith=f'Rechnung {rechnung.nummer} vom').first()
+        bezeichnung__contains=rechnung.nummer).first()
 
 
 def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
@@ -395,7 +418,7 @@ def _forderungstext(rechnung: Beleg, offen: Decimal) -> str:
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
             Decimal('0.00'))),
         ('in der Teilschlussrechnung gefordert',
-         uebernommener_rest(rechnung))]
+         uebergegangene_forderung(rechnung, zuordnungen))]
     bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
     if offen < brutto:
         text += f', Rechnungsbetrag {formate.geld(brutto)} EUR'
@@ -418,7 +441,7 @@ def mahnung_erstellen(*, beleg_id: int, stufe: int) -> Beleg:
     Kein Steuerbeleg: Forderung und Mahngebühr (Schadenersatz) mit 0 %.
     Frist sieben Tage, unabhängig vom Zahlungsziel des Kunden.
     """
-    rechnung = Beleg.objects.get(pk=beleg_id)
+    rechnung = Beleg.objects.select_for_update().get(pk=beleg_id)
 
     if rechnung.typ != BelegTyp.RECHNUNG:
         raise FalscherStatus('Gemahnt werden nur Rechnungen.')
@@ -430,6 +453,15 @@ def mahnung_erstellen(*, beleg_id: int, stufe: int) -> Beleg:
 
     if stufe not in MAHNGEBUEHR_FELD:
         raise UngueltigerBetrag(f'Mahnstufe {stufe} gibt es nicht (1 bis 3).')
+
+    # Einer nach dem anderen, weil die nächste Stufe eine Mahnung voraussetzt,
+    # die hinausging, und eine Gebühr fordert.
+    entwurf = rechnung.nachfolger.filter(
+        typ=BelegTyp.MAHNUNG, status=BelegStatus.ENTWURF).first()
+    if entwurf is not None:
+        raise FalscherStatus(
+            f'Zu {rechnung} gibt es schon eine Mahnung im Entwurf: '
+            f'{entwurf}. Zuerst versenden oder löschen.')
 
     # Verzug tritt erst nach Fälligkeit ein (§ 286 BGB); eine Mahnung davor
     # ist wirkungslos.

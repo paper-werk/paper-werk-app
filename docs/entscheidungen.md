@@ -190,6 +190,43 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
   „vereinnahmt“ gibt es nicht (`faktura/services/abschlaege.py`).
 - Mehr abzurechnen als beauftragt ist erlaubt, beim Festschreiben aber erst
   nach Hinweis und Bestätigung (`services.mengenueberschreitungen`).
+- Je Projekt gibt es höchstens einen Entwurf einer Abschlags-, Teilschluss-
+  oder Schlussrechnung (`services.pruefe_nacheinander`), weil ein Abschlag, der
+  erst nach dem Anlegen der Schlussrechnung gestellt wird, dort nicht abgesetzt
+  wäre. Je Projekt und nicht je Auftrag, weil der Auftrag nur an den Positionen
+  steht und dort fehlen kann. Beim Festschreiben prüft
+  `services.abschlaege.pruefe_abschlaege_abgesetzt` erneut, für Entwürfe aus dem
+  Bestand. Verworfen: beim Festschreiben selbst absetzen, weil sich der Betrag
+  dann nach der Durchsicht noch änderte.
+- Schluss- und Teilschlussrechnung durchlaufen vor dem Festschreiben eine
+  Prüfung mit Sperren, Hinweisen und Bestätigung des Betrags
+  (`faktura/services/schlusspruefung.py`), auch über die API. Widersprechen sich
+  Beträge, gibt es kein „trotzdem“: Eine nicht gestellte Rechnung ist der
+  kleinere Schaden. Die Gegenprobe rechnet von den Zahlungen aus und verwendet
+  nichts aus `abschlaege.py`. Verworfen: eine Bestätigung je Hinweis, weil sie
+  dann durchgeklickt werden; ein Hinweis auf jeden Entwurf im Projekt, weil er
+  meist ohne Anlass käme. Der Fehlbetrag zum Auftrag hat eine eigene
+  Bestätigung, weil die Gegenprobe eine zu niedrig angesetzte Leistung nicht
+  erkennt.
+- Ob jeder Abschlag abgesetzt und jede Leistung enthalten ist, prüft
+  `faktura/services/vollstaendigkeit.py` mit eigenen Abfragen, nicht mit der
+  Auswahl aus `abschlaege.py`. Abschlags-, Teilschluss- und Schlussrechnung
+  gibt es deshalb nur mit Projekt und nur gegen festgeschriebene Aufträge.
+- Was eine Schlussrechnung abrechnet, bestimmt
+  `services.abschlaege.schlussrechnung_zu` über Abnahme, Projekt und Zeitpunkt
+  statt über die offene Menge, weil von Hand eingetragene Positionen keine
+  Auftragsposition haben. Rechnung aus dem Auftrag und Teilschlussrechnung sind
+  danach gesperrt; ein später angelegter Nachtrag oder Auftrag bleibt frei.
+- Eine gewöhnliche Rechnung neben offenen Abschlägen ist gesperrt, wenn Auftrag
+  und Abschlag sicher zusammengehören, sonst nennt ein Hinweis die Abschläge
+  (`services.rechnungshinweise`): Bei mehreren laufenden Aufträgen steht nicht
+  fest, wohin ein Abschlag ohne Auftragsposition gehört.
+- Ein Zuschlag rechnet nur auf die Leistungen seines Auftrags. Enthält eine
+  Rechnung andere (Nachtrag, Regie, ohne Auftragsposition), stehen die Nummern
+  der eigenen in „Zuschlag auf“ (`services.zuschlaege.bezug_auf`). Leer bleibt
+  das Feld, wenn der Zuschlag für alle Leistungen der Rechnung gilt.
+  Verworfen: ein Verweis des Zuschlags auf den Auftrag, weil Maske, PDF und
+  JavaScript über die Nummer rechnen.
 - Abschlagsrechnungen ab der zweiten sind kumuliert: Leistungsstand abzüglich
   der gestellten Abschläge. Kumuliert wird nur bei der Ausgabe, gespeichert
   bleibt der Zuwachs, damit Schlussrechnung und offene Posten unverändert
@@ -269,9 +306,9 @@ Die Begründung für Anwender steht in der Hilfe, Kapitel 06
   übernommen, weil sie meist Vorbemerkungen des Auftrags sind und eine Regel,
   welcher Text zu welcher Rechnung gehört, Sonderfälle bräuchte.
 - Die Übernahme erbrachter Leistung kumuliert je Auftragsposition: Hat der
-  Entwurf schon eine Leistungsposition zu ihr mit gleicher Einheit und
-  gleichem Preis, wird deren Menge erhöht und der Zeitraum erweitert
-  (`erfassung/services/abrechnen._anfuegen_oder_kumulieren`), wie die
+  Entwurf schon eine Leistungsposition zu ihr mit gleicher Einheit, gleichem
+  Preis und Satz, wird deren Menge erhöht und der Zeitraum erweitert
+  (`faktura/services/anlegen.anfuegen_oder_kumulieren`), wie die
   Schlussrechnung je Auftragsposition zusammenfasst (R-179). Sonst stünde
   eine zweite Position mit fortlaufender Nummer auf der Rechnung, die nicht im
   Auftrag steht. Gerundet wird je Übernahme. Verworfen: das zweite Übernehmen

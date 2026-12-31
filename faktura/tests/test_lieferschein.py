@@ -20,6 +20,7 @@ from faktura.models import (
     Rechnungsart,
     Zeilenart,
 )
+from faktura.tests.hilfen import kunde_oder_projekt
 
 pytestmark = pytest.mark.django_db
 
@@ -27,7 +28,9 @@ TAG = datetime.date(2026, 9, 1)
 
 
 def _beleg(kunde, typ, **felder):
-    beleg = services.beleg_anlegen(kunde=kunde, typ=typ, **felder)
+    beleg = services.beleg_anlegen(
+        **kunde_oder_projekt(kunde, felder.get('rechnungsart')), typ=typ,
+        **felder)
     services.position_hinzufuegen(
         beleg=beleg, bezeichnung='Balken', menge=Decimal('4'),
         einzelpreis=Decimal('25.00'), steuersatz='19.00', einheit='MTR')

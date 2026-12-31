@@ -28,7 +28,7 @@
       {% if abzuege_nach_steuer %}
         <tr><th>Summe brutto</th><td>{{ summen.brutto|geld }} EUR</td></tr>
         {% for text, betrag in abzuege_nach_steuer %}
-          <tr><th>abzgl. {{ text }}</th><td>-{{ betrag|geld }} EUR</td></tr>
+          <tr><th>abzgl. {{ text }}</th><td>{{ betrag|gegenbetrag|geld }} EUR</td></tr>
         {% endfor %}
       {% endif %}
       <tr class="gesamt">

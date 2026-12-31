@@ -57,6 +57,7 @@ Festschreiben sind Leistungsdatum und Empfängeranschrift.
 | PDF anzeigen | vorn | immer | PDF mit E-Rechnung im neuen Reiter |
 | Zahlung vermerken | Weitere … | festgeschrieben, etwas offen | Zahlungseingang erfassen |
 | Erbrachte Leistungen hinzufügen | Weitere … | Entwurf mit Projekt | Erfasste Stunden und Zukauf übernehmen |
+| Leistung aus dem Auftrag | Weitere … | Entwurf einer Schluss- oder Teilschlussrechnung | [Offene Positionen des Auftrags übernehmen](#leistung-aus-auftrag) |
 | Regieleistungen hinzufügen | Weitere … | Entwurf mit Projekt, offene Regieleistungen vorhanden | Positionen aus Regieberichten übernehmen |
 | Erneut versenden | Weitere … | nach dem Versand | Noch einmal schicken oder herunterladen |
 | Mahnung erzeugen | Weitere … | festgeschrieben, etwas offen | Mahnung der nächsten Stufe als Entwurf |
@@ -119,7 +120,7 @@ kommen mit neuen Nummern dahinter, der Leistungszeitraum umfasst danach beide.
 Die andere wird gelöscht. Stunden, Fremdleistungen und Regie bleiben berechnet.
 
 Beide müssen Entwürfe gewöhnlicher Rechnungen an denselben Kunden sein und
-denselben Steuerfall haben. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
+denselben Steuerfall haben, ihre Projekte dieselbe Umlage. Ein Zuschlag ohne „Zuschlag auf“ muss in beiden
 gleich sein; er steht danach einmal in der Rechnung.
 
 ### E-Rechnung neu ausstellen
@@ -160,13 +161,53 @@ abgerechnet, was auf dieser Rechnung und was noch offen ist.
 
 Ein Abschlag ist eine Anzahlung auf eine noch nicht vollendete Leistung.
 
-**Anlegen:** unter Abschlagsrechnungen „+“, Projekt wählen. Die Position
-ist meist ein Betrag, etwa „Abschlagszahlung“, 1 psch, 3.000,00.
+**Anlegen:** unter Abschlagsrechnungen „+“, Projekt wählen. Ohne Projekt
+geht es nicht, weil die Schlussrechnung die Abschläge darüber findet. Die
+Position ist meist ein Betrag, etwa „Abschlagszahlung“, 1 psch, 3.000,00.
 Abschläge auf bestimmte Leistungen entstehen mit „Erbrachte Leistungen
 hinzufügen“. Statt Leistungsdatum und Zeitraum hat der Abschlag die Felder
 **Leistungsstand ab** und **Stichtag**: den Zeitraum, auf den er sich
 bezieht, etwa Projektbeginn bis heute. Beide sind Pflicht. Ein
 Leistungsdatum hat ein Abschlag nicht.
+
+**Ein Entwurf nach dem anderen.** Liegt im Projekt schon eine Abschlags-,
+Teilschluss- oder Schlussrechnung im Entwurf, lässt sich keine weitere
+anlegen, auch nicht mit „Stornieren und neu schreiben“ oder „Rechnung
+duplizieren“. Die Meldung verweist auf den Entwurf; versenden oder löschen
+Sie ihn zuerst. Beim Löschen werden übernommene Stunden und
+Fremdleistungen wieder offen.
+
+**Gewöhnliche Rechnungen setzen keine Abschläge ab.** Aus Auftrag oder
+Angebot erzeugt, lassen sie sich neben dessen Abschlägen oder dessen
+Schlussrechnung nicht festschreiben. Sonst nennt die Versandseite unter „Vor
+dem Festschreiben prüfen“ die nicht abgesetzten Abschläge des Projekts und,
+wenn an Rechnung, Auftrag oder Abschlag das Projekt fehlt, die des Kunden. An
+einer Sammelrechnung ohne Projekt zählen die Projekte der enthaltenen Aufträge
+und Leistungen; auch deren Umlage steht dort, wenn sie in der Rechnung fehlt.
+Hat das Projekt mehrere laufende Aufträge und nennt der Abschlag keinen,
+bleibt es ebenfalls bei diesem Hinweis.
+
+An einer Rechnung aus Auftrag oder Angebot steht dort außerdem, was nicht zum
+Auftrag passt: ein anderer Preis je Position, ein nach dem Entwurf geänderter
+oder wieder geöffneter Auftrag, ein noch nicht berechneter Nachtrag, eine
+zweite Berechnung in anderer Einheit oder einer optionalen Position. Frühere
+Rechnungen ohne Bezug zum Auftrag nennt sie mit Betrag; dazu gehören alle, die
+Paper-Werk bis Version 0.2.9 aus einem Auftrag erzeugt hat. Fehlt die Umlage
+des Projekts oder hat sie einen anderen Satz, steht das ebenfalls dort.
+
+Senken Sie für einen Teilbetrag die Menge, nicht den Preis: Mit der vollen
+Menge gilt die Position als ganz berechnet.
+
+Am Abschlag steht dort, wenn mit ihm mehr berechnet ist als beauftragt, wenn
+der Auftrag schon schlussgerechnet ist oder wenn eine Leistung nach Zeit oder
+Menge einen anderen Preis hat als im Auftrag; die Schlussrechnung rechnet mit
+dem Auftragspreis. An jeder Rechnung stehen dort Positionen mit 0,00 € und
+rot Positionen, deren Menge nach der Übernahme gesenkt wurde: Die erfassten
+Zeilen gelten als berechnet, der Rest fehlt. Enthält eine Rechnung Leistung,
+die auch erfasst und noch offen ist, oder ist ihr Auftrag schon
+schlussgerechnet, steht das ebenfalls dort, damit sie nicht
+ein zweites Mal übernommen wird. In der Liste lassen sich Rechnungen mit
+solchen Hinweisen nicht festschreiben, nur über „Versenden“.
 
 Im PDF steht „1. Abschlagsrechnung“, „2. Abschlagsrechnung“ und so
 weiter, gezählt je Projekt nach Belegdatum; die Liste zeigt die Zählung in
@@ -254,6 +295,19 @@ Basis.
   Leistungen, steht oben in der Maske „Keine Zeile …“. Dann legen Sie
   einen Zuschlag mit dieser Bezeichnung, dem negativen Satz und leerem
   „Zuschlag auf“ an oder benennen die vorhandene Zeile um.
+
+  **Leistungen mit verschiedenen Steuersätzen:** Dann entsteht keine Zeile
+  von selbst, weil sie nur einen Satz haben kann. Legen Sie je Steuersatz
+  eine an, alle mit der Bezeichnung aus dem Projekt. Beispiel, Umlage 2 %:
+
+  | Zeile | Zuschlag auf | Steuersatz | Betrag |
+  |---|---|---|---|
+  | 10 Bau, 10.000,00 | | 19 % | |
+  | 20 Pflanzen, 10.000,00 | | 7 % | |
+  | 91 Umlage -2 % | 10 | 19 % | -200,00 |
+  | 92 Umlage -2 % | 20 | 7 % | -200,00 |
+
+  Mehrere Positionen stehen mit Komma: „10, 30“.
 - **Brutto**: Der Satz wird vom Bruttobetrag gerechnet und nach der
   Umsatzsteuer abgezogen.
 
@@ -268,7 +322,8 @@ Gerechnet wird über alle festgeschriebenen Abschläge des Projekts:
 Satz mal Summe aller Abschläge bis einschließlich diesem, höchstens die
 Obergrenze, abzüglich dessen, was frühere Abschläge schon einbehalten
 haben. Ist die Obergrenze erreicht, behält der Abschlag nur den Rest ein,
-danach 0,00. Ein neuer Nachtrag hebt die Obergrenze.
+danach 0,00. Ein neuer Nachtrag hebt die Obergrenze. Schlussgerechnete
+Aufträge zählen dafür nicht mehr.
 
 Beispiel mit 10 % vom Netto bis 5 % von 10.000,00 Auftragssumme, drei
 Abschläge über je 3.000,00: 300,00, dann 200,00, dann 0,00.
@@ -343,8 +398,10 @@ Abnahme, die Leistung aus den Abschlägen und setzt die Abschläge gleich
 ab. Die Titel des Auftrags kommen mit, damit die Zwischensummen stehen,
 ebenso seine Zuschläge (Nebenkosten), einmal auf die volle Leistung
 (siehe [Zuschläge beim Übernehmen](#zuschlag-uebernehmen)).
-Was in keinem Abschlag stand, holen Sie mit „Erbrachte Leistungen
-hinzufügen“ dazu. Von Hand angelegt (Liste, „+“) fehlen die Abzüge, bis
+Was in keinem Abschlag stand, holen Sie mit
+[Leistung aus dem Auftrag](#leistung-aus-auftrag) oder „Erbrachte Leistungen
+hinzufügen“ dazu. Nach einem pauschalen Abschlag („Abschlagszahlung“, 1 psch)
+ist das die ganze Leistung. Von Hand angelegt (Liste, „+“) fehlen die Abzüge, bis
 Sie **Abschläge absetzen** klicken.
 
 **Die Abzüge** stehen unter den Positionen in einem eigenen Block, je
@@ -361,12 +418,159 @@ Schlussrechnung.
 und gleicht ab, was sich bei den Zahlungen geändert hat. Sie können den
 Knopf beliebig oft klicken. Geht nach dem Absetzen noch eine Zahlung auf
 einen Abschlag ein, verlangt das Festschreiben, den Knopf erneut zu
-klicken.
+klicken. Fehlt ein gestellter Abschlag, lässt sich die Schlussrechnung nicht
+festschreiben.
 
-Beim **Versenden** weist die Seite unter „Abschläge nicht vollständig
-bezahlt“ auf Abschläge mit offenem Rest hin. Ist inzwischen Geld
-eingegangen, vermerken Sie erst die Zahlung, dann „Abschläge absetzen“,
-dann versenden.
+### Leistung aus dem Auftrag {#leistung-aus-auftrag}
+
+Der Punkt steht unter „Weitere …“ am Entwurf der Schluss- und
+Teilschlussrechnung. Enthält der Entwurf noch keine Leistung, führt auch der
+Hinweis oben dorthin. Die Seite zeigt die Positionen des Auftrags und
+seiner Nachträge, die noch nicht ganz berechnet sind, bei der
+Teilschlussrechnung nur die der Teilabnahme.
+
+1. Leistungen anhaken. „Alle auswählen“ lässt optionale Positionen aus.
+2. Unter **Menge** eintragen, was noch dazukommt. Vorbelegt ist, was vom
+   Auftrag noch offen ist.
+3. „Übernehmen“.
+
+Von Hand angelegte Schlussrechnungen brauchen vorher „Abschläge absetzen“, der
+Auftrag muss festgeschrieben sein.
+
+**Berechnet** zählt frühere Rechnungen und diesen Entwurf, Abschläge nicht.
+Preis, Steuersatz, Titel und Zuschläge kommen aus dem Auftrag. Steht die
+Position schon in der Rechnung, erhöht sich ihre Menge.
+
+Unter der Bezeichnung steht, wenn eine Leistung
+
+- **erfasst und nicht berechnet** ist: Übernehmen Sie sie mit „Erbrachte
+  Leistungen hinzufügen“, sonst bleiben die Stunden offen. Das Mengenfeld ist
+  dann leer,
+- schon in dieser oder einer anderen Rechnung steht: unter derselben
+  Bezeichnung ohne Bezug zum Auftrag, in einer anderen Einheit oder in einem
+  Entwurf. „Berechnet“ zählt sie nicht.
+
+Eine Position aus einem Abschlag, dessen Teilabnahme noch keine Rechnung hat,
+fehlt in der Auswahl. Sie gehört in die Teilschlussrechnung.
+
+Positionen, die Sie von Hand in die Rechnung eintragen, haben keinen Bezug
+zum Auftrag. Die Prüfung vor dem Festschreiben zählt deren Leistung als
+Fehlbetrag.
+
+### Prüfung vor dem Festschreiben {#schlusspruefung}
+
+Beim **Versenden** steht über der Nachricht der Rechenweg: die Leistung, je
+Abschlag gestellt, bezahlt und hier abgesetzt, und der Rechnungsbetrag.
+
+**Lässt sich so nicht festschreiben** erscheint, wenn sich die Beträge
+widersprechen:
+
+- Ein gestellter Abschlag ist nicht abgesetzt, oder auf einen abgesetzten
+  ist inzwischen eine Zahlung eingegangen. **Abschläge absetzen** auf der
+  Seite behebt beides.
+- Im Projekt liegt noch ein Abschlag im Entwurf.
+- Ein Auftrag des Projekts ist wieder geöffnet, oder ein Nachtrag ist noch
+  Entwurf. Schreiben Sie ihn zuerst fest. Das gilt auch für
+  Abschlagsrechnungen, weil sonst Auftragssumme und Obergrenze des
+  Einbehalts fehlen.
+- Eine Teilabnahme des Auftrags hat noch keine Rechnung, auch wenn sie nur
+  eine optionale Position enthält. Rechnen Sie sie
+  zuerst ab, oder löschen Sie sie, wenn sie nicht gebraucht wird.
+- Die Teilschlussrechnung rechnet die letzte offene Leistung des Projekts ab,
+  aber ein Abschlag ohne Auftragsposition bliebe übrig. Löschen Sie den
+  Entwurf und stellen Sie die Teilabnahme auf „Gesamtabnahme“ um. Die
+  Schlussrechnung daraus setzt alle Abschläge ab. Gehört die Leistung zu
+  einem Nachtrag, der nach der Schlussrechnung dazukam, machen Sie ihn zum
+  [Folgeauftrag](#folgeauftrag).
+- Eine Teilschlussrechnung betrifft einen Auftrag, der schon schlussgerechnet
+  ist. Löschen Sie den Entwurf. Fehlte in der Schlussrechnung eine Leistung,
+  berechnen Sie sie mit einer gewöhnlichen Rechnung.
+- Ein Abschlag ist doppelt abgesetzt.
+- Die Rechnung enthält keine Leistung, etwa weil alle Abschläge pauschal
+  waren. Übernehmen Sie sie mit „Leistung aus dem Auftrag“ oder „Erbrachte
+  Leistungen hinzufügen“. Ist schon alles abgerechnet, gleichen Sie ein
+  Guthaben des Kunden mit „Nachlass gewähren“ an der letzten Rechnung aus.
+- Leistung minus bezahlte Abschläge ergibt einen anderen Betrag als die
+  Rechnung. Paper-Werk rechnet dafür ein zweites Mal, ausgehend von den
+  Zahlungen.
+
+**Vor dem Festschreiben prüfen** nennt, was Absicht sein kann: Leistung und
+Zuschläge über dem Auftrag, Stunden und Mengen, die von den erfassten
+abweichen, erfasste Stunden, Fremdleistungen und Regie ohne Rechnung, nicht voll bezahlte Abschläge, Abschläge eines anderen
+Auftrags und Aufträge, die nach dem ersten Abschlag wieder geöffnet wurden.
+
+Was ohne Bezug zum Auftrag berechnet ist, kann Paper-Werk nicht zuordnen und
+nennt es deshalb:
+
+- frühere Rechnungen mit von Hand eingetragenen Positionen, etwa einer
+  „Anzahlung laut Vertrag“ als gewöhnliche Rechnung, mit dem Betrag. Er geht
+  nicht von selbst ab,
+- Pauschalen aus Abschlägen, deren Bezeichnung nach einer Leistung klingt
+  („Kamindurchbruch“) und die in dieser Rechnung fehlt. „Abschlagszahlung“
+  gilt als Zahlung, „2. Rate“ oder „30 %“ nur in einem Abschlag ohne
+  Positionen des Auftrags.
+
+**Weniger als in Abschlägen berechnet**: Ein Abschlag hat eine Position zu
+einem höheren Preis berechnet, als im Auftrag steht. Die Rechnung rechnet mit
+dem Preis des Auftrags.
+
+Rot steht dort zuerst:
+
+- **zu wenig berechnet**: Es ist mehr erfasst als berechnet, etwa weil die
+  Menge in einem Abschlag gesenkt wurde. Die erfassten Zeilen gelten dort als
+  berechnet. Erhöhen Sie die Menge in der Schlussrechnung.
+- **Guthaben des Kunden**: Die Abschläge waren höher als die Leistung, der
+  Rechnungsbetrag ist negativ. PDF und Mailtext nennen dann ein Guthaben, das
+  Sie erstatten, statt um Überweisung zu bitten.
+- **wird abgezogen und steht nicht in dieser Rechnung**: Der Abschlag nennt eine
+  Position des Auftrags, etwa eine optionale, ohne Bezug zu ihr.
+- **rechnet auf Leistungen mit anderem Steuersatz**: Ein Zuschlag oder Nachlass
+  mit 19 % gilt auch für Leistungen mit 7 %, die Steuer stimmt dann nicht.
+  Legen Sie je Steuersatz eine Zeile an. Der Hinweis steht an jeder Rechnung.
+- **Umsatzsteuer, im Auftrag**: Eine Position hat einen anderen Steuersatz als
+  im Auftrag, etwa weil er dort nach dem Anlegen der Rechnung geändert wurde.
+  Eine neue Zeile ist mit 19 % vorbelegt, auch wenn der Auftrag nur 7 % hat.
+  Der Hinweis steht an jeder Rechnung.
+- **hat den Steuerfall**: Ein abgesetzter Abschlag ging ohne Umsatzsteuer
+  hinaus, etwa nach § 13b UStG, diese Rechnung weist sie aus.
+
+Haben Sie einen Abschlag in einer gewöhnlichen Rechnung als Position mit Minus
+und seiner Rechnungsnummer abgezogen („abzüglich RE-2026-0004“), setzt die
+Schlussrechnung ihn nicht noch einmal ab.
+
+Ist inzwischen Geld eingegangen, vermerken Sie erst die Zahlung, dann
+„Abschläge absetzen“, dann versenden.
+
+**Bestätigung.** Festgeschrieben wird erst, wenn Sie den Rechnungsbetrag
+bestätigen (den Zahlbetrag nach Abzug einer Umlage vom Brutto), bei „Mehr als
+beauftragt“ auch das. Fehlt etwas, das Auftrag und Abschläge erwarten lassen,
+bestätigen Sie auch den **Fehlbetrag**, oder Sie holen das Fehlende mit
+„Leistung aus dem Auftrag übernehmen“ in die Rechnung. Die Seite nennt, woraus
+der Fehlbetrag besteht:
+
+- je Auftragsposition, was zum Auftrag fehlt oder zu der Menge, die
+  Abschläge schon berechnet haben, auch bei optionalen Positionen, samt den
+  Zuschlägen darauf; steht die Position in einem anderen Entwurf, nennt die
+  Seite ihn; in einer Teilschlussrechnung auch abgenommene optionale
+  Positionen,
+- Leistungen ohne Auftragsposition aus Abschlägen, etwa Stunden zum
+  Katalogpreis, die hier fehlen oder kleiner sind; verglichen wird je
+  Bezeichnung und Einheit,
+- ebenso Pauschalen, etwa „Zusätzliche Anfahrt“, wenn ihr Abschlag auch
+  Positionen des Auftrags enthält oder die Bezeichnung hier schon steht;
+  tragen Sie sie mit derselben Bezeichnung ein. Bezeichnungen wie
+  „Abschlagszahlung“ gelten als Zahlung,
+- Zuschläge und Umlage, wenn sie niedriger sind als nach den Aufträgen oder
+  den abgesetzten Abschlägen. Jeder Zuschlag rechnet auf die Leistungen seines Auftrags; prüfen Sie „Zuschlag
+  auf“.
+
+Verglichen wird netto, bei der Teilschlussrechnung mit der Teilleistung, bei
+der Schlussrechnung ohne Abnahme mit allen Aufträgen des Projekts. Der
+bestätigte Betrag und die angezeigten Hinweise stehen danach im Reiter
+„Status“ unter „Prüfung vor dem Festschreiben“.
+
+In der Liste lässt sich eine Schlussrechnung nicht festschreiben, nur über
+„Versenden“. Für Teilschlussrechnungen gilt dasselbe.
 
 Schlussrechnungen lassen sich nicht duplizieren.
 
@@ -387,10 +591,37 @@ entsteht nur aus einer Teilabnahme („Rechnung erzeugen“ an der Abnahme);
 die Liste hat deshalb kein „+“.
 
 Sie übernimmt die Positionen der Teilabnahme mit ihrer offenen Menge und
-dem Preis aus dem Auftrag, Zeitraum und Leistungsdatum aus der Abnahme und
-setzt die Abschläge ab, die zu diesen Positionen gehören. Abschläge ohne
-Bezug zu einer Position bleiben für die Schlussrechnung. Sonst wird sie
-bedient wie eine Schlussrechnung.
+dem Preis aus dem Auftrag, optionale Positionen und Mehrmengen, soweit
+Abschläge sie berechnet haben, Zeitraum und Leistungsdatum aus der Abnahme,
+und setzt die Abschläge ab, die zu diesen Positionen gehören, samt den
+Zuschlägen darauf, etwa Nebenkosten. Abschläge ohne Bezug zu einer Position
+bleiben für die Schlussrechnung. Sonst wird sie bedient wie eine
+Schlussrechnung.
+
+### Abschlag über mehrere Leistungen {#abschlag-mehrere-leistungen}
+
+Enthält ein Abschlag neben der abgenommenen Teilleistung weitere
+Leistungen, setzt die Teilschlussrechnung nur den Teil für die Teilleistung
+ab. Der übrige Teil bleibt am Abschlag offen. Spätere Zahlungen auf den
+Abschlag zählen für diesen Teil.
+
+Ist der Abschlag nur teilweise bezahlt, wird die Zahlung im Verhältnis der
+Beträge auf die Leistungen verteilt. Beispiel: Ein Abschlag über 9.000 €
+enthält 5.000 € für das Dach und 4.000 € für die Fassade, bezahlt sind
+3.000 €. Für das Dach zählen 1.666,67 €, für die Fassade 1.333,33 €.
+
+**Der Kunde zahlt nur eine der Leistungen.** Dann den Abschlag trennen,
+bevor die Teilschlussrechnung entsteht:
+
+1. Ist die Zahlung schon zugeordnet, die Zuordnung in der Zahlung löschen
+   (siehe [Storno einer bezahlten Rechnung](#storno-bezahlt)).
+2. Am Abschlag „Weitere …“, **Stornieren und neu schreiben** klicken. In der
+   Neufassung die Positionen der anderen Leistungen löschen, dann versenden.
+3. Für die anderen Leistungen einen eigenen Abschlag anlegen und versenden.
+4. Die Zahlung dem Abschlag zuordnen, für den sie bestimmt ist.
+
+Ist die Teilschlussrechnung schon gestellt, verteilen Sie eine neue Zahlung
+auf Teilschlussrechnung und Abschlag (siehe [Zahlungseingänge](#zahlung)).
 
 ## Zahlungseingänge {#zahlung}
 
@@ -417,6 +648,10 @@ bisher Gezahltes und den offenen Betrag. Die Felder:
 Danach meldet Paper-Werk, ob die Rechnung ausgeglichen ist oder was offen
 bleibt. Alle Zahlungen auf eine Rechnung stehen in ihrem Reiter
 „Zahlungen“.
+
+Eine zweite Zahlung mit gleichem Datum und Betrag nimmt die Seite nicht an.
+Hat der Kunde wirklich zweimal gezahlt, erfassen Sie sie unter
+„Zahlungseingänge“.
 
 ### Die Liste Zahlungseingänge
 
@@ -484,7 +719,14 @@ Aufstellung selbst mit „Offene Forderung“ und „Betrag“.
 
 Versendet wird wie jeder Beleg. Beim Festschreiben prüft Paper-Werk, ob
 die Rechnung inzwischen bezahlt ist oder sich der offene Betrag geändert
-hat; dann ist die Mahnung zu löschen und neu zu erzeugen.
+hat; dann ist die Mahnung zu löschen und neu zu erzeugen. Geht die Zahlung
+nach dem Festschreiben ein, lässt sich die Mahnung nicht mehr versenden und
+auf der Versandseite nicht mehr herunterladen.
+Die Zeile mit dem Rechnungsbetrag muss die Rechnungsnummer nennen, der
+übrige Text ist frei.
+
+Hat der Kunde Zahlungen, die nicht ganz zugeordnet sind, nennt die Meldung
+sie beim Erzeugen der Mahnung und auf der Versandseite.
 
 Der Filter „Mahnstufe“ in der Liste zeigt etwa alle letzten Mahnungen.
 
@@ -584,7 +826,13 @@ hat der Kunde noch nicht.
   Entwurf geändert wurde.
 - **Mehr als offen ist.** Hat der Kunde schon (fast) alles bezahlt, ist
   der überschießende Teil ein Guthaben des Kunden. Paper-Werk weist
-  darauf hin; die Erstattung erledigen Sie außerhalb von Paper-Werk.
+  darauf hin. Überweisen Sie ihn zurück, senken Sie an der Zahlung die
+  Zuordnung zu dieser Rechnung um den Betrag und tragen Sie ihn unter
+  „Erstattet“ ein, siehe [Erstattung](#erstattung).
+- **Nur Steuersätze der Rechnung.** Zur Wahl stehen die Sätze, die in der
+  Rechnung vorkommen.
+- **Einer nach dem anderen.** Liegt zu der Rechnung schon ein Nachlass im
+  Entwurf, schreiben Sie ihn zuerst fest oder löschen ihn.
 - **Kein Nachlass auf einen Abschlag.** Den Abschlag rechnet die
   Schlussrechnung ab. Erkennt der Kunde einen Teil des Abschlags nicht
   an, tragen Sie beim Zahlungseingang den Betrag unter **Gekürzt** ein

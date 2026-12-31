@@ -1,5 +1,6 @@
 """Summen, Steuer und Mengenregel der Belege."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -262,8 +263,11 @@ class TestDieMengenregel:
         auftragsposition.refresh_from_db()
         assert auftragsposition.abgerechnete_menge == Decimal('0')
         # Die Schlussrechnung über die volle Menge wird festgeschrieben.
-        services.beleg_festschreiben(beleg_id=self._rechnung(
-            projekt, auftragsposition, '10', Rechnungsart.SCHLUSS).pk)
+        schluss = services.beleg_anlegen(
+            projekt=projekt, typ=BelegTyp.RECHNUNG,
+            rechnungsart=Rechnungsart.SCHLUSS, leistungsdatum=date(2026, 8, 1))
+        services.abschlaege_absetzen(beleg_id=schluss.pk)
+        services.beleg_festschreiben(beleg_id=schluss.pk)
         assert auftragsposition.abgerechnete_menge == Decimal('10')
 
     def test_ein_entwurf_bindet_nichts(self, projekt, auftragsposition):

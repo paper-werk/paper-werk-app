@@ -16,6 +16,13 @@
   {% if beleg.kopftext %}<p>{{ beleg.kopftext|linebreaksbr }}</p>{% endif %}
 {% endblock %}
 
+{% comment %} Bei der stornierten Schlussrechnung die Abschläge, damit
+   Positionen und Summe übereinstimmen. {% endcomment %}
+{% block summen %}
+  {% include "faktura/pdf/_abzuege.html" %}
+  {{ block.super }}
+{% endblock %}
+
 {% block zahlungshinweis %}
   <div class="zahlung">
     <table>

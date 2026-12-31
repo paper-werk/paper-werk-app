@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load unfold %}
+{% load l10n unfold %}
 
 {% comment %} Zwischenseite "Versenden", aufgebaut wie nachlass.html.
 
@@ -49,8 +49,15 @@
 
     {% include "admin/faktura/_andere_anschrift.html" %}
 
+    {% if pruefung %}
+      {% include "admin/faktura/_schlusspruefung.html" %}
+    {% endif %}
+
     <form method="post">
       {% csrf_token %}
+      {% if ist_entwurf %}<input type="hidden" name="zahlbetrag" value="{{ summe|unlocalize }}">{% endif %}
+
+      {% if not pruefung.sperren %}
 
       {% component "unfold/components/card.html" with title="Die Nachricht" %}
         {% comment %} Styling über Unfolds Widgets in VersandForm. {% endcomment %}
@@ -106,6 +113,18 @@
          festgeschrieben wird nur mit Bestätigung, sonst lehnt der Service ab
          und die Seite erscheint mit Meldung erneut. "Abbrechen" führt zurück
          in den Entwurf. {% endcomment %}
+      {% if rechnungshinweise %}
+        <div class="mt-6">
+          {% component "unfold/components/card.html" with title="Vor dem Festschreiben prüfen" %}
+            <ul class="list-disc ml-5 text-sm text-font-important-light dark:text-font-important-dark">
+              {% for hinweis in rechnungshinweise %}
+                <li{% if hinweis.ist_warnung %} class="font-semibold text-red-600 dark:text-red-500"{% endif %}>{{ hinweis }}</li>
+              {% endfor %}
+            </ul>
+          {% endcomponent %}
+        </div>
+      {% endif %}
+
       {% if ueberschreitungen %}
         <div class="mt-6">
           {% component "unfold/components/card.html" with title="Mehr als beauftragt" %}
@@ -123,50 +142,17 @@
         </div>
       {% endif %}
 
-      {% comment %} Abgesetzt werden die gestellten Abschläge, netto nur das
-         Bezahlte; der Rest steht als eigene Zeile und wird mit einem
-         späteren Abschlag oder dieser Rechnung gefordert, die
-         Abschlagsforderung erlischt (Rechenregister R-174). Hinweis vor dem
-         Festschreiben, etwa um eine Zahlung noch zu erfassen; keine Sperre.
-         {% endcomment %}
-      {% if offene_abschlaege %}
-        <div class="mt-6">
-          {% component "unfold/components/card.html" with title="Abschläge nicht vollständig bezahlt" %}
-            <ul class="list-disc mb-2 ml-5 text-sm text-font-important-light dark:text-font-important-dark">
-              {% for eintrag in offene_abschlaege %}
-                <li>{{ eintrag }}</li>
-              {% endfor %}
-            </ul>
-            <p class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
-              Abgesetzt wird nur Bezahltes. Den Rest fordert diese Rechnung, sofern kein späterer Abschlag ihn enthält. Nach dem Festschreiben gehören spätere Zahlungen auf den Abschlag zu dieser Rechnung. Neue Zahlungen vorher vermerken und „Abschläge absetzen“ erneut ausführen.
-            </p>
-          {% endcomponent %}
-        </div>
+      {% if pruefung %}
+        {% include "admin/faktura/_schlussbestaetigung.html" %}
       {% endif %}
-
-      {% comment %} Die Schlussrechnung setzt alle Abschläge des Projekts ab;
-         ein parallel laufender Auftrag gehört in ein eigenes Projekt
-         (abschlaege_anderer_auftraege). Hinweis, keine Sperre. {% endcomment %}
-      {% if fremde_abschlaege %}
-        <div class="mt-6">
-          {% component "unfold/components/card.html" with title="Abschläge eines anderen Auftrags" %}
-            <ul class="list-disc mb-2 ml-5 text-sm text-font-important-light dark:text-font-important-dark">
-              {% for eintrag in fremde_abschlaege %}
-                <li>{{ eintrag }}</li>
-              {% endfor %}
-            </ul>
-            <p class="text-font-subtle-light text-xs dark:text-font-subtle-dark">
-              Für einen Auftrag mit eigener Schlussrechnung ein eigenes Projekt anlegen.
-              <a href="{% url 'hilfe' %}#folgeauftrag" target="_blank" rel="noopener" class="text-primary-600 dark:text-primary-500">Mehr in der Hilfe</a>
-            </p>
-          {% endcomponent %}
-        </div>
       {% endif %}
 
       <div class="flex flex-wrap gap-3 justify-end mt-6">
         {% component "unfold/components/button.html" with href="../.." variant="default" %}
-          Abbrechen
+          {% if pruefung.sperren %}Zurück{% else %}Abbrechen{% endif %}
         {% endcomponent %}
+
+        {% if not pruefung.sperren %}
 
         {% comment %} Sekundäre Buttons links, der primäre (Versenden per Mail)
            rechts als letzter.
@@ -197,6 +183,7 @@
         {% component "unfold/components/button.html" with submit=1 name="senden" %}
           {% if ist_entwurf %}Festschreiben und senden{% elif beleg.versendet_am %}Erneut senden{% else %}Per E-Mail senden{% endif %}
         {% endcomponent %}
+        {% endif %}
       </div>
     </form>
   </div>

@@ -2,15 +2,20 @@
 
 **Bezug über die Nummer.** Ein Titel "01" fasst alle Zeilen zusammen, deren
 Nummer mit "01." beginnt, entsprechend der Gliederung eines
-Leistungsverzeichnisses. Ein Zuschlag bezieht sich auf ein Präfix: leer auf
-alle Leistungen, "01" auf den Titel 01, "01.0020" auf genau diese Position.
-Eine zusätzlich zu pflegende Zuordnung entfällt.
+Leistungsverzeichnisses. Ein Zuschlag bezieht sich auf Präfixe: leer auf
+alle Leistungen, "01" auf den Titel 01, "01.0020" auf genau diese Position,
+"10, 20" auf beide. Eine zusätzlich zu pflegende Zuordnung entfällt.
 
 **Basis eines Zuschlags** (R-180) sind die Positionsnetti (R-001) der
 bezogenen Leistungen, ohne optionale (R-178), ohne Abzugszeilen, nie ein
 anderer Zuschlag. Der Betrag ist Basis mal Satz durch 100, auf den Cent
 gerundet, als Einzelpreis bei Menge 1, damit Summen, SQL und E-Rechnung
 ihn ohne Sonderfall verarbeiten.
+
+**Mit dem Satz 0** hat ein Zuschlag einen festen Betrag, der nicht
+nachgerechnet wird: der Betrag eines Zuschlags aus Abschlägen in der
+(Teil-)Schlussrechnung (``abschlaege._zuschlaege_aus_abschlaegen``). Wie jeder
+Zuschlag zählt er nicht zur Basis eines anderen.
 
 **Ein optionaler Zuschlag** ("Samstag 50 %") hat den Betrag 0 und im PDF
 nur Satz und Bezug, weil der Anteil der Basis erst bei der Abrechnung
@@ -33,34 +38,40 @@ from ..models import Beleg, Belegposition, BelegStatus, BelegTyp, Zeilenart
 from .summen import positionssumme
 
 
-def gehoert_zu(nummer: str, anfang: str) -> bool:
-    """Ob die Positionsnummer unter dieses Präfix fällt: dieselbe Nummer
-    oder eine, die mit ihr und einem Punkt beginnt. "01" trifft "01.0010",
-    nicht "010"; leer trifft alle."""
-    if not anfang:
-        return True
-    return nummer == anfang or nummer.startswith(anfang + '.')
+def bezugsnummern(auf: str) -> list[str]:
+    """Die Nummern aus „Zuschlag auf“, durch Komma getrennt."""
+    return [n for teil in auf.split(',') if (n := teil.strip())]
 
 
-def hat_zuschlag(positionen, bezeichnung: str, ziele) -> bool:
-    """Ob ein Zuschlag dieser Bezeichnung schon auf eine der Positionsnummern
-    ``ziele`` rechnet. Groß- und Kleinschreibung zählen nicht. Ein gleich
-    benannter auf einen anderen Titel zählt nicht."""
-    name = bezeichnung.strip().casefold()
-    return any(p.zeilenart == Zeilenart.ZUSCHLAG
-               and p.bezeichnung.strip().casefold() == name
-               and any(gehoert_zu(nummer, p.zuschlag_auf) for nummer in ziele)
-               for p in positionen)
+def gehoert_zu(nummer: str, auf: str) -> bool:
+    """Ob die Positionsnummer unter eine der Nummern in ``auf`` fällt:
+    dieselbe oder eine, die mit ihr und einem Punkt beginnt. "01" trifft
+    "01.0010", nicht "010"; leer trifft alle."""
+    nummern = bezugsnummern(auf)
+    return not nummern or any(
+        nummer == n or nummer.startswith(n + '.') for n in nummern)
+
+
+def bezug_auf(ziele, uebrige) -> str:
+    """„Zuschlag auf“, das alle ``ziele`` trifft und keine der ``uebrige``n
+    Nummern; ein Titel, wo er genügt."""
+    nummern = []
+    for ziel in ziele:
+        teile = ziel.split('.')
+        for i in range(1, len(teile) + 1):
+            nummer = '.'.join(teile[:i])
+            if not any(gehoert_zu(u, nummer) for u in uebrige):
+                break
+        nummern.append(nummer)
+    return ', '.join(dict.fromkeys(nummern))
 
 
 def zuschlaege_auf_fremdem_auftrag(rechnung: Beleg) -> list[Belegposition]:
     """Zuschläge der Rechnung, die auch auf Positionen eines Auftrags rechnen,
     der diesen Zuschlag nicht vorsieht; für den Hinweis in der Maske.
 
-    Entsteht, wenn die Rechnung Positionen mehrerer Aufträge enthält, etwa
-    Hauptauftrag mit Nachlass auf alles und Nachtrag ohne. Automatisch
-    aufgeteilt wird nicht, weil „Zuschlag auf“ nur eine Nummer oder alles
-    bezeichnet.
+    ``zuschlaege_ergaenzen`` begrenzt sie auf ihren Auftrag; hier bleiben die
+    von Hand geänderten und die aus Entwürfen von vorher.
     """
     positionen = list(Belegposition.objects.filter(beleg=rechnung)
                       .select_related('auftragsposition'))
@@ -85,9 +96,54 @@ def zuschlaege_auf_fremdem_auftrag(rechnung: Beleg) -> list[Belegposition]:
     namen = {v.bezeichnung.strip().casefold() for v in vereinbart}
     return [z for z in positionen
             if z.zeilenart == Zeilenart.ZUSCHLAG and not z.optional
-            and z.bezeichnung.strip().casefold() in namen
+            and z.zuschlag_prozent and z.bezeichnung.strip().casefold() in namen
             and any(gehoert_zu(p.position, z.zuschlag_auf)
                     and not vorgesehen(z, p) for p in bezogen)]
+
+
+def zuschlaege_mit_luecken(rechnung: Beleg
+                          ) -> list[tuple[Belegposition, list[str]]]:
+    """Zuschläge, die nicht auf alle Leistungen rechnen, für die ihr Auftrag
+    sie vorsieht, mit den Nummern dieser Leistungen; für den Hinweis in der
+    Maske."""
+    positionen = list(Belegposition.objects.filter(beleg=rechnung)
+                      .select_related('auftragsposition'))
+    bezogen = [p for p in positionen
+               if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+               and p.auftragsposition_id]
+    zeilen = [p for p in positionen
+              if p.zeilenart == Zeilenart.ZUSCHLAG and not p.ist_abzug]
+    luecken: dict[int, tuple[Belegposition, list[str]]] = {}
+    for z in Belegposition.objects.filter(
+            beleg__in={p.auftragsposition.beleg_id for p in bezogen},
+            zeilenart=Zeilenart.ZUSCHLAG, optional=False):
+        name = z.bezeichnung.strip().casefold()
+        ziele = [p.position for p in bezogen
+                 if p.auftragsposition.beleg_id == z.beleg_id
+                 and gehoert_zu(p.auftragsposition.position, z.zuschlag_auf)]
+        eigene = [q for q in zeilen
+                  if q.bezeichnung.strip().casefold() == name
+                  and any(gehoert_zu(n, q.zuschlag_auf) for n in ziele)]
+        fehlend = [n for n in ziele
+                   if not any(gehoert_zu(n, q.zuschlag_auf) for q in eigene)]
+        if eigene and fehlend:
+            luecken.setdefault(eigene[0].pk, (eigene[0], []))[1].extend(fehlend)
+    return list(luecken.values())
+
+
+def zuschlaege_mit_anderem_steuersatz(positionen) -> list[Belegposition]:
+    """Zuschläge auf Leistungen mit einem anderen Steuersatz als dem eigenen,
+    ohne optionale. Die Steuer dieser Leistungen bliebe unverändert."""
+    positionen = list(positionen)
+    leistungen = [p for p in positionen
+                  if p.zeilenart == Zeilenart.LEISTUNG and not p.ist_abzug
+                  and not p.optional]
+    return [z for z in positionen
+            if z.zeilenart == Zeilenart.ZUSCHLAG and not z.ist_abzug
+            and not z.optional and z.zuschlag_prozent
+            and any(p.steuersatz != z.steuersatz
+                    and gehoert_zu(p.position, z.zuschlag_auf)
+                    for p in leistungen)]
 
 
 def _netto(position: Belegposition) -> Decimal:
@@ -161,7 +217,8 @@ def _zuschlaege_nachrechnen(beleg: Beleg) -> list[Belegposition]:
     positionen = list(Belegposition.objects.filter(beleg=beleg))
     geaendert = []
     for zuschlag in positionen:
-        if zuschlag.zeilenart != Zeilenart.ZUSCHLAG:
+        if zuschlag.zeilenart != Zeilenart.ZUSCHLAG or (
+                zuschlag.zuschlag_prozent == 0 and not zuschlag.optional):
             continue
         betrag = Decimal('0.00') if zuschlag.optional else zuschlagsbetrag(
             zuschlagsbasis(positionen, zuschlag.zuschlag_auf),
@@ -302,8 +359,11 @@ RECHENWEG_TOLERANZ = Decimal('0.05')
 def zuschlagsbeschreibung(zuschlag: Belegposition, positionen) -> str:
     """Rechenweg unter der Bezeichnung im PDF ("3 % auf 9.500,00"), damit
     der Betrag nachvollziehbar ist. Optional ohne Basis: "50 % auf
-    Pos. 3.1"."""
+    Pos. 3.1". Leer bei festem Betrag (Satz 0)."""
     from ..formate import geld, prozent
+
+    if not zuschlag.zuschlag_prozent:
+        return ''
 
     satz = prozent(zuschlag.zuschlag_prozent or Decimal('0'))
     worauf = ''

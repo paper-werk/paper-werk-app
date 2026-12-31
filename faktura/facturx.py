@@ -34,7 +34,7 @@ from core.exceptions import FachlicherFehler
 
 from . import services
 from . import steuerfall as steuerfall_modul
-from .models import STEUERFREI, BelegStatus, BelegTyp, Firma, Zeilenart
+from .models import BelegStatus, BelegTyp, Firma, Zeilenart
 from .models.einheit import OHNE_EINHEIT
 
 #: Dateiname des Anhangs, von Factur-X vorgeschrieben; daran erkennen
@@ -540,7 +540,7 @@ class _Rechnungsdokument:
         zeile.agreement.net.amount = preis
         zeile.delivery.billed_quantity = (menge, einheit_code(position.einheit))
         kategorie, satz = _kategorie(
-            position.steuersatz_dezimal, self.firma, self.regel)
+            position.steuersatz_dezimal, self.regel)
         zeile.settlement.trade_tax.type_code = 'VAT'
         zeile.settlement.trade_tax.category_code = kategorie
         # BR-O-05: Bei "nicht steuerbar" fehlt der Satz an der Position
@@ -563,7 +563,7 @@ class _Rechnungsdokument:
         doc, regel = self.doc, self.regel
         doc.trade.settlement.currency_code = 'EUR'
         for anteil in self.voll.anteile:
-            kategorie, satz = _kategorie(anteil.satz, self.firma, regel)
+            kategorie, satz = _kategorie(anteil.satz, regel)
             steuer = ApplicableTradeTax()
             steuer.calculated_amount = self._betrag(anteil.steuer)
             steuer.type_code = 'VAT'
@@ -601,7 +601,7 @@ class _Rechnungsdokument:
         # BT-20: Umlage nach Steuer und Einbehalt (R-189 bis R-191). EN 16931
         # kennt keinen Abzug nach der Steuer, BT-115 bleibt nach BR-CO-16 das
         # Brutto abzüglich BT-113; der Zahlbetrag steht hier im Text wie im PDF.
-        hinweis = zahlungshinweis(beleg)
+        hinweis = zahlungshinweis(beleg, self.vorzeichen)
         if beleg.faellig_am or hinweis:
             bedingung = PaymentTerms()
             if hinweis:
@@ -661,17 +661,19 @@ def abschlagshinweis(beleg, voll, summen, vorzeichen: int) -> str:
             *(geld(wert) for wert in summe))])
 
 
-def zahlungshinweis(beleg) -> str:
+def zahlungshinweis(beleg, vorzeichen: int = 1) -> str:
     """Text für BT-20 mit Umlage nach Steuer, Einbehalt und Zahlbetrag, leer
-    ohne solche Abzüge."""
+    ohne solche Abzüge. ``vorzeichen`` wie bei den Beträgen des Dokuments."""
     from . import services
     from .formate import geld
 
     zeilen = services.abzuege_nach_steuer(beleg)
     if not zeilen:
         return ''
-    teile = [f'Abzüglich {text}: {geld(wert)} EUR' for text, wert in zeilen]
-    teile.append(f'Zahlbetrag {geld(services.zahlbetrag(beleg))} EUR')
+    teile = [f'Abzüglich {text}: {geld(wert * vorzeichen)} EUR'
+             for text, wert in zeilen]
+    teile.append(
+        f'Zahlbetrag {geld(services.zahlbetrag(beleg) * vorzeichen)} EUR')
     return '. '.join(teile) + '.'
 
 
@@ -785,7 +787,7 @@ def _steuerfall_pruefen(beleg, firma, regel) -> None:
     if regel.ohne_ust_id and not (firma.handelsregister or firma.steuernummer):
         fehlt.append('die Steuernummer oder Handelsregisternummer der '
                      'eigenen Firma')
-    if beleg.positionen.exclude(steuersatz=STEUERFREI).exists():
+    if services.mit_umsatzsteuer(beleg):
         fehlt.append('0 % an allen Positionen')
     if fehlt:
         raise FacturxFehler(
@@ -809,7 +811,7 @@ def _steuerkennung(partei, schema: str, wert: str) -> None:
     partei.tax_registrations.add(kennung)
 
 
-def _kategorie(satz: Decimal, firma, regel=None) -> tuple[str, Decimal]:
+def _kategorie(satz: Decimal, regel=None) -> tuple[str, Decimal]:
     """Steuerkategorie und Satz für das XML.
 
     Der Steuerfall hat Vorrang: § 13b und die EU-Dienstleistung sind 'AE',
@@ -820,11 +822,12 @@ def _kategorie(satz: Decimal, firma, regel=None) -> tuple[str, Decimal]:
 
     Ohne Steuerfall bedeutet ein Satz von 0 steuerfreie Leistung oder
     Kleinunternehmer; die Kategorie ist in beiden Fällen 'E', der Grund
-    verschieden.
+    verschieden. Ein Satz über 0 bleibt auch beim Kleinunternehmer: Der Beleg
+    stammt aus der Zeit davor (Neuausstellung, Storno).
     """
     if regel:
         return regel.kategorie, Decimal('0.00')
-    if satz == 0 or firma.kleinunternehmer:
+    if satz == 0:
         return KATEGORIE_BEFREIT, Decimal('0.00')
     return KATEGORIE_STANDARD, satz
 

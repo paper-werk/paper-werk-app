@@ -15,6 +15,7 @@ from faktura.models import (
     Abnahme,
     Abnahmeart,
     Beleg,
+    Belegposition,
     BelegTyp,
     Firma,
     Kontakt,
@@ -80,13 +81,14 @@ def auftrag(projekt):
     return _fest(beleg)
 
 
-def _abschlag(auftragsposition, menge, preis, nebenkosten=False):
+def _abschlag(auftragsposition, menge, preis, einheit=None,
+              nebenkosten=False):
     beleg = services.beleg_anlegen(
         projekt=auftragsposition.beleg.projekt, typ=BelegTyp.RECHNUNG,
         rechnungsart=Rechnungsart.ABSCHLAG, leistungsdatum=TAG,
         leistungsdatum_bis=TAG)
     _position(beleg, auftragsposition.position, menge, preis,
-              einheit=auftragsposition.einheit,
+              einheit=einheit or auftragsposition.einheit,
               text=auftragsposition.bezeichnung,
               auftragsposition=auftragsposition)
     if nebenkosten:
@@ -238,6 +240,7 @@ class TestSchlussrechnung:
         assert nummern
         assert not nummern & {'10', '20', '90'}
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_erneut_absetzen_mit_weiterem_abschlag(self, auftrag, projekt):
         """600 + 400 Leistung mit 3 %, beide Abschläge bezahlt: Rest 0."""
         montage = auftrag.positionen.get(position='10')
@@ -249,13 +252,14 @@ class TestSchlussrechnung:
 
         assert _netto(schluss) == D('0.00')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     @pytest.mark.parametrize('menge_zuerst', [True, False])
     def test_erneut_absetzen_menge_und_teilbetrag(
             self, auftrag, projekt, menge_zuerst):
-        """Von 10 Std zu 100 plus 3 % einmal 6 Std und einmal 400 als
-        Teilbetrag, zusammen 1.030: Rest 0."""
+        """Von 10 Std zu 100 plus 3 % einmal 6 Std und einmal 400 pauschal,
+        zusammen 1.030: Rest 0."""
         montage = auftrag.positionen.get(position='10')
-        werte = [('6', '100'), ('1', '400')]
+        werte = [('6', '100', 'HUR'), ('1', '400', 'LS')]
         if not menge_zuerst:
             werte.reverse()
         _zahlen(_abschlag(montage, *werte[0], nebenkosten=True))
@@ -288,6 +292,7 @@ class TestSchlussrechnung:
 
         assert _netto(_schluss(projekt)) == D('0.00')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_zuschlag_pauschaler_abschlaege_nur_einmal(self, projekt):
         def abschlag():
             beleg = services.beleg_anlegen(
@@ -306,6 +311,7 @@ class TestSchlussrechnung:
         assert schluss.positionen.filter(
             zeilenart=Zeilenart.ZUSCHLAG).count() == 1
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_erneut_absetzen_mit_weiterem_teilbetrag(self, auftrag, projekt):
         """Zweimal 5.000 von 18.000: 18.540 - 10.000."""
         planung = auftrag.positionen.get(position='20')
@@ -382,11 +388,17 @@ class TestZuschlaegeMehrererPositionen:
         assert _netto(rechnung) == D('1075.00')
         assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
 
-    def test_hinweis_bei_nachlass_nur_im_hauptauftrag(self, projekt, person):
+    def test_nachlass_nur_im_hauptauftrag(self, projekt, person):
+        """1.050 - 5 % auf 1.000. Der Hinweis erscheint, wenn der Bezug von
+        Hand auf alles gestellt ist."""
         a, b = self._auftrag_und_nachtrag(projekt, ('Nachlass', '-5'), None)
 
         rechnung = _uebernehmen(*self._mengen(person, a, b))
 
+        assert _netto(rechnung) == D('1000.00')
+        assert services.zuschlaege_auf_fremdem_auftrag(rechnung) == []
+        rechnung.positionen.filter(bezeichnung='Nachlass').update(
+            zuschlag_auf='')
         nachlass, = services.zuschlaege_auf_fremdem_auftrag(rechnung)
         assert nachlass.bezeichnung == 'Nachlass'
 
@@ -450,3 +462,68 @@ def test_mahnung_eines_teils_abgesetzten_abschlags(projekt):
     assert zeile.einzelpreis == D('690.00')
     assert 'gefordert 690,00' in zeile.bezeichnung
     assert 'bezahlt 1.000,00' in zeile.bezeichnung
+
+
+class TestMengeDerSchlussrechnung:
+    """R-179: Die Menge kommt aus den Abschlägen, der Preis aus dem Auftrag.
+
+    Regression: Ein vom Auftrag abweichender Preis galt als Teilbetrag, und
+    die Schlussrechnung berechnete alle beauftragten statt der erbrachten
+    Stunden.
+    """
+
+    @staticmethod
+    def _auftrag(projekt, menge, einheit, preis):
+        beleg = services.beleg_anlegen(projekt=projekt, typ=BelegTyp.AUFTRAG)
+        _position(beleg, '10', menge, preis, einheit=einheit)
+        return _fest(beleg).positionen.get()
+
+    @staticmethod
+    def _neuer_preis(position, preis):
+        services.beleg_wiedereroeffnen(beleg_id=position.beleg_id)
+        position = Belegposition.objects.get(pk=position.pk)
+        position.einzelpreis = D(preis)
+        position.save()
+        _fest(position.beleg)
+
+    @pytest.mark.parametrize('beauftragt, abschlaege, preis, menge, rest', [
+        # 6 x 110 - 600
+        (('10', 'HUR', '100'), [('6', '100')], '110', '6', '60'),
+        # 8 x 110 - 800
+        (('10', 'HUR', '100'), [('4', '100'), ('4', '100')], '110', '8', '80'),
+        # 6 x 90 - 600
+        (('10', 'HUR', '100'), [('6', '100')], '90', '6', '-60'),
+        # Preis nur im Abschlag geändert: 6 x 100 - 540
+        (('10', 'HUR', '100'), [('6', '90')], None, '6', '60'),
+        # 4 x 110 - 400
+        (('10', 'C62', '100'), [('4', '100')], '110', '4', '40'),
+        # 1 x 1.100 - 1.000
+        (('3', 'LS', '1000'), [('1', '1000')], '1100', '1', '100'),
+        # 0,3 x 20.000 - 5.400
+        (('1', 'LS', '18000'), [('0.3', '18000')], '20000', '0.3', '600'),
+        # Teilbeträge einer Pauschale: 18.000 - 5.000 - 4.000
+        (('1', 'LS', '18000'), [('1', '5000'), ('1', '4000')], None, '1',
+         '9000'),
+        # 20.000 - 5.000
+        (('1', 'LS', '18000'), [('1', '5000')], '20000', '1', '15000'),
+        # Zweimal alles zum Teilpreis: 40 x 50 - 800 - 800
+        (('40', 'MTK', '50'), [('40', '20'), ('40', '20')], None, '40', '400'),
+        # Teilbetrag in anderer Einheit: 40 x 50 - 500
+        (('40', 'MTK', '50'), [('1', '500', 'LS')], None, '40', '1500'),
+        # Mehr als beauftragt, zum Vertragspreis: 12 x 100 - 1.200
+        (('10', 'HUR', '100'), [('12', '100')], None, '12', '0'),
+    ])
+    def test_menge_und_betrag(self, projekt, beauftragt, abschlaege, preis,
+                              menge, rest):
+        position = self._auftrag(projekt, *beauftragt)
+        for zeile in abschlaege:
+            _zahlen(_abschlag(position, *zeile))
+        if preis:
+            self._neuer_preis(position, preis)
+
+        schluss = _schluss(projekt)
+
+        leistung = schluss.positionen.get(ist_abzug=False)
+        assert leistung.menge == D(menge)
+        assert leistung.einzelpreis == D(preis or beauftragt[2])
+        assert _netto(schluss) == D(rest)

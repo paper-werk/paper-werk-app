@@ -294,6 +294,7 @@ class TestNichtsMahnenWasBezahltIst:
     def test_teilzahlung_vor_der_mahnung_steht_in_der_aufstellung(
             self, mahnung):
         """Eine Teilzahlung vor der Mahnung erscheint in der Aufstellung."""
+        services.beleg_festschreiben(beleg_id=mahnung.pk)
         _zahlen(mahnung, Decimal('50.00'))
 
         neu = services.mahnung_erstellen(beleg_id=mahnung.vorgaenger_id,
@@ -354,8 +355,9 @@ class TestGebuehrAusDenFirmendaten:
     def test_ohne_gebuehr_keine_zeile(self, firma, mahnung):
         firma.mahngebuehr_letzte = Decimal('0.00')
         firma.save()
+        rechnung = mahnung.vorgaenger_id
+        mahnung.delete()
 
-        neu = services.mahnung_erstellen(beleg_id=mahnung.vorgaenger_id,
-                                         stufe=3)
+        neu = services.mahnung_erstellen(beleg_id=rechnung, stufe=3)
 
         assert _gebuehr(neu) is None

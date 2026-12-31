@@ -335,6 +335,17 @@ def verweis_auf(beleg):
     return format_html('<a href="{}">{}</a>', adresse, beleg)
 
 
+def fehlertext(fehler):
+    """Text eines fachlichen Fehlers für Meldungen, mit Link auf den
+    Entwurf, den er nennt."""
+    if not isinstance(fehler, services.EntwurfVorhanden):
+        return str(fehler)
+    entwurf = fehler.entwurf
+    return format_html(fehler.VORLAGE, format_html(
+        '<a href="{}" class="underline">{} (Entwurf {})</a>',
+        adresse_im_admin(entwurf), entwurf.rechnungsbezeichnung, entwurf.pk))
+
+
 class BelegpositionInline(unfold_admin.TabularInline):
     """Positionen eines Belegs."""
 

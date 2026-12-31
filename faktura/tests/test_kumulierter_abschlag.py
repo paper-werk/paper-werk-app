@@ -226,6 +226,7 @@ class TestLeistungsstand:
         assert _zeilen(kumuliert)[1][2] == Decimal('12.000')
         assert _netto_je_satz(kumuliert) == _belegnetto_je_satz(ab3)
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_stornierter_vorgaenger_zaehlt_nicht(self, zwei_abschlaege):
         """Nach dem Storno von AB 1 bleibt für AB 2 kein Vorgänger; die
         Neufassung ist ein Entwurf und zählt nicht."""
@@ -234,6 +235,7 @@ class TestLeistungsstand:
 
         assert services.kumulierter_abschlag(ab2) is None
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_vorgaenger_im_entwurf_zaehlt_nicht(self, projekt, auftrag):
         _abschlag(projekt, (None, 'Planung', '1', 'LS', '1000.00',
                             '19.00'),
@@ -271,6 +273,7 @@ class TestNeufassung:
     """Die Neufassung eines stornierten Abschlags trägt dessen Nummer und
     steht an dessen Stelle in der Reihe der Abschläge."""
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_traegt_die_nummer_des_stornierten(self, zwei_abschlaege):
         ab1, ab2 = zwei_abschlaege
         _, neu = services.rechnung_korrigieren(beleg_id=ab1.pk, benutzer=None)
@@ -290,6 +293,7 @@ class TestNeufassung:
         assert neu.abschlagsnummer == 1
         assert ab2.abschlagsnummer == 2
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_zweite_neufassung_traegt_dieselbe_nummer(self, zwei_abschlaege):
         ab1, ab2 = zwei_abschlaege
         neu = _neufassen(_neufassen(ab1))
@@ -297,6 +301,7 @@ class TestNeufassung:
         assert neu.abschlagsnummer == 1
         assert ab2.abschlagsnummer == 2
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_hat_die_vorgaenger_des_originals(self, zwei_abschlaege):
         """Die Neufassung von AB 1 hat keinen Vorgänger, für AB 2 ist sie
         der Vorgänger, obwohl ihr Belegdatum später liegt."""
@@ -306,6 +311,7 @@ class TestNeufassung:
         assert services.kumulierter_abschlag(neu) is None
         assert services.kumulierter_abschlag(ab2).vorgaenger == [neu]
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_duplikat_der_neufassung_ist_ein_neuer_abschlag(
             self, zwei_abschlaege):
         ab1, ab2 = zwei_abschlaege
@@ -473,6 +479,7 @@ class TestNachDerSchlussrechnung:
 
         assert services.vorgaenger_abschlaege(ab2) == [ab1]
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_nach_storno_der_schlussrechnung_zaehlt_der_abschlag_wieder(
             self, projekt, schlussgerechnet):
         ab1, ab2, schluss, folge = schlussgerechnet

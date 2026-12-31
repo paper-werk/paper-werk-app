@@ -81,8 +81,17 @@ def _erste_leistung(positionen) -> Belegposition | None:
                  and not p.ist_abzug and not p.optional), None)
 
 
+def mehrere_steuersaetze(positionen) -> bool:
+    """Ob Leistungen verschiedene Steuersätze haben. Eine Zeile mit einem Satz
+    minderte dann die Steuer falsch."""
+    return len({p.steuersatz for p in positionen
+                if p.zeilenart == Zeilenart.LEISTUNG
+                and not p.ist_abzug and not p.optional}) > 1
+
+
 def _negativer_zuschlag_auf_alles(positionen) -> bool:
     return any(p.zeilenart == Zeilenart.ZUSCHLAG and not p.ist_abzug
+               and not p.optional
                and not p.zuschlag_auf and p.zuschlag_prozent is not None
                and p.zuschlag_prozent < 0 for p in positionen)
 
@@ -105,18 +114,24 @@ def fehlende_umlage(beleg: Beleg) -> str:
 def umlage_ergaenzen(beleg: Beleg) -> Belegposition | None:
     """Legt die Zeile der Umlage vom Netto an, wenn das Projekt sie vorsieht
     und der Entwurf weder diese Zeile noch einen anderen negativen Zuschlag
-    auf alle Leistungen hat. Steuersatz der ersten Leistung; ohne Leistung
-    keine Zeile, weil ihr Betrag 0 wäre."""
+    auf alle Leistungen hat. Steuersatz der Leistungen; ohne Leistung keine
+    Zeile, weil ihr Betrag 0 wäre, bei mehreren Sätzen keine, weil je Satz
+    eine eigene mit „Zuschlag auf“ nötig ist (``fehlende_umlage``)."""
     from .anlegen import position_hinzufuegen
 
     if beleg.status != BelegStatus.ENTWURF or not _umlage_vom_netto(beleg):
         return None
-    positionen = list(Belegposition.objects.filter(beleg=beleg))
+    positionen = list(Belegposition.objects.filter(beleg=beleg)
+                      .select_related('auftragsposition'))
+    # Auch, wenn er hier auf die Leistungen seines Auftrags begrenzt ist.
+    im_auftrag = Belegposition.objects.filter(beleg__in={
+        p.auftragsposition.beleg_id for p in positionen
+        if p.auftragsposition_id})
     if (_umlagezeilen(positionen, beleg.projekt)
-            or _negativer_zuschlag_auf_alles(positionen)):
+            or _negativer_zuschlag_auf_alles([*positionen, *im_auftrag])):
         return None
     leistung = _erste_leistung(positionen)
-    if leistung is None:
+    if leistung is None or mehrere_steuersaetze(positionen):
         return None
     return position_hinzufuegen(
         beleg=beleg, bezeichnung=_umlagebezeichnung(beleg.projekt),
@@ -162,13 +177,18 @@ def einbehaltsgrundlage(beleg: Beleg) -> Decimal:
     return summen.netto - umlage
 
 
-def auftragssumme(projekt, grundlage: str) -> Decimal:
+def auftragssumme(projekt, grundlage: str, *,
+                  ohne_schlussgerechnete: bool = False) -> Decimal:
     """Summe der festgeschriebenen Aufträge des Projekts einschließlich
     Nachträgen, netto oder brutto, ohne optionale Positionen (R-178)."""
+    from .abschlaege import schlussrechnung_zu
+
     auftraege = Beleg.objects.filter(projekt=projekt, typ=BelegTyp.AUFTRAG,
                                      status=BelegStatus.FESTGESCHRIEBEN)
     summe = NULL
     for auftrag in auftraege.prefetch_related('positionen'):
+        if ohne_schlussgerechnete and schlussrechnung_zu(auftrag):
+            continue
         s = belegsummen(auftrag)
         summe += s.brutto if grundlage == Abzugsgrundlage.BRUTTO else s.netto
     return summe
@@ -193,7 +213,11 @@ def _einbehalt(beleg: Beleg) -> tuple[Decimal, str]:
 
     begrenzt = ''
     if projekt.einbehalt_grenze is not None:
-        summe = auftragssumme(projekt, projekt.einbehalt_grundlage)
+        # Die Abschläge schlussgerechneter Aufträge zählen auch nicht mit
+        # (R-183). Sind alle schlussgerechnet, gelten alle.
+        summe = (auftragssumme(projekt, projekt.einbehalt_grundlage,
+                               ohne_schlussgerechnete=True)
+                 or auftragssumme(projekt, projekt.einbehalt_grundlage))
         grenze = rechnen.auf_cent(summe * projekt.einbehalt_grenze / 100)
         if summe > 0 and soll > grenze:
             soll = grenze

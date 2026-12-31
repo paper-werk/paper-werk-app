@@ -5,6 +5,8 @@ senden); hier nur die Bedienung.
 """
 
 
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -24,6 +26,19 @@ from ..models import (
     Textbaustein,
     TextbausteinVerwendung,
 )
+from .gemeinsam import fehlertext
+
+#: Zurück auf die Maske: Es fehlt eine Bestätigung, oder die Schlussprüfung
+#: sperrt, deren Befunde dort stehen.
+NICHT_BESTAETIGT = (services.MengeUeberschritten,
+                    services.PruefungNichtBestaetigt,
+                    services.RechnungWiderspruechlich,
+                    services.AbschlagNichtAbgesetzt,
+                    services.AbsetzungVeraltet,
+                    services.EntwurfVorhanden)
+
+#: Sperren, die „Abschläge absetzen“ auflöst.
+ABSETZEN_HILFT = (services.AbschlagNichtAbgesetzt, services.AbsetzungVeraltet)
 
 
 class VersandMixin:
@@ -53,20 +68,37 @@ class VersandMixin:
         if beleg is None:
             return self._zurueck_zum_beleg(request, object_id)
 
+        # Umlage und Einbehalt hängen auch am Projekt und seinen Aufträgen.
+        # Nachgerechnet wird sonst erst beim Festschreiben, und die Nachricht
+        # nennte einen anderen Betrag als die Rechnung.
+        if beleg.status == BelegStatus.ENTWURF:
+            services.zuschlaege_nachrechnen(beleg)
+            beleg = self._beleg_oder_none(object_id)
+            angezeigt = request.POST.get('zahlbetrag')
+            if angezeigt and angezeigt != str(services.zahlbetrag(beleg)):
+                self.message_user(
+                    request, f'Der Betrag hat sich inzwischen auf '
+                             f'{formate.euro(services.zahlbetrag(beleg))} '
+                             f'geändert. Nachricht prüfen.', messages.WARNING)
+                return self._versandseite(request, beleg,
+                                          self._neues_formular(request, beleg))
+
         if request.method == 'POST':
             return self._versand_ausfuehren(request, beleg)
+        return self._versandseite(request, beleg,
+                                  self._neues_formular(request, beleg))
 
+    def _neues_formular(self, request, beleg):
         betreff, nachricht = (
             self._einbehalt_anfordern(beleg) if 'einbehalt' in request.GET
             else None) or (self._versandbetreff(beleg),
                            self._versandtext(beleg))
-        formular = VersandForm(
+        return VersandForm(
             belegart=beleg.typ, anlagen=self._versandanlagen(beleg), initial={
                 'an': beleg.empfaenger_email,
                 'betreff': betreff,
                 'nachricht': nachricht,
             })
-        return self._versandseite(request, beleg, formular)
 
     @staticmethod
     def _versandanlagen(beleg) -> list[tuple[str, str]]:
@@ -117,17 +149,17 @@ class VersandMixin:
                     betreff=formular.cleaned_data['betreff'],
                     nachricht=formular.cleaned_data['nachricht'],
                     benutzer=request.user,
-                    mengen_bestaetigt=self._mengen_bestaetigt(request),
+                    **self._bestaetigungen(request),
                     anlagen=formular.anzuhaengende_anlagen(),
                     cc=formular.cleaned_data['cc'],
                 )
-            except services.MengeUeberschritten as fehler:
+            except NICHT_BESTAETIGT as fehler:
                 return self._nicht_bestaetigt(request, beleg, formular,
                                               fehler)
             except services.FakturaError as fehler:
                 # Redirect auf den Beleg, weil er bereits festgeschrieben sein
                 # kann.
-                self.message_user(request, str(fehler), messages.ERROR)
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
                 return self._zurueck_zum_beleg(request, beleg.pk)
 
             # Bei einer E-Rechnung steht der Anhang im LogEntry, weil er das
@@ -172,17 +204,24 @@ class VersandMixin:
             try:
                 beleg = services.beleg_festschreiben(
                     beleg_id=beleg.pk, benutzer=request.user,
-                    mengen_bestaetigt=self._mengen_bestaetigt(request))
-            except services.MengeUeberschritten as fehler:
+                    **self._bestaetigungen(request))
+            except NICHT_BESTAETIGT as fehler:
                 return self._nicht_bestaetigt(request, beleg, formular,
                                               fehler)
             except services.FakturaError as fehler:
-                self.message_user(request, str(fehler), messages.ERROR)
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
                 return self._zurueck_zum_beleg(request, beleg.pk)
             self._vermerken(request, beleg,
                             f'Festgeschrieben als {beleg.nummer}.')
             self.message_user(request, f'{beleg} festgeschrieben.',
                               messages.SUCCESS)
+
+        if 'herunterladen' in request.POST:
+            try:
+                services.pruefe_mahnung_versand(beleg)
+            except services.FakturaError as fehler:
+                self.message_user(request, fehlertext(fehler), messages.ERROR)
+                return self._zurueck_zum_beleg(request, beleg.pk)
 
         if ('herunterladen' in request.POST
                 and services.versandformat(beleg)
@@ -210,25 +249,58 @@ class VersandMixin:
         return self._zurueck_zum_beleg(request, beleg.pk)
 
     @staticmethod
-    def _mengen_bestaetigt(request) -> bool:
-        """Checkbox zur Bestätigung von "Mehr als beauftragt"."""
-        return bool(request.POST.get('mengen_bestaetigt'))
+    def _bestaetigungen(request) -> dict:
+        """Checkboxen "Mehr als beauftragt" und der Schlussprüfung. Diese
+        tragen den angezeigten Betrag als Wert, damit eine Bestätigung nach
+        einer Änderung am Beleg nicht mehr gilt."""
+        def betrag(name) -> Decimal | None:
+            try:
+                return Decimal(request.POST[name])
+            except (KeyError, InvalidOperation):
+                return None
+
+        return {
+            'mengen_bestaetigt': bool(request.POST.get('mengen_bestaetigt')),
+            'betrag_bestaetigt': betrag('betrag_bestaetigt'),
+            'fehlbetrag_bestaetigt': betrag('fehlbetrag_bestaetigt'),
+        }
 
     def _nicht_bestaetigt(self, request, beleg, formular, fehler):
         """Ohne Bestätigung zurück auf die Maske, weil der Beleg noch Entwurf
         ist; die Eingaben bleiben erhalten."""
-        self.message_user(request, str(fehler), messages.ERROR)
+        self.message_user(request, fehlertext(fehler), messages.ERROR)
         return self._versandseite(request, beleg, formular)
 
+    def _absetzen_url(self, beleg) -> str:
+        return reverse(
+            f'admin:{self.model._meta.app_label}_'
+            f'{self.model._meta.model_name}_detail_abschlaege',
+            args=[beleg.pk])
+
     def _versandseite(self, request, beleg, formular):
+        ist_entwurf = beleg.status == BelegStatus.ENTWURF
+        pruefung = (services.schluss_pruefen(beleg)
+                    if ist_entwurf and services.zu_pruefen(beleg) else None)
         return render(
             request,
             'admin/faktura/versenden.html',
             {**self.admin_site.each_context(request),
              'beleg': beleg,
              'andere_anschrift': services.andere_anschrift(beleg),
-             'summe': services.belegsummen(beleg).brutto,
-             'ist_entwurf': beleg.status == BelegStatus.ENTWURF,
+             'summe': services.zahlbetrag(beleg),
+             'ist_entwurf': ist_entwurf,
+             'pruefung': pruefung,
+             'absetzen_url': (self._absetzen_url(beleg)
+                              if pruefung and any(
+                                  isinstance(f, ABSETZEN_HILFT)
+                                  for f in pruefung.sperren) else ''),
+             'auftragsleistung_url': (
+                 self._auftragsleistung_url(beleg)
+                 if pruefung and self._auftragsleistung_moeglich(
+                     request, beleg) else ''),
+             'leistung_fehlt': bool(pruefung) and any(
+                 isinstance(f, services.LeistungFehlt)
+                 for f in pruefung.sperren),
              'entsperrbar': beleg.typ in BelegTyp.entsperrbar(),
              'kopie_an': services.kopieadresse(beleg),
              'mit_kopie': getattr(settings, 'FAKTURA_VERSAND_KOPIE', True),
@@ -242,17 +314,10 @@ class VersandMixin:
              # geändert werden kann.
              'ueberschreitungen': (
                  services.mengenueberschreitungen(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
-             # Nur ein Hinweis, weil gestellte Abschläge abgesetzt werden,
-             # auch unbezahlte.
-             'offene_abschlaege': (
-                 services.offene_abgesetzte_abschlaege(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
-             # Hinweis, weil Paper-Werk einen parallel schlussgerechneten
-             # Auftrag nicht abbildet (eigenes Projekt).
-             'fremde_abschlaege': (
-                 services.abschlaege_anderer_auftraege(beleg)
-                 if beleg.status == BelegStatus.ENTWURF else []),
+                 if ist_entwurf else []),
+             'rechnungshinweise': [
+                 *(services.rechnungshinweise(beleg) if ist_entwurf else []),
+                 *services.mahnungshinweise(beleg)],
              'anlagenvorschau': self._anlagenvorschau(beleg),
              'form': formular,
              'title': 'Versenden'},
@@ -296,6 +361,33 @@ class VersandMixin:
             'betrag': formate.geld_mit_waehrung(services.zahlbetrag(beleg)),
             'firma': firma.name if firma else '',
         }
+
+        if beleg.typ == BelegTyp.RECHNUNG and services.zahlbetrag(beleg) < 0:
+            # Der Baustein bittet um Überweisung.
+            guthaben = formate.geld_mit_waehrung(-services.zahlbetrag(beleg))
+            return (
+                'Sehr geehrte Damen und Herren,\n\n'
+                f'im Anhang erhalten Sie unsere {werte["beleg"]}. Daraus '
+                f'ergibt sich ein Guthaben von {guthaben}, das wir Ihnen '
+                f'erstatten.\n\n'
+                'Mit freundlichen Grüßen\n'
+                f'{werte["firma"]}').strip()
+
+        if beleg.typ == BelegTyp.RECHNUNG and (
+                beleg.status == BelegStatus.FESTGESCHRIEBEN):
+            # Erneut versendet: Der Baustein fordert den vollen Betrag.
+            offen = services.offener_betrag(beleg)
+            if offen < services.zahlbetrag(beleg):
+                bitte = (
+                    f' Davon sind noch {formate.geld_mit_waehrung(offen)} '
+                    f'offen. Bitte überweisen Sie den Betrag unter Angabe der '
+                    f'Rechnungsnummer.' if offen else '')
+                return (
+                    'Sehr geehrte Damen und Herren,\n\n'
+                    f'im Anhang erhalten Sie noch einmal unsere '
+                    f'{werte["beleg"]} über {werte["betrag"]}.{bitte}\n\n'
+                    'Mit freundlichen Grüßen\n'
+                    f'{werte["firma"]}').strip()
 
         baustein = Textbaustein.fuer(
             TextbausteinVerwendung.MAIL, beleg.typ).first()

@@ -19,6 +19,7 @@ from faktura.models import (
     Rechnungsart,
 )
 from faktura.tests.admin.hilfen import User
+from faktura.tests.hilfen import kunde_oder_projekt
 
 
 @pytest.mark.django_db
@@ -105,7 +106,8 @@ class TestDieRechnungDupliziert:
 
     def _rechnung(self, kunde, rechnungsart=Rechnungsart.NORMAL):
         beleg = services.beleg_anlegen(
-            kunde=kunde, typ=BelegTyp.RECHNUNG, rechnungsart=rechnungsart,
+            **kunde_oder_projekt(kunde, rechnungsart),
+            typ=BelegTyp.RECHNUNG, rechnungsart=rechnungsart,
             leistungsdatum=timezone.localdate())
         services.position_hinzufuegen(
             beleg=beleg, bezeichnung='Montage', menge=Decimal('1'),
@@ -272,6 +274,21 @@ class TestDasAngebotImMenue:
         assert antwort['HX-Redirect'] == reverse(
             'admin:faktura_angebot_change', args=[kopie.pk])
 
+    def test_nachtrag_aus_dem_dialog(self, buero, angebot):
+        """Regression: Der Dialog blieb nach „Nachtrag anlegen“ stehen, jeder
+        weitere Klick legte einen Nachtrag an."""
+        auftrag = services.beleg_umwandeln(
+            beleg_id=services.beleg_festschreiben(beleg_id=angebot.pk).pk,
+            neuer_typ=BelegTyp.AUFTRAG)
+        services.beleg_festschreiben(beleg_id=auftrag.pk)
+        antwort = buero.post(
+            reverse('admin:faktura_auftrag_detail_nachtrag',
+                    args=[auftrag.pk]),
+            {'_form_submitted': 'on'}, HTTP_HX_REQUEST='true')
+        assert antwort['HX-Redirect'] == reverse(
+            'admin:faktura_auftrag_change',
+            args=[auftrag.nachtraege.get().pk])
+
     def test_ohne_bestaetigung_entsteht_nichts(self, buero, angebot):
         antwort = buero.get(reverse('admin:faktura_angebot_detail_duplizieren',
                                     args=[angebot.pk]))
@@ -433,6 +450,8 @@ class TestWiedereroeffnenImAdmin:
                     args=[auftrag.pk])).content.decode()
 
         assert 'Stunden darauf kontieren' in inhalt
+        # Die Warnung als Element, nicht als escapter Text.
+        assert '<span class="block mt-2 text-red-600' in inhalt
 
     def test_der_vermerk_steht_im_statusreiter(self, buero, angebot):
         """Der Vermerk steht nur im Tab "Status", nicht in der Liste."""

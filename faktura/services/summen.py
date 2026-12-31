@@ -14,7 +14,7 @@ from django.db.models.functions import Round
 
 from core import rechnen
 
-from ..models import Beleg, Belegposition, BelegTyp
+from ..models import Beleg, Belegposition, BelegTyp, Zeilenart
 
 
 @dataclass(frozen=True)
@@ -76,6 +76,10 @@ def _summen(positionen) -> Belegsummen:
             continue
         # Belegarten ohne Preise (Lieferschein); ihre Summe ist 0.
         if position.einzelpreis is None:
+            continue
+        # Titel und Text haben keinen Betrag, aber einen Steuersatz; ohne
+        # diese Zeile entstünde ein leerer Steueranteil.
+        if position.zeilenart in Zeilenart.ohne_betrag():
             continue
         satz = position.steuersatz_dezimal
         betrag = positionssumme(menge=position.menge, einzelpreis=position.einzelpreis)

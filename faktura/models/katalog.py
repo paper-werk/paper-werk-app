@@ -285,6 +285,20 @@ class Katalogposition(models.Model):
                                        'aktualisiert_am'}
         super().save(*args, **kwargs)
 
+    def _pruefe_einheit(self) -> None:
+        """Fest, solange nicht berechnete Leistung darauf erfasst ist, weil
+        deren Zeit oder Menge in der neuen Einheit wegfiele."""
+        if self.pk is None:
+            return
+        bisher = type(self).objects.filter(pk=self.pk).values_list(
+            'einheit', flat=True).first()
+        if bisher not in (None, self.einheit) and self.erfassung.filter(
+                abgerechnet_in=None).exists():
+            raise ValidationError({
+                'einheit': 'Darauf ist Leistung erfasst und nicht berechnet. '
+                           'Für eine andere Einheit eine neue Leistung '
+                           'anlegen.'})
+
     def clean(self):
         """Die Abrechnung erfasster Leistung liest den Preis aus dem Katalog.
         Er ist deshalb Pflicht, solange die Position in der Erfassung steht
@@ -295,6 +309,7 @@ class Katalogposition(models.Model):
                               aufschlag=self.aufschlag)
         if preis is not None and abs(preis) >= Decimal('1e10'):
             raise ValidationError('Der Verkaufspreis ist zu groß.')
+        self._pruefe_einheit()
         if self.kontierbar:
             if preis is None:
                 raise ValidationError({

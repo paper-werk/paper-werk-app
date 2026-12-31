@@ -20,8 +20,9 @@ from ..models import (
 )
 from ..positionsnummer import naechste_nummern, sortierschluessel
 from .anlegen import anschriftgeber
-from .fehler import NichtZusammenfuegbar
-from .zuschlaege import zuschlaege_nachrechnen
+from .fehler import FakturaError, NichtZusammenfuegbar
+from .vollstaendigkeit import pruefe_ohne_abschlaege
+from .zuschlaege import bezugsnummern, zuschlaege_nachrechnen
 
 
 @dataclass(frozen=True)
@@ -51,25 +52,41 @@ def zusammenfuegen_pruefen(eine: Beleg, andere: Beleg) -> None:
             raise NichtZusammenfuegbar(
                 f'{beleg}: Zusammenfügen lassen sich nur Entwürfe '
                 f'gewöhnlicher Rechnungen.')
+        # Danach wäre der Vorgänger, an dem die Sperre hängt, nicht mehr
+        # sicher erkennbar.
+        try:
+            pruefe_ohne_abschlaege(beleg)
+        except FakturaError as fehler:
+            raise NichtZusammenfuegbar(str(fehler)) from fehler
     if _kunde(eine) != _kunde(andere):
         raise NichtZusammenfuegbar(
             'Die Rechnungen gehören zu verschiedenen Kunden.')
     if eine.steuerfall != andere.steuerfall:
         raise NichtZusammenfuegbar(
             'Die Rechnungen haben verschiedene Steuerfälle.')
+    if _umlage(eine) != _umlage(andere):
+        raise NichtZusammenfuegbar(
+            'Die Projekte der Rechnungen haben verschiedene Umlagen.')
     saetze = [_zuschlaege_auf_alles(b) for b in (eine, andere)]
     if _schluessel(saetze[0]) != _schluessel(saetze[1]):
         name = (saetze[0] or saetze[1])[0].bezeichnung
         raise NichtZusammenfuegbar(
             f'Der Zuschlag „{name}“ gilt für alle Positionen und beträfe '
             f'danach auch die der anderen Rechnung. Vorher bei „Zuschlag '
-            f'auf“ eine Nummer eintragen oder ihn löschen.')
+            f'auf“ die Nummern eintragen oder ihn löschen.')
 
 
 def _kunde(beleg: Beleg):
     """Ohne Kunden zählt die von Hand eingetragene Anschrift."""
     kunde = anschriftgeber(beleg)
     return kunde.pk if kunde else ' '.join(beleg.empfaenger.split()).casefold()
+
+
+def _umlage(beleg: Beleg):
+    projekt = beleg.projekt
+    if projekt is None or projekt.umlage_prozent is None:
+        return None
+    return projekt.umlage_prozent, projekt.umlage_grundlage
 
 
 def _zuschlaege_auf_alles(beleg: Beleg) -> list[Belegposition]:
@@ -113,7 +130,8 @@ def rechnungen_zusammenfuegen(*, bleibt_id: int,
         Belegposition.objects.filter(pk=p.pk).update(
             beleg=bleibt, position=nummer,
             sortierung=sortierschluessel(nummer),
-            zuschlag_auf=_umgesetzt(p.zuschlag_auf, neu))
+            zuschlag_auf=', '.join(_umgesetzt(n, neu) for n in
+                                   bezugsnummern(p.zuschlag_auf)))
 
     angebot = _vorgaenger_uebernehmen(bleibt, entfaellt)
     _zeitraum_erweitern(bleibt, entfaellt)

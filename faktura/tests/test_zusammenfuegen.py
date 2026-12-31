@@ -105,6 +105,22 @@ class TestPositionen:
         assert (zuschlag.zuschlag_auf, zuschlag.einzelpreis) == (
             '02.0020', Decimal('30.00'))
 
+    def test_zuschlag_auf_mehrere_positionen(self, bleibt, projekt):
+        """10 % auf 10 und 30 der entfallenden Rechnung: 40,00."""
+        entfaellt = _rechnung(('10', 'Schalung', '1', '100.00'),
+                              ('20', 'Beton', '1', '200.00'),
+                              ('30', 'Stahl', '1', '300.00'),
+                              projekt=projekt)
+        _zuschlag(entfaellt, '90', prozent='10', auf='10,30')
+
+        beleg = _zusammen(bleibt, entfaellt).beleg
+
+        zuschlag = beleg.positionen.get(zeilenart=Zeilenart.ZUSCHLAG)
+        nummern = {b: n for n, b in _nummern(beleg)}
+        assert zuschlag.zuschlag_auf == (
+            f'{nummern["Schalung"]}, {nummern["Stahl"]}')
+        assert zuschlag.einzelpreis == Decimal('40.00')
+
     def test_gleicher_zuschlag_auf_alles_bleibt_einmal(
             self, bleibt, entfaellt):
         """3 % auf 620,00 sind 18,60; vorher 7,50 und 11,10."""

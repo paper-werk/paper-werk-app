@@ -322,6 +322,7 @@ class TestKumuliertVomBrutto:
             'Sicherheitseinbehalt 5 % aus 35.094,89 brutto, bisher '
             'einbehalten 778,32')
 
+    @pytest.mark.usefixtures('entwuerfe_nebeneinander')
     def test_entwurf_als_vorgaenger_zaehlt_nicht(self, kunde):
         projekt = _projekt(kunde, einbehalt_prozent=D('5'))
         _abschlag(projekt, '1', '1000.00', festschreiben=False)

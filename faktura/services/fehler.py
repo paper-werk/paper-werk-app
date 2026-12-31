@@ -43,6 +43,56 @@ class FalscherStatus(FakturaError):
     http_status = 409
 
 
+class ProjektFehlt(FalscherStatus):
+    """Abschlags-, Teilschluss- oder Schlussrechnung ohne Projekt."""
+
+    def __init__(self):
+        super().__init__(
+            'Abschlags- und Schlussrechnungen brauchen ein Projekt, sonst '
+            'werden Abschläge nicht abgesetzt. Projekt am Auftrag oder am '
+            'Beleg eintragen.')
+
+
+class EntwurfVorhanden(FalscherStatus):
+    """Im Projekt ist noch eine Abschlags-, Teilschluss- oder
+    Schlussrechnung im Entwurf (``pruefe_nacheinander``)."""
+
+    #: Mit Platzhalter, damit der Admin den Entwurf verlinken kann.
+    VORLAGE = 'Noch im Entwurf: {}. Zuerst versenden oder löschen.'
+
+    def __init__(self, entwurf):
+        self.entwurf = entwurf
+        super().__init__(self.VORLAGE.format(
+            f'{entwurf.rechnungsbezeichnung} (Entwurf {entwurf.pk})'))
+
+
+class AbschlagNichtAbgesetzt(FalscherStatus):
+    """Eine (Teil-)Schlussrechnung setzt einen gestellten Abschlag nicht
+    ab."""
+
+
+class UngueltigerBetrag(FakturaError):
+    pass
+
+
+class AbsetzungVeraltet(UngueltigerBetrag):
+    """Zahlungen auf einen Abschlag haben sich seit dem Absetzen
+    geändert."""
+
+
+class RechnungWiderspruechlich(FakturaError):
+    """Beträge einer (Teil-)Schlussrechnung passen nicht zu Abschlägen und
+    Zahlungen (``services.schlusspruefung``)."""
+
+    http_status = 409
+
+
+class PruefungNichtBestaetigt(FakturaError):
+    """Der Betrag einer (Teil-)Schlussrechnung ist nicht bestätigt."""
+
+    http_status = 409
+
+
 class WiedereroeffnenGesperrt(FakturaError):
     """Diese Belegart lässt sich nicht wieder öffnen. Rechnungen werden
     storniert oder korrigiert."""
@@ -50,15 +100,15 @@ class WiedereroeffnenGesperrt(FakturaError):
     http_status = 409
 
 
-class UngueltigerBetrag(FakturaError):
-    pass
-
-
 class NichtZusammenfuegbar(FakturaError):
     """Zwei Rechnungen lassen sich nicht zusammenfügen
     (``services.zusammenfuegen``)."""
 
     http_status = 409
+
+
+class LeistungFehlt(RechnungWiderspruechlich):
+    """Eine (Teil-)Schlussrechnung ohne Leistung, nur mit Abzügen."""
 
 
 class StandVeraltet(FakturaError):

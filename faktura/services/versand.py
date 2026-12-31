@@ -5,6 +5,7 @@ weil das versendete Dokument der Beleg ist.
 """
 
 from collections.abc import Iterable
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.mail import EmailMessage, mailers
@@ -15,7 +16,11 @@ from .. import ereignisse
 from ..models import Beleg, BelegTyp, Firma
 from .anlagen import anlage_dateiname, anlage_pdf, anlagenquellen
 from .fehler import EmpfaengeradresseFehlt, VersandFehlgeschlagen
-from .festschreiben import _dokument_einfrieren, beleg_festschreiben
+from .festschreiben import (
+    _dokument_einfrieren,
+    beleg_festschreiben,
+    pruefe_mahnung_versand,
+)
 
 STANDARD_POSTAUSGANG = 'default'
 
@@ -122,6 +127,8 @@ def versandformat(beleg: Beleg) -> Versandanhang:
 def beleg_versenden(
     *, beleg_id: int, an: str = '', betreff: str = '', nachricht: str = '',
     benutzer=None, mengen_bestaetigt: bool = False,
+    betrag_bestaetigt: Decimal | None = None,
+    fehlbetrag_bestaetigt: Decimal | None = None,
     anlagen: Iterable[str] = (), cc: Iterable[str] = (),
 ) -> Beleg:
     """Schreibt fest und versendet, in dieser Reihenfolge, damit beim Kunden
@@ -133,7 +140,7 @@ def beleg_versenden(
 
     ``an`` überschreibt die Adresse am Beleg. ``versendet_am/-an`` speichert
     nur den ersten Versand; weitere stehen im Verlauf (Admin).
-    ``mengen_bestaetigt`` wird an das Festschreiben übergeben. Den Anhang
+    Die Bestätigungen gehen an ``beleg_festschreiben``. Den Anhang
     bestimmt ``versandformat`` nach dem Festschreiben, also nach dem
     gespeicherten Profil. ``anlagen`` enthält die Arten der zusätzlichen
     PDF-Anlagen (``anlagenquellen``). ``cc`` sind die Kopieempfänger der
@@ -153,8 +160,11 @@ def beleg_versenden(
     # vergeben ist.
     if beleg.ist_aenderbar:
         beleg = beleg_festschreiben(beleg_id=beleg_id, benutzer=benutzer,
-                                    mengen_bestaetigt=mengen_bestaetigt)
+                                    mengen_bestaetigt=mengen_bestaetigt,
+                                    betrag_bestaetigt=betrag_bestaetigt,
+                                    fehlbetrag_bestaetigt=fehlbetrag_bestaetigt)
 
+    pruefe_mahnung_versand(beleg)
     _post_hinaus(beleg, empfaenger, betreff, nachricht, anlagen, cc)
 
     zeitpunkt = timezone.now()

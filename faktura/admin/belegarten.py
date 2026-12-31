@@ -40,6 +40,8 @@ from .gemeinsam import (
     LieferpositionInline,
     MahnpositionInline,
     RegiepositionInline,
+    adresse_im_admin,
+    hilfelink,
     verweis_auf,
 )
 from .kalkulation import KalkulationAmBelegMixin, KalkulationAnPositionMixin
@@ -256,8 +258,13 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
 
     # Der Hinweis erklärt, warum die Positionen eines geöffneten Auftrags in
     # der Erfassung fehlen.
-    @wiedereroeffnen_aktion('Solange der Auftrag offen ist, lassen sich keine '
-                            'Stunden darauf kontieren.')
+    @wiedereroeffnen_aktion(
+        'Solange der Auftrag offen ist, lassen sich keine Stunden darauf '
+        'kontieren.',
+        warnung='Änderungen am Auftrag können bestehende und künftige '
+                'Abrechnungen fehlerhaft machen. Danach alle Rechnungen zu '
+                'diesem Auftrag prüfen. Zusätzliche Leistung als Nachtrag '
+                'anlegen.')
     def detail_wiedereroeffnen(self, request, form, object_id):
         return self._wiedereroeffnen(request, object_id)
 
@@ -297,8 +304,17 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
             request,
             f'{nachtrag.betreff} angelegt; jetzt die Positionen eintragen.',
             level=messages.SUCCESS)
-        return redirect('admin:faktura_auftrag_change',
-                        nachtrag.pk)
+        haupt = nachtrag.nachtrag_zu
+        if schluss := services.schlussrechnung_zu(haupt):
+            self.message_user(
+                request, format_html(
+                    '{} ist mit {} schlussgerechnet. Für einen Folgeauftrag '
+                    '„Nachtrag zu“ leeren.{}', haupt, schluss,
+                    hilfelink('folgeauftrag')),
+                level=messages.WARNING)
+        # Der Dialog sendet per htmx; ein einfacher Redirect ließe ihn stehen,
+        # und jeder weitere Klick legte einen Nachtrag an.
+        return self._antwort_auf(request, adresse_im_admin(nachtrag))
 
     def has_nachtragsfaehig_permission(self, request, object_id=None):
         """Nur an einem festgeschriebenen Hauptauftrag, nicht an einem

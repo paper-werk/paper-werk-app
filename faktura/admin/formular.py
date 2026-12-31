@@ -308,6 +308,8 @@ class FormularMixin:
             for name in {*BT_BELEG, *self.LEISTUNGSFELDER} if name in felder
         })
         formular = super().get_form(request, obj, **kwargs)
+        # Beim Anlegen kennt die Instanz ihre Rechnungsart noch nicht.
+        formular.rechnungsart = getattr(self, 'rechnungsart', None)
         if obj is None:
             for name in self.UEBERNAHMEFELDER:
                 if name in formular.base_fields:

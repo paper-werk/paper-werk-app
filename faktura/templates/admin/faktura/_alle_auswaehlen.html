@@ -1,0 +1,15 @@
+{% comment %} Checkbox [data-alle] schaltet alle [data-zeile]. {% endcomment %}
+<script>
+  (function () {
+    const alle = document.querySelector('[data-alle]');
+    const zeilen = Array.from(document.querySelectorAll('[data-zeile]'));
+    function nachziehen() {
+      const gesetzt = zeilen.filter((z) => z.checked).length;
+      alle.checked = gesetzt > 0 && gesetzt === zeilen.length;
+      alle.indeterminate = gesetzt > 0 && gesetzt < zeilen.length;
+    }
+    alle.addEventListener('change', () => zeilen.forEach((z) => { z.checked = alle.checked; }));
+    zeilen.forEach((z) => z.addEventListener('change', nachziehen));
+    nachziehen();
+  })();
+</script>

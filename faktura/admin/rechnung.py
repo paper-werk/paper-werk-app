@@ -37,12 +37,14 @@ from ..models import (
     Schlussrechnung,
     Teilschlussrechnung,
 )
+from .auftragsleistung import AuftragsleistungMixin
 from .beleg import BelegAdmin
 from .gemeinsam import (
     SchlusspositionInline,
     VersandstandFilter,
     ZahlungsstandFilter,
     adresse_im_admin,
+    fehlertext,
     hilfelink,
     verweis_auf,
 )
@@ -121,12 +123,17 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             umlage = services.fehlende_umlage(beleg)
             if umlage:
                 satz = formate.prozent(beleg.projekt.umlage_prozent)
+                bezug = ('je Steuersatz, „Zuschlag auf“ mit der Nummer der '
+                         'Position oder des Titels'
+                         if services.mehrere_steuersaetze(
+                             beleg.positionen.all())
+                         else '„Zuschlag auf“ leer')
                 self.message_user(request, format_html(
                     'Keine Zeile „{}“ vom Netto. Anlegen als Zuschlag mit '
-                    '-{}, „Zuschlag auf“ leer, Bezeichnung wie im Projekt. '
+                    '-{}, {}, Bezeichnung wie im Projekt. '
                     'Steht die Umlage unter anderem Namen im Beleg, die '
                     'Zeile umbenennen.{}',
-                    umlage, satz, hilfelink('einbehalt')),
+                    umlage, satz, bezug, hilfelink('einbehalt')),
                     messages.WARNING)
             if im_entwurf := self._regie_im_entwurf(request, beleg):
                 self.message_user(request, format_html(
@@ -137,7 +144,15 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     request, f'„{zuschlag.bezeichnung}“ (Position '
                              f'{zuschlag.position}) rechnet auch auf '
                              f'Positionen eines Auftrags ohne diesen '
-                             f'Zuschlag. „Zuschlag auf“ prüfen.',
+                             f'Zuschlag. Bei „Zuschlag auf“ die Nummern der '
+                             f'gemeinten Positionen eintragen, mit Komma.',
+                    messages.WARNING)
+            for zuschlag, nummern in services.zuschlaege_mit_luecken(beleg):
+                self.message_user(
+                    request, f'„{zuschlag.bezeichnung}“ (Position '
+                             f'{zuschlag.position}) rechnet nicht auf Position '
+                             f'{", ".join(nummern)}, laut Auftrag schon. '
+                             f'„Zuschlag auf“ prüfen.',
                     messages.WARNING)
             if ohne_preis := self._regie_ohne_preis(beleg):
                 self.message_user(
@@ -419,7 +434,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
             return None
 
         if 'anwenden' in request.POST:
-            formular = NachlassForm(request.POST)
+            formular = NachlassForm(request.POST, rechnung=rechnung)
             if formular.is_valid():
                 try:
                     korrektur = services.rechnungskorrektur_erstellen(
@@ -443,7 +458,7 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     self._guthaben_melden(request, rechnung, korrektur)
                 return None
         else:
-            formular = NachlassForm()
+            formular = NachlassForm(rechnung=rechnung)
 
         return render(
             request,
@@ -464,15 +479,19 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                 belege=Beleg.objects.filter(pk=rechnung.pk))),
             Decimal('0.00'))
         betrag = -services.belegsummen(korrektur).brutto
-        if betrag > offen:
+        # Höchstens das Gezahlte: Skonto ist erlassen, nicht überwiesen.
+        gezahlt = sum((z.betrag for z in rechnung.zahlungszuordnungen.all()),
+                      Decimal('0.00'))
+        if min(betrag - offen, gezahlt) > 0:
             self.message_user(
                 request,
                 f'Auf {rechnung} sind nur noch '
                 f'{formate.geld_mit_waehrung(offen)} offen oder einbehalten. '
                 f'Ist der Nachlass festgeschrieben, hat der Kunde '
-                f'{formate.geld_mit_waehrung(betrag - offen)} zu viel '
-                f'bezahlt; die Erstattung erledigen Sie außerhalb von '
-                f'Paper-Werk.',
+                f'{formate.geld_mit_waehrung(min(betrag - offen, gezahlt))} '
+                f'zu viel '
+                f'bezahlt. Betrag überweisen, an der Zahlung die Zuordnung '
+                f'um ihn senken und ihn unter „Erstattet“ eintragen.',
                 messages.WARNING,
             )
 
@@ -712,7 +731,9 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                     beleg_id=beleg.pk, benutzer=request.user
                 )
             except services.FakturaError as exc:
-                self.message_user(request, f'{beleg}: {exc}', messages.ERROR)
+                self.message_user(
+                    request, format_html('{}: {}', beleg, fehlertext(exc)),
+                    messages.ERROR)
             else:
                 # LogEntry am Original, damit dessen Verlauf den Vorgang
                 # zeigt.
@@ -749,6 +770,18 @@ class RechnungAdmin(ZusammenfuegenMixin, RegieInRechnungMixin, BelegAdmin):
                                 mahnung.mahntext, verweis_auf(mahnung)),
                     messages.SUCCESS,
                 )
+                for zahlung in services.nicht_zugeordnete_zahlungen(rechnung):
+                    self.message_user(
+                        request,
+                        format_html(
+                            'Nicht zugeordnet: {} aus der <a href="{}">Zahlung '
+                            'vom {}</a>. Vor dem Mahnen prüfen, ob sie zu {} '
+                            'gehört.',
+                            formate.geld_mit_waehrung(zahlung.rest),
+                            reverse('admin:faktura_zahlung_change',
+                                    args=[zahlung.pk]),
+                            f'{zahlung.datum:%d.%m.%Y}', rechnung),
+                        messages.WARNING)
 
 
 @admin.register(Abschlagsrechnung)
@@ -805,7 +838,7 @@ class AbschlagsrechnungAdmin(RechnungAdmin):
 
 
 @admin.register(Schlussrechnung)
-class SchlussrechnungAdmin(RechnungAdmin):
+class SchlussrechnungAdmin(AuftragsleistungMixin, RechnungAdmin):
     """Schlussrechnung über die volle Leistung mit Absetzung der Abschläge
     (§ 14 Abs. 5 Satz 2 UStG).
 
@@ -821,8 +854,23 @@ class SchlussrechnungAdmin(RechnungAdmin):
     #: schreibgeschützt.
     change_form_after_template = 'admin/faktura/abzugsblock.html'
 
+    def get_fieldsets(self, request, obj=None):  # type: ignore[override]
+        """Im Status der festgeschriebenen Rechnung der Vermerk der
+        Schlussprüfung."""
+        felder = super().get_fieldsets(request, obj)
+        if obj is None or not obj.pruefvermerk:
+            return felder
+        return [
+            (titel, {**optionen, 'fields': [*optionen['fields'],
+                                            'pruefvermerk']}
+             if titel == 'Status' else optionen)
+            for titel, optionen in felder
+        ]
+
     def change_view(self, request, object_id, form_url='', extra_context=None):
         beleg = self._beleg_oder_none(object_id)
+        if request.method == 'GET':
+            self._leistung_fehlt_melden(request, beleg)
         if beleg is not None:
             abzuege = services.abzugsblock(
                 beleg.positionen.select_related('abgesetzte_position__beleg'))
@@ -837,8 +885,9 @@ class SchlussrechnungAdmin(RechnungAdmin):
 
     @property
     def actions_detail(self):
-        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte und
-        "Auszahlung vermerken" nach "Zahlung vermerken".
+        """Wie ``RechnungAdmin`` mit "Abschläge absetzen" nach der Akte,
+        "Auszahlung vermerken" und "Leistung aus dem Auftrag" nach "Zahlung
+        vermerken".
 
         Eingefügt nach Name, weil die Liste der Elternklasse registrierte
         Belegaktionen enthält (``RechnungAdmin.actions_detail``) und ein fester
@@ -847,7 +896,8 @@ class SchlussrechnungAdmin(RechnungAdmin):
         basis = list(super().actions_detail)
         basis.insert(basis.index('detail_akte') + 1, 'detail_abschlaege')
         punkte = basis[-1]['items']
-        punkte.insert(punkte.index('detail_zahlung') + 1, 'detail_auszahlung')
+        stelle = punkte.index('detail_zahlung') + 1
+        punkte[stelle:stelle] = ['detail_auszahlung', 'detail_auftragsleistung']
         return basis
 
     @unfold_action(
@@ -859,18 +909,30 @@ class SchlussrechnungAdmin(RechnungAdmin):
     def detail_abschlaege(self, request, object_id):
         """Setzt die gestellten, noch nicht angerechneten Abschläge des
         Projekts ab; idempotent, es kommt nur Fehlendes hinzu."""
+        def betrag():
+            beleg = Beleg.objects.filter(pk=object_id).first()
+            return beleg and services.belegsummen(beleg).brutto
+        vorher = betrag()
         try:
             neu = services.abschlaege_absetzen(beleg_id=object_id)
         except services.FakturaError as fehler:
             self.message_user(request, str(fehler), level=messages.ERROR)
         else:
+            jetzt = betrag()
+            texte = []
+            if neu:
+                texte.append(f'{len(neu)} Abzugszeile(n) eingefügt.')
+            if jetzt != vorher:
+                if not neu:
+                    texte.append('Zahlungen auf die Abschläge abgeglichen.')
+                texte.append(f'Rechnungsbetrag {formate.euro(jetzt)} brutto, '
+                             f'vorher {formate.euro(vorher)}.')
             self.message_user(
-                request,
-                f'{len(neu)} Abzugszeile(n) eingefügt.' if neu else
+                request, ' '.join(texte) or
                 'Es gibt keinen Abschlag, der hier noch abzusetzen wäre. '
                 'Der nicht bezahlte Teil der abgesetzten ist auf dem Stand '
                 'der Zahlungen.',
-                level=messages.SUCCESS if neu else messages.INFO)
+                level=messages.SUCCESS if texte else messages.INFO)
         return self._zurueck_zum_beleg(request, object_id)
 
     @unfold_action(

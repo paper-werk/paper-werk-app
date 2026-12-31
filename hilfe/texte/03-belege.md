@@ -50,6 +50,16 @@ fragen Sie den Administrator.
 Solange ein Auftrag wieder offen ist, kann niemand Stunden auf ihn
 kontieren. Schreiben Sie ihn bald wieder fest.
 
+**Auftrag mit Rechnungen.** Abschlags- und Schlussrechnungen rechnen gegen
+den Auftrag ab. Werden darin Preise, Mengen oder Positionen geändert,
+bleiben gestellte Rechnungen, wie sie sind, und passen womöglich nicht mehr
+zum Auftrag. Die Schlussrechnung rechnet alle Mengen aus den Abschlägen zum
+neuen Preis ab, auch die vor der Änderung erbrachten. Beispiel: 10 Stunden
+zu 100 € beauftragt, 6 mit einem Abschlag berechnet und bezahlt, Preis
+danach 110 €. Die Schlussrechnung führt 6 Stunden zu 110 € auf und fordert
+netto 60 €. Zusätzliche Leistung und neue Preise für künftige Leistung
+gehören in einen Nachtrag.
+
 Rechnungen, Lieferscheine und Mahnungen lassen sich nicht wieder öffnen.
 Eine falsche Rechnung korrigieren Sie über „Stornieren und neu schreiben“
 oder einen Nachlass, siehe [Stornorechnungen](#stornorechnung) und
@@ -252,8 +262,8 @@ Links in der zweiten Zeile wählen Sie die **Zeilenart**:
   3 %. Zwei zusätzliche Felder erscheinen: **Zuschlag %** und **Zuschlag
   auf**. „Zuschlag auf“ leer heißt: auf alle Leistungen; eine Titelnummer
   (01) heißt: auf diesen Titel; eine Positionsnummer (01.0020) heißt: auf
-  genau diese Position. Den Betrag rechnet Paper-Werk selbst und rechnet
-  ihn beim Festschreiben nach. Im PDF steht darunter der Rechenweg, etwa
+  genau diese Position. Mehrere stehen mit Komma: „10, 20“. Den Betrag
+  rechnet Paper-Werk selbst und rechnet ihn beim Festschreiben nach. Im PDF steht darunter der Rechenweg, etwa
   „3 % auf 9.500,00“. Andere Zuschläge zählen nie mit: Nebenkosten auf
   alle Leistungen rechnen also nicht auf einen Erschwerniszuschlag. Sonst
   rechneten zwei Zuschläge auf alle Leistungen jeweils auf den anderen.
@@ -265,8 +275,9 @@ Felder, die in einer Zeilenart keine Bedeutung haben, sind gesperrt.
 An Angebot und Auftrag markiert der Haken **Optional** eine Position, die
 der Kunde zusätzlich abrufen kann. Sie zählt nicht in die Summe; im PDF
 steht ihr Betrag in Klammern. Beim Erzeugen einer Rechnung oder eines
-Lieferscheins bleibt sie weg: Wird die Option abgerufen, tragen Sie sie in
-der Rechnung als gewöhnliche Position ein.
+Lieferscheins bleibt sie weg: Wird die Option abgerufen, übernehmen Sie sie
+in der Schlussrechnung mit [Leistung aus dem Auftrag](#leistung-aus-auftrag);
+in anderen Rechnungen tragen Sie sie als gewöhnliche Position ein.
 
 Auch ein Zuschlag kann optional sein, etwa 50 % für Messungen an Samstagen.
 Im PDF steht dann nur der Satz („50 % auf Pos. 3.1“), kein Betrag, denn
@@ -349,8 +360,8 @@ gelesen werden wollen:
   überschreiten die beauftragte Menge. Festgeschrieben wird dann nur mit
   dem Haken „Ja, trotzdem festschreiben“. Sonst passen Sie die Menge an
   oder legen einen Nachtrag an.
-- **Abschläge nicht vollständig bezahlt**: an Schluss- und
-  Teilschlussrechnungen, siehe [Schlussrechnungen](#schlussrechnung).
+- An Schluss- und Teilschlussrechnungen steht stattdessen die
+  [Prüfung vor dem Festschreiben](#schlusspruefung).
 
 ### Erneut versenden
 
@@ -376,6 +387,10 @@ Meldung, was:
 - An einer Schlussrechnung hat sich seit dem Absetzen geändert, was auf
   einen Abschlag bezahlt ist. Dann „Abschläge absetzen“ noch einmal
   ausführen.
+- An einer Schlussrechnung ist ein gestellter Abschlag nicht abgesetzt. Dann
+  „Abschläge absetzen“ ausführen.
+- Neben einer Schlussrechnung liegt im Projekt noch ein Abschlag im Entwurf.
+  Diesen zuerst versenden oder löschen.
 
 ## Aus einem Beleg den nächsten erzeugen {#umwandeln}
 
@@ -386,7 +401,7 @@ Aus einem festgeschriebenen Beleg entsteht der nächste:
 | Angebot | Auftrag erzeugen | Auftrag |
 | Angebot | Rechnung erzeugen | Rechnung, ohne Auftrag dazwischen |
 | Auftrag | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
-| Auftrag | Rechnung erzeugen | Rechnung |
+| Auftrag ohne Abschläge und Schlussrechnung | Rechnung erzeugen | Rechnung |
 | Rechnung, Schlussrechnung, Teilschlussrechnung | Lieferschein erzeugen | Lieferschein, Positionen ohne Preise |
 | Abnahme | Rechnung erzeugen (vorn) | Schluss- oder Teilschlussrechnung |
 
@@ -397,6 +412,21 @@ Positionen gehen nur in einen Auftrag mit. Der Vorgänger steht im Reiter
 „Status“.
 
 Ein Entwurf lässt sich nicht umwandeln; schreiben Sie ihn vorher fest.
+Aus einem Angebot entsteht ein Auftrag oder eine Rechnung, nur einmal. Für
+einen weiteren Auftrag duplizieren Sie das Angebot.
+
+Bei „Rechnung erzeugen“ am Auftrag kommen die Mengen aus dem Auftrag. Sind
+dazu Stunden oder Fremdleistungen erfasst, bleiben sie offen; die
+Versandseite nennt sie. Nach erfasster Leistung rechnen Sie über „Erbrachte
+Leistungen hinzufügen“ ab.
+
+### Projekt und Einheit ändern {#projekt-aendern}
+
+Das Projekt eines Auftrags lässt sich nicht mehr ändern, sobald es dazu
+Rechnungen oder eine Abnahme gibt, das einer Rechnung nicht, solange
+Positionen zu einem Auftrag oder zu erfassten Leistungen gehören. Die
+Einheit einer Auftragsposition steht fest, sobald sie auf einer Rechnung
+steht.
 
 Dieselben Vorgänge gibt es als Aktion in den Listen, für mehrere Belege
 auf einmal.
@@ -413,6 +443,8 @@ einen anderen Kunden oder die nächste Rechnung gleichen Inhalts.
 
 Bei Rechnungen gilt: Positionen aus Fremdleistungen kommen nicht mit,
 denn eine Fremdleistung wird nur einmal weiterberechnet. Erfasste Stunden
-bleiben auf der ursprünglichen Rechnung abgerechnet. Schlussrechnungen
+bleiben auf der ursprünglichen Rechnung abgerechnet. Ist diese noch ein
+Entwurf, kommen Positionen aus erfassten Stunden nicht mit, weil die
+Stunden wieder offen sind, wenn der Entwurf gelöscht wird. Schlussrechnungen
 lassen sich nicht duplizieren, sie würden die Abschläge ein zweites Mal
 absetzen.

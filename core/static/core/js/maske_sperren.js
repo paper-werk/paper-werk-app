@@ -13,6 +13,10 @@
  * ``inert`` statt deaktivierter Buttons, weil auch Eingaben bis zum Neuladen
  * verloren gingen. Andere Formulare bleiben frei, weil ein Download als
  * Antwort die Seite nicht ersetzt und die Sperre bestehen bliebe.
+ *
+ * Nach "Zurück" auf eine schon abgesendete Maske wird sie neu geladen: Der
+ * Browser stellt sonst die Eingaben wieder her, und ein zweites Absenden
+ * bucht Zahlung, Nachlass oder Stunden noch einmal.
  */
 'use strict';
 
@@ -36,9 +40,26 @@
         }
     });
 
-    /* "Zurück" zeigt die Seite aus dem bfcache samt Sperre. */
+    const merker = 'pw-abgesendet:' + window.location.pathname;
+
+    window.addEventListener('submit', function (ereignis) {
+        if (!ereignis.defaultPrevented && ereignis.target.method === 'post'
+                && ereignis.target.id !== 'changelist-form') {
+            sessionStorage.setItem(merker, '1');
+        }
+    });
+
     window.addEventListener('pageshow', function (ereignis) {
+        const [aufruf] = performance.getEntriesByType('navigation');
+        const zurueck = ereignis.persisted
+            || (aufruf && aufruf.type === 'back_forward');
+        if (zurueck && sessionStorage.getItem(merker)) {
+            sessionStorage.removeItem(merker);
+            window.location.replace(window.location.href);
+            return;
+        }
         if (ereignis.persisted) {
+            /* Die Seite aus dem bfcache trägt noch die Sperre. */
             window.pwMaske.freigeben();
         }
     });

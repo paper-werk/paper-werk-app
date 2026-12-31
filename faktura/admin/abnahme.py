@@ -29,9 +29,10 @@ from ..models import (
     Abnahmestand,
     Beleg,
     Belegposition,
+    BelegStatus,
     BelegTyp,
 )
-from .gemeinsam import adresse_im_admin
+from .gemeinsam import adresse_im_admin, fehlertext
 
 
 class AbnahmeForm(forms.ModelForm):
@@ -48,9 +49,9 @@ class AbnahmeForm(forms.ModelForm):
         auftrag = daten.get('auftrag')
 
         if art == Abnahmeart.GESAMT and positionen:
-            self.add_error('positionen', 'Die Gesamtabnahme umfasst den '
-                           'ganzen Auftrag; Positionen nur bei der '
-                           'Teilabnahme.')
+            # Sie umfasst den ganzen Auftrag. Häkchen bleiben beim Umstellen
+            # einer Teilabnahme stehen.
+            positionen = daten['positionen'] = Belegposition.objects.none()
         if art == Abnahmeart.TEIL and not positionen:
             self.add_error('positionen', 'Welche Teilleistung abgenommen '
                            'wurde, steht in den Positionen.')
@@ -183,12 +184,9 @@ class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
         try:
             rechnung = services.rechnung_aus_abnahme(abnahme_id=object_id)
         except services.FakturaError as fehler:
-            self.message_user(request, str(fehler), level=messages.ERROR)
+            self.message_user(request, fehlertext(fehler), level=messages.ERROR)
             return redirect('admin:faktura_abnahme_change', object_id)
-        hinweis = ('' if rechnung.positionen.exists() else
-                   ' Die Leistungen kommen über "Erbrachte Leistungen '
-                   'hinzufügen".')
-        self.message_user(request, f'{rechnung} angelegt.{hinweis}',
+        self.message_user(request, f'{rechnung} angelegt.',
                           level=messages.SUCCESS)
         return redirect(adresse_im_admin(rechnung))
 
@@ -199,4 +197,5 @@ class AbnahmeAdmin(Kopfleiste, Suchauswahl, VersionAdminMixin,
             return True
         abnahme = Abnahme.objects.filter(pk=object_id).first()
         return (abnahme is not None and bool(abnahme.abgenommen_am)
-                and not abnahme.rechnungen.exists())
+                and not abnahme.rechnungen.exclude(
+                    status=BelegStatus.STORNIERT).exists())

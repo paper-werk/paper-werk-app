@@ -14,6 +14,8 @@ from django.db import transaction
 from django.db.models import F, Prefetch, Q, Sum
 from django.utils import timezone
 
+from core import rechnen
+
 from ..models import (
     Beleg,
     BelegStatus,
@@ -24,7 +26,11 @@ from ..models import (
     Zahlungsart,
     Zahlungszuordnung,
 )
-from .abschlaege import ganz_abgerechnete, uebernommener_rest
+from .abschlaege import (
+    abgesetztes_brutto,
+    ganz_abgerechnete,
+    uebergegangene_forderung,
+)
 from .abzuege import zahlbetrag
 from .anlegen import anschriftgeber
 from .fehler import FalscherStatus, StandVeraltet, UngueltigerBetrag
@@ -87,8 +93,8 @@ def offener_betrag(beleg: Beleg, ausser: int | None = None) -> Decimal:
 
     Ein Abschlag, den eine festgeschriebene Schlussrechnung vollständig
     absetzt, hat nichts mehr offen, weil sie den Rest fordert (R-174).
-    Setzt bisher nur eine Teilschlussrechnung einen Teil ab, mindert ihre
-    Restzeile den offenen Betrag.
+    Setzt bisher nur eine Teilschlussrechnung einen Teil ab, bleibt der
+    Anteil der übrigen Leistungen offen (``uebergegangene_forderung``).
 
     Festgeschriebene Rechnungskorrekturen mindern die Forderung (R-182).
     Gefordert ist der Zahlbetrag, ohne Umlage nach Steuer und Einbehalt
@@ -108,14 +114,19 @@ def _rest(beleg: Beleg, ausser: int | None = None) -> Decimal:
     if ist_abschlag and beleg.pk in ganz_abgerechnete([beleg.pk]):
         return Decimal('0.00')
 
-    zuordnungen = beleg.zahlungszuordnungen.all()
-    if ausser is not None:
-        zuordnungen = zuordnungen.exclude(pk=ausser)
+    zuordnungen = [z for z in beleg.zahlungszuordnungen.all()
+                   if ausser is None or z.pk != ausser]
     ausgeglichen = sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
 
     rest = zahlbetrag(beleg) - ausgeglichen - nachlass(beleg)
     if ist_abschlag:
-        rest -= uebernommener_rest(beleg)
+        uebergang = uebergegangene_forderung(beleg, zuordnungen)
+        rest -= uebergang
+        # Je Restzeile der Teilschlussrechnung und beim Übergang auf den Cent
+        # gerundet; ein ausgeglichener Abschlag bliebe sonst offen.
+        if uebergang and abs(rest) <= rechnen.CENT * (
+                beleg.positionen.count() + 1):
+            return Decimal('0.00')
     return rest
 
 
@@ -248,8 +259,14 @@ def offene_posten(stichtag=None, *, belege=None) -> Postenstand:
         .values_list('beleg_id', 'summe')
     )
     gemindert = nachlaesse(alle)
+    # Der Übergang auf eine Teilschlussrechnung kann die Forderung auch
+    # erhöhen, wenn sie eine Minderung abrechnet; deshalb nicht hier.
+    teilweise = set(alle.filter(
+        rechnungsart=Rechnungsart.ABSCHLAG,
+        positionen__absetzungen__beleg__status=BelegStatus.FESTGESCHRIEBEN)
+        .values_list('pk', flat=True))
     offen = [pk for pk, wert in brutto.items()
-             if wert - ausgeglichen.get(pk, Decimal('0.00'))
+             if pk in teilweise or wert - ausgeglichen.get(pk, Decimal('0.00'))
              - gemindert.get(pk, Decimal('0.00')) > 0]
     # Ohne Abschläge, deren Forderung mit der Schlussrechnung erloschen
     # ist, weil der Betrag sonst doppelt offen wäre (R-174).
@@ -270,11 +287,12 @@ def offene_posten(stichtag=None, *, belege=None) -> Postenstand:
         brutto = belegsummen(rechnung).brutto
         zuordnungen = list(rechnung.zahlungszuordnungen.all())
         bezahlt = sum((z.betrag for z in zuordnungen), Decimal('0.00'))
-        ausgeglichen = sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
-        offen = zahlbetrag(rechnung, brutto) - ausgeglichen - gemindert.get(rechnung.pk,
-                                                      Decimal('0.00'))
-        if rechnung.rechnungsart == Rechnungsart.ABSCHLAG:
-            offen -= uebernommener_rest(rechnung)
+        if rechnung.pk in teilweise:
+            offen = offener_betrag(rechnung)
+        else:
+            offen = (zahlbetrag(rechnung, brutto)
+                     - sum((z.ausgleich for z in zuordnungen), Decimal('0.00'))
+                     - gemindert.get(rechnung.pk, Decimal('0.00')))
         if offen <= 0:
             continue
         posten.append(OffenerPosten(
@@ -333,9 +351,19 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
         raise StandVeraltet(
             'Der offene Betrag hat sich inzwischen geändert. Zahlungen '
             'prüfen.')
-    if betrag + skonto + einbehalten <= 0:
+    if stand is not None and betrag and beleg.zahlungszuordnungen.filter(
+            betrag=betrag, zahlung__datum=datum).exists():
+        from ..formate import geld
+
+        # Nach „Zurück“ stellt der Browser die Eingaben wieder her, ``stand``
+        # ist aber neu.
+        raise StandVeraltet(
+            f'{geld(betrag)} EUR vom {datum:%d.%m.%Y} sind auf {beleg} schon '
+            f'vermerkt. Eine zweite gleiche Zahlung unter '
+            f'„Zahlungseingänge“ erfassen.')
+    if betrag + skonto + einbehalten + kuerzung <= 0:
         raise UngueltigerBetrag(
-            'Betrag, Skonto oder Einbehalt eintragen.')
+            'Betrag, Skonto, Kürzung oder Einbehalt eintragen.')
 
     kunde = anschriftgeber(beleg)
     zahlung = Zahlung(
@@ -365,6 +393,71 @@ def zahlung_verbuchen(*, beleg_id: int, datum: date, betrag: Decimal,
     zuordnung.save()
 
     return zahlung
+
+
+def nicht_zugeordnete_zahlungen(rechnung: Beleg) -> list[Zahlung]:
+    """Zahlungen mit Rest, die zu dieser Rechnung gehören können: vom Kunden
+    der Rechnung, mit ihrer Nummer im Verwendungszweck oder zum Teil einer
+    Rechnung desselben Projekts zugeordnet. Für den Hinweis
+    vor einer Mahnung und einer Schlussrechnung, die sonst Bezahltes
+    forderten.
+
+    Zahlungen ohne Kunden nur mit genau dem offenen Betrag, weil sonst jede
+    an jeder Rechnung stünde."""
+    kunden = {rechnung.kunde_id, rechnung.projekt_id
+              and rechnung.projekt.kunde_id} - {None}
+    bezug = Q(kunde__in=kunden)
+    if rechnung.nummer:
+        bezug |= Q(verwendungszweck__contains=rechnung.nummer)
+    offen = offener_betrag(rechnung)
+    if offen:
+        bezug |= Q(kunde=None, betrag__gte=offen)
+    im_projekt = set(Zahlungszuordnung.objects.filter(
+        beleg__projekt=rechnung.projekt_id, zahlung__kunde=None)
+        .values_list('zahlung', flat=True)) if rechnung.projekt_id else set()
+    return [z for z in Zahlung.objects.filter(bezug | Q(pk__in=im_projekt))
+            .prefetch_related('zuordnungen').order_by('datum', 'pk')
+            if z.rest > 0 and (z.kunde_id or z.rest == offen
+                               or z.pk in im_projekt
+                               or rechnung.nummer
+                               and rechnung.nummer in z.verwendungszweck)]
+
+
+def _zahlungen_auf_vorgaenger(rechnung: Beleg) -> list[Zahlungszuordnung]:
+    """Zuordnungen auf stornierte Fassungen der Rechnung, Bestand aus der Zeit
+    vor der Sperre in ``rechnung_korrigieren``."""
+    kette, vorige = [], rechnung.vorgaenger
+    while (vorige is not None and vorige.typ == BelegTyp.RECHNUNG
+            and vorige.status == BelegStatus.STORNIERT):
+        kette.append(vorige.pk)
+        vorige = vorige.vorgaenger
+    return list(Zahlungszuordnung.objects.filter(
+        beleg__in=kette, betrag__gt=0)
+        .select_related('beleg', 'zahlung').order_by('pk'))
+
+
+def mahnungshinweise(mahnung: Beleg) -> list[str]:
+    """Nicht zugeordnete Zahlungen des Kunden, Zahlungen auf stornierte
+    Fassungen der Rechnung und Nachlässe im Entwurf, vor dem Festschreiben
+    oder Versenden der Mahnung."""
+    from ..formate import euro
+
+    if mahnung.typ != BelegTyp.MAHNUNG or mahnung.vorgaenger is None:
+        return []
+    rechnung = mahnung.vorgaenger
+    return [
+        *(f'Zahlung vom {z.datum:%d.%m.%Y}: {euro(z.rest)} nicht '
+          f'zugeordnet. Gehört sie zu {rechnung}, vorher zuordnen'
+          for z in nicht_zugeordnete_zahlungen(rechnung)),
+        *(f'Zahlung vom {z.zahlung.datum:%d.%m.%Y}: {euro(z.betrag)} noch der '
+          f'stornierten {z.beleg} zugeordnet. Zuordnung löschen und '
+          f'{rechnung} zuordnen'
+          for z in _zahlungen_auf_vorgaenger(rechnung)),
+        *(f'Nachlass im Entwurf: {korrektur}. Vorher festschreiben oder '
+          f'löschen'
+          for korrektur in rechnung.nachfolger.filter(
+              typ=BelegTyp.GUTSCHRIFT, status=BelegStatus.ENTWURF)
+          .order_by('pk'))]
 
 
 def gekuerzte_abschlaege(zahlung: Zahlung) -> list[Zahlungszuordnung]:
@@ -418,7 +511,8 @@ def einbehalten(belege) -> Einbehalten:
     endet mit der Schlussrechnung, die ihn über die Restzeile zurückfordert
     (R-174); danach steht er in deren offenem Betrag.
     """
-    sicherheit = sum((a.einbehalt for a in _abschlaege_mit_einbehalt(belege)),
+    sicherheit = sum((einbehalten_am_abschlag(a)
+                      for a in _abschlaege_mit_einbehalt(belege)),
                      Decimal('0.00'))
     schluss = einbehalte(belege=belege)
     return Einbehalten(
@@ -528,10 +622,32 @@ def sicherheitseinbehalte() -> list[Sicherheitseinbehalt]:
             Beleg.objects.select_related('projekt__kunde')):
         stand = je_projekt.setdefault(
             abschlag.projekt_id, Sicherheitseinbehalt(abschlag.projekt))
-        stand.betrag += abschlag.einbehalt
-        stand.anzahl += 1
-    return sorted(je_projekt.values(), key=lambda s: (-s.betrag,
-                                                      s.projekt.nummer))
+        if betrag := einbehalten_am_abschlag(abschlag):
+            stand.betrag += betrag
+            stand.anzahl += 1
+    return sorted((s for s in je_projekt.values() if s.betrag),
+                  key=lambda s: (-s.betrag, s.projekt.nummer))
+
+
+def einbehalten_am_abschlag(abschlag: Beleg, ausser: int | None = None
+                            ) -> Decimal:
+    """Noch einbehaltener Teil des Sicherheitseinbehalts eines Abschlags.
+
+    Zahlt der Kunde ihn vor der Schlussrechnung aus, etwa gegen Bürgschaft,
+    wird die Zahlung dem Abschlag zugeordnet und mindert den Einbehalt; die
+    Schlussrechnung setzt sie dann ab.
+    """
+    if not abschlag.einbehalt or abschlag.pk in ganz_abgerechnete(
+            [abschlag.pk]):
+        return Decimal('0.00')
+    # Der Anteil der Leistungen, die eine Teilschlussrechnung absetzt, ist
+    # mit ihr gefordert.
+    gestellt = belegsummen(abschlag).brutto
+    noch = rechnen.auf_cent(
+        abschlag.einbehalt * (gestellt - abgesetztes_brutto(abschlag))
+        / gestellt) if gestellt else Decimal('0.00')
+    ueber = min(_rest(abschlag, ausser), Decimal('0.00'))
+    return max(noch + ueber, Decimal('0.00'))
 
 
 def _einbehalt_setzen(zuordnung: Zahlungszuordnung, betrag: Decimal) -> None:
@@ -569,6 +685,11 @@ def einbehalt_auszahlen(*, zuordnung_id: int, datum: date, betrag: Decimal,
             stand is not None and stand != offen[zuordnung_id].betrag):
         raise StandVeraltet(
             'Der Einbehalt hat sich inzwischen geändert. Zahlungen prüfen.')
+    if stand is not None and beleg.zahlungszuordnungen.filter(
+            betrag=betrag, zahlung__datum=datum).exists():
+        raise StandVeraltet(
+            'Eine Zahlung mit diesem Datum und Betrag ist schon vermerkt. '
+            'Eine zweite gleiche unter „Zahlungseingänge“ erfassen.')
     hoechstens = offen[zuordnung_id].betrag
     if betrag > hoechstens:
         raise UngueltigerBetrag(

@@ -20,13 +20,21 @@ from ..models import (
 )
 from .gemeinsam import (
     adresse_im_admin,
+    fehlertext,
     verweis_auf,
 )
 
 
-def wiedereroeffnen_aktion(hinweis: str = ''):
+def wiedereroeffnen_aktion(hinweis: str = '', warnung: str = ''):
     """Decorator der Aktion „Wieder öffnen“; ``hinweis`` ergänzt den
-    Dialogtext um Folgen, die nur eine Belegart betreffen."""
+    Dialogtext um Folgen, die nur eine Belegart betreffen, ``warnung`` steht
+    darunter in Rot."""
+    text = f'Der Beleg wird wieder zum Entwurf, die Nummer bleibt. {hinweis}'
+    text = text.strip()
+    if warnung:
+        text = format_html(
+            '{}<span class="block mt-2 text-red-600 dark:text-red-500">{}'
+            '</span>', text, warnung)
     return unfold_action(
         description='Wieder öffnen',
         icon='lock_open',
@@ -34,8 +42,7 @@ def wiedereroeffnen_aktion(hinweis: str = ''):
         url_path='wieder-oeffnen',
         dialog={
             'title': 'Beleg wieder öffnen?',
-            'description': 'Der Beleg wird wieder zum Entwurf, die Nummer '
-                           f'bleibt. {hinweis}'.strip(),
+            'description': text,
             'form_submit_text': 'Wieder öffnen',
         }, # type: ignore
     )
@@ -211,14 +218,16 @@ class BelegketteMixin:
         # Der Hinweis zusätzlich als Meldung, weil Dialogtexte oft
         # übersprungen werden.
         nachsatz = (
-            ' Solange er offen ist, kann niemand Stunden darauf kontieren.'
-            if beleg.typ == BelegTyp.AUFTRAG else ''
+            'Mit „Festschreiben“ gilt er wieder. Solange er offen ist, kann '
+            'niemand Stunden darauf kontieren.'
+            if beleg.typ == BelegTyp.AUFTRAG else
+            'Mit „Versenden“ wird er erneut festgeschrieben; das PDF '
+            'entsteht dabei neu.'
         )
         self.message_user(
             request,
             f'{beleg} ist wieder ein Entwurf und behält die Nummer. '
-            f'Mit „Versenden“ wird er erneut '
-            f'festgeschrieben; das PDF entsteht dabei neu.{nachsatz}',
+            f'{nachsatz}',
             messages.SUCCESS)
         return self._zurueck_zum_beleg(request, object_id)
 
@@ -237,6 +246,16 @@ class BelegketteMixin:
             return True
         return beleg.status == BelegStatus.FESTGESCHRIEBEN
 
+    def has_berechenbar_permission(self, request, object_id=None):
+        """Wie ``nachgelagert``, aber nicht an einem Auftrag, der über
+        Abschläge oder Abnahmen abgerechnet wird
+        (``services.ueber_schlussrechnung``)."""
+        if not self.has_nachgelagert_permission(request, object_id):
+            return False
+        beleg = self._beleg_oder_none(object_id)
+        return (beleg is None or beleg.typ != BelegTyp.AUFTRAG
+                or not services.ueber_schlussrechnung(beleg))
+
     def _duplizieren_als_detailaktion(self, request, object_id):
         """Legt das Duplikat an und öffnet es zur Bearbeitung. Für Angebot
         und Rechnung; was kopiert wird, regelt
@@ -244,7 +263,7 @@ class BelegketteMixin:
         try:
             duplikat = services.beleg_duplizieren(beleg_id=object_id)
         except services.FakturaError as fehler:
-            self.message_user(request, str(fehler), level=messages.ERROR)
+            self.message_user(request, fehlertext(fehler), level=messages.ERROR)
             return self._zurueck_zum_beleg(request, object_id)
 
         original = self._beleg_oder_none(object_id)
@@ -263,9 +282,16 @@ class BelegketteMixin:
         if duplikat.ausgelassen:
             self.message_user(
                 request,
-                f'{duplikat.ausgelassen} Position(en) aus Fremdleistungen '
-                f'oder Regieberichten nicht übernommen; beide werden nur '
-                f'einmal berechnet.',
+                f'{duplikat.ausgelassen} Position(en) aus erfassten '
+                f'Leistungen, Fremdleistungen oder Regieberichten nicht '
+                f'übernommen; sie werden nur einmal berechnet.',
+                level=messages.WARNING)
+        if duplikat.erfasst:
+            self.message_user(
+                request,
+                f'Position {", ".join(duplikat.erfasst)}: Diese Stunden und '
+                f'Mengen sind erfasst und mit {original} berechnet. Nur für '
+                f'neue Leistung stehen lassen, sonst löschen.',
                 level=messages.WARNING)
         # Über _antwort_auf, weil der Request aus dem Dialog per htmx kommt.
         return self._antwort_auf(request, adresse_im_admin(kopie))
@@ -312,13 +338,23 @@ class BelegketteMixin:
         """
         erfolg, fehler = 0, 0
         for beleg in queryset:
+            if hinweise := services.rechnungshinweise(beleg):
+                self.message_user(
+                    request, format_html(
+                        '{}: {}. Prüfen und mit „Versenden“ festschreiben.',
+                        verweis_auf(beleg), '; '.join(hinweise)),
+                    messages.WARNING)
+                fehler += 1
+                continue
             abweichung = services.andere_anschrift(beleg)
             try:
                 festgeschrieben = services.beleg_festschreiben(
                     beleg_id=beleg.pk, benutzer=request.user
                 )
             except services.FakturaError as exc:
-                self.message_user(request, f'{beleg}: {exc}', messages.ERROR)
+                self.message_user(
+                    request, format_html('{}: {}', beleg, fehlertext(exc)),
+                    messages.ERROR)
                 fehler += 1
             else:
                 self.log_change(
@@ -354,7 +390,7 @@ class BelegketteMixin:
     @unfold_action(
         description='Rechnung erzeugen',
         icon='receipt_long',
-        permissions=['nachgelagert'],
+        permissions=['berechenbar'],
         url_path='in-rechnung',
         dialog={
             'title': 'Rechnung aus diesem Beleg erzeugen?',

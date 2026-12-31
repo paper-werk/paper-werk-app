@@ -148,10 +148,14 @@ class TestFormular:
         assert not formular.is_valid()
         assert 'positionen' in formular.errors
 
-    def test_gesamtabnahme_hat_keine_positionen(self, auftrag, lph_1_4):
-        formular = self._formular(auftrag, Abnahmeart.GESAMT, [lph_1_4])
+    def test_umstellen_auf_gesamtabnahme(self, auftrag, lph_1_4,
+                                         teilabnahme):
+        """Die Häkchen der Teilabnahme zählen nicht mehr."""
+        formular = self._formular(auftrag, Abnahmeart.GESAMT, [lph_1_4],
+                                  teilabnahme)
 
-        assert not formular.is_valid()
+        assert formular.is_valid(), formular.errors
+        assert not formular.save().positionen.exists()
 
     def test_eine_position_gehoert_zu_hoechstens_einer_teilabnahme(
             self, auftrag, lph_1_4, teilabnahme):
@@ -558,7 +562,6 @@ class TestNichtsDoppelt:
         """Altdaten: eine Abzugszeile je Abschlag, nur mit seiner Nummer im
         Text."""
         alt = abschlag(projekt, '3000.00')
-        frei = abschlag(projekt, '2000.00', tag=date(2025, 11, 20))
         schluss = services.beleg_anlegen(
             projekt=projekt, typ=BelegTyp.RECHNUNG,
             rechnungsart=Rechnungsart.SCHLUSS,
@@ -572,6 +575,7 @@ class TestNichtsDoppelt:
             menge=Decimal('1'), einheit='', einzelpreis=Decimal('-3000.00'),
             steuersatz='19.00', ist_abzug=True)
         services.beleg_festschreiben(beleg_id=schluss.pk)
+        frei = abschlag(projekt, '2000.00', tag=date(2025, 11, 20))
         gesamt = Abnahme.objects.create(
             auftrag=auftrag, art=Abnahmeart.GESAMT,
             abgenommen_am=REST_ABNAHME)
@@ -682,5 +686,5 @@ class TestAbschlaegeAndererAuftraege:
 
         antwort = buero.get(url)
 
-        assert [f.abschlag for f in antwort.context['fremde_abschlaege']] == [
-            fremd]
+        assert any(fremd.nummer in hinweis and lph_1_4.beleg.nummer in hinweis
+                   for hinweis in antwort.context['pruefung'].hinweise)

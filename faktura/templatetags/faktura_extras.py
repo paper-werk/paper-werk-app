@@ -17,6 +17,7 @@ from ..models import einheit as einheit_tabelle
 register = template.Library()
 
 register.filter('geld', formate.geld)
+register.filter('euro', formate.euro)
 register.filter('menge', formate.menge)
 register.filter('menge_im_feld', formate.menge_im_feld)
 register.filter('prozent', formate.prozent)
@@ -144,3 +145,10 @@ def hat_lesewert(feld) -> bool:
     wert = getattr(objekt, name, None)
     # "is False", weil 0 == False gilt und 0 ein Wert ist.
     return wert is not False and wert not in (None, '')
+
+
+@register.filter
+def gegenbetrag(wert):
+    """Der Betrag mit umgekehrtem Vorzeichen, für Abzüge: im Storno steht
+    dort sonst ein doppeltes Minus."""
+    return -wert
