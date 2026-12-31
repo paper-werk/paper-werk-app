@@ -1,6 +1,6 @@
 [project]
 name = "paper-werk-app"
-version = "0.2.10"
+version = "0.3.0"
 description = "paper-werk: Angebote, Auftraege, Rechnungen - Django 6.1 / uv / PostgreSQL"
 license = "AGPL-3.0-or-later"
 authors = [
@@ -23,7 +23,7 @@ dependencies = [
     # auch. Sonst hängt der Import an einer Entscheidung, die drafthorse
     # jederzeit anders treffen darf, und das Einlesen fiele bei einem
     # Update von drafthorse aus.
-    "pypdf>=6.21.4",
+    "pypdf>=7.2.0",
     "pillow>=13.0.0",
     "drf-spectacular[sidecar]>=0.30.0",
     # Liefert die statischen Dateien im Betrieb aus und schreibt
