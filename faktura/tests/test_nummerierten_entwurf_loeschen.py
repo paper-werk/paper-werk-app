@@ -1,5 +1,5 @@
-"""Ein wieder geöffneter Beleg trägt seine Nummer und lässt sich nicht
-löschen (``Beleg.delete``), weil der Nummernkreis lückenlos bleibt.
+"""Ein versendeter und wieder geöffneter Auftrag lässt sich nicht löschen
+(``Beleg.loeschsperre``); nicht versendet: ``test_abschlag_vom_auftrag``.
 
 Regression: Der Admin bot das Löschen jedes Entwurfs an; das Bestätigen
 endete mit einem Serverfehler.
@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from faktura import services
 from faktura.models import Beleg, BelegTyp
@@ -23,6 +24,7 @@ def geoeffneter_auftrag(kunde):
         beleg=auftrag, bezeichnung='Probe', menge=Decimal('1'),
         einheit='C62', einzelpreis=Decimal('10.00'), steuersatz='19.00')
     services.beleg_festschreiben(beleg_id=auftrag.pk)
+    Beleg.objects.filter(pk=auftrag.pk).update(versendet_am=timezone.now())
     services.beleg_wiedereroeffnen(beleg_id=auftrag.pk)
     auftrag.refresh_from_db()
     assert auftrag.ist_entwurf and auftrag.nummer
@@ -59,7 +61,7 @@ def test_loeschen_ueber_die_liste(admin_client, geoeffneter_auftrag):
 
     assert antwort.status_code < 500
     assert Beleg.objects.filter(pk=geoeffneter_auftrag.pk).exists()
-    assert 'trägt die Nummer' in antwort.content.decode()
+    assert 'ist versendet' in antwort.content.decode()
 
 
 def test_entwurf_ohne_nummer_laesst_sich_loeschen(admin_client, kunde):

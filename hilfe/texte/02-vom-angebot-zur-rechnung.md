@@ -52,8 +52,9 @@ kontiert werden. Siehe [Aufträge](#auftrag).
 
 ## 5. Abschläge
 
-Für jeden Abschlag unter **Abschlagsrechnungen** mit „+“ eine neue
-Rechnung anlegen, Projekt wählen, den Betrag als Position eintragen, den
+Am Auftrag „Weitere …“, **Abschlag anlegen**, oder unter
+**Abschlagsrechnungen** mit „+“ und dem Projekt. Den Betrag als Position
+eintragen, etwa „Abschlagszahlung“, 1 psch, 3.000,00, den
 Zeitraum „Leistungsstand ab“ bis „Stichtag“ setzen und **Versenden**.
 Siehe [Abschlagsrechnungen](#abschlagsrechnung).
 

@@ -267,9 +267,13 @@ class VersandMixin:
 
     def _nicht_bestaetigt(self, request, beleg, formular, fehler):
         """Ohne Bestätigung zurück auf die Maske, weil der Beleg noch Entwurf
-        ist; die Eingaben bleiben erhalten."""
+        ist; Eingaben und gesetzte Haken bleiben, der fehlende ist rot."""
+        if 'senden' not in request.POST:
+            # Ohne Mailversand ist kein Empfänger nötig; die Maske färbte sonst
+            # ihn statt der fehlenden Bestätigung.
+            formular.errors.clear()
         self.message_user(request, fehlertext(fehler), messages.ERROR)
-        return self._versandseite(request, beleg, formular)
+        return self._versandseite(request, beleg, formular, nachfrage=True)
 
     def _absetzen_url(self, beleg) -> str:
         return reverse(
@@ -277,10 +281,18 @@ class VersandMixin:
             f'{self.model._meta.model_name}_detail_abschlaege',
             args=[beleg.pk])
 
-    def _versandseite(self, request, beleg, formular):
+    def _versandseite(self, request, beleg, formular, *, nachfrage=False):
         ist_entwurf = beleg.status == BelegStatus.ENTWURF
         pruefung = (services.schluss_pruefen(beleg)
                     if ist_entwurf and services.zu_pruefen(beleg) else None)
+        # Nur in heutiger Höhe, wie ``_bestaetigungen``.
+        gegeben = self._bestaetigungen(request)
+        bestaetigt = {
+            'mengen': gegeben['mengen_bestaetigt'],
+            'betrag': bool(pruefung) and (
+                gegeben['betrag_bestaetigt'] == pruefung.zahlbetrag),
+            'fehlbetrag': bool(pruefung) and (
+                gegeben['fehlbetrag_bestaetigt'] == pruefung.fehlbetrag)}
         return render(
             request,
             'admin/faktura/versenden.html',
@@ -290,6 +302,8 @@ class VersandMixin:
              'summe': services.zahlbetrag(beleg),
              'ist_entwurf': ist_entwurf,
              'pruefung': pruefung,
+             'nachfrage': nachfrage,
+             'bestaetigt': bestaetigt,
              'absetzen_url': (self._absetzen_url(beleg)
                               if pruefung and any(
                                   isinstance(f, ABSETZEN_HILFT)

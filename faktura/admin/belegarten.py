@@ -12,6 +12,7 @@ deshalb vollständig aufgeführt.
 
 from django.contrib import admin, messages
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils.html import format_html
 from unfold.decorators import action as unfold_action
 from unfold.enums import ActionVariant
@@ -242,7 +243,7 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
     # Vorgabe im Projekt. ``detail_pdf`` erzeugt die Auftragsbestätigung.
     actions_detail = [
         'detail_akte', 'detail_festschreiben', 'detail_pdf',
-        weitere('detail_nachtrag', 'detail_in_lieferschein',
+        weitere('detail_abschlag', 'detail_nachtrag', 'detail_in_lieferschein',
                 'detail_in_rechnung', 'detail_wiedereroeffnen',
                 'detail_anschrift'),
     ]
@@ -315,6 +316,36 @@ class AuftragAdmin(KalkulationAmBelegMixin, BelegAdmin):
         # Der Dialog sendet per htmx; ein einfacher Redirect ließe ihn stehen,
         # und jeder weitere Klick legte einen Nachtrag an.
         return self._antwort_auf(request, adresse_im_admin(nachtrag))
+
+    @unfold_action(
+            description='Abschlag anlegen', permissions=['abschlagsfaehig'],
+            icon='payments', url_path='abschlag')
+    def detail_abschlag(self, request, object_id):
+        """Öffnet die Maske der Abschlagsrechnung mit dem Projekt des
+        Auftrags. Liegt dort schon ein Entwurf, führt der Weg zu diesem."""
+        auftrag = self._beleg_oder_none(object_id)
+        entwurf = services.offener_abrechnungsentwurf(auftrag.projekt_id)
+        if entwurf is not None:
+            self.message_user(
+                request, f'Im Projekt {auftrag.projekt} gibt es schon diesen '
+                         f'Entwurf. Zuerst versenden oder löschen, dann einen '
+                         f'neuen Abschlag anlegen.', level=messages.WARNING)
+            return redirect(adresse_im_admin(entwurf))
+        return redirect(
+            reverse('admin:faktura_abschlagsrechnung_add')
+            + f'?projekt={auftrag.projekt_id}')
+
+    def has_abschlagsfaehig_permission(self, request, object_id=None):
+        """An einem festgeschriebenen Auftrag mit Projekt, bis er
+        schlussgerechnet ist."""
+        if not request.user.has_perm('faktura.add_rechnung'):
+            return False
+        beleg = self._beleg_oder_none(object_id)
+        if beleg is None:
+            return True
+        return (beleg.status == BelegStatus.FESTGESCHRIEBEN
+                and bool(beleg.projekt_id)
+                and services.schlussrechnung_zu(beleg) is None)
 
     def has_nachtragsfaehig_permission(self, request, object_id=None):
         """Nur an einem festgeschriebenen Hauptauftrag, nicht an einem

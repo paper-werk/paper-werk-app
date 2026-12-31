@@ -1,7 +1,7 @@
 {% load unfold faktura_extras l10n %}
 
 {% comment %} Bestätigungen der Schlussprüfung mit dem Betrag als Wert
-   (VersandMixin._bestaetigungen). {% endcomment %}
+   (VersandMixin._bestaetigungen). Fehlt eine, ist sie nach dem Absenden rot. {% endcomment %}
 <div class="mt-6">
   {% component "unfold/components/card.html" with title="Bestätigung" %}
     <div class="flex flex-col gap-4">
@@ -16,18 +16,21 @@
           {% if auftragsleistung_url %}
             <p class="mb-2 text-sm"><a class="text-primary-600 underline dark:text-primary-500" href="{{ auftragsleistung_url }}">Leistung aus dem Auftrag übernehmen</a></p>
           {% endif %}
-          <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">
+          <label class="flex gap-2 items-center text-sm {% if nachfrage and not bestaetigt.fehlbetrag %}font-semibold text-red-600 dark:text-red-500{% else %}text-font-important-light dark:text-font-important-dark{% endif %}">
             <input type="checkbox" name="fehlbetrag_bestaetigt" value="{{ pruefung.fehlbetrag|unlocalize }}" required
-                   class="border-base-300 rounded-sm dark:border-base-600">
+                   class="rounded-sm {% if nachfrage and not bestaetigt.fehlbetrag %}border-red-600 dark:border-red-500{% else %}border-base-300 dark:border-base-600{% endif %}" {% if bestaetigt.fehlbetrag %}checked{% elif nachfrage %}autofocus aria-invalid="true"{% endif %}>
             {{ pruefung.fehlbetrag|euro }} werden nicht mehr berechnet.
           </label>
         </div>
       {% endif %}
-      <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">
+      <label class="flex gap-2 items-center text-sm {% if nachfrage and not bestaetigt.betrag %}font-semibold text-red-600 dark:text-red-500{% else %}text-font-important-light dark:text-font-important-dark{% endif %}">
         <input type="checkbox" name="betrag_bestaetigt" value="{{ pruefung.zahlbetrag|unlocalize }}" required
-               class="border-base-300 rounded-sm dark:border-base-600">
+               class="rounded-sm {% if nachfrage and not bestaetigt.betrag %}border-red-600 dark:border-red-500{% else %}border-base-300 dark:border-base-600{% endif %}" {% if bestaetigt.betrag %}checked{% elif nachfrage %}autofocus aria-invalid="true"{% endif %}>
         Ich habe Leistungen, Abschläge, Zahlungen und den Betrag von {{ pruefung.zahlbetrag|euro }} geprüft.
       </label>
+      {% if nachfrage %}
+        <p class="text-red-600 text-sm dark:text-red-500">Rot markierte Haken setzen, dann noch einmal festschreiben.</p>
+      {% endif %}
     </div>
   {% endcomponent %}
 </div>

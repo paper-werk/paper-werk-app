@@ -331,17 +331,21 @@ class TestWiedereroeffnen:
         with pytest.raises(services.FalscherStatus):
             services.beleg_wiedereroeffnen(beleg_id=angebot.pk)
 
-    def test_er_laesst_sich_nicht_loeschen(self, angebot):
-        """Ein wiedereröffneter Beleg lässt sich nicht löschen.
-
-        Er ist ein Entwurf mit Nummer; sein Löschen hinterließe eine Lücke
-        im Nummernkreis.
-        """
+    @pytest.mark.parametrize('versendet', [False, True])
+    def test_loeschen_solange_nicht_versendet(self, angebot, versendet):
+        """Lückenlos muss nur der Nummernkreis der Rechnungen sein. Die
+        Nummer wird nicht neu vergeben."""
         services.beleg_festschreiben(beleg_id=angebot.pk)
+        Beleg.objects.filter(pk=angebot.pk).update(
+            versendet_am=timezone.now() if versendet else None)
         beleg = services.beleg_wiedereroeffnen(beleg_id=angebot.pk)
 
-        with pytest.raises(BelegNichtAenderbar):
+        if versendet:
+            with pytest.raises(BelegNichtAenderbar):
+                beleg.delete()
+        else:
             beleg.delete()
+        assert Beleg.objects.filter(pk=angebot.pk).exists() is versendet
 
     def test_ein_frischer_entwurf_bleibt_loeschbar(self, angebot):
         """Gegenprobe: Ein Entwurf ohne Nummer bleibt löschbar."""

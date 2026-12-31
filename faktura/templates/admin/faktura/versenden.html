@@ -135,7 +135,7 @@
             </ul>
             <label class="flex gap-2 items-center text-font-important-light text-sm dark:text-font-important-dark">
               <input type="checkbox" name="mengen_bestaetigt" value="1"
-                     class="border-base-300 rounded-sm dark:border-base-600">
+                     class="rounded-sm {% if nachfrage and not bestaetigt.mengen %}border-red-600 dark:border-red-500{% else %}border-base-300 dark:border-base-600{% endif %}"{% if bestaetigt.mengen %} checked{% endif %}>
               Trotzdem festschreiben
             </label>
           {% endcomponent %}

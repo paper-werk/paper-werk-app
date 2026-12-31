@@ -79,6 +79,12 @@ Rechenregeln selbst stehen im [Rechenregister](rechenregister.md) (`R-xxx`).
 - **Die Belegnummer entsteht beim Festschreiben**, ein Entwurf hat keine. Sie
   kommt aus einem lückenlosen Nummernkreis (`django-sequences`, in der
   Transaktion des Festschreibens) (`services.naechste_belegnummer`).
+- **Angebote und Aufträge mit Nummer lassen sich löschen**, wieder geöffnet und
+  solange sie nicht versendet sind und nichts auf sie verweist. Lückenlos muss
+  nur der Nummernkreis der Rechnungen sein; die Nummer wird nicht neu
+  vergeben. Verworfen: ein Zustand „storniert“ für Aufträge, weil ein
+  versehentlich angelegter weiter in jeder Liste stünde
+  (`Beleg.loeschsperre`).
 - **Kernfunktionen hängen an keiner Einstellung.** Versenden, Festschreiben
   und das Erzeugen des Belegdokuments lassen sich nicht abschalten, damit sich
   Test- und Betriebskonfiguration darin nicht unterscheiden. Tests ersetzen
