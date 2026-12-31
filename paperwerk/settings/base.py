@@ -422,16 +422,14 @@ IMPORT_EXPORT_EXPORT_PERMISSION_CODE = 'view'
 # Siehe core/marke.py. In base.py, damit Entwicklung und Tests dieselben
 # Werte verwenden wie der Betrieb.
 
-# Leer ergibt die Vorgabe.
-MARKE_NAME = env('PAPER_WERK_MARKE_NAME', default='').strip() or 'Paper-Werk'
+# Sind Name, Symbol und Icon leer, zeigt der Kopf das Paper-Werk-Logo.
+MARKE_NAME = env('PAPER_WERK_MARKE_NAME', default='').strip()
 
-# Leer blendet den Untertitel aus.
-MARKE_UNTERTITEL = env(
-    'PAPER_WERK_MARKE_UNTERTITEL', default='Planen, ausführen, abrechnen')
+# Material-Symbol als Icon, angezeigt ohne Bilddatei.
+MARKE_SYMBOL = env('PAPER_WERK_MARKE_SYMBOL', default='').strip()
 
-# Material-Symbol, angezeigt ohne Logo.
-MARKE_SYMBOL = env('PAPER_WERK_MARKE_SYMBOL', default='').strip() or 'finance_mode'
-
+# Bilddateien: Icon (hell und dunkel) und Favicon.
+#
 # Pfade relativ zu MEDIA_ROOT, etwa "marke/logo.svg". Keine URLs und keine
 # absoluten Pfade, weil nur Dateien unter MEDIA_ROOT über "/media/"
 # ausgeliefert werden (siehe core.marke.medien_adresse).
