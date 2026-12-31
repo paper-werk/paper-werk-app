@@ -12,3 +12,5 @@
 #
 # Gilt nur für die Python-Prüfung; npm audit kennt keine Ausnahmen, und im
 # Betrieb gibt es keine npm-Pakete.
+
+CVE-2026-137940  # pillow 13.0.0: betrifft nur ImageMath, das weder Paper-Werk noch WeasyPrint aufrufen; noch kein Update. 2026-12-31 HA

@@ -217,6 +217,8 @@ class TestPositionenImFormular:
         expect(page.locator('#id_positionen-3-position')).to_have_value(
             '01.02.0020')
 
+    # Ein deutscher Browser weist den Punkt ab (zahleneingabe.js).
+    @pytest.mark.browser_context_args(locale='en-US')
     @pytest.mark.parametrize(('menge', 'preis', 'erwartet'), [
         # Die Hälfte aufgerundet; in Gleitkomma ergäbe sich 67,12.
         ('0.75', '89.50', '67,13 EUR'),
