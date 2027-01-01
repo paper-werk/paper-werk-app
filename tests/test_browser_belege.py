@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import expect
 
 from core.adminhilfen import WEITERE
@@ -40,7 +41,8 @@ class TestFestschreiben:
         beleg.refresh_from_db()
         assert beleg.status == BelegStatus.FESTGESCHRIEBEN, (
             f'nach dem Klick immer noch {beleg.status}')
-        assert beleg.nummer.startswith('AU-2026-'), beleg.nummer
+        assert beleg.nummer.startswith(
+            f'AU-{timezone.localdate().year}-'), beleg.nummer
 
     def test_danach_ist_der_knopf_weg(self, live_server, page, chefin, kunde):
         """Danach fehlt der Button, weil Festschreiben nicht wiederholbar

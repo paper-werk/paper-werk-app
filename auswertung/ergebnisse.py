@@ -7,9 +7,10 @@ Seiten-Module dieser App rechnet dieses Modul und liefert Zahlen.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from core import rechnen
 from erfassung import services as erfassung_services
 from faktura import services as faktura_services
-from faktura.models import Zeilenart
+from faktura.models import Beleg, BelegStatus, Rechnungsart, Zeilenart
 
 NULL = Decimal('0.00')
 
@@ -258,7 +259,9 @@ class Auftragsposten:
     """Beauftragte Position mit der darauf abgerechneten Menge."""
 
     position: object
-    #: Über alle Rechnungen auf diese Position abgerechnete Menge.
+    #: Über alle Rechnungen auf diese Position abgerechnete Menge. Beim
+    #: Zuschlag der berechnete Anteil seines Betrags, weil seine Menge in
+    #: jeder Rechnung 1 ist.
     abgerechnet: Decimal
 
     @property
@@ -345,11 +348,23 @@ class Auftragsstand:
         return [p for p in self.posten if p.ist_ueberzogen]
 
 
+def _zuschlagsanteil(zuschlag, betrag: Decimal, zeilen: int) -> Decimal:
+    """Berechneter Anteil eines Zuschlags. Ein Cent je Rechnung ist Rundung.
+    Ein optionaler hat im Auftrag keinen Betrag und gilt mit jeder Berechnung
+    als abgerechnet."""
+    beauftragt = zuschlag.einzelpreis
+    if not betrag:
+        return NULL
+    if not beauftragt or abs(betrag - beauftragt) <= Decimal('0.01') * zeilen:
+        return Decimal('1')
+    return rechnen.auf_stufe(betrag / beauftragt, Decimal('0.001'))
+
+
 def auftragsstand(auftrag, positionen=None) -> Auftragsstand:
     """Auftragsstand aus den Funktionen der Services.
 
-    ``positionen`` ist die bereits geladene Liste der Aktenseite. Drei
-    Abfragen, unabhängig von der Zahl der Positionen.
+    ``positionen`` ist die bereits geladene Liste der Aktenseite. Die Zahl
+    der Abfragen hängt nicht von der Zahl der Positionen ab.
 
     Titel- und Textzeilen (``Zeilenart.ohne_betrag``) fallen heraus, weil
     sie weder Menge noch Betrag haben; Posten, Zählung und
@@ -363,6 +378,20 @@ def auftragsstand(auftrag, positionen=None) -> Auftragsstand:
                   if p.zeilenart not in Zeilenart.ohne_betrag()]
     abgerechnet = faktura_services.abgerechnete_mengen(
         [p.pk for p in positionen])
+    je_zuschlag: dict[int, list[Decimal]] = {}
+    zuschlaege = faktura_services.berechnete_zuschlaege(auftrag)
+    endgueltig = set(Beleg.objects.filter(
+        pk__in=zuschlaege, status=BelegStatus.FESTGESCHRIEBEN,
+        rechnungsart__in=Rechnungsart.endgueltige())
+        .values_list('pk', flat=True))
+    for beleg, betraege in zuschlaege.items():
+        if beleg in endgueltig:
+            for pk, betrag in betraege.items():
+                je_zuschlag.setdefault(pk, []).append(betrag)
+    for p in positionen:
+        if p.pk in je_zuschlag:
+            abgerechnet[p.pk] = _zuschlagsanteil(
+                p, sum(je_zuschlag[p.pk], NULL), len(je_zuschlag[p.pk]))
 
     # NOCH_NICHT_ABGERECHNET und ``entwuerfe_zaehlen`` gehören zusammen: Der
     # Filter schließt Zeilen auf Rechnungsentwürfen ein, also muss die
@@ -381,7 +410,8 @@ def auftragsstand(auftrag, positionen=None) -> Auftragsstand:
                                abgerechnet=abgerechnet.get(p.pk, NULL))
                 for p in positionen],
         beauftragt=faktura_services.belegsummen(auftrag).netto,
-        berechnet=faktura_services.berechneter_wert(auftrag),
+        berechnet=faktura_services.berechneter_wert(auftrag) + sum(
+            (sum(b, NULL) for b in je_zuschlag.values()), NULL),
         nicht_berechnet=(
             erfassung_services.abrechnungsvorschau(
                 offene_zeilen, entwuerfe_zaehlen=True).netto
