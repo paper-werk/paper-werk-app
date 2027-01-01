@@ -306,7 +306,9 @@ Die Abschnitte:
 - **Abnahmen**: die Abnahmen zu diesem Auftrag mit Datum, Leistungsdatum,
   Stand und Rechnung. Hier steht der Knopf **Abnahme erfassen**.
 - **Fortschritt**, **Auftrag und Nachträge** und **Rechnungen auf diesen
-  Auftrag** mit ihrem Anteil.
+  Auftrag** mit ihrem Anteil, samt Zuschlägen wie Nebenkosten. Ein Abschlag über
+  einen pauschalen Betrag steht hier, wenn das Projekt nur einen Hauptauftrag
+  hat oder eine Schlussrechnung des Auftrags ihn absetzt.
 - **Wer daran gearbeitet hat** und **Zuletzt erfasst**: die erfassten
   Stunden, mit „Alle Zeilen dieses Auftrags ansehen“.
 

@@ -643,6 +643,66 @@ def zuschlagsanteile(rechnung: Beleg, quellen
     return anteile
 
 
+def berechnete_zuschlaege(auftrag: Beleg
+                          ) -> dict[int, dict[int, Decimal]]:
+    """Je Rechnung (pk) der Betrag je Zuschlag (pk) des Auftrags, netto, nur
+    für die Anzeige.
+
+    Eine Zuschlagszeile der Rechnung hat keinen Verweis auf den Auftrag.
+    Zugeordnet wird über die Bezeichnung und die Leistungen, auf die sie
+    rechnet, anteilig, weil eine Rechnung mehrere Aufträge enthalten kann.
+    Ein Zuschlag, den der Auftrag nicht hat, etwa die Umlage, fehlt.
+    """
+    vereinbart = [z for z in auftrag.positionen.order_by('sortierung', 'pk')
+                  if z.zeilenart == Zeilenart.ZUSCHLAG]
+    if not vereinbart:
+        return {}
+    ergebnis: dict[int, dict[int, Decimal]] = {}
+    for rechnung in Beleg.objects.filter(
+            typ=BelegTyp.RECHNUNG,
+            positionen__auftragsposition__beleg=auftrag).distinct(
+            ).prefetch_related('positionen__auftragsposition'):
+        positionen = list(rechnung.positionen.all())
+        eigene = {p.pk: p.auftragsposition for p in positionen
+                  if p.auftragsposition_id and not p.ist_abzug
+                  and p.auftragsposition.beleg_id == auftrag.pk}
+        je = ergebnis.setdefault(rechnung.pk, {})
+        for zeile in _zuschlaege(positionen):
+            gleiche = [z for z in vereinbart if _name(z) == _name(zeile)]
+            if not gleiche:
+                continue
+            for pk, betrag in _anteile(zeile, positionen).items():
+                if pk in eigene:
+                    # Gleichnamige Zuschläge je Titel unterscheidet der Bezug.
+                    ziel = next(
+                        (z for z in gleiche if gehoert_zu(
+                            eigene[pk].position, z.zuschlag_auf)), gleiche[0])
+                    je[ziel.pk] = je.get(ziel.pk, Decimal('0.00')) + betrag
+    return ergebnis
+
+
+def pauschale_abschlaege(auftrag: Beleg) -> list[Beleg]:
+    """Abschläge ohne Auftragsposition, die zu diesem Hauptauftrag gehören:
+    Eine Schluss- oder Teilschlussrechnung des Auftrags setzt sie ab, oder er
+    ist der einzige Hauptauftrag des Projekts. Sonst steht nicht fest, zu
+    welchem Auftrag sie gehören."""
+    if not auftrag.projekt_id or auftrag.nachtrag_zu_id:
+        return []
+    ohne_bezug = Beleg.objects.filter(
+        projekt=auftrag.projekt_id, typ=BelegTyp.RECHNUNG,
+        rechnungsart=Rechnungsart.ABSCHLAG).exclude(
+        positionen__in=Belegposition.objects.filter(
+            auftragsposition__isnull=False))
+    if Beleg.objects.filter(
+            projekt=auftrag.projekt_id, typ=BelegTyp.AUFTRAG,
+            nachtrag_zu=None).exclude(pk=auftrag.pk).exists():
+        ohne_bezug = ohne_bezug.filter(
+            positionen__absetzungen__in=Belegposition.objects.filter(
+                beleg__abnahme__auftrag=auftrag).exclude(
+                beleg__status=BelegStatus.STORNIERT))
+    return list(ohne_bezug.distinct().order_by('belegdatum', 'pk'))
+
+
 def _zuschlaege_aus_abschlaegen(rechnung: Beleg, quellen) -> None:
     """Zuschläge der (Teil-)Schlussrechnung zu den abgesetzten Leistungen.
 

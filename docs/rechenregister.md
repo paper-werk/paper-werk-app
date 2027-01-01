@@ -189,11 +189,11 @@ Seitenaufruf prüfbar.
 | Nr | Größe | Rechenregel | Implementierung | Test |
 | --- | --- | --- | --- | --- |
 | R-107 | Auftragswert | Netto des Auftragsbelegs über R-004 | `Auftragsstand.beauftragt` | `+` |
-| R-108 | Auf den Auftrag berechnet | Summe der Rechnungspositionen mit Bezug auf ihn über R-001; nur festgeschrieben, nur `normal` und `schluss` | `services.berechneter_wert` | `+` |
+| R-108 | Auf den Auftrag berechnet | Summe der Rechnungspositionen mit Bezug auf ihn über R-001; nur festgeschrieben, nur `normal` und `schluss`. Dazu die Zuschläge des Auftrags in diesen Rechnungen: gleiche Bezeichnung, anteilig nach den Leistungen des Auftrags, auf die sie rechnen (R-166) | `services.berechneter_wert`, `services.berechnete_zuschlaege` | `+` |
 | R-109 | Vom Auftrag offen | Auftragswert minus R-108 | `Auftragsstand.offen` | `+` |
 | R-110 | Erfasst, nicht berechnet | Netto der Vorschau über die offenen Zeilen dieses Auftrags, **Entwürfe zählen mit** | `auswertung.auftragsstand` | `+` |
 | R-111 | Fortschritt des Auftrags | R-108 durch Auftragswert in Prozent, ungedeckelt; ohne Positionen unbestimmt | `Auftragsstand.fortschritt` | `+` |
-| R-112 | Positionsfortschritt | Abgerechnete durch beauftragte Menge in Prozent, ungedeckelt | `Auftragsposten.fortschritt` | `+` |
+| R-112 | Positionsfortschritt | Abgerechnete durch beauftragte Menge in Prozent, ungedeckelt; beim Zuschlag berechneter durch beauftragten Betrag | `Auftragsposten.fortschritt` | `+` |
 | R-113 | Positionsrest | Beauftragte minus abgerechnete Menge, **nie negativ** | `Auftragsposten.offen` | `+` |
 | R-114 | Wert einer Auftragsposition | Menge mal Einzelpreis über R-001 | `Auftragsposten.netto` | `+` |
 | R-115 | Klammersumme | Netto je Beleg der Nachtragsklammer | `auftragsakte._klammer` | `~` |

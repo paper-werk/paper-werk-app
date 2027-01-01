@@ -221,7 +221,9 @@ def _rechnungen(auftrag, darf_zahlen_sehen: bool) -> list[dict]:
 
     Der Betrag ist der Anteil der Rechnung, der auf diesen Auftrag entfällt.
     Eine Rechnung kann Positionen mehrerer Aufträge und Positionen ohne
-    Auftragsbezug enthalten; ihre Gesamtsumme wäre hier falsch.
+    Auftragsbezug enthalten; ihre Gesamtsumme wäre hier falsch. Dazu ihre
+    Zuschläge aus dem Auftrag (``berechnete_zuschlaege``) und Abschläge über
+    einen pauschalen Betrag (``pauschale_abschlaege``).
 
     Entwürfe sind enthalten und am Status erkennbar. Der Text unter der
     Tabelle weist darauf hin, dass sie in den Kennzahlen nicht mitzählen
@@ -238,6 +240,12 @@ def _rechnungen(auftrag, darf_zahlen_sehen: bool) -> list[dict]:
         .annotate(anteil=betrag)
     )
     anteile = {z['beleg_id']: z['anteil'] or Decimal('0') for z in zeilen}
+    for pk, betraege in faktura_services.berechnete_zuschlaege(
+            auftrag).items():
+        anteile[pk] = anteile.get(pk, Decimal('0')) + sum(
+            betraege.values(), Decimal('0'))
+    for abschlag in faktura_services.pauschale_abschlaege(auftrag):
+        anteile[abschlag.pk] = faktura_services.belegsummen(abschlag).netto
     if not anteile:
         return []
 
