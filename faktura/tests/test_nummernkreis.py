@@ -16,6 +16,7 @@ from decimal import Decimal
 
 import pytest
 from django.db import connection, transaction
+from django.utils import timezone
 
 from faktura import services
 from faktura.models import (
@@ -93,7 +94,8 @@ class TestZweiZugleich:
 
         nummern = sorted(b.nummer for b in belege)
         assert len(set(nummern)) == 2, f'doppelte Nummer: {nummern}'
-        assert nummern == ['RE-2026-0001', 'RE-2026-0002'], nummern
+        jahr = timezone.localdate().year
+        assert nummern == [f'RE-{jahr}-0001', f'RE-{jahr}-0002'], nummern
 
     def test_zehn_gleichzeitige_bleiben_lueckenlos(self, firma, kunde):
         """Zehn parallele Festschreibungen ergeben genau 1 bis 10, ohne Lücke
@@ -130,7 +132,7 @@ class TestDerAbbruch:
         # Der nächste Beleg erhält die 1, nicht die 2.
         danach = services.beleg_festschreiben(beleg_id=_entwurf(kunde).pk)
 
-        assert danach.nummer == 'RE-2026-0001', (
+        assert danach.nummer == f'RE-{timezone.localdate().year}-0001', (
             f'{danach.nummer}; der Abbruch hat eine Nummer verbraucht')
 
     def test_der_abgebrochene_beleg_bleibt_entwurf(self, firma, kunde):
